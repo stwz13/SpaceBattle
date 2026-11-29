@@ -7,6 +7,7 @@ public static class HostComposition
 {
     public static void Configure(IServiceCollection services, IConfiguration configuration)
     {
+        PeerTransferComposition.Configure(services, configuration);
         services.TryAddSingleton(_ => configuration.GetSection("Server").Get<ServerOptions>() ?? new ServerOptions());
         services.TryAddSingleton<GameRuleRooms>();
         services.TryAddSingleton<IProjectileCollisionDetector, SegmentProjectileCollisionDetector>();
@@ -50,6 +51,7 @@ public static class HostComposition
                     ? application.Runtime.Transfer(id, target) : throw new KeyNotFoundException("Unknown destination."));
         });
         services.AddHostedService<ServerLifetime>();
+        PeerTransferComposition.AddExpiryService(services);
     }
 }
 
