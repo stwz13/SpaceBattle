@@ -15,6 +15,13 @@ public static class HostComposition
         services.TryAddSingleton<IBattleShipClassifier>(_ => new BattleShipKindClassifier(
             configuration.GetSection("Server:BattleShipKinds").Get<string[]>() ?? ["Ship", "Tanker"]));
         services.TryAddSingleton<BattleSimulationModule>();
+        services.TryAddSingleton<Func<BattleLimits?>>(_ =>
+        {
+            var limits = configuration.GetSection("Server:BattleLimits").Get<BattleLimits>();
+            return () => limits;
+        });
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameRuleParameter, BattleLimitsRule>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameRuleParameter, ShipSpeedRule>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameRuleParameter, ProjectileSettingsRule>());
         services.TryAddSingleton(provider => GameObjectRuleSchema.Load(

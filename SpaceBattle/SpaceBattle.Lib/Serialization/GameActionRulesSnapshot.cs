@@ -9,6 +9,7 @@ internal static class GameActionRulesSnapshot
     public static void Enable(GameActionRules rules, IReadOnlyList<string>? participants, IBattleProgressTracker? progress)
     {
         var movement = progress is null ? null : Ioc.Resolve<BattleMovementHistory>(BattleMovementHistory.Dependency);
+        var timing = progress is null ? null : Ioc.Resolve<Func<BattleTimingSnapshot>>(BattleTimingDependencies.Save);
         var parent = new GameScope(Ioc.Resolve<object>("IoC.Scope.Parent"));
         IoCRegistrar.Register(SerializationDependencies.Snapshot, args =>
         {
@@ -23,6 +24,8 @@ internal static class GameActionRulesSnapshot
                     extensions["actionRules"]!["fleetParticipants"] = JsonSerializer.SerializeToNode(participants);
                 if (progress is not null)
                     extensions["actionRules"]!["battleProgress"] = JsonSerializer.SerializeToNode(progress.Current);
+                if (timing is not null)
+                    extensions["actionRules"]!["battleTiming"] = JsonSerializer.SerializeToNode(timing());
                 if (movement is not null)
                     extensions["actionRules"]!["movementSegments"] = JsonSerializer.SerializeToNode(movement.Save());
                 if (snapshot["extensions"] is null) snapshot["extensions"] = extensions;
@@ -48,6 +51,10 @@ internal static class GameActionRulesSnapshot
         rules.Remove("fleetParticipants");
         var progress = rules["battleProgress"]?.Deserialize<BattleProgress>();
         rules.Remove("battleProgress");
+        var timing = rules["battleTiming"]?.Deserialize<BattleTimingSnapshot>();
+        rules.Remove("battleTiming");
+        if (timing is not null)
+            IoCRegistrar.Register(BattleTimingDependencies.Restored, _ => (Func<BattleTimingSnapshot?>)(() => timing));
         var movements = rules["movementSegments"]?.Deserialize<SavedMovement[]>();
         rules.Remove("movementSegments");
         GameRulesComposition.Install(GameRulesJson.Read(JsonSerializer.SerializeToElement(rules)), catalog, participants, contextOrders,

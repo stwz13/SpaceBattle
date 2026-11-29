@@ -26,6 +26,8 @@ public sealed class RegisterIoCDependencyLongMovement : ICommand
     public void Execute()
     {
         var operations = new ConditionalWeakTable<IGameItem, LongOperationCommands>();
+        var control = new MovementOperationControl(operations);
+        IoCRegistrar.Register(MovementDependencies.OperationControl, _ => control);
         IoCRegistrar.Register(MovementDependencies.CreateOperation, args => args is [IGameItem item]
             ? operations.GetValue(item, Create)
             : throw new ArgumentException("A movement operation requires a game item."));

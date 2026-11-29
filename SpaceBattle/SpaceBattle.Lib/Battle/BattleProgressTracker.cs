@@ -12,6 +12,11 @@ internal sealed class BattleProgressTracker : IBattleProgressTracker
         Current = restored ?? new BattleProgress(false, false, null);
     }
 
+    public void FinishAsDraw()
+    {
+        if (Current is { HasStarted: true, IsFinished: false }) Current = new BattleProgress(true, true, null);
+    }
+
     public void Observe(IEnumerable<IGameItem> ships)
     {
         if (Current.IsFinished) return;
