@@ -17,6 +17,9 @@ public static class HostComposition
         services.TryAddSingleton<BattleSimulationModule>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameRuleParameter, ShipSpeedRule>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameRuleParameter, ProjectileSettingsRule>());
+        services.TryAddSingleton(_ => StartingFleetCatalog.Load(configuration["GameRules:FleetCatalog"] ?? StartingFleetCatalog.DefaultPath,
+            configuration.GetSection("Server:BattleShipKinds").Get<string[]>() ?? ["Ship", "Tanker"]));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameRuleParameter, StartingFleetParameter>());
         services.TryAddSingleton(provider => GameObjectRuleSchema.Load(
             configuration["GameRules:ObjectSchema"] ?? GameObjectRuleSchema.DefaultPath,
             provider.GetServices<IGameObjectRuleValue>()));

@@ -14,6 +14,7 @@
     <ItemGroup>
         <None Update="Config\*.config" CopyToOutputDirectory="PreserveNewest" />
         <None Update="Config\ObjectRules.json" CopyToOutputDirectory="PreserveNewest" />
+        <None Update="Config\StartingFleets.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
 
     <ItemGroup>
