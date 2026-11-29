@@ -43,6 +43,8 @@
 
 Для длительного движения `RegisterIoCDependencyLongMovement` связывает действие `Movement` с очередью конкретной игры. `Movement.CreateOperation` выдаёт команды запуска и остановки для объекта. Повторное разрешение в той же игре возвращает ту же пару команд. Тесты `LongMovementTests` проверяют повтор, остановку, изменение направления, расход топлива и передачу пройденного участка.
 
+Управление текущими операциями вынесено в `IMovementOperationControl`. Оно работает с тем же хранилищем операций. `Stop` останавливает существующую операцию объекта, `StopAll` завершает все текущие операции партии. Пары `Start` и `Stop` по-прежнему можно использовать отдельно.
+
 ### 3.3 Вращение
 
 `RotateCommand(IRotating)`: `Direction += AngularVelocity` (по модулю 8). `IRotating{Direction get/set, AngularVelocity get}`. Действие `Rotation` (`Config/Rotation.config`).

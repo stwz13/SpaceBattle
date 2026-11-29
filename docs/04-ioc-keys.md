@@ -173,6 +173,13 @@
 
 `Games.Activate` возвращает фабрику действий запуска и приостановки для хоста партии. `World.BeforeCollisions` и `World.AfterCollisions` получают снимок `IReadOnlyCollection<IGameItem>`. В партии из двух участников они подключают запуск полёта и подсчёт результата. `Battle.Progress` возвращает функцию чтения результата на потоке игры, а `Battle.MovementHistory` хранит записи траекторий для снимка.
 
+| Ключ | Аргументы | Результат | Регистрация |
+|---|---|---|---|
+| `Battle.Timing.Policy` | без аргументов | `IBattleTimePolicy` | `RegisterIoCDependencyBattleTiming` получает настройки хоста, `BattleLimitsRule` переопределяет политику в скоупе партии |
+| `Battle.Timing.Create` | без аргументов | новый `IBattleTiming` для текущей партии | `RegisterIoCDependencyBattleTiming`, разрешается после установки правил |
+| `Battle.Timing.Restored` | без аргументов | функция чтения времени из снимка, `null` для новой партии | `RegisterIoCDependencyBattleTiming` и `GameActionRulesSnapshot` |
+| `Battle.Timing.Save` | без аргументов | функция создания снимка времени и отметок полёта | `BattleSimulationModule` в скоупе партии |
+
 ## M. Длительные операции
 
 | Ключ | Аргументы | Результат | Регистрация |
@@ -186,5 +193,6 @@
 | Ключ | Аргументы | Результат | Регистрация |
 |---|---|---|---|
 | `Movement.CreateOperation` (`MovementDependencies.CreateOperation`) | `IGameItem item` | `LongOperationCommands` для движения объекта | `RegisterIoCDependencyLongMovement` |
+| `Movement.OperationControl` | без аргументов | `IMovementOperationControl` для остановки текущих операций движения | `RegisterIoCDependencyLongMovement` в скоупе партии |
 
 Регистрацию `RegisterIoCDependencyLongMovement` выполните один раз в скоупе игры после подключения длительных операций и действия `Movement`. Приёмник задаётся при регистрации. Дополнительный параметр `Action<IGameItem, Vector, Vector>` получает объект, начало и конец успешного шага на потоке игры.
