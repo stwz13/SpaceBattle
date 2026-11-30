@@ -104,6 +104,7 @@ public sealed class BattleSimulationModule
             {
                 var owner = host.Thread;
                 var runner = host.Runner;
+                var ruleActivation = tickRules.CreateActivation(host.Game.Scope);
                 finish = () => execution.Complete(host, Outcome());
                 void FailBattle()
                 {
@@ -128,13 +129,17 @@ public sealed class BattleSimulationModule
                     timing.Pause();
                     ticks.Stop.Execute();
                     flights.StopAll();
+                    ruleActivation.Suspend();
                 };
                 return new GameActivation(() =>
                 {
                     if (progress.Current.IsFinished) finish();
                     if (IsInProgress(progress.Current)) timing.Start();
                     if (!progress.Current.IsFinished)
+                    {
+                        ruleActivation.Activate();
                         ticks.Start.Execute();
+                    }
                 }, stop);
             }));
         return progress;

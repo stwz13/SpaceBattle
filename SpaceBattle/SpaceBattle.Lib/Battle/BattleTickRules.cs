@@ -4,6 +4,9 @@ internal sealed class BattleTickRules(IEnumerable<IBattleTickRule> rules, Func<T
 {
     private readonly IBattleTickRule[] _rules = rules.ToArray();
 
+    public BattleTickRuleActivation CreateActivation(IGameScope scope) =>
+        new(scope, _rules.OfType<IBattleTickRuleLifecycle>());
+
     public void Prepare(IReadOnlyCollection<IGameItem> items)
     {
         if (_rules.Length == 0) return;
