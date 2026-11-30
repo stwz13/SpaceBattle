@@ -4,9 +4,6 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Http;
 
-public sealed record HttpGameServices(IPlayerTokenValidator Tokens,
-    Func<PlayerIdentity, IMessageReceiver> Receiver, Func<string, string, Task> Transfer);
-
 public static class ApiEndpoints
 {
     public static void Map(WebApplication app)
@@ -18,6 +15,8 @@ public static class ApiEndpoints
             return await Dispatch(context, async () =>
             {
                 using var reader = new StreamReader(context.Request.Body);
+                if (context.RequestServices.GetService<IHttpMessageSubmission>() is { } extension)
+                    return extension.Receive(services.Receiver(player), player, await reader.ReadToEndAsync(context.RequestAborted));
                 services.Receiver(player).Receive(await reader.ReadToEndAsync(context.RequestAborted));
                 return Results.Accepted();
             });
@@ -51,7 +50,7 @@ public static class ApiEndpoints
         catch (UnauthorizedAccessException) { return null; }
     }
 
-    private static async Task<IResult> Dispatch(HttpContext context, Func<Task<IResult>> action)
+    internal static async Task<IResult> Dispatch(HttpContext context, Func<Task<IResult>> action)
     {
         try { return await action(); }
         catch (ServerOverloadedException)

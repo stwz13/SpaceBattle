@@ -10,6 +10,8 @@ public sealed class GameRuleRooms(GameRuleParameterCatalog parameters) : IGameRu
 
     internal void Bind(AgreedGameStarter starter) => _starter = starter;
 
+    internal void Forget(string id) => _rooms.TryRemove(id, out _);
+
     public void Create(string id, string player, string[] participants)
     {
         ArgumentNullException.ThrowIfNull(participants);

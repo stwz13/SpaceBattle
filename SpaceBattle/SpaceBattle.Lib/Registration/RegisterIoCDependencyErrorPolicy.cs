@@ -5,6 +5,12 @@ namespace SpaceBattle.Lib;
 public sealed class RegisterIoCDependencyErrorPolicy(
     IReadOnlyDictionary<Type, (ErrorAction Action, int Retries)> rules, ILog? log = null) : ICommand
 {
+    private readonly Func<IMessage, IErrorRecovery, IErrorRecovery>? _decorate;
+
+    internal RegisterIoCDependencyErrorPolicy(IReadOnlyDictionary<Type, (ErrorAction Action, int Retries)> rules,
+        ILog log, Func<IMessage, IErrorRecovery, IErrorRecovery> decorate) : this(rules, log) =>
+        _decorate = decorate ?? throw new ArgumentNullException(nameof(decorate));
+
     public void Execute()
     {
         if (rules.Any(rule => rule.Value.Retries < 0 || !typeof(Exception).IsAssignableFrom(rule.Key)))
@@ -22,6 +28,13 @@ public sealed class RegisterIoCDependencyErrorPolicy(
         };
         IoCRegistrar.Register(ErrorDependencies.Policy, _ => policy);
         IoCRegistrar.Register(ErrorDependencies.Log, _ => output);
+        if (_decorate is { } decorate)
+        {
+            Ioc.Resolve<IMessageInterpreter>(MessagePipelineDependencies.Decorate,
+                (Func<IMessageInterpreter, IMessageInterpreter>)(inner => new PolicyMessageInterpreter(inner,
+                    (message, action) => new ErrorPolicyCommand(action, decorate(message, new ErrorRecovery(message.GameId, policy, output, actions))))));
+            return;
+        }
         Ioc.Resolve<IMessageInterpreter>(MessagePipelineDependencies.Decorate,
             (Func<IMessageInterpreter, IMessageInterpreter>)(inner => new PolicyMessageInterpreter(inner,
                 (message, action) => new ErrorPolicyCommand(action, new ErrorRecovery(message.GameId, policy, output, actions)))));

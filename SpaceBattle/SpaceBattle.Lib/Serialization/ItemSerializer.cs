@@ -15,7 +15,16 @@ public class ItemSerializer : IItemSerializer
         _schema = schema;
     }
 
+    internal Action<IGameItem, JsonObject> Enrich { get; set; } = (_, _) => { };
+
     public JsonObject Write(IGameItem item)
+    {
+        var snapshot = WriteRequired(item);
+        Enrich(item, snapshot);
+        return snapshot;
+    }
+
+    private JsonObject WriteRequired(IGameItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
         var kind = (string)item.GetProperty(SerializationDependencies.KindProperty);

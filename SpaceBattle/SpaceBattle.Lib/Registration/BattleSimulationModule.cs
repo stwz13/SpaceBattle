@@ -33,6 +33,8 @@ public sealed class BattleSimulationModule
         new RegisterIoCDependencyWorldTicks(() =>
             ScopeExecution.InScope(serverScope, () => Ioc.Resolve<string[]>("Tick.Config"))).Execute();
         IoCRegistrar.Register(Progress, _ => (Func<BattleProgress?>)(() => null));
+        IoCRegistrar.Register(BattleExecution.Outcome, _ => (Func<BattleOutcome?>)(() => null));
+        IoCRegistrar.Register(BattleExecution.RestoredFailure, _ => false);
         new RegisterIoCDependencyBattleTiming(_defaultPolicy, _clock).Execute();
         Ioc.Resolve<IMessageInterpreter>(MessagePipelineDependencies.Decorate,
             (Func<IMessageInterpreter, IMessageInterpreter>)(inner =>
@@ -44,21 +46,31 @@ public sealed class BattleSimulationModule
     {
         var storage = Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage;
         var progress = new BattleProgressTracker(participants, restored);
+        progress.Failed = Ioc.Resolve<bool>(BattleExecution.RestoredFailure);
+        BattleOutcome Outcome() => BattleOutcome.From(progress.Current, progress.Failed);
+        var execution = Ioc.Resolve<IBattleExecutionPolicy>(BattleExecution.Policy);
+        IoCRegistrar.Register(BattleExecution.Outcome, _ => (Func<BattleOutcome?>)Outcome);
         var flights = new ProjectileFlights(IsFlyingProjectile, Movement);
         var timing = Ioc.Resolve<IBattleTiming>(BattleTimingDependencies.Create);
         IoCRegistrar.Register(BattleTimingDependencies.Save, _ => (Func<BattleTimingSnapshot>)timing.Save);
         IMovementOperationControl? movements = null;
+        BattleTickRules? tickRules = null;
         new RegisterIoCDependencyWorldCollisionRules([frame =>
             new CallbackCommand(() =>
             {
                 if (IsInProgress(progress.Current))
                     new CheckProjectileHitsCommand(frame, IsFlyingProjectile, _ships, _collisions,
                         (projectile, target) => ProjectileHit(storage, flights.Stop, projectile, target)).Execute();
+            }), frame => new CallbackCommand(() =>
+            {
+                if (IsInProgress(progress.Current)) tickRules?.Collide(frame);
             })]).Execute();
         var segments = Ioc.Resolve<WorldMovementSegments>(WorldCollisionDependencies.MovementSegments);
+        tickRules = RegisterIoCDependencyBattleTickRules.Bind(new BattleTickRuleContext(storage, segments, _ships, _collisions), timing);
         var history = new BattleMovementHistory(storage, segments, restoredPaths);
 
         Action stop = () => { };
+        Action finish = () => { };
         RegisterPhase(WorldCollisionDependencies.Before, items => new CallbackCommand(() =>
         {
             history.Restore();
@@ -66,12 +78,14 @@ public sealed class BattleSimulationModule
             if (IsInProgress(progress.Current))
             {
                 timing.Start();
+                tickRules.Prepare(items);
                 RemoveExpiredProjectiles(storage, flights, timing.ExpiredProjectiles(items.Where(IsFlyingProjectile)));
                 flights.Update(items);
             }
         }));
         RegisterPhase(WorldCollisionDependencies.After, items => new CallbackCommand(() =>
         {
+            if (IsInProgress(progress.Current)) tickRules.Complete(items);
             foreach (var ship in items.Where(_ships.IsShip).Where(BattleItemProperties.IsDestroyed))
                 movements?.Stop(ship);
             progress.Observe(items.Where(_ships.IsShip));
@@ -80,6 +94,7 @@ public sealed class BattleSimulationModule
             {
                 movements?.StopAll();
                 stop();
+                finish();
             }
         }));
         IoCRegistrar.Register(Progress, _ => (Func<BattleProgress?>)(() => progress.Current));
@@ -89,14 +104,25 @@ public sealed class BattleSimulationModule
             {
                 var owner = host.Thread;
                 var runner = host.Runner;
+                finish = () => execution.Complete(host, Outcome());
+                void FailBattle()
+                {
+                    if (progress.Current.IsFinished) return;
+                    progress.Fail();
+                    movements?.StopAll();
+                    stop();
+                    finish();
+                }
                 var receiver = new CommandReceiver(command =>
                 {
                     if (!owner.IsStopping)
                         runner.Post(new TransientGameCommand(command));
                 });
-                new RegisterIoCDependencyLongMovement(receiver, CreateMovementStep, segments.Record).Execute();
+                var movement = execution.Protect(receiver, host.Id, BattleOperation.Movement, () => { });
+                new RegisterIoCDependencyLongMovement(movement, CreateMovementStep, segments.Record).Execute();
                 movements = Ioc.Resolve<IMovementOperationControl>(MovementDependencies.OperationControl);
-                var ticks = Ioc.Resolve<LongOperationCommands>(GameTickDependencies.Create, receiver);
+                var tick = execution.Protect(receiver, host.Id, BattleOperation.Tick, FailBattle);
+                var ticks = Ioc.Resolve<LongOperationCommands>(GameTickDependencies.Create, tick);
                 stop = () =>
                 {
                     timing.Pause();
@@ -105,6 +131,7 @@ public sealed class BattleSimulationModule
                 };
                 return new GameActivation(() =>
                 {
+                    if (progress.Current.IsFinished) finish();
                     if (IsInProgress(progress.Current)) timing.Start();
                     if (!progress.Current.IsFinished)
                         ticks.Start.Execute();
@@ -159,6 +186,9 @@ public sealed class BattleSimulationModule
         IoCRegistrar.Register(key, args => args is [IReadOnlyCollection<IGameItem> items]
             ? create(items)
             : throw new ArgumentException("A tick phase requires a snapshot of game items."));
+
+    public static BattleOutcome? ReadOutcome() =>
+        Ioc.Resolve<Func<BattleOutcome?>>(BattleExecution.Outcome)();
 
     public static BattleProgress? ReadProgress() => Ioc.Resolve<Func<BattleProgress?>>(Progress)();
 }

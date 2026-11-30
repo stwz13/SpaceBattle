@@ -10,6 +10,7 @@ internal static class GameActionRulesSnapshot
     {
         var movement = progress is null ? null : Ioc.Resolve<BattleMovementHistory>(BattleMovementHistory.Dependency);
         var timing = progress is null ? null : Ioc.Resolve<Func<BattleTimingSnapshot>>(BattleTimingDependencies.Save);
+        var tickRules = progress is null ? null : Ioc.Resolve<Func<JsonObject?>>(RegisterIoCDependencyBattleTickRules.Save);
         var parent = new GameScope(Ioc.Resolve<object>("IoC.Scope.Parent"));
         IoCRegistrar.Register(SerializationDependencies.Snapshot, args =>
         {
@@ -24,8 +25,12 @@ internal static class GameActionRulesSnapshot
                     extensions["actionRules"]!["fleetParticipants"] = JsonSerializer.SerializeToNode(participants);
                 if (progress is not null)
                     extensions["actionRules"]!["battleProgress"] = JsonSerializer.SerializeToNode(progress.Current);
+                if (progress is BattleProgressTracker { Failed: true })
+                    extensions["actionRules"]!["battleProgress"]!["Failed"] = true;
                 if (timing is not null)
                     extensions["actionRules"]!["battleTiming"] = JsonSerializer.SerializeToNode(timing());
+                if (tickRules?.Invoke() is { } states)
+                    extensions["actionRules"]!["tickRules"] = states;
                 if (movement is not null)
                     extensions["actionRules"]!["movementSegments"] = JsonSerializer.SerializeToNode(movement.Save());
                 if (snapshot["extensions"] is null) snapshot["extensions"] = extensions;
@@ -50,6 +55,8 @@ internal static class GameActionRulesSnapshot
         var participants = rules["fleetParticipants"]?.Deserialize<string[]>();
         rules.Remove("fleetParticipants");
         var progress = rules["battleProgress"]?.Deserialize<BattleProgress>();
+        if (rules["battleProgress"]?["Failed"]?.GetValue<bool>() == true)
+            IoCRegistrar.Register(BattleExecution.RestoredFailure, _ => true);
         rules.Remove("battleProgress");
         var timing = rules["battleTiming"]?.Deserialize<BattleTimingSnapshot>();
         rules.Remove("battleTiming");
@@ -57,6 +64,13 @@ internal static class GameActionRulesSnapshot
             IoCRegistrar.Register(BattleTimingDependencies.Restored, _ => (Func<BattleTimingSnapshot?>)(() => timing));
         var movements = rules["movementSegments"]?.Deserialize<SavedMovement[]>();
         rules.Remove("movementSegments");
+        if (rules["tickRules"] is JsonObject tickRules)
+        {
+            rules.Remove("tickRules");
+            GameRulesComposition.Install(GameRulesJson.Read(JsonSerializer.SerializeToElement(rules)), catalog, participants, contextOrders,
+                simulation, progress, movements, tickRules);
+            return;
+        }
         GameRulesComposition.Install(GameRulesJson.Read(JsonSerializer.SerializeToElement(rules)), catalog, participants, contextOrders,
             simulation, progress, movements);
     }

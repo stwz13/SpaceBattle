@@ -5,11 +5,20 @@ namespace SpaceBattle.Lib;
 
 public class RegisterIoCDependencyGameSnapshot : ICommand
 {
+    private readonly IReadOnlyDictionary<string, string[]>? _optionalProperties;
+
+    public RegisterIoCDependencyGameSnapshot() { }
+
+    public RegisterIoCDependencyGameSnapshot(IReadOnlyDictionary<string, string[]> optionalProperties) =>
+        _optionalProperties = optionalProperties ?? throw new ArgumentNullException(nameof(optionalProperties));
+
     public void Execute()
     {
         var codec = new JsonValueCodec();
         var serializers = new List<ICommandSerializer> { new MessageCommandSerializer(new IoCMessageInterpreter()) };
         var items = new ItemSerializer(codec, new IoCItemSchema());
+        if (_optionalProperties is not null)
+            items.Enrich = new OptionalItemSnapshotProperties(codec, _optionalProperties).Apply;
         var commands = new CommandJsonSerializer(serializers);
         Register(SerializationDependencies.Codec, args => Checked(args, "The value codec takes no arguments.", codec));
         Register(SerializationDependencies.CodecRegistry, args => Checked(args, "The codec registry takes no arguments.", codec));
