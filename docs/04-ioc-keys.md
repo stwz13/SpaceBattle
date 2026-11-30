@@ -99,6 +99,7 @@
 | Ключ | Аргументы | Результат | Кто |
 |---|---|---|---|
 | `Items.Create` | `string kind, string id, IEnumerable<KeyValuePair<string,object>>` | `IGameItem` (создан и положен в хранилище) | `…GameItems` |
+| `Items.KindDefinitions` | – | `IItemKindDefinitions`, поиск описания по имени вида | `RegisterIoCDependencyItemKindDefinitions`, скоуп сервера после настройки кодеков |
 | `Items.Creator` | без аргументов | `IItemCreator`, использующий фабрику и хранилище текущей игры | `…GameItems`, разрешается в скоупе игры |
 | `Serialization.Codec`, `Serialization.CodecRegistry` | – | `IValueCodec` / реестр типов | `…GameSnapshot` |
 | `Serialization.CommandSerializers` | – | список `ICommandSerializer` | то же |

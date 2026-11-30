@@ -211,6 +211,8 @@ game.Post(movement.Start);
 
 ## 6. Новый вид предмета и новый тип значения в снимке
 
+Для описания вида используйте JSON из `Config/ItemKinds`. Там определяются начальные значения, обязательные поля и поля снимка. [Формат и взаимодействие с шаблонами флотилий](11-item-kind-definitions.md)
+
 - Вид: `new RegisterIoCDependencyItemKind("Ship", ["Fuel", "Owner"]).Execute()` или `ServerOptions.ItemKinds`. В снимок попадут только перечисленные свойства.
 - Тип значения: `new RegisterIoCDependencyValueType<T>("тег", value => JsonNode, node => T).Execute()`. Тип без регистрации при снимке → `NotSupportedException`.
 - Новый вид команды в снимке: класс `: ICommandSerializer` (`Tag`, `Handles`, `Write`, `Read`) и добавление в список `Serialization.CommandSerializers`.
