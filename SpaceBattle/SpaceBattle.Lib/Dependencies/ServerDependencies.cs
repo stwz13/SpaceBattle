@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public static class ServerDependencies
+public static partial class ServerDependencies
 {
     public const string Instance = DependencyNamespaces.Server + ".Instance";
     public const string Start = DependencyNamespaces.Server + ".Start";

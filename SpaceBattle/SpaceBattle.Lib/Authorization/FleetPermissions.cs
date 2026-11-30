@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public static class FleetPermissions
+public static partial class FleetPermissions
 {
     public const string ReadShipState = "Fleet.ReadShipState";
 }

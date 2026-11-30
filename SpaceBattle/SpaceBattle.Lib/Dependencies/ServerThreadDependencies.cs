@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public static class ServerThreadDependencies
+public static partial class ServerThreadDependencies
 {
     public const string Create = DependencyNamespaces.ServerThreads + ".Create";
     public const string ExceptionHandler = DependencyNamespaces.ServerThreads + ".ExceptionHandler";

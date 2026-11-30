@@ -12,9 +12,16 @@ public static class HostComposition
         services.TryAddSingleton<GameRuleRooms>();
         PlayerProgramComposition.Configure(services, configuration);
         services.TryAddSingleton<IProjectileCollisionDetector, SegmentProjectileCollisionDetector>();
+        services.TryAddSingleton<IProjectileHitOrder, SequentialProjectileHitOrder>();
         services.TryAddSingleton<IBattleShipClassifier>(_ => new BattleShipKindClassifier(
             configuration.GetSection("Server:BattleShipKinds").Get<string[]>() ?? ["Ship", "Tanker"]));
-        services.TryAddSingleton<BattleSimulationModule>();
+        services.TryAddSingleton(provider => new BattleSimulationModule(
+            provider.GetRequiredService<IBattleShipClassifier>(),
+            provider.GetRequiredService<IProjectileCollisionDetector>(),
+            provider.GetRequiredService<ServerOptions>().ProjectileMaxTicks,
+            provider.GetServices<WorldMovementRule>(),
+            provider.GetServices<Func<WorldCollisionFrame, ICommand>>(),
+            provider.GetRequiredService<IProjectileHitOrder>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameRuleParameter, ShipSpeedRule>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameRuleParameter, ProjectileSettingsRule>());
         services.TryAddSingleton(provider => GameObjectRuleSchema.Load(
