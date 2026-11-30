@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public static class RuntimeServiceDependencies
+public static partial class RuntimeServiceDependencies
 {
     internal const string ActivateGame = "Games.Activate";
     public const string Registry = "Server.GameRegistry";

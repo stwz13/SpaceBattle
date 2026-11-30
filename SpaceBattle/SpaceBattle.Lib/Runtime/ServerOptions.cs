@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public sealed class ServerOptions
+public sealed partial class ServerOptions
 {
     public int ThreadCount { get; set; } = 2;
     public int InboxCapacity { get; set; } = 1024;

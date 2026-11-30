@@ -21,15 +21,17 @@ public static class GameRulesComposition
             Ioc.Resolve<IGameLifecycle>(RuntimeDependencies.Games));
     }
 
-    internal static void Install(GameActionRules rules, GameRuleParameterCatalog catalog,
+    internal static BattleMovementHistory? Install(GameActionRules rules, GameRuleParameterCatalog catalog,
         IReadOnlyList<string>? participants, IReadOnlyCollection<string> contextOrders, BattleSimulationModule? simulation,
-        BattleProgress? restored = null, IReadOnlyList<SavedMovement>? movements = null)
+        BattleProgress? restored = null, SavedBattleMotion? motion = null)
     {
         new RegisterIoCDependencyGameActionRules(rules).Execute();
         catalog.Install(rules.Parameters);
         if (participants is not null)
             new RegisterIoCDependencyFleetAccess(participants, rules.Actions.Keys.Concat(contextOrders).ToArray()).Execute();
-        var progress = participants is { Count: 2 } ? simulation?.Install(participants, restored, movements ?? []) : null;
-        GameActionRulesSnapshot.Enable(rules, participants, progress);
+        var battle = participants is { Count: 2 }
+            ? simulation?.Install(participants, restored, motion ?? SavedBattleMotion.Empty) : null;
+        GameActionRulesSnapshot.Enable(rules, participants, battle?.Progress, battle?.History);
+        return battle?.History;
     }
 }

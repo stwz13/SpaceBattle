@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public static class MovementDependencies
+public static partial class MovementDependencies
 {
     public const string CreateOperation = "Movement.CreateOperation";
 

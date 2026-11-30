@@ -42,6 +42,31 @@ public sealed class SegmentProjectileCollisionTests
         Assert.Same(target, detector.FirstHit(Path(0, 0, 10, 0), [(target, Path(10, 0, 10, 0))]));
     }
 
+    [Fact]
+    public void Detector_Reports_Contact_Times_And_Preserves_Target_Order_On_Ties()
+    {
+        IProjectileCollisionDetector detector = new SegmentProjectileCollisionDetector();
+        var start = Item();
+        var firstMiddle = Item();
+        var secondMiddle = Item();
+        var end = Item();
+
+        var contacts = detector.FindContacts(Path(0, 0, 10, 0), [
+            (firstMiddle, Path(5, 0, 5, 0)),
+            (end, Path(10, 0, 10, 0)),
+            (secondMiddle, Path(5, 0, 5, 0)),
+            (start, Path(0, 0, 0, 0))
+        ]);
+
+        Assert.Equal(new[]
+        {
+            new ProjectileContact(start, 0m),
+            new ProjectileContact(firstMiddle, 0.5m),
+            new ProjectileContact(secondMiddle, 0.5m),
+            new ProjectileContact(end, 1m)
+        }, contacts);
+    }
+
     private static MovementSegment Path(int startX, int startY, int endX, int endY) =>
         new(new Vector(startX, startY), new Vector(endX, endY));
 

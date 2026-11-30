@@ -6,9 +6,9 @@ namespace SpaceBattle.Lib;
 
 internal static class GameActionRulesSnapshot
 {
-    public static void Enable(GameActionRules rules, IReadOnlyList<string>? participants, IBattleProgressTracker? progress)
+    public static void Enable(GameActionRules rules, IReadOnlyList<string>? participants,
+        IBattleProgressTracker? progress, BattleMovementHistory? movement)
     {
-        var movement = progress is null ? null : Ioc.Resolve<BattleMovementHistory>(BattleMovementHistory.Dependency);
         var parent = new GameScope(Ioc.Resolve<object>("IoC.Scope.Parent"));
         IoCRegistrar.Register(SerializationDependencies.Snapshot, args =>
         {
@@ -24,7 +24,12 @@ internal static class GameActionRulesSnapshot
                 if (progress is not null)
                     extensions["actionRules"]!["battleProgress"] = JsonSerializer.SerializeToNode(progress.Current);
                 if (movement is not null)
-                    extensions["actionRules"]!["movementSegments"] = JsonSerializer.SerializeToNode(movement.Save());
+                {
+                    var state = movement.Save();
+                    extensions["actionRules"]!["movementSegments"] = JsonSerializer.SerializeToNode(state.Segments);
+                    extensions["actionRules"]!["activeMovement"] = JsonSerializer.SerializeToNode(state.Active);
+                    extensions["actionRules"]!["projectileAges"] = JsonSerializer.SerializeToNode(state.ProjectileAges);
+                }
                 if (snapshot["extensions"] is null) snapshot["extensions"] = extensions;
                 sink(snapshot.ToJsonString());
             };
@@ -50,7 +55,14 @@ internal static class GameActionRulesSnapshot
         rules.Remove("battleProgress");
         var movements = rules["movementSegments"]?.Deserialize<SavedMovement[]>();
         rules.Remove("movementSegments");
-        GameRulesComposition.Install(GameRulesJson.Read(JsonSerializer.SerializeToElement(rules)), catalog, participants, contextOrders,
-            simulation, progress, movements);
+        var activeMovement = rules["activeMovement"]?.Deserialize<string[]>();
+        rules.Remove("activeMovement");
+        var projectileAges = rules["projectileAges"]?.Deserialize<Dictionary<string, int>>();
+        rules.Remove("projectileAges");
+        var motion = new SavedBattleMotion(movements ?? [], activeMovement ?? [], projectileAges ?? []);
+        var history = GameRulesComposition.Install(GameRulesJson.Read(JsonSerializer.SerializeToElement(rules)), catalog, participants, contextOrders,
+            simulation, progress, motion);
+        if (history is not null)
+            Ioc.Resolve<ICommandReceiver>(SerializationDependencies.AfterRestoreItems).Receive(new CallbackCommand(history.Restore));
     }
 }
