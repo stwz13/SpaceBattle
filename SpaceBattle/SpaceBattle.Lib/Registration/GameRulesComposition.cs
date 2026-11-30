@@ -36,6 +36,12 @@ public static class GameRulesComposition
         new RegisterIoCDependencyBattleTickRules(tickRules).Execute();
         new RegisterIoCDependencyGameActionRules(rules).Execute();
         catalog.Install(rules.Parameters);
+        if (tickRules is { Count: > 0 })
+        {
+            if (participants is not { Count: 2 } || simulation is null)
+                throw new FormatException("Restoring battle tick rules requires an active battle simulation configuration.");
+            RegisterIoCDependencyBattleTickRules.ValidateRestoredRules();
+        }
         if (participants is not null)
             new RegisterIoCDependencyFleetAccess(participants, rules.Actions.Keys.Concat(contextOrders).ToArray()).Execute();
         var progress = participants is { Count: 2 } ? simulation?.Install(participants, restored, movements ?? []) : null;
