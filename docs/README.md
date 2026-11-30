@@ -79,3 +79,5 @@ InterpretMessageCommand → [проверка прав игрока] → [пол
 - Описания ключей IoC сверять с `Dependencies/*Dependencies.cs`.
 
 [Подключение расширений сервера и боя](11-extension-points.md)
+
+[Архив завершённых боёв](12-battle-archive.md)
