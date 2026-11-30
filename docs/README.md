@@ -81,3 +81,5 @@ InterpretMessageCommand → [проверка прав игрока] → [пол
 [Подключение расширений сервера и боя](11-extension-points.md)
 
 [Архив завершённых боёв](12-battle-archive.md)
+
+[Наблюдение за боем и квитанции](13-battle-observation.md)
