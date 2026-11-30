@@ -12,6 +12,7 @@ public sealed class ServerOptions
     public string[] Games { get; set; } = [];
     public string[] AllowedCommands { get; set; } = [];
     public Dictionary<string, string[]> ItemKinds { get; set; } = [];
+    public string? ItemKindDefinitionsPath { get; set; }
     public Dictionary<string, string> CommandTargets { get; set; } = [];
     public Dictionary<string, PlayerAccessOptions> Players { get; set; } = [];
     public Dictionary<string, string[]> CommandAccessRules { get; set; } = [];
