@@ -9,6 +9,14 @@ public sealed class ServerExtensionRegistration
     private readonly List<Func<AuthenticatedReceiverContext, IMessageReceiver, IMessageReceiver>> _receivers = [];
     private readonly List<Func<IMessage, IErrorRecovery, IErrorRecovery>> _recovery = [];
     private IBattleExecutionPolicy _battleExecution = new StandardBattleExecution();
+    internal NamedErrorActions NamedActions { get; private set; } = NamedErrorActions.Empty;
+
+    internal void UseNamedErrorActions(NamedErrorActions actions)
+    {
+        NamedActions = actions ?? throw new ArgumentNullException(nameof(actions));
+        if (actions.Handles(FailureSite.Order))
+            _recovery.Insert(0, (message, standard) => new NamedOrderErrorRecovery(standard, actions, message.GameId));
+    }
 
     public void AddOptions(Action<ServerOptions> configure) => _options.Add(configure ?? throw new ArgumentNullException(nameof(configure)));
     public void AddAdmission(IGameIdAdmission policy) => _admission.Add(policy ?? throw new ArgumentNullException(nameof(policy)));

@@ -49,6 +49,7 @@ public sealed class BattleSimulationModule
         progress.Failed = Ioc.Resolve<bool>(BattleExecution.RestoredFailure);
         BattleOutcome Outcome() => BattleOutcome.From(progress.Current, progress.Failed);
         var execution = Ioc.Resolve<IBattleExecutionPolicy>(BattleExecution.Policy);
+        var namedActions = Ioc.Resolve<NamedErrorActions>(ErrorDependencies.NamedActions);
         IoCRegistrar.Register(BattleExecution.Outcome, _ => (Func<BattleOutcome?>)Outcome);
         var flights = new ProjectileFlights(IsFlyingProjectile, Movement);
         var timing = Ioc.Resolve<IBattleTiming>(BattleTimingDependencies.Create);
@@ -119,9 +120,11 @@ public sealed class BattleSimulationModule
                         runner.Post(new TransientGameCommand(command));
                 });
                 var movement = execution.Protect(receiver, host.Id, BattleOperation.Movement, () => { });
+                movement = namedActions.Protect(movement, host.Id, FailureSite.Movement);
                 new RegisterIoCDependencyLongMovement(movement, CreateMovementStep, segments.Record).Execute();
                 movements = Ioc.Resolve<IMovementOperationControl>(MovementDependencies.OperationControl);
                 var tick = execution.Protect(receiver, host.Id, BattleOperation.Tick, FailBattle);
+                tick = namedActions.Protect(tick, host.Id, FailureSite.Tick, FailBattle);
                 var ticks = Ioc.Resolve<LongOperationCommands>(GameTickDependencies.Create, tick);
                 stop = () =>
                 {
