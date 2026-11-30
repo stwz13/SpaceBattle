@@ -19,7 +19,7 @@ public sealed class BattleFeedbackHostingStartup : IHostingStartup
         services.AddSingleton<IServerExtension>(provider => new RegisterIoCDependencyOrderReceipts(provider.GetRequiredService<OrderFeedbackAccess>().Book));
         services.TryAddSingleton<IBattleObservationReader>(provider => new BattleObservationReader(
             provider.GetRequiredService<IServerApplication>().Runtime, provider.GetRequiredService<BattleArchiveAccess>().Store,
-            RegisterIoCDependencyBattleObservation.ReadCurrent));
+            RegisterIoCDependencyBattleObservation.ProjectWith(provider.GetServices<IStateSectionProvider<BattleObservation>>())));
         services.TryAddSingleton<PlayerProgramGame>();
         services.TryAddSingleton<IPlayerProgramGame>(provider => new ReceiptPlayerProgramGame(
             provider.GetRequiredService<PlayerProgramGame>(), provider.GetRequiredService<IServerApplication>().Receiver));

@@ -12,6 +12,16 @@ public sealed class RegisterIoCDependencyBattleObservation : ICommand
 
     public static BattleObservation ReadCurrent() => Ioc.Resolve<BattleObservation>(Projection);
 
+    public static Func<BattleObservation> ProjectWith(IEnumerable<IStateSectionProvider<BattleObservation>> providers)
+    {
+        var sections = new StateSections<BattleObservation>(providers);
+        return () =>
+        {
+            var snapshot = ReadCurrent();
+            return sections.HasProviders ? snapshot with { Sections = sections.Read(snapshot) } : snapshot;
+        };
+    }
+
     private static BattleObservedItem? ReadItem(IGameItem item)
     {
         var id = BattleItemProperties.Read<string>(item, SerializationDependencies.IdProperty);
