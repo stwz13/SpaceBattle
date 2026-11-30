@@ -15,12 +15,14 @@ public sealed partial class BattleFeedbackHttpTests
     private sealed class Factory : WebApplicationFactory<Program>
     {
         public IBattleResultStore? Archive { get; init; }
+        public Action<IServiceCollection>? RegisterProjections { get; init; }
 
         protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureServices(services =>
         {
             services.AddSingleton(new OrderReceiptOptions { Capacity = 32, Retention = TimeSpan.FromMinutes(1) });
             if (Archive is not null) services.AddSingleton(Archive);
             services.AddSingleton<IPlayerProgramLanguage, TestLanguage>();
+            RegisterProjections?.Invoke(services);
             services.AddSingleton(new ServerOptions
             {
                 JwtSecret = AuthenticationTests.Secret,
