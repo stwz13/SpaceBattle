@@ -1,4 +1,5 @@
 using App;
+using System.Text.Json;
 
 namespace SpaceBattle.Lib;
 
@@ -7,6 +8,7 @@ public sealed class BattleSimulationModule
     private const string Progress = "Battle.Progress";
     private readonly IBattleShipClassifier _ships;
     private readonly IProjectileCollisionDetector _collisions;
+    private readonly IBattleModule[] _modules = [];
 
     public BattleSimulationModule(IBattleShipClassifier ships, IProjectileCollisionDetector collisions)
     {
@@ -16,10 +18,18 @@ public sealed class BattleSimulationModule
         _collisions = collisions;
     }
 
+    public BattleSimulationModule(IBattleShipClassifier ships, IProjectileCollisionDetector collisions,
+        IEnumerable<IBattleModule> modules) : this(ships, collisions)
+    {
+        ArgumentNullException.ThrowIfNull(modules);
+        _modules = modules.ToArray();
+    }
+
     public void Configure()
     {
         var serverScope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Current"));
         new RegisterIoCDependencyLongOperations().Execute();
+        new RegisterIoCDependencyBattleModules(_modules).Execute();
         new RegisterIoCDependencyWorldTicks(() =>
             ScopeExecution.InScope(serverScope, () => Ioc.Resolve<string[]>("Tick.Config"))).Execute();
         IoCRegistrar.Register(Progress, _ => (Func<BattleProgress?>)(() => null));
@@ -34,14 +44,22 @@ public sealed class BattleSimulationModule
         var storage = Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage;
         var progress = new BattleProgressTracker(participants, restored);
         var flights = new ProjectileFlights(IsFlyingProjectile, Movement);
+        BattleModuleHooks[] modules = [];
         new RegisterIoCDependencyWorldCollisionRules([frame =>
             new CallbackCommand(() =>
             {
                 if (IsInProgress(progress.Current))
+                {
                     new CheckProjectileHitsCommand(frame, IsFlyingProjectile, _ships, _collisions,
                         (projectile, target) => ProjectileHit(storage, flights.Stop, projectile, target)).Execute();
+                    foreach (var module in modules)
+                        module.Collisions?.Invoke(frame).Execute();
+                }
             })]).Execute();
         var segments = Ioc.Resolve<WorldMovementSegments>(WorldCollisionDependencies.MovementSegments);
+        var moduleContext = new BattleModuleContext(Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context),
+            Ioc.Resolve<IReadOnlyDictionary<string, JsonElement>>(RegisterIoCDependencyRuleCommand.RuleValuesDependency), segments.Record);
+        modules = Ioc.Resolve<BattleModuleHooks[]>(BattleModuleDependencies.Install, moduleContext);
         var history = new BattleMovementHistory(storage, segments, restoredPaths);
 
         Action stop = () => { };
@@ -50,10 +68,17 @@ public sealed class BattleSimulationModule
             history.Restore();
             progress.Observe(items.Where(_ships.IsShip));
             if (IsInProgress(progress.Current))
+            {
                 flights.Update(items);
+                foreach (var module in modules)
+                    module.BeforeCollisions?.Invoke(items).Execute();
+            }
         }));
         RegisterPhase(WorldCollisionDependencies.After, items => new CallbackCommand(() =>
         {
+            if (IsInProgress(progress.Current))
+                foreach (var module in modules)
+                    module.AfterCollisions?.Invoke(items).Execute();
             progress.Observe(items.Where(_ships.IsShip));
             if (progress.Current.IsFinished)
                 stop();
@@ -65,6 +90,7 @@ public sealed class BattleSimulationModule
             {
                 var owner = host.Thread;
                 var runner = host.Runner;
+                var activation = new BattleModuleActivation(host.Game.Scope, modules);
                 var receiver = new CommandReceiver(command =>
                 {
                     if (!owner.IsStopping)
@@ -76,11 +102,15 @@ public sealed class BattleSimulationModule
                 {
                     ticks.Stop.Execute();
                     flights.StopAll();
+                    activation.Suspend();
                 };
                 return new GameActivation(() =>
                 {
                     if (!progress.Current.IsFinished)
+                    {
+                        activation.Activate();
                         ticks.Start.Execute();
+                    }
                 }, stop);
             }));
         return progress;
