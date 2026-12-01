@@ -8,7 +8,8 @@ internal sealed class CheckWorldCollisionsCommand(
 {
     public void Execute()
     {
-        var active = frame.Items.Distinct<IGameItem>(ReferenceEqualityComparer.Instance).Where(IsActive).ToArray();
+        var active = frame.Items.Distinct<IGameItem>(ReferenceEqualityComparer.Instance)
+            .Where(item => !BattleItemProperties.IsDestroyed(item)).ToArray();
         var targets = active.Where(isTarget).Select(item => (Item: item, Segment: frame.PathFor(item))).ToArray();
         var sources = active.Where(isSource).Select(item => (Item: item, Segment: frame.PathFor(item))).ToArray();
 
@@ -16,7 +17,8 @@ internal sealed class CheckWorldCollisionsCommand(
         {
             foreach (var source in sources)
             {
-                if (ReferenceEquals(target.Item, source.Item) || !IsActive(target.Item) || !IsActive(source.Item))
+                if (ReferenceEquals(target.Item, source.Item) ||
+                    BattleItemProperties.IsDestroyed(target.Item) || BattleItemProperties.IsDestroyed(source.Item))
                 {
                     continue;
                 }
@@ -27,15 +29,4 @@ internal sealed class CheckWorldCollisionsCommand(
         }
     }
 
-    private static bool IsActive(IGameItem item)
-    {
-        try
-        {
-            return item.GetProperty(nameof(IDestructible.Destroyed)) is not true;
-        }
-        catch (KeyNotFoundException)
-        {
-            return true;
-        }
-    }
 }

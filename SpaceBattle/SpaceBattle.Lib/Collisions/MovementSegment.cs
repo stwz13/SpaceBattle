@@ -15,6 +15,14 @@ public readonly record struct MovementSegment
         EndY = end.Coordinates[1];
     }
 
+    private MovementSegment(int x, int y)
+    {
+        StartX = EndX = x;
+        StartY = EndY = y;
+    }
+
+    internal MovementSegment AtEnd() => new(EndX, EndY);
+
     public int StartX { get; }
     public int StartY { get; }
     public int EndX { get; }

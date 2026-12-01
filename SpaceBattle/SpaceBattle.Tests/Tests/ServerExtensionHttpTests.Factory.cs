@@ -15,7 +15,7 @@ namespace SpaceBattle.Tests;
 
 public sealed partial class ServerExtensionHttpTests
 {
-    private sealed class Factory : WebApplicationFactory<Program>
+    private sealed class Factory(bool withoutLimits = false) : WebApplicationFactory<Program>
     {
         public ProbeExtension Extension { get; } = new();
         public IGameRuntime Runtime => Services.GetRequiredService<IServerApplication>().Runtime;
@@ -23,6 +23,8 @@ public sealed partial class ServerExtensionHttpTests
 
         protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureServices(services =>
         {
+            if (withoutLimits)
+                services.AddSingleton<Func<BattleLimits?>>(() => null);
             services.AddSingleton<IServerExtension>(Extension);
             services.AddSingleton<IHttpRouteModule, ProbeHttp>();
             services.AddSingleton<IHttpMessageSubmission, ProbeHttp>();

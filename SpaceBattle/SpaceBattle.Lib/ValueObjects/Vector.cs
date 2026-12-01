@@ -18,7 +18,7 @@ public class Vector
         {
             throw new ArgumentException("Vectors must have the same dimensions");
         }
-        return new Vector(v1.Coordinates.Zip(v2.Coordinates, (a, b) => a + b).ToArray());
+        return new Vector(v1.Coordinates.Zip(v2.Coordinates, (a, b) => checked(a + b)).ToArray());
     }
 
     public override bool Equals(object? obj)

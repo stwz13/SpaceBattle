@@ -21,6 +21,20 @@ public sealed class GameRuleParameterCatalog(IEnumerable<IGameRuleParameter> han
         }
     }
 
+    internal void ValidateRoster(IReadOnlyDictionary<string, JsonElement> parameters, IReadOnlyList<string> participants)
+    {
+        foreach (var (name, value) in parameters)
+            if (_handlers.TryGetValue(name, out var handler) && handler is IRosterGameRuleParameter rosterRule)
+                rosterRule.ValidateRoster(value, participants);
+    }
+
+    internal void Initialize(IReadOnlyDictionary<string, JsonElement> parameters, IReadOnlyList<string> participants)
+    {
+        foreach (var (name, value) in parameters)
+            if (_handlers.TryGetValue(name, out var handler) && handler is IStartingGameRuleParameter startingRule)
+                startingRule.Initialize(value, participants);
+    }
+
     public void Install(IReadOnlyDictionary<string, JsonElement> parameters)
     {
         Validate(parameters);

@@ -17,17 +17,29 @@ public class MessageCommandSerializer : ICommandSerializer
 
     public bool Handles(ICommand command) => command is InterpretMessageCommand;
 
-    public JsonObject Write(ICommand command) => command is InterpretMessageCommand interpret
-        ? new JsonObject
-        {
-            ["gameId"] = interpret.Message.GameId,
-            ["command"] = interpret.Message.Command,
-            ["args"] = JsonNode.Parse(interpret.Message.Args.GetRawText()),
-        }
-        : throw new ArgumentException($"A command of type {command.GetType().Name} is not a message.", nameof(command));
+    public JsonObject Write(ICommand command)
+    {
+        if (command is not InterpretMessageCommand interpret)
+            throw new ArgumentException($"A command of type {command.GetType().Name} is not a message.", nameof(command));
 
-    public ICommand Read(JsonObject node) => new InterpretMessageCommand(_interpreter, new Message(
-        node["gameId"]!.GetValue<string>(),
-        node["command"]!.GetValue<string>(),
-        JsonSerializer.SerializeToElement(node["args"])));
+        var message = interpret.Message;
+        var node = new JsonObject
+        {
+            ["gameId"] = message.GameId,
+            ["command"] = message.Command,
+            ["args"] = JsonNode.Parse(message.Args.GetRawText()),
+        };
+        if (message is IAuthenticatedMessage authenticated)
+            node["playerId"] = authenticated.PlayerId;
+        return node;
+    }
+
+    public ICommand Read(JsonObject node)
+    {
+        IMessage message = new Message(node["gameId"]!.GetValue<string>(), node["command"]!.GetValue<string>(),
+            JsonSerializer.SerializeToElement(node["args"]));
+        if (node["playerId"] is { } player)
+            message = new AuthenticatedMessage(message, player.GetValue<string>());
+        return new InterpretMessageCommand(_interpreter, message);
+    }
 }

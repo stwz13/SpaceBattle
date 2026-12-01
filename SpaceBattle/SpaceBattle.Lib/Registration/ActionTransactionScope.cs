@@ -21,6 +21,7 @@ internal sealed class ActionTransactionScope(IGameScope game,
         var previous = _activeScope;
         var scope = Ioc.Resolve<object>("IoC.Scope.Create");
         using var enteredTransaction = new GameScope(scope).Enter();
+        IoCRegistrar.Register(TransactionScopeBindings.Undo, _ => (Func<ITransactionUndo?>)(() => _journal));
         TransactionalPropertyWrites.Register(bindings.SelectMany(dependencies => dependencies.Keys), game, _journal);
         foreach (var (key, effect) in effects)
             IoCRegistrar.Register(key, args => effect.Decorate(args,
