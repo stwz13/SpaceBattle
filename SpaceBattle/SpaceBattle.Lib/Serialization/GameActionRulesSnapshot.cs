@@ -50,7 +50,8 @@ internal static class GameActionRulesSnapshot
         rules.Remove("battleProgress");
         var movements = rules["movementSegments"]?.Deserialize<SavedMovement[]>();
         rules.Remove("movementSegments");
-        GameRulesComposition.Install(GameRulesJson.Read(JsonSerializer.SerializeToElement(rules)), catalog, participants, contextOrders,
+        var input = Ioc.Resolve<IGameInputFacade>(GameInputDependencies.Facade);
+        GameRulesComposition.Install(GameInputCompatibility.ToRules(input.ReadRules(rules.ToJsonString())), catalog, participants, contextOrders,
             simulation, progress, movements);
     }
 }

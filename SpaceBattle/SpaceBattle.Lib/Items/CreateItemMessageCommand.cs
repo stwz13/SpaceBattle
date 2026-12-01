@@ -1,32 +1,28 @@
-using System.Text.Json.Nodes;
-
 namespace SpaceBattle.Lib;
 
 public class CreateItemMessageCommand : ICommand
 {
-    private readonly IMessage _message;
-    private readonly IValueCodec _codec;
+    private readonly Func<GameItemInput> _read;
+    private readonly Func<GameItemInput, IEnumerable<KeyValuePair<string, object>>> _decode;
     private readonly IItemCreator _creator;
 
     public CreateItemMessageCommand(IMessage message, IValueCodec codec, IItemCreator creator)
+        : this(message, codec, creator, GameInputFacade.Default) { }
+
+    public CreateItemMessageCommand(IMessage message, IValueCodec codec, IItemCreator creator, IGameInputFacade input)
     {
         ArgumentNullException.ThrowIfNull(message);
         ArgumentNullException.ThrowIfNull(codec);
         ArgumentNullException.ThrowIfNull(creator);
-        _message = message;
-        _codec = codec;
+        ArgumentNullException.ThrowIfNull(input);
+        _read = () => input.ReadItem(message.Args.GetRawText());
+        _decode = item => GameInputCompatibility.DecodeProperties(item, codec);
         _creator = creator;
     }
 
     public void Execute()
     {
-        var args = JsonNode.Parse(_message.Args.GetRawText())?.AsObject()
-            ?? throw new MessageFormatException("The item description must be an object.");
-        var properties = (args["properties"]?.AsObject() ?? [])
-            .Select(pair => KeyValuePair.Create(pair.Key, _codec.Decode(pair.Value!)));
-        new CreateItemCommand(_creator, Field(args, "kind"), Field(args, "id"), properties).Execute();
+        var item = _read();
+        new CreateItemCommand(_creator, item.Kind, item.Id, _decode(item)).Execute();
     }
-
-    private static string Field(JsonObject args, string name) => args[name]?.GetValue<string>()
-        ?? throw new MessageFormatException($"The item description has no '{name}' field.");
 }

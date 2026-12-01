@@ -12,7 +12,8 @@ public class RegisterIoCDependencyGameItems : ICommand
             ? Creator().Create(kind, id, properties)
             : throw new ArgumentException("Creating an item requires its kind, its identifier and its properties."));
         Register(MessageDependencies.CommandKey(ItemDependencies.CreateCommandKey), args => args is [IMessage message]
-            ? new CreateItemMessageCommand(message, Ioc.Resolve<IValueCodec>(SerializationDependencies.Codec), Creator())
+            ? new CreateItemMessageCommand(message, Ioc.Resolve<IValueCodec>(SerializationDependencies.Codec), Creator(),
+                Ioc.Resolve<IGameInputFacade>(GameInputDependencies.Facade))
             : throw new ArgumentException("The command requires a message."));
     }
 

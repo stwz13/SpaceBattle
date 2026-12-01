@@ -7,7 +7,8 @@ public sealed class RegisterIoCDependencyItemKindDefinitions(string? path, IRead
     public void Execute()
     {
         var codec = Ioc.Resolve<IValueCodec>(SerializationDependencies.Codec);
-        var declared = ItemKindDefinitions.Load(path ?? ItemKindDefinitions.DefaultPath, codec);
+        var declared = ItemKindDefinitions.Load(path ?? ItemKindDefinitions.DefaultPath, codec,
+            Ioc.Resolve<IGameInputFacade>(GameInputDependencies.Facade));
         IItemKindDefinitions definitions = new ItemKindDefinitions(declared.ToDictionary(definition => definition.Kind, StringComparer.Ordinal));
         var factory = new DefinedGameItemFactory(Ioc.Resolve<IGameItemFactory>(GameItemFactoryDependencies.Factory), definitions);
 

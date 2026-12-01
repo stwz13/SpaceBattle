@@ -2,9 +2,11 @@ namespace SpaceBattle.Lib;
 
 public sealed class RegisterIoCDependencyServerRuntime(ServerOptions options) : ICommand
 {
+    internal IGameInputFacade Input { get; init; } = GameInputFacade.Default;
+
     public void Execute()
     {
-        new RegisterIoCDependencyGameSnapshot().Execute();
+        new RegisterIoCDependencyGameSnapshot { Input = Input }.Execute();
         new RegisterIoCDependencyGameItems().Execute();
         options.ItemKinds.ToList().ForEach(kind => new RegisterIoCDependencyItemKind(kind.Key, kind.Value).Execute());
         new RegisterIoCDependencyItemKindDefinitions(options.ItemKindDefinitionsPath, options.ItemKinds).Execute();

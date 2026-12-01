@@ -18,7 +18,12 @@ public static class ApiEndpoints
             return await Dispatch(context, async () =>
             {
                 using var reader = new StreamReader(context.Request.Body);
-                services.Receiver(player).Receive(await reader.ReadToEndAsync(context.RequestAborted));
+                var payload = await reader.ReadToEndAsync(context.RequestAborted);
+                var format = GameInputHttp.Format(context.Request.ContentType);
+                if (format is not null && !string.Equals(format, "json", StringComparison.OrdinalIgnoreCase))
+                    payload = GameInputCompatibility.WriteJson(context.RequestServices.GetRequiredService<IGameInputFacade>()
+                        .ReadDocument(payload, format));
+                services.Receiver(player).Receive(payload);
                 return Results.Accepted();
             });
         });
@@ -60,6 +65,7 @@ public static class ApiEndpoints
             return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
         }
         catch (MessageFormatException error) { return Results.BadRequest(new { error = error.Message }); }
+        catch (FormatException error) { return Results.BadRequest(new { error = error.Message }); }
         catch (JsonException) { return Results.BadRequest(new { error = "Invalid JSON." }); }
         catch (UnauthorizedAccessException) { return Results.StatusCode(StatusCodes.Status403Forbidden); }
         catch (KeyNotFoundException) { return Results.NotFound(); }

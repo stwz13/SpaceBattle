@@ -7,8 +7,12 @@ namespace SpaceBattle.Lib;
 public static class ServerComposition
 {
     public static ServerApplication Create(ServerOptions options, ISnapshotStore? snapshots = null,
-        Action? configureCommands = null, ILog? log = null)
+        Action? configureCommands = null, ILog? log = null) => Create(options, snapshots, configureCommands, log, GameInputFacade.Default);
+
+    public static ServerApplication Create(ServerOptions options, ISnapshotStore? snapshots,
+        Action? configureCommands, ILog? log, IGameInputFacade input)
     {
+        ArgumentNullException.ThrowIfNull(input);
         ArgumentOutOfRangeException.ThrowIfLessThan(options.ThreadCount, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(options.InboxCapacity, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(options.RingReplicas, 1);
@@ -20,7 +24,7 @@ public static class ServerComposition
         {
             var output = log ?? new MemoryLog(new System.Collections.Concurrent.ConcurrentQueue<(string, Exception, ErrorAction, int)>());
             new RegisterIoCDependencyServerFoundation(options).Execute();
-            new RegisterIoCDependencyServerRuntime(options).Execute();
+            new RegisterIoCDependencyServerRuntime(options) { Input = input }.Execute();
             new RegisterIoCDependencyServerSecurity(options).Execute();
             configureCommands?.Invoke();
             new RegisterIoCDependencyServerPolicies(options, output).Execute();

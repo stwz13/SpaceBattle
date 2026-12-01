@@ -4,9 +4,8 @@ namespace SpaceBattle.Lib;
 
 public class RestoreItemsCommand : ICommand
 {
-    private readonly JsonArray _items;
+    private readonly Func<IEnumerable<(string Id, IEnumerable<KeyValuePair<string, object>> Properties)>> _read;
     private readonly Func<IGameItemStorage> _storage;
-    private readonly IItemSerializer _serializer;
     private readonly IGameItemFactory _factory;
 
     public RestoreItemsCommand(JsonArray items, Func<IGameItemStorage> storage, IItemSerializer serializer, IGameItemFactory factory)
@@ -15,12 +14,26 @@ public class RestoreItemsCommand : ICommand
         ArgumentNullException.ThrowIfNull(storage);
         ArgumentNullException.ThrowIfNull(serializer);
         ArgumentNullException.ThrowIfNull(factory);
-        _items = items;
         _storage = storage;
-        _serializer = serializer;
         _factory = factory;
+        _read = () => items.Select(node => node!.AsObject())
+            .Select(node => (node["id"]!.GetValue<string>(), (IEnumerable<KeyValuePair<string, object>>)serializer.Read(node)));
     }
 
-    public void Execute() => _items.Select(node => node!.AsObject()).ToList().ForEach(node =>
-        _storage().Add(node["id"]!.GetValue<string>(), _factory.Create(_serializer.Read(node))));
+    internal RestoreItemsCommand(IReadOnlyList<GameItemInput> items, Func<IGameItemStorage> storage, IGameItemFactory factory,
+        Func<GameItemInput, IEnumerable<KeyValuePair<string, object>>> decode)
+    {
+        _storage = storage;
+        _factory = factory;
+        _read = () => items.Select(item => (item.Id, decode(item)
+            .Append(KeyValuePair.Create(SerializationDependencies.IdProperty, (object)item.Id))
+            .Append(KeyValuePair.Create(SerializationDependencies.KindProperty, (object)item.Kind))));
+    }
+
+    public void Execute()
+    {
+        var restored = _read().ToDictionary(item => item.Id, item => _factory.Create(item.Properties), StringComparer.Ordinal);
+        var target = _storage();
+        foreach (var (id, item) in restored) target.Add(id, item);
+    }
 }

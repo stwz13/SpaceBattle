@@ -1,14 +1,12 @@
-using System.Text.Json.Nodes;
-
 namespace SpaceBattle.Lib;
 
 public sealed class ItemKindDefinition
 {
-    private readonly IReadOnlyDictionary<string, ItemKindPropertyDefinition> _properties;
+    private readonly IReadOnlyDictionary<string, ItemFieldInput> _properties;
     private readonly IValueCodec _codec;
     private readonly Dictionary<string, Type> _defaultTypes = new(StringComparer.Ordinal);
 
-    internal ItemKindDefinition(string kind, IReadOnlyDictionary<string, ItemKindPropertyDefinition> properties, IValueCodec codec)
+    internal ItemKindDefinition(string kind, IReadOnlyDictionary<string, ItemFieldInput> properties, IValueCodec codec)
     {
         Kind = kind;
         _properties = properties;
@@ -20,7 +18,7 @@ public sealed class ItemKindDefinition
                 throw new FormatException($"Invalid field '{name}' in item kind '{kind}'.");
             if (rule.Default is { } initial)
             {
-                var defaultValue = Decode(initial.GetRawText());
+                var defaultValue = Decode(initial);
                 Validate(name, defaultValue, rule.Minimum);
                 _defaultTypes.Add(name, defaultValue.GetType());
             }
@@ -39,7 +37,7 @@ public sealed class ItemKindDefinition
         {
             if (!values.TryGetValue(name, out var value) && rule.Default is { } initial)
             {
-                value = Decode(initial.GetRawText());
+                value = Decode(initial);
                 values.Add(name, value);
             }
             if (rule.Required && value is null)
@@ -49,7 +47,7 @@ public sealed class ItemKindDefinition
         return values;
     }
 
-    private object Decode(string json) => _codec.Decode(JsonNode.Parse(json)!);
+    private object Decode(object value) => _codec.Decode(GameInputCompatibility.ToNode(value)!);
 
     private void Validate(string name, object value, int? minimum)
     {

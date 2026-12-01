@@ -12,10 +12,13 @@ public sealed class GameObjectRuleSchema
     public static string DefaultPath => Path.Combine(AppContext.BaseDirectory, "Config", "ObjectRules.json");
 
     public static GameObjectRuleSchema Load(string path, IEnumerable<IGameObjectRuleValue>? additionalValues = null,
-        IEnumerable<Type>? additionalViews = null)
+        IEnumerable<Type>? additionalViews = null) => Load(path, additionalValues, additionalViews, GameInputFacade.Default);
+
+    public static GameObjectRuleSchema Load(string path, IEnumerable<IGameObjectRuleValue>? additionalValues,
+        IEnumerable<Type>? additionalViews, IGameInputFacade input)
     {
-        using var source = File.OpenRead(path);
-        var fields = JsonSerializer.Deserialize<Dictionary<string, Definition>>(source, JsonSerializerOptions.Web)
+        ArgumentNullException.ThrowIfNull(input);
+        var fields = JsonSerializer.Deserialize<Dictionary<string, Definition>>(GameInputCompatibility.WriteJson(GameInputFile.Read(path, input)), JsonSerializerOptions.Web)
             ?? throw new FormatException("Expected an object rule schema.");
         var converters = BuiltInValues().Concat(additionalValues ?? []).ToDictionary(value => value.Name, StringComparer.Ordinal);
         var views = typeof(GameObjectRuleSchema).Assembly.GetExportedTypes().Concat(additionalViews ?? [])
