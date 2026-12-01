@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public sealed class ServerOptions
+public sealed partial class ServerOptions
 {
     public int ThreadCount { get; set; } = 2;
     public int InboxCapacity { get; set; } = 1024;
@@ -12,6 +12,7 @@ public sealed class ServerOptions
     public string[] Games { get; set; } = [];
     public string[] AllowedCommands { get; set; } = [];
     public Dictionary<string, string[]> ItemKinds { get; set; } = [];
+    public string? ItemKindDefinitionsPath { get; set; }
     public Dictionary<string, string> CommandTargets { get; set; } = [];
     public Dictionary<string, PlayerAccessOptions> Players { get; set; } = [];
     public Dictionary<string, string[]> CommandAccessRules { get; set; } = [];

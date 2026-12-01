@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public static class WorldCollisionDependencies
+public static partial class WorldCollisionDependencies
 {
     public const string Before = "World.BeforeCollisions";
     public const string After = "World.AfterCollisions";
