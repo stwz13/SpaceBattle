@@ -85,7 +85,10 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
         var scope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Create"));
         using (scope.Enter())
         {
-            new RegisterIoCDependencyBattleContext(context).Execute();
+            var insertions = new ItemInsertionUndoBinding();
+            var storage = new TransactionalGameItemStorage(context.Storage, insertions.Resolve);
+            new RegisterIoCDependencyBattleContext(new BattleContext(context.Id, storage)).Execute();
+            IoCRegistrar.Register(TransactionScopeBindings.ItemInsertionUndo, _ => insertions);
             RegisterIoCDependencyGameSnapshotExtension.InitializeWriters();
         }
         var state = new GameExecutionState();

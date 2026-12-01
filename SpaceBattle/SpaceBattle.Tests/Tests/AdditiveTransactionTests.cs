@@ -9,6 +9,34 @@ public sealed class AdditiveTransactionTests
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     [Fact]
+    public async Task A_Command_Can_Roll_Back_Insertions_And_Reused_Ids_Without_A_Command_Effect()
+    {
+        await using var fixture = new RuntimeFixture(1);
+        Configure(fixture);
+        await fixture.Runtime.Start("match").Execute(() =>
+        {
+            const string add = "Tests.Transaction.Add";
+            var registered = new GameItem(new Dictionary<string, object>());
+            var fresh = new GameItem(new Dictionary<string, object>());
+            var storage = Context().Storage;
+            RuntimeFixture.Register(add, _ => new CallbackCommand(() =>
+            {
+                storage.Add("new", fresh);
+                storage.Add("temporary", new GameItem(new Dictionary<string, object>()));
+                Assert.True(storage.Remove("temporary"));
+                storage.Add("temporary", new GameItem(new Dictionary<string, object>()));
+                throw new InvalidOperationException("Insertion succeeded before command failure");
+            }));
+            RegisterRules(("Atomic", [add]));
+            EnableTransactions();
+            storage.Add("existing", registered);
+            var error = Assert.Throws<InvalidOperationException>(() => Action("Atomic", registered).Execute());
+            Assert.Equal("Insertion succeeded before command failure", error.Message);
+            Assert.Same(registered, Assert.Single(storage.GetSnapshot()));
+        }).WaitAsync(Timeout);
+    }
+
+    [Fact]
     public async Task Reversible_And_Ordinary_Movement_Coexist_With_The_Same_Command_And_Objects()
     {
         await using var fixture = new RuntimeFixture(1);
@@ -24,7 +52,7 @@ public sealed class AdditiveTransactionTests
             });
             var position = ship.GetProperty("Position");
             Assert.IsType<BattleContext>(Context());
-            Assert.IsType<GameItemStorage>(Context().Storage);
+            Assert.Same(Context().Storage, Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage));
             Assert.IsType<BurnFuelCommand>(Ioc.Resolve<Lib.ICommand>(Key<BurnFuelCommand>(), ship));
 
             Assert.Throws<KeyNotFoundException>(() => Action("Atomic", ship).Execute());
@@ -44,7 +72,7 @@ public sealed class AdditiveTransactionTests
         await fixture.Runtime.Start("match").Execute(() =>
         {
             RegisterRules(("Atomic", [Key<ShootCommand>(), Failure]), ("Shoot", [Key<ShootCommand>()]));
-            EnableTransactions();
+            EnableTransactions(new ProjectileInsertionEffect());
             var ship = new GameItem(new Dictionary<string, object>
             {
                 ["Ammo"] = 2, ["Position"] = new Vector(0, 0), ["Direction"] = new Angle(0),
@@ -332,7 +360,7 @@ public sealed class AdditiveTransactionTests
     }
 
     private static void EnableTransactions(params ITransactionCommandEffect[] effects) =>
-        new RegisterIoCDependencyActionTransactions(effects.Prepend(new ProjectileInsertionEffect())).Execute();
+        new RegisterIoCDependencyActionTransactions(effects).Execute();
 
     private sealed class TestEffect(string key, Func<Lib.ICommand, ITransactionUndo, Lib.ICommand> decorate)
         : ITransactionCommandEffect

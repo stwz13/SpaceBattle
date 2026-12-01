@@ -113,7 +113,7 @@ public sealed class AdditiveTransactionHttpTests
         await game.Enqueue(() =>
         {
             var items = Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage);
-            Assert.IsType<GameItemStorage>(items);
+            Assert.Same(items, Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage);
             var atomic = Assert.IsType<GameItem>(items.Get("atomic"));
             Assert.Equal(new Vector(enabled ? 0 : 3, 0), atomic.GetProperty("Position"));
             Assert.Equal(new Angle(1), atomic.GetProperty("Direction"));
