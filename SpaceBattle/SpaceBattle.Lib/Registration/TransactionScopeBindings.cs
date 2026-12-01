@@ -5,6 +5,7 @@ namespace SpaceBattle.Lib;
 internal static class TransactionScopeBindings
 {
     internal const string CurrentScope = "IoC.Scope.Current";
+    internal const string Undo = "Transactions.Undo";
     private const string ParentScope = "IoC.Scope.Parent";
 
     public static IEnumerable<IReadOnlyDictionary<string, Func<object[], object>>> Inherited()

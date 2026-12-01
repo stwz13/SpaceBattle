@@ -12,6 +12,8 @@ public static class GameRuleEndpoints
             Handle(context, id, server, async player =>
             {
                 var roster = await Body<string[]>(context);
+                if ((server as IGameIdAdmission)?.Denial(id) is { } reason)
+                    return Results.Conflict(reason);
                 if (server.Runtime.Games.Any(game => game.Id == id))
                     return Results.Conflict("The game is already running.");
                 rooms.Create(id, player, roster);

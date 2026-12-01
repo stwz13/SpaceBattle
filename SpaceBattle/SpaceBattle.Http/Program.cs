@@ -9,9 +9,11 @@ public partial class Program
         var app = builder.Build();
         ApiEndpoints.Map(app);
         PlayerTokenEndpoints.Map(app);
+        PeerTransferEndpoints.Map(app);
         GameRuleEndpoints.Map(app);
         BattleResultEndpoints.Map(app);
         PlayerProgramEndpoints.Map(app);
+        foreach (var routes in app.Services.GetServices<IHttpRouteModule>()) routes.Map(app);
         app.Run();
     }
 }

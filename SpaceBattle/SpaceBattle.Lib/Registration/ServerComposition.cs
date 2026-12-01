@@ -7,16 +7,27 @@ namespace SpaceBattle.Lib;
 public static class ServerComposition
 {
     public static ServerApplication Create(ServerOptions options, ISnapshotStore? snapshots = null,
-        Action? configureCommands = null, ILog? log = null) => Create(options, snapshots, configureCommands, log, GameInputFacade.Default);
+        Action? configureCommands = null, ILog? log = null) => Create(options, snapshots, configureCommands, log, []);
 
     public static ServerApplication Create(ServerOptions options, ISnapshotStore? snapshots,
-        Action? configureCommands, ILog? log, IGameInputFacade input)
+        Action? configureCommands, ILog? log, IEnumerable<IServerExtension> modules)
+        => Create(options, snapshots, configureCommands, log, modules, GameInputFacade.Default);
+
+    public static ServerApplication Create(ServerOptions options, ISnapshotStore? snapshots,
+        Action? configureCommands, ILog? log, IEnumerable<IServerExtension> modules, IGameInputFacade input)
     {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(modules);
         ArgumentNullException.ThrowIfNull(input);
         ArgumentOutOfRangeException.ThrowIfLessThan(options.ThreadCount, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(options.InboxCapacity, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(options.RingReplicas, 1);
         ArgumentOutOfRangeException.ThrowIfNegative(options.QuantumMilliseconds);
+        var extensions = new ServerExtensionRegistration();
+        foreach (var module in modules) module.Configure(extensions);
+        options = options.Copy();
+        extensions.ApplyOptions(options);
+        var admission = extensions.Admission;
         new InitCommand().Execute();
         var previous = Ioc.Resolve<object>("IoC.Scope.Current");
         Ioc.Resolve<App.ICommand>("IoC.Scope.Current.Set", Ioc.Resolve<object>("IoC.Scope.Create")).Execute();
@@ -24,20 +35,26 @@ public static class ServerComposition
         {
             var output = log ?? new MemoryLog(new System.Collections.Concurrent.ConcurrentQueue<(string, Exception, ErrorAction, int)>());
             new RegisterIoCDependencyServerFoundation(options).Execute();
-            new RegisterIoCDependencyServerRuntime(options) { Input = input }.Execute();
+            new RegisterIoCDependencyServerRuntime(options, admission) { Input = input }.Execute();
+            BattleExecution.Register(() => extensions.BattlePolicy);
+            IoCRegistrar.Register(ErrorDependencies.NamedActions, args => args.Length == 0
+                ? extensions.NamedActions : throw new ArgumentException("Named error actions take no arguments."));
             new RegisterIoCDependencyServerSecurity(options).Execute();
             configureCommands?.Invoke();
-            new RegisterIoCDependencyServerPolicies(options, output).Execute();
+            extensions.Install(output);
+            new RegisterIoCDependencyServerPolicies(options, output, extensions.Recovery).Execute();
             var scope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Current"));
             var runtime = Ioc.Resolve<GameRuntime>(RuntimeDependencies.Games);
             var validator = Ioc.Resolve<IPlayerTokenValidator>(AuthenticationDependencies.Validator);
             var parser = Ioc.Resolve<IMessageParser>(MessageDependencies.Parser);
             var whitelist = Ioc.Resolve<ICommandWhitelist>(MessagePipelineDependencies.Whitelist);
+            IMessage Authenticate(IMessage message, PlayerIdentity identity) => ScopeExecution.InScope(scope,
+                () => Ioc.Resolve<IMessage>(AuthenticationDependencies.Authenticate, message, identity));
             return new ServerApplication(runtime, validator,
-                player => new AuthenticatedMessageReceiver(parser, runtime, whitelist, player,
-                    (message, identity) => ScopeExecution.InScope(scope,
-                        () => Ioc.Resolve<IMessage>(AuthenticationDependencies.Authenticate, message, identity))),
-                snapshots ?? new FileSnapshotStore(options.SnapshotPath, new object()), options, new object());
+                player => extensions.Receiver(new AuthenticatedReceiverContext(player,
+                    authenticate => new AuthenticatedMessageReceiver(parser, runtime, whitelist, player, authenticate), Authenticate)),
+                snapshots ?? new FileSnapshotStore(options.SnapshotPath, new object()), options, new object())
+            { GameIds = admission };
         }
         finally { Ioc.Resolve<App.ICommand>("IoC.Scope.Current.Set", previous).Execute(); }
     }

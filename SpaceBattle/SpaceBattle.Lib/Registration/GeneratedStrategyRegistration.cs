@@ -80,7 +80,8 @@ internal static class GeneratedStrategyRegistration
                 if (property.CanWrite)
                 {
                     strategies.Add((key + ".Set", args =>
-                        new SetPropertyCommand((IGameItem)args[0], name, args[1])));
+                        Ioc.Resolve<Func<PropertyInfo, IGameItem, object, ICommand>>(GeneratedNames.PropertyWriter)
+                            (property, (IGameItem)args[0], args[1])));
                 }
             }
         }

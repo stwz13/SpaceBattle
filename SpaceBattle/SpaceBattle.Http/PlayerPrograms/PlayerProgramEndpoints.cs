@@ -34,6 +34,8 @@ internal static class PlayerProgramEndpoints
         if (player.GameId != id) return Results.StatusCode(StatusCodes.Status403Forbidden);
         try
         {
+            if (context.RequestServices.GetService<IHttpProgramSubmission>() is { } extension)
+                return await extension.Run(programs, player, context.RequestAborted);
             return await programs.Run(player, context.RequestAborted) ? Results.Accepted() : Results.NoContent();
         }
         catch (UnauthorizedAccessException) { return Results.StatusCode(StatusCodes.Status403Forbidden); }

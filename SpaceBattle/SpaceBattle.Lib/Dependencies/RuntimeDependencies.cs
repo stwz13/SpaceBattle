@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public static class RuntimeDependencies
+public static partial class RuntimeDependencies
 {
     public const string Games = "Server.Games";
     public const string StartRestored = "Games.StartRestored";

@@ -1,0 +1,18 @@
+{
+  "Owner": { "required": true, "snapshot": true },
+  "Destroyed": {
+    "default": { "type": "bool", "value": false },
+    "required": true,
+    "snapshot": true
+  },
+  "FuelReserve": {
+    "default": { "type": "int", "value": 60 },
+    "minimum": 0,
+    "snapshot": true
+  },
+  "RefuelAmount": {
+    "default": { "type": "int", "value": 20 },
+    "minimum": 0,
+    "snapshot": true
+  }
+}

@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public static class AuthenticationDependencies
+public static partial class AuthenticationDependencies
 {
     public static string AccessRule(string name) => "Auth.AccessRule." + name;
     public const string Validator = "Auth.Validator";

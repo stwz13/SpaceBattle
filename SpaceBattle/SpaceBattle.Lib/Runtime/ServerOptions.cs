@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public sealed class ServerOptions
+public sealed partial class ServerOptions
 {
     public int ThreadCount { get; set; } = 2;
     public int InboxCapacity { get; set; } = 1024;
@@ -19,6 +19,9 @@ public sealed class ServerOptions
     public bool SnapshotOnStop { get; set; }
     public bool RestoreOnStart { get; set; }
     public string SnapshotPath { get; set; } = "data/server-snapshot.json";
+    public Dictionary<string, string[]> OptionalItemProperties { get; set; } = [];
+    public IServerModuleSettings? ModuleSettings { get; set; }
+    internal ServerOptions Copy() => (ServerOptions)MemberwiseClone();
     public string JwtIssuer { get; set; } = "SpaceBattle";
     public string JwtAudience { get; set; } = "Players";
     public string JwtSecret { get; set; } = "";

@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public static class ShootingDependencies
+public static partial class ShootingDependencies
 {
     public const string Factory = DependencyNamespaces.Factories + ".Projectile";
 

@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public static class ItemDependencies
+public static partial class ItemDependencies
 {
     public const string Creator = DependencyNamespaces.Items + ".Creator";
     public const string Create = DependencyNamespaces.Items + ".Create";

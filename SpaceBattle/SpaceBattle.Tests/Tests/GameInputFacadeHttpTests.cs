@@ -6,6 +6,7 @@ using System.Text.Json;
 using App;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SpaceBattle.Http;
 using SpaceBattle.Lib;
@@ -105,6 +106,40 @@ public sealed class GameInputFacadeHttpTests
     [InlineData("{\"Rotation\":[1]}")]
     public void The_Facade_Rejects_Malformed_Rules(string payload) =>
         Assert.Throws<FormatException>(() => GameInputFacade.Default.ReadRules(payload));
+
+    [Fact]
+    public async Task External_Adapter_Schema_Uses_The_Registered_Format_Reader()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        var schema = Path.Combine(folder.FullName, "schema.testxml");
+        try
+        {
+            await File.WriteAllTextAsync(schema, Encode("testxml", """
+                {"charge":{"view":"SpaceBattle.Tests.IExternalCharge","property":"Charge","type":"integer"}}
+                """));
+            await using var model = new ItemKindDefinitionTestHost(null);
+            await using var host = model.WithWebHostBuilder(builder => builder
+                .ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
+                    new Dictionary<string, string?> { ["GameRules:ObjectSchema"] = schema }))
+                .ConfigureServices(services =>
+                {
+                    services.AddSingleton<IGameInputFormatReader, TestXmlGameInputReader>();
+                    services.AddGameRuleAdapter(RegisterIoCDependencyGameRuleAdapter.Generate<IExternalCharge>());
+                }));
+            using var first = Player(host, "p1");
+            using var lobby = await first.PostAsJsonAsync(Rules + "/lobby", new[] { "p1", "p2" });
+            lobby.EnsureSuccessStatusCode();
+            using var proposed = await first.PutAsync(Rules, Body("testxml", """
+                {"parameters":{"objects.Probe":{"charge":6}}}
+                """));
+            proposed.EnsureSuccessStatusCode();
+        }
+        finally
+        {
+            File.Delete(schema);
+            folder.Delete();
+        }
+    }
 
     [Fact]
     public void Format_Registration_And_Snapshot_Header_Validate_Their_Input()

@@ -19,9 +19,11 @@ public sealed class RegisterIoCDependencyWorldCollisionRules : ICommand
         IoCRegistrar.Register(WorldCollisionDependencies.Check, args => args is [IReadOnlyCollection<IGameItem> items]
             ? new CallbackCommand(() =>
             {
-                var frame = new WorldCollisionFrame(items, segments.Take());
-                foreach (var rule in _rules)
-                    rule(frame).Execute();
+                foreach (var frame in segments.TakeFrames(items))
+                {
+                    foreach (var rule in _rules)
+                        rule(frame).Execute();
+                }
             })
             : throw new ArgumentException("A world collision check requires a snapshot of game items."));
     }

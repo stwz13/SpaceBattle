@@ -16,4 +16,6 @@ public class InterpretMessageCommand : ICommand
     public void Execute() => _interpreter.Interpret(_message).Execute();
 
     public IMessage Message => _message;
+
+    internal InterpretMessageCommand WithMessage(IMessage message) => new(_interpreter, message);
 }
