@@ -7,16 +7,16 @@ public sealed class RegisterIoCDependencyItemKindDefinitions(string? path, IRead
     public void Execute()
     {
         var codec = Ioc.Resolve<IValueCodec>(SerializationDependencies.Codec);
-        var declared = ItemKindDefinitions.Load(path ?? ItemKindDefinitions.DefaultPath, codec,
-            Ioc.Resolve<IGameInputFacade>(GameInputDependencies.Facade));
-        IItemKindDefinitions definitions = new ItemKindDefinitions(declared.ToDictionary(definition => definition.Kind, StringComparer.Ordinal));
+        var input = Ioc.Resolve<IGameInputFacade>(GameInputDependencies.Facade);
+        var declared = ItemKindDefinitions.LoadCatalog(path, codec, input);
+        IItemKindDefinitions definitions = new ItemKindDefinitions(declared);
         var factory = new DefinedGameItemFactory(Ioc.Resolve<IGameItemFactory>(GameItemFactoryDependencies.Factory), definitions);
 
         Ioc.Resolve<App.ICommand>("IoC.Scope.Current.Set", Ioc.Resolve<object>("IoC.Scope.Create")).Execute();
         IoCRegistrar.Register(ItemDependencies.KindDefinitions, args => args.Length == 0
             ? definitions : throw new ArgumentException("Item kind definitions take no arguments."));
         IoCRegistrar.Register(GameItemFactoryDependencies.Factory, _ => factory);
-        foreach (var definition in declared)
+        foreach (var definition in declared.Values)
             new RegisterIoCDependencyItemKind(definition.Kind, schemas.GetValueOrDefault(definition.Kind) ?? []).Execute();
     }
 

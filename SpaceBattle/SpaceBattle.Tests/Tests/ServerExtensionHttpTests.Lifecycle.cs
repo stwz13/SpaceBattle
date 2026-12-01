@@ -15,6 +15,38 @@ public sealed partial class ServerExtensionHttpTests
     private const string LifecycleRule = "Tests.Lifecycle";
 
     [Fact]
+    public async Task Both_Kinds_Of_Rule_Roll_Back_In_One_Game_Scope_When_Activation_Fails()
+    {
+        var events = new ConcurrentQueue<string>();
+        var fail = false;
+        void Record(string step)
+        {
+            Assert.Equal(Match, Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Id);
+            events.Enqueue(step);
+        }
+
+        await using var factory = new Factory();
+        await using var rules = LifecycleHost(factory,
+            new LifecycleProbeRule(() => Record("start tick"), () => Record("stop tick")));
+        await using var host = rules.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.AddSingleton<IBattleRuleFactory>(new TestBattleRuleFactory("Tests.BattleHook", _ => new BattleRuleHooks(
+                Activate: _ =>
+                {
+                    Record("start hook");
+                    if (fail) throw new InvalidOperationException("hook failed");
+                },
+                Suspend: () => Record("stop hook"))))));
+        var game = await StartLifecycleBattle(host);
+        await game.Wake().WaitAsync(Timeout);
+        await game.PauseAndSnapshot().WaitAsync(Timeout);
+        fail = true;
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => game.Resume().WaitAsync(Timeout));
+        Assert.Equal("hook failed", error.Message);
+        Assert.Equal(new[] { "start tick", "start hook", "stop hook", "stop tick",
+            "start tick", "start hook", "stop hook", "stop tick" }, events);
+    }
+
+    [Fact]
     public async Task Tick_Rules_Activate_Once_And_Suspend_In_Reverse_In_Their_Game_Scope()
     {
         var events = new ConcurrentQueue<string>();

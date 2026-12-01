@@ -4,24 +4,9 @@ namespace SpaceBattle.Lib;
 
 internal sealed class BattleRuleSet(IReadOnlyDictionary<string, BattleRuleHooks> rules)
 {
-    private bool _active;
-
-    public void Activate(BattleProgress progress)
-    {
-        _active = true;
-        foreach (var rule in rules.Values)
-            rule.Activate?.Invoke(progress);
-    }
-
-    public void Suspend()
-    {
-        if (!_active)
-            return;
-
-        _active = false;
-        foreach (var rule in rules.Values)
-            rule.Suspend?.Invoke();
-    }
+    public IEnumerable<IBattleTickRuleLifecycle> Lifecycles(Func<BattleProgress> progress) =>
+        rules.Values.Where(rule => rule.Activate is not null || rule.Suspend is not null)
+            .Select(rule => new BattleRuleLifecycleAdapter(rule, progress));
 
     public void BeforeMovement(IReadOnlyCollection<IGameItem> items)
     {

@@ -12,47 +12,36 @@ internal static class GameActionRulesSnapshot
         var battleRules = progress is null ? null : Ioc.Resolve<Func<JsonObject>>(BattleRuleDependencies.Save);
         var tickRules = progress is null ? null : Ioc.Resolve<Func<JsonObject?>>(RegisterIoCDependencyBattleTickRules.Save);
         var tickElapsed = progress is null ? null : Ioc.Resolve<Func<TimeSpan?>>(RegisterIoCDependencyBattleTickRules.SaveElapsed);
-        var parent = new GameScope(Ioc.Resolve<object>("IoC.Scope.Parent"));
-        IoCRegistrar.Register(SerializationDependencies.Snapshot, args =>
+        RegisterIoCDependencyGameSnapshotExtension.RegisterSave(GameSnapshotExtensions.ActionRules, () =>
         {
-            if (args is not [IGame game, Action<string> sink])
-                throw new ArgumentException("A snapshot requires a game and a receiver.");
-            Action<string> save = json =>
+            var section = JsonSerializer.SerializeToNode(new { actions = rules.Actions, parameters = rules.Parameters })!.AsObject();
+            if (participants is not null)
+                section["fleetParticipants"] = JsonSerializer.SerializeToNode(participants);
+            if (progress is not null)
+                section["battleProgress"] = JsonSerializer.SerializeToNode(progress.Current);
+            if (progress is BattleExecutionProgress { Failed: true })
+                section["battleProgress"]!["Failed"] = true;
+            if (battleRules?.Invoke() is { Count: > 0 } savedRules)
+                section["battleRules"] = savedRules;
+            if (tickRules?.Invoke() is { } savedTickRules)
+                section["tickRules"] = savedTickRules;
+            if (tickElapsed?.Invoke() is { } elapsed)
+                section["tickRuleElapsed"] = JsonSerializer.SerializeToNode(elapsed);
+            if (movement is not null)
             {
-                var snapshot = JsonNode.Parse(json)!.AsObject();
-                var extensions = snapshot["extensions"]?.AsObject() ?? new JsonObject();
-                extensions["actionRules"] = JsonSerializer.SerializeToNode(new { actions = rules.Actions, parameters = rules.Parameters });
-                if (participants is not null)
-                    extensions["actionRules"]!["fleetParticipants"] = JsonSerializer.SerializeToNode(participants);
-                if (progress is not null)
-                    extensions["actionRules"]!["battleProgress"] = JsonSerializer.SerializeToNode(progress.Current);
-                if (progress is BattleExecutionProgress { Failed: true })
-                    extensions["actionRules"]!["battleProgress"]!["Failed"] = true;
-                if (battleRules?.Invoke() is { Count: > 0 } savedRules)
-                    extensions["actionRules"]!["battleRules"] = savedRules;
-                if (tickRules?.Invoke() is { } savedTickRules)
-                    extensions["actionRules"]!["tickRules"] = savedTickRules;
-                if (tickElapsed?.Invoke() is { } elapsed)
-                    extensions["actionRules"]!["tickRuleElapsed"] = JsonSerializer.SerializeToNode(elapsed);
-                if (movement is not null)
-                {
-                    var state = movement.Save();
-                    extensions["actionRules"]!["movementSegments"] = JsonSerializer.SerializeToNode(state.Segments);
-                    extensions["actionRules"]!["activeMovement"] = JsonSerializer.SerializeToNode(state.Active);
-                    extensions["actionRules"]!["projectileAges"] = JsonSerializer.SerializeToNode(state.ProjectileAges);
-                }
-                if (snapshot["extensions"] is null) snapshot["extensions"] = extensions;
-                sink(snapshot.ToJsonString());
-            };
-            return ScopeExecution.InScope(parent, () =>
-                Ioc.Resolve<ICommand>(SerializationDependencies.Snapshot, game, save));
+                var state = movement.Save();
+                section["movementSegments"] = JsonSerializer.SerializeToNode(state.Segments);
+                section["activeMovement"] = JsonSerializer.SerializeToNode(state.Active);
+                section["projectileAges"] = JsonSerializer.SerializeToNode(state.ProjectileAges);
+            }
+            return section;
         });
     }
 
     internal static void RegisterRestore(GameRuleParameterCatalog catalog, IReadOnlyCollection<string> contextOrders,
         BattleSimulationModule? simulation) =>
-        IoCRegistrar.Register(GameSnapshotExtensions.RestoreKey("actionRules"), args =>
-            args is [JsonObject data] ? new CallbackCommand(() =>
+        RegisterIoCDependencyGameSnapshotExtension.RegisterRestore(GameSnapshotExtensions.ActionRules, node =>
+            node is JsonObject data ? new CallbackCommand(() =>
                 Restore(data, catalog, contextOrders, simulation))
                 : throw new FormatException("Expected an action rules object."));
 

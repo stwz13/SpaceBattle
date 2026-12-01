@@ -83,7 +83,14 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         var context = Ioc.Resolve<IBattleContextFactory>(BattleContextDependencies.Factory).Create(id);
         var scope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Create"));
-        using (scope.Enter()) new RegisterIoCDependencyBattleContext(context).Execute();
+        using (scope.Enter())
+        {
+            var insertions = new ItemInsertionUndoBinding();
+            var storage = new TransactionalGameItemStorage(context.Storage, insertions.Resolve);
+            new RegisterIoCDependencyBattleContext(new BattleContext(context.Id, storage)).Execute();
+            IoCRegistrar.Register(TransactionScopeBindings.ItemInsertionUndo, _ => insertions);
+            RegisterIoCDependencyGameSnapshotExtension.InitializeWriters();
+        }
         var state = new GameExecutionState();
         return new ManagedGame(new Game(id, new GameQueue(), scope, Ioc.Resolve<IQuantum>(GameDependencies.Quantum), () => !state.Paused), scope, state);
     }

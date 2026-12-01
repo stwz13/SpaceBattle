@@ -25,11 +25,20 @@ public class SnapshotGameCommand : ICommand
         _sink = sink;
     }
 
-    public void Execute() => _sink(new JsonObject
+    internal Func<IGame, JsonObject?>? SaveExtensions { get; init; }
+
+    public void Execute()
     {
-        ["gameId"] = _game.Id,
-        ["items"] = new JsonArray(_storage().GetSnapshot().Select(item => (JsonNode?)_items.Write(item)).ToArray()),
-        ["commands"] = new JsonArray(_game.Pending.Where(command => command is not TransientGameCommand)
-            .Select(command => (JsonNode?)_commands.Write(command)).ToArray()),
-    }.ToJsonString());
+        var snapshot = new JsonObject
+        {
+            ["gameId"] = _game.Id,
+            ["items"] = new JsonArray(_storage().GetSnapshot().Select(item => (JsonNode?)_items.Write(item)).ToArray()),
+            ["commands"] = new JsonArray(_game.Pending.Where(command => command is not TransientGameCommand)
+                .Select(command => (JsonNode?)_commands.Write(command)).ToArray()),
+        };
+        if (SaveExtensions?.Invoke(_game) is { Count: > 0 } extensions)
+            snapshot["extensions"] = extensions;
+
+        _sink(snapshot.ToJsonString());
+    }
 }

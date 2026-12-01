@@ -8,6 +8,10 @@ internal sealed class ActionTransactionScope(IGameScope game,
     private readonly TransactionJournal _journal = new();
     private object? _activeScope;
 
+    public ITransactionUndo? CurrentUndo() =>
+        _journal.IsRecording && ReferenceEquals(_activeScope, Ioc.Resolve<object>(TransactionScopeBindings.CurrentScope))
+            ? _journal : null;
+
     public void Execute(Action execute)
     {
         if (ReferenceEquals(_activeScope, Ioc.Resolve<object>(TransactionScopeBindings.CurrentScope)))

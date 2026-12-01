@@ -36,7 +36,7 @@ public class RegisterIoCDependencyGameSnapshot : ICommand
             value => new JsonArray(value.Coordinates.Select(coordinate => (JsonNode?)JsonValue.Create(coordinate)).ToArray()),
             node => new Vector(node.AsArray().Select(coordinate => coordinate!.GetValue<int>()).ToArray())).Execute();
         Register(SerializationDependencies.Snapshot, args => args is [IGame game, Action<string> sink]
-            ? new SnapshotGameCommand(game, Storage, items, commands, sink)
+            ? new SnapshotGameCommand(game, Storage, items, commands, sink) { SaveExtensions = GameSnapshotExtensions.Save }
             : throw new ArgumentException("A snapshot requires a game and a receiver of the result."));
         Register(SerializationDependencies.Restore, args =>
         {

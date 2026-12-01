@@ -10,7 +10,6 @@ public sealed class TransactionalActionsHostingStartup : IHostingStartup
         builder.ConfigureServices((context, services) =>
         {
             var enabled = context.Configuration.GetValue<bool>("Transactions:Enabled");
-            services.AddSingleton<ITransactionCommandEffect, ProjectileInsertionEffect>();
             services.AddSingleton<IGameRuleParameter>(provider =>
                 new ActionTransactionsRule(enabled, provider.GetServices<ITransactionCommandEffect>()));
         });

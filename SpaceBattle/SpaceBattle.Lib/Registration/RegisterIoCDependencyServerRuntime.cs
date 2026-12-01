@@ -15,7 +15,6 @@ public sealed class RegisterIoCDependencyServerRuntime(ServerOptions options) : 
         new RegisterIoCDependencyGameItems().Execute();
         options.ItemKinds.ToList().ForEach(kind => new RegisterIoCDependencyItemKind(kind.Key, kind.Value).Execute());
         new RegisterIoCDependencyItemKindDefinitions(options.ItemKindDefinitionsPath, options.ItemKinds).Execute();
-        new RegisterIoCDependencyShipDefaults(options.ItemKinds).Execute();
         new RegisterIoCDependencyManagedGames { Admission = _admission }.Execute();
         new RegisterIoCDependencyGameTransfer(options.InboxCapacity).Execute();
         new RegisterIoCDependencyRebalancing().Execute();

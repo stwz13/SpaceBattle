@@ -6,6 +6,8 @@ internal sealed class TransactionJournal : ITransactionUndo
     private TransactionRollbackException? _failure;
     private bool _rollingBack;
 
+    internal bool IsRecording => _undo is not null && !_rollingBack;
+
     public void Record(Action undo)
     {
         ArgumentNullException.ThrowIfNull(undo);
