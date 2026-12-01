@@ -16,6 +16,7 @@ public static class GameRulesComposition
             {
                 var game = Ioc.Resolve<IManagedGame>(GameDependencies.Create, lobby.GameId);
                 using (game.Scope.Enter()) Install(rules, catalog, (lobby as IFleetRoster)?.Participants, orders, simulation);
+                using (game.Scope.Enter()) catalog.Initialize(rules.Parameters, (lobby as IFleetRoster)?.Participants ?? []);
                 return game;
             }),
             Ioc.Resolve<IGameLifecycle>(RuntimeDependencies.Games));

@@ -1,0 +1,41 @@
+{
+  "maxSize": 4,
+  "spawns": [
+    { "x": 0, "y": 0, "step": 2, "direction": 0 },
+    { "x": 20, "y": 0, "step": 2, "direction": 4 }
+  ],
+  "templates": {
+    "fighter": {
+      "kind": "Ship",
+      "properties": {
+        "Speed": { "type": "int", "value": 1 },
+        "AngularVelocity": { "type": "angle", "value": 1 },
+        "Fuel": { "type": "int", "value": 20 },
+        "FuelConsumption": { "type": "int", "value": 1 },
+        "Ammo": { "type": "int", "value": 4 },
+        "Health": { "type": "int", "value": 1 },
+        "ProjectileSpeed": { "type": "int", "value": 2 },
+        "ProjectileDamage": { "type": "int", "value": 1 }
+      },
+      "adjustable": {
+        "Fuel": { "min": 0, "max": 100 },
+        "Ammo": { "min": 0, "max": 20 }
+      }
+    },
+    "tanker": {
+      "kind": "Tanker",
+      "properties": {
+        "Speed": { "type": "int", "value": 1 },
+        "AngularVelocity": { "type": "angle", "value": 1 },
+        "Fuel": { "type": "int", "value": 20 },
+        "FuelConsumption": { "type": "int", "value": 1 },
+        "Health": { "type": "int", "value": 1 },
+        "FuelReserve": { "type": "int", "value": 60 },
+        "RefuelAmount": { "type": "int", "value": 20 }
+      },
+      "adjustable": {
+        "FuelReserve": { "min": 0, "max": 200 }
+      }
+    }
+  }
+}
