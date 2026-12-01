@@ -86,3 +86,5 @@ InterpretMessageCommand → [проверка прав игрока] → [пол
 [Архив завершённых боёв](12-battle-archive.md)
 
 [Наблюдение за боем и квитанции](13-battle-observation.md)
+
+[Метеориты](14-meteors.md)

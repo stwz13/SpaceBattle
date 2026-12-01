@@ -27,7 +27,7 @@ public sealed class ExtensionDependencyBranchTests
     {
         var classifier = new BattleShipKindClassifier(["Ship"]);
         var detector = new SegmentProjectileCollisionDetector();
-        Assert.Throws<ArgumentNullException>("clock", () => new BattleSimulationModule(classifier, detector, () => null, null!));
+        Assert.Throws<ArgumentNullException>("clock", () => new BattleSimulationModule(classifier, detector, 1, [], [], null, [], null!));
         Assert.Throws<ArgumentNullException>("reader", () => CreateLib("ArchivedGamePolicy", [null]));
         Assert.Throws<ArgumentNullException>("records", () => new SnapshotBattleResultStore(null!));
 
@@ -39,12 +39,9 @@ public sealed class ExtensionDependencyBranchTests
         VerifyGuards("ArchiveBattleExecution", [Mock.Of<IBattleExecutionPolicy>(), completion, log], "inner", "completion", "log");
         VerifyGuards("BattleOperationRecovery", ["demo", log, ErrorAction.Skip, (Action)(() => { })], "log", "recover");
         VerifyGuards("BattleClock", [TimeProvider.System, TimeSpan.Zero], "clock");
-        VerifyGuards("ProjectileLifetime", [(Func<TimeSpan, bool>)(_ => false), null], "isExpired");
-        var clock = CreateLib("BattleClock", [TimeProvider.System, TimeSpan.Zero]);
-        var policy = CreateLib("BattleTimePolicy", [null]);
-        var lifetime = CreateLib("ProjectileLifetime", [(Func<TimeSpan, bool>)(_ => false), null]);
-        VerifyGuards("BattleTiming", [clock, policy, lifetime], "clock", "policy", "projectiles");
-        VerifyGuards("RegisterIoCDependencyBattleTiming", [policy, TimeProvider.System], "defaults", "clock");
+        var limits = new BattleLimitsRule();
+        VerifyGuards("BattleLimitsFactory", [limits, (Func<BattleLimits?>)(() => null), TimeProvider.System],
+            "parameter", "defaults", "clock");
     }
 
     [Fact]
