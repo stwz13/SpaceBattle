@@ -22,7 +22,8 @@ public static class HostComposition
             provider.GetRequiredService<ServerOptions>().ProjectileMaxTicks,
             provider.GetServices<WorldMovementRule>(),
             provider.GetServices<Func<WorldCollisionFrame, ICommand>>(),
-            provider.GetRequiredService<IProjectileHitOrder>()));
+            provider.GetRequiredService<IProjectileHitOrder>(),
+            provider.GetServices<IBattleRuleFactory>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameRuleParameter, ShipSpeedRule>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameRuleParameter, ProjectileSettingsRule>());
         services.TryAddSingleton(_ => StartingFleetCatalog.Load(configuration["GameRules:FleetCatalog"] ?? StartingFleetCatalog.DefaultPath,
