@@ -21,6 +21,8 @@ public sealed class RegisterIoCDependencyBattleTickRules : ICommand
         IoCRegistrar.Register(Catalog, _ => rules);
     }
 
+    internal static void ValidateRestoredRules() => Ioc.Resolve<BattleTickRuleCatalog>(Catalog).ValidateRestoredRules();
+
     internal static BattleTickRules Bind(BattleTickRuleContext context, TimeProvider time)
     {
         var rules = Ioc.Resolve<BattleTickRuleCatalog>(Catalog).Create(context);
