@@ -7,6 +7,8 @@ namespace SpaceBattle.Lib;
 /// <summary>Registers managed games in a child scope, preserving the original registrations.</summary>
 public sealed class RegisterIoCDependencyManagedGames : ICommand
 {
+    internal IGameIdAdmission? Admission { get; init; }
+
     public void Execute()
     {
         Ioc.Resolve<App.ICommand>("IoC.Scope.Current.Set", Ioc.Resolve<object>("IoC.Scope.Create")).Execute();
@@ -25,6 +27,7 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
         Func<string, IManagedGame> restore = json => ScopeExecution.InScope(scope, () => Ioc.Resolve<IManagedGame>(SerializationDependencies.Restore, json));
         Func<IManagedGame, IServerThread?, IManagedGameHost> hostFactory = (game, target) => ScopeExecution.InScope(scope, () =>
             {
+                if (Admission?.Denial(game.Id) is { } reason) throw new InvalidOperationException(reason);
                 var thread = target ?? Ioc.Resolve<IServerThread>(RoutingDependencies.Thread, game.Id);
                 var runner = new GameRunner(game, thread, () => !game.Paused);
                 var gate = new object();
@@ -46,6 +49,7 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
             });
         var games = new GameLifecycle(server, registry, lifecycle, create, hostFactory);
         var snapshots = new GameSnapshotService(server, registry, lifecycle, restore, games);
+        if (Admission is { } admission) snapshots.SelectGameIds = ids => ids.Where(id => admission.Denial(id) is null);
         var runtime = new GameRuntime(server, registry, games, snapshots);
         IoCRegistrar.Register(RuntimeServiceDependencies.Registry, _ => registry);
         IoCRegistrar.Register(RuntimeServiceDependencies.Lifecycle, _ => lifecycle);

@@ -1,4 +1,5 @@
 using App;
+using System.Text.Json.Nodes;
 
 namespace SpaceBattle.Lib;
 
@@ -24,8 +25,9 @@ public static class GameRulesComposition
 
     internal static BattleMovementHistory? Install(GameActionRules rules, GameRuleParameterCatalog catalog,
         IReadOnlyList<string>? participants, IReadOnlyCollection<string> contextOrders, BattleSimulationModule? simulation,
-        BattleProgress? restored = null, SavedBattleMotion? motion = null)
+        BattleProgress? restored = null, SavedBattleMotion? motion = null, JsonObject? tickRules = null)
     {
+        new RegisterIoCDependencyBattleTickRules(tickRules).Execute();
         new RegisterIoCDependencyGameActionRules(rules).Execute();
         catalog.Install(rules.Parameters);
         if (participants is not null)

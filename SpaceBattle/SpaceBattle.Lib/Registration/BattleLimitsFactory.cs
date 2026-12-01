@@ -24,6 +24,8 @@ public sealed class BattleLimitsFactory(BattleLimitsRule parameter, Func<BattleL
         var state = restored?.Deserialize<BattleTimingSnapshot>();
         var launches = state is null ? new Dictionary<string, TimeSpan>(StringComparer.Ordinal)
             : new Dictionary<string, TimeSpan>(state.LaunchedAt, StringComparer.Ordinal);
-        return new BattleTiming(context, limits, new BattleClock(_clock, state?.Elapsed ?? TimeSpan.Zero), launches).Hooks();
+        var clock = new BattleClock(_clock, state?.Elapsed ?? TimeSpan.Zero);
+        IoCRegistrar.Register(RegisterIoCDependencyBattleTickRules.SharedClock, _ => (Func<IBattleElapsed?>)(() => clock));
+        return new BattleTiming(context, limits, clock, launches).Hooks();
     }
 }

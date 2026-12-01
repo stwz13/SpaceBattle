@@ -8,7 +8,7 @@ public static class HostComposition
     public static void Configure(IServiceCollection services, IConfiguration configuration)
     {
         PeerTransferComposition.Configure(services, configuration);
-        services.TryAddSingleton(_ => configuration.GetSection("Server").Get<ServerOptions>() ?? new ServerOptions());
+        services.TryAddSingleton(_ => ServerConfigurationOptions.Read(configuration.GetSection("Server")));
         PlayerTokenComposition.Configure(services, configuration);
         services.TryAddSingleton<GameRuleRooms>();
         PlayerProgramComposition.Configure(services, configuration);
@@ -23,7 +23,7 @@ public static class HostComposition
             provider.GetServices<WorldMovementRule>(),
             provider.GetServices<Func<WorldCollisionFrame, ICommand>>(),
             provider.GetRequiredService<IProjectileHitOrder>(),
-            provider.GetServices<IBattleRuleFactory>()));
+            provider.GetServices<IBattleRuleFactory>(), provider.GetService<TimeProvider>() ?? TimeProvider.System));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameRuleParameter, ShipSpeedRule>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameRuleParameter, ProjectileSettingsRule>());
         services.TryAddSingleton(_ => StartingFleetCatalog.Load(configuration["GameRules:FleetCatalog"] ?? StartingFleetCatalog.DefaultPath,
@@ -43,6 +43,7 @@ public static class HostComposition
             var paths = configuration.GetSection("Server:CommandPlugins").Get<string[]>() ?? [];
             var plugins = CommandPluginLoader.Load(paths, options);
             return ServerComposition.Create(options,
+                snapshots: null,
                 configureCommands: () =>
                 {
                     provider.GetRequiredService<GameRuleRooms>().Bind(
@@ -51,7 +52,8 @@ public static class HostComposition
                             provider.GetRequiredService<BattleSimulationModule>()));
                     new RegisterIoCDependencyCommandPlugins(plugins, options.CommandTargets).Execute();
                 },
-                log: new ApplicationLog(provider.GetRequiredService<ILogger<ApplicationLog>>()));
+                log: new ApplicationLog(provider.GetRequiredService<ILogger<ApplicationLog>>()),
+                modules: provider.GetServices<IServerExtension>());
         });
         services.TryAddSingleton<IServerApplication>(provider => provider.GetRequiredService<ServerApplication>());
         services.TryAddSingleton<IReadOnlyDictionary<string, IRemoteServer>>(_ => new Dictionary<string, IRemoteServer>());
@@ -66,16 +68,4 @@ public static class HostComposition
         services.AddHostedService<ServerLifetime>();
         PeerTransferComposition.AddExpiryService(services);
     }
-}
-
-public sealed class ApplicationLog(ILogger<ApplicationLog> logger) : ILog
-{
-    public void Write(string gameId, Exception error, ErrorAction action, int attempt) =>
-        logger.LogError(error, "Game {GameId}: {ErrorAction}, attempt {Attempt}", gameId, action, attempt);
-}
-
-public sealed class ServerLifetime(IServerApplication application) : IHostedService
-{
-    public Task StartAsync(CancellationToken cancellationToken) => application.Start();
-    public Task StopAsync(CancellationToken cancellationToken) => application.Stop().WaitAsync(cancellationToken);
 }

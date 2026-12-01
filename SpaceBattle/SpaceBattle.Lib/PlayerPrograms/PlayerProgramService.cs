@@ -38,6 +38,12 @@ public sealed class PlayerProgramService
 
     public async Task<bool> Run(PlayerIdentity player, CancellationToken cancellationToken)
     {
+        var order = await ReadOrder(player, cancellationToken).ConfigureAwait(false);
+        return Dispatch(player, order);
+    }
+
+    public async Task<ProgramOrder?> ReadOrder(PlayerIdentity player, CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(player);
         cancellationToken.ThrowIfCancellationRequested();
         var program = _store.Find(player.PlayerId) ?? throw new KeyNotFoundException("No player program uploaded.");
@@ -48,6 +54,11 @@ public sealed class PlayerProgramService
         var result = await language.Run(program.Source, turn, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         var order = PlayerProgramProtocol.ReadOrder(result, _limits);
+        return order;
+    }
+
+    public bool Dispatch(PlayerIdentity player, ProgramOrder? order)
+    {
         if (order is null) return false;
         _game.SendOrder(player, order);
         return true;
