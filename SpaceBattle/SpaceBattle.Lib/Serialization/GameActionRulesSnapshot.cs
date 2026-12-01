@@ -9,6 +9,7 @@ internal static class GameActionRulesSnapshot
     public static void Enable(GameActionRules rules, IReadOnlyList<string>? participants,
         IBattleProgressTracker? progress, BattleMovementHistory? movement)
     {
+        var battleRules = progress is null ? null : Ioc.Resolve<Func<JsonObject>>(BattleRuleDependencies.Save);
         var parent = new GameScope(Ioc.Resolve<object>("IoC.Scope.Parent"));
         IoCRegistrar.Register(SerializationDependencies.Snapshot, args =>
         {
@@ -23,6 +24,8 @@ internal static class GameActionRulesSnapshot
                     extensions["actionRules"]!["fleetParticipants"] = JsonSerializer.SerializeToNode(participants);
                 if (progress is not null)
                     extensions["actionRules"]!["battleProgress"] = JsonSerializer.SerializeToNode(progress.Current);
+                if (battleRules?.Invoke() is { Count: > 0 } savedRules)
+                    extensions["actionRules"]!["battleRules"] = savedRules;
                 if (movement is not null)
                 {
                     var state = movement.Save();
@@ -53,6 +56,13 @@ internal static class GameActionRulesSnapshot
         rules.Remove("fleetParticipants");
         var progress = rules["battleProgress"]?.Deserialize<BattleProgress>();
         rules.Remove("battleProgress");
+        if (rules["battleRules"] is { } savedRules)
+        {
+            if (savedRules is not JsonObject state || simulation is null || participants is not { Length: 2 })
+                throw new FormatException("Expected rule state for an active battle simulation.");
+            IoCRegistrar.Register(BattleRuleDependencies.Restored, _ => state);
+        }
+        rules.Remove("battleRules");
         var movements = rules["movementSegments"]?.Deserialize<SavedMovement[]>();
         rules.Remove("movementSegments");
         var activeMovement = rules["activeMovement"]?.Deserialize<string[]>();

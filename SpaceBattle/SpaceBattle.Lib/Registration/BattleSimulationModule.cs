@@ -12,6 +12,7 @@ public sealed class BattleSimulationModule
     private readonly WorldMovementRule[] _movementRules;
     private readonly Func<WorldCollisionFrame, ICommand>[] _collisionRules;
     private readonly int _projectileMaxTicks;
+    private readonly RegisterIoCDependencyBattleRules _battleRules;
 
     public BattleSimulationModule(IBattleShipClassifier ships, IProjectileCollisionDetector collisions)
         : this(ships, collisions, ServerOptions.DefaultProjectileMaxTicks, [], []) { }
@@ -19,11 +20,18 @@ public sealed class BattleSimulationModule
     public BattleSimulationModule(IBattleShipClassifier ships, IProjectileCollisionDetector collisions,
         int projectileMaxTicks, IEnumerable<WorldMovementRule> movementRules,
         IEnumerable<Func<WorldCollisionFrame, ICommand>> collisionRules, IProjectileHitOrder? hitOrder = null)
+        : this(ships, collisions, projectileMaxTicks, movementRules, collisionRules, hitOrder, []) { }
+
+    public BattleSimulationModule(IBattleShipClassifier ships, IProjectileCollisionDetector collisions,
+        int projectileMaxTicks, IEnumerable<WorldMovementRule> movementRules,
+        IEnumerable<Func<WorldCollisionFrame, ICommand>> collisionRules, IProjectileHitOrder? hitOrder,
+        IEnumerable<IBattleRuleFactory> battleRules)
     {
         ArgumentNullException.ThrowIfNull(ships);
         ArgumentNullException.ThrowIfNull(collisions);
         ArgumentNullException.ThrowIfNull(movementRules);
         ArgumentNullException.ThrowIfNull(collisionRules);
+        ArgumentNullException.ThrowIfNull(battleRules);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(projectileMaxTicks);
         _ships = ships;
         _collisions = collisions;
@@ -31,12 +39,15 @@ public sealed class BattleSimulationModule
         _projectileMaxTicks = projectileMaxTicks;
         _movementRules = movementRules.ToArray();
         _collisionRules = collisionRules.ToArray();
+        _battleRules = new RegisterIoCDependencyBattleRules(battleRules.ToDictionary(
+            rule => rule.Name, StringComparer.Ordinal));
     }
 
     public void Configure()
     {
         var serverScope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Current"));
         new RegisterIoCDependencyLongOperations().Execute();
+        _battleRules.Execute();
         new RegisterIoCDependencyWorldTicks(() =>
             ScopeExecution.InScope(serverScope, () => Ioc.Resolve<string[]>("Tick.Config"))).Execute();
         IoCRegistrar.Register(Progress, _ => (Func<BattleProgress?>)(() => null));
@@ -50,8 +61,9 @@ public sealed class BattleSimulationModule
     {
         var battle = Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context);
         var storage = battle.Storage;
-        var progress = new BattleProgressTracker(participants, restored);
+        var progress = new RuleDrivenBattleProgress(new BattleProgressTracker(participants, restored));
         var projectiles = new ProjectileLifetime(storage, _projectileMaxTicks);
+        var battleRules = _battleRules.Install(new BattleRuleContext(ProjectileLifetime.IsFlying, projectiles.Retire));
         var recovery = Ioc.Resolve<IErrorRecovery>(ErrorDependencies.Recovery, battle.Id);
         var rules = _movementRules.Append(new WorldMovementRule(
             "ProjectileFlight", ProjectileLifetime.IsFlying, projectiles.Retire)).ToArray();
@@ -78,6 +90,8 @@ public sealed class BattleSimulationModule
         RegisterPhase(WorldCollisionDependencies.Before, items => new CallbackCommand(() =>
         {
             progress.Observe(items.Where(_ships.IsShip));
+            if (IsInProgress(progress.Current))
+                battleRules.BeforeMovement(items);
         }));
         RegisterPhase(MovementDependencies.Advance, items => new CallbackCommand(() =>
         {
@@ -91,6 +105,12 @@ public sealed class BattleSimulationModule
             if (IsInProgress(progress.Current))
                 projectiles.CompleteTick(items);
             progress.Observe(items.Where(_ships.IsShip));
+            if (IsInProgress(progress.Current) && battleRules.RequestsDraw())
+            {
+                progress.Draw();
+                foreach (var item in items)
+                    movement.Stop(item);
+            }
             if (progress.Current.IsFinished)
                 stop();
         }));
@@ -106,11 +126,14 @@ public sealed class BattleSimulationModule
                         runner.Post(new TransientGameCommand(command));
                 });
                 var ticks = Ioc.Resolve<LongOperationCommands>(GameTickDependencies.Create, receiver);
-                stop = ticks.Stop.Execute;
+                stop = new MacroCommand([ticks.Stop, new CallbackCommand(battleRules.Suspend)]).Execute;
                 return new GameActivation(() =>
                 {
                     if (!progress.Current.IsFinished)
+                    {
+                        battleRules.Activate(progress.Current);
                         ticks.Start.Execute();
+                    }
                 }, stop);
             }));
         return (progress, history);
