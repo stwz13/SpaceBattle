@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public static class RoutingDependencies
+public static partial class RoutingDependencies
 {
     public const string Ring = DependencyNamespaces.Routing + ".Ring";
     public const string Thread = DependencyNamespaces.Routing + ".Thread";

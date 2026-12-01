@@ -59,6 +59,8 @@ public sealed partial class BattleFeedbackHttpTests
         await host.Enqueue(() =>
         {
             var ship = ItemsForNamedError().Get("s1");
+            ship.SetProperty("FuelConsumption", 1);
+            ship.SetProperty("Speed", 3);
             ship.SetProperty("Position", "invalid position");
             Ioc.Resolve<LongOperationCommands>(MovementDependencies.CreateOperation, ship).Start.Execute();
         }).WaitAsync(Timeout);

@@ -6,6 +6,8 @@ public class RegisterIoCDependencyGameItems : ICommand
 {
     public void Execute()
     {
+        Register(ItemDependencies.Creator, args => args.Length == 0 ? Creator()
+            : throw new ArgumentException("The item creator takes no arguments."));
         Register(ItemDependencies.Create, args => args is [string kind, string id, IEnumerable<KeyValuePair<string, object>> properties]
             ? Creator().Create(kind, id, properties)
             : throw new ArgumentException("Creating an item requires its kind, its identifier and its properties."));

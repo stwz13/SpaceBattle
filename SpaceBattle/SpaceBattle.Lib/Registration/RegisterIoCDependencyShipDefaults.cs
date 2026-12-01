@@ -10,6 +10,8 @@ internal sealed class RegisterIoCDependencyShipDefaults(IReadOnlyDictionary<stri
 
     public void Execute()
     {
+        if (Ioc.Resolve<IItemKindDefinitions>(ItemDependencies.KindDefinitions).Find(ShipDefaultsGameItemFactory.ShipKind) is not null) return;
+
         var inner = Ioc.Resolve<IGameItemFactory>(GameItemFactoryDependencies.Factory);
         var factory = new ShipDefaultsGameItemFactory(inner);
         Ioc.Resolve<App.ICommand>("IoC.Scope.Current.Set", Ioc.Resolve<object>("IoC.Scope.Create")).Execute();

@@ -1,0 +1,7 @@
+{
+  "Destroyed": {
+    "default": { "type": "bool", "value": false },
+    "required": true,
+    "snapshot": true
+  }
+}

@@ -30,6 +30,8 @@
 
 ## C. Кодогенерация
 
+`RegisterIoCDependencyGameRuleAdapter` использует штатный ключ `GeneratedNames.AdapterDependency(typeof(TView))`. Один аргумент `IGameItem`, результат `TView`. `GameRuleAdapterModule` подключает регистрацию в серверном скоупе после встроенных адаптеров. [Внешние адаптеры](15-game-rule-extensions.md)
+
 | Ключ | Результат | Кто |
 |---|---|---|
 | `CodeGeneration.CommandFinder` | `ICommandFinder` | `…CodeGeneration` |
@@ -99,6 +101,8 @@
 | Ключ | Аргументы | Результат | Кто |
 |---|---|---|---|
 | `Items.Create` | `string kind, string id, IEnumerable<KeyValuePair<string,object>>` | `IGameItem` (создан и положен в хранилище) | `…GameItems` |
+| `Items.KindDefinitions` | – | `IItemKindDefinitions`, поиск описания по имени вида | `RegisterIoCDependencyItemKindDefinitions`, скоуп сервера после настройки кодеков |
+| `Items.Creator` | без аргументов | `IItemCreator`, использующий фабрику и хранилище текущей игры | `…GameItems`, разрешается в скоупе игры |
 | `Serialization.Codec`, `Serialization.CodecRegistry` | – | `IValueCodec` / реестр типов | `…GameSnapshot` |
 | `Serialization.CommandSerializers` | – | список `ICommandSerializer` | то же |
 | `Serialization.Schema.<kind>` | – | `string[]` свойств вида | `…ItemKind(kind, свойства)` |
@@ -132,6 +136,8 @@
 | `Authorization.Policy`, `Factories.AuthorizedAction`, `Commands.AuthorizedAction` | объектная авторизация | `…AuthorizedActions(policy)` |
 
 ## J. Тики и шаг мира
+
+Фабрики из `Battle.TickRules.Catalog` создают экземпляры для текущего скоупа игры. `IBattleTickRuleLifecycle` применяется к этим же экземплярам, когда хост активирует или приостанавливает игру. Для жизненного цикла используется существующий ключ активации управляемой игры. [Порядок вызовов](11-extension-points.md)
 
 | Ключ | Аргументы | Результат |
 |---|---|---|
@@ -173,14 +179,14 @@
 
 `Auth.ItemPermissions` возвращает `IPlayerItemPermissions`, используемый также в конвейере авторизации сообщений. Для дополнительных ролей `FleetOrder` фабрика проверяет допуск к идентификаторам через этот контракт. Дерево прав проверяется для каждого объекта команды до вызова `Commands.ContextAction`.
 
-`Games.Activate` возвращает фабрику действий запуска и приостановки для хоста партии. `World.BeforeCollisions` и `World.AfterCollisions` получают снимок `IReadOnlyCollection<IGameItem>`. В партии из двух участников они подключают запуск полёта и подсчёт результата. `Battle.Progress` возвращает функцию чтения результата на потоке игры, а `Battle.MovementHistory` хранит записи траекторий для снимка.
+`Games.Activate` возвращает фабрику запуска и приостановки тика. `World.BeforeCollisions`, `World.AdvanceMovement` и `World.AfterCollisions` получают `IReadOnlyCollection<IGameItem>`. В партии двух участников они обновляют состояние боя, выполняют автоматические шаги и определяют результат. `Battle.Progress` возвращает функцию чтения результата на потоке игры.
 
 | Ключ | Аргументы | Результат | Регистрация |
 |---|---|---|---|
-| `Battle.Timing.Policy` | без аргументов | `IBattleTimePolicy` | `RegisterIoCDependencyBattleTiming` получает настройки хоста, `BattleLimitsRule` переопределяет политику в скоупе партии |
-| `Battle.Timing.Create` | без аргументов | новый `IBattleTiming` для текущей партии | `RegisterIoCDependencyBattleTiming`, разрешается после установки правил |
-| `Battle.Timing.Restored` | без аргументов | функция чтения времени из снимка, `null` для новой партии | `RegisterIoCDependencyBattleTiming` и `GameActionRulesSnapshot` |
-| `Battle.Timing.Save` | без аргументов | функция создания снимка времени и отметок полёта | `BattleSimulationModule` в скоупе партии |
+| `Battle.Rules.Restored` | без аргументов | JSON состояния правил | серверная регистрация с пустым состоянием, переопределяется в скоупе восстанавливаемого боя |
+| `Battle.Rules.Save` | без аргументов | функция сохранения состояния правил | `RegisterIoCDependencyBattleRules`, скоуп боя |
+
+`Serialization.RestoreExtension.<имя>` принимает JSON расширения. Если после загрузки предметов нужно восстановить связанное с ними состояние, поставьте команду через `Serialization.AfterRestoreItems` (`ICommandReceiver`) при выполнении расширения. Она запустится до сохранённых приказов. `actionRules` использует этот механизм для траекторий, активного движения и возраста снарядов.
 
 ## M. Длительные операции
 
@@ -194,7 +200,10 @@
 
 | Ключ | Аргументы | Результат | Регистрация |
 |---|---|---|---|
-| `Movement.CreateOperation` (`MovementDependencies.CreateOperation`) | `IGameItem item` | `LongOperationCommands` для движения объекта | `RegisterIoCDependencyLongMovement` |
-| `Movement.OperationControl` | без аргументов | `IMovementOperationControl` для остановки текущих операций движения | `RegisterIoCDependencyLongMovement` в скоупе партии |
+| `Movement.CreateOperation` (`MovementDependencies.CreateOperation`) | `IGameItem item` | Пара команд включения и выключения движения в тике | `BattleSimulationModule`, скоуп боя |
+| `Movement.Start`, `Movement.Stop` | `IGameItem item` | Команда из той же пары | `BattleSimulationModule`, скоуп боя |
+| `Error.Recovery` | `string gameId` | `IErrorRecovery` с политикой сервера для указанной игры | `RegisterIoCDependencyErrorPolicy` |
 
-Регистрацию `RegisterIoCDependencyLongMovement` выполните один раз в скоупе игры после подключения длительных операций и действия `Movement`. Приёмник задаётся при регистрации. Дополнительный параметр `Action<IGameItem, Vector, Vector>` получает объект, начало и конец успешного шага на потоке игры.
+Команды управления выполняются в скоупе игры на её потоке. Пара одна на экземпляр предмета. Активные движения сохраняются в `extensions.actionRules.activeMovement`. Траектории записывает скоуп боя через сгенерированный сеттер `IMoving.Position`.
+
+Сгенерированные сеттеры создают команды записи через общую фабрику `CodeGeneration.PropertyWriter`. В скоупе боя фабрика добавляет учёт траектории для свойства, объявленного в `IMoving`, включая унаследованный сеттер в производном адаптере.

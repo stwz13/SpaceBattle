@@ -20,10 +20,12 @@ public sealed partial class ServerExtensionHttpTests
     private const string Rules = "/games/" + Match + "/rules";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
-    [Fact]
-    public async Task A_Registered_Rule_Runs_All_Tick_Phases_And_Restores_Its_State()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_Registered_Rule_Runs_All_Tick_Phases_And_Restores_Its_State(bool withoutLimits)
     {
-        await using var first = new Factory();
+        await using var first = new Factory(withoutLimits);
         using var one = Player(first, "p1");
         using var two = Player(first, "p2");
         await Start(one, two);
@@ -33,12 +35,15 @@ public sealed partial class ServerExtensionHttpTests
 
         var snapshot = await first.Host.PauseAndSnapshot().WaitAsync(Timeout);
         using var json = JsonDocument.Parse(snapshot);
-        var state = json.RootElement.GetProperty("extensions").GetProperty("actionRules").GetProperty("tickRules");
+        var actionRules = json.RootElement.GetProperty("extensions").GetProperty("actionRules");
+        var state = actionRules.GetProperty("tickRules");
         Assert.Equal(18, state.GetProperty("Tests.TickProbe").GetProperty("Marker").GetInt32());
+        Assert.Equal(withoutLimits, actionRules.TryGetProperty("tickRuleElapsed", out _));
+        Assert.Equal(!withoutLimits, actionRules.TryGetProperty("battleRules", out _));
         var ships = json.RootElement.GetProperty("items");
         Assert.All(ships.EnumerateArray(), ship => Assert.Equal(3, ship.GetProperty("properties").GetProperty("Speed").GetProperty("value").GetInt32()));
 
-        await using var next = new Factory();
+        await using var next = new Factory(withoutLimits);
         using var restored = Player(next, "p1");
         var storage = new MemorySnapshotStore(new());
         storage.Save(Closed, "invalid snapshot for a denied game ID");

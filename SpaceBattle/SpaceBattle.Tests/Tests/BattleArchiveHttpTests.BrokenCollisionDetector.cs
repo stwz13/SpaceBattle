@@ -15,6 +15,10 @@ public sealed partial class BattleArchiveHttpTests
 {
     private sealed class BrokenCollisionDetector : IProjectileCollisionDetector
     {
+        public IEnumerable<ProjectileContact> FindContacts(
+            MovementSegment projectile, IEnumerable<(IGameItem Item, MovementSegment Path)> targets) =>
+            throw new InvalidOperationException("Test collision failure.");
+
         public IGameItem? FirstHit(MovementSegment projectile, IEnumerable<(IGameItem Item, MovementSegment Path)> targets) =>
             throw new InvalidOperationException("Test collision failure.");
     }
