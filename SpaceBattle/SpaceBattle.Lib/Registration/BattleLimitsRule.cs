@@ -5,16 +5,14 @@ namespace SpaceBattle.Lib;
 
 public sealed class BattleLimitsRule : GameClassParameter<BattleLimits>
 {
-    private static readonly JsonSerializerOptions Json = new()
+    public const string Parameter = "Battle.Limits";
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-        AllowDuplicateProperties = false,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
     };
 
-    public BattleLimitsRule() : base("Battle.Limits", Read,
-        limits => IoCRegistrar.Register(BattleTimingDependencies.Policy, _ => new BattleTimePolicy(limits))) { }
+    public BattleLimitsRule() : base(Parameter, Read, _ => { }) { }
 
-    private static BattleLimits Read(JsonElement value) => value.Deserialize<BattleLimits>(Json)
-        ?? throw new ArgumentException("Expected battle limits.");
+    private static BattleLimits Read(JsonElement value) =>
+        value.Deserialize<BattleLimits>(Json) ?? throw new JsonException("Expected battle limits.");
 }

@@ -8,6 +8,9 @@ public sealed class RegisterIoCDependencyBattleTickRules : ICommand
 {
     internal const string Catalog = "Battle.TickRules.Catalog";
     internal const string Save = "Battle.TickRules.Save";
+    internal const string SharedClock = "Battle.TickRules.SharedClock";
+    internal const string RestoredElapsed = "Battle.TickRules.RestoredElapsed";
+    internal const string SaveElapsed = "Battle.TickRules.SaveElapsed";
     private readonly JsonObject? _restored;
 
     internal RegisterIoCDependencyBattleTickRules(JsonObject? restored) => _restored = restored;
@@ -20,12 +23,16 @@ public sealed class RegisterIoCDependencyBattleTickRules : ICommand
 
     internal static void ValidateRestoredRules() => Ioc.Resolve<BattleTickRuleCatalog>(Catalog).ValidateRestoredRules();
 
-    internal static BattleTickRules Bind(BattleTickRuleContext context, IBattleTiming timing)
+    internal static BattleTickRules Bind(BattleTickRuleContext context, TimeProvider time)
     {
         var rules = Ioc.Resolve<BattleTickRuleCatalog>(Catalog).Create(context);
         IoCRegistrar.Register(Save, _ => (Func<JsonObject?>)(() => BattleTickRuleCatalog.Save(rules)));
+        var shared = Ioc.Resolve<Func<IBattleElapsed?>>(SharedClock)();
+        var local = shared is null && rules.Count > 0
+            ? new BattleClock(time, Ioc.Resolve<TimeSpan>(RestoredElapsed)) : null;
+        IoCRegistrar.Register(SaveElapsed, _ => (Func<TimeSpan?>)(() => local?.Elapsed));
         return new BattleTickRules(rules.Values.Select(entry => entry.Rule),
-            () => timing is IBattleElapsed elapsed ? elapsed.Elapsed : timing.Save().Elapsed);
+            () => (shared ?? local)?.Elapsed ?? TimeSpan.Zero, local);
     }
 
     public static void Add<TRule, TState>(string name, Func<BattleTickRuleContext, TState?, TRule> create,

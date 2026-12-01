@@ -1,3 +1,4 @@
+using System.Reflection;
 using App;
 
 namespace SpaceBattle.Lib;
@@ -15,6 +16,8 @@ public class RegisterIoCDependencyCodeGeneration : ICommand
         Register("CodeGeneration.AdapterSourceBuilder", args => adapters);
         Register("CodeGeneration.StrategySourceBuilder", args => strategies);
         Register("CodeGeneration.SourceCompiler", args => compiler);
+        Register(GeneratedNames.PropertyWriter, _ => (Func<PropertyInfo, IGameItem, object, ICommand>)
+            ((property, item, value) => new SetPropertyCommand(item, property.Name, value)));
     }
 
     private static void Register(string name, Func<object[], object> strategy)

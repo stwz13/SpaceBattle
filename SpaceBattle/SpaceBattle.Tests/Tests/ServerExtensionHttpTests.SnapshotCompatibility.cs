@@ -50,6 +50,7 @@ public sealed partial class ServerExtensionHttpTests
         var snapshot = JsonNode.Parse(await source.Host.PauseAndSnapshot().WaitAsync(Timeout))!;
         var rules = snapshot["extensions"]!["actionRules"]!.AsObject();
         Assert.True(rules.Remove("fleetParticipants"));
+        rules.Remove("battleRules");
         Assert.NotNull(rules["tickRules"]);
 
         await using var destination = new Factory();

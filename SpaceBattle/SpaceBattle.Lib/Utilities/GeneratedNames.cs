@@ -2,7 +2,7 @@ using System.Reflection;
 
 namespace SpaceBattle.Lib;
 
-public static class GeneratedNames
+public static partial class GeneratedNames
 {
     public const string Namespace = "SpaceBattle.Generated";
     public const string StrategiesClass = "Strategies";

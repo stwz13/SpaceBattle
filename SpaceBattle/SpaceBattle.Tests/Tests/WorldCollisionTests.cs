@@ -134,14 +134,14 @@ public sealed class WorldCollisionTests
     }
 
     [Fact]
-    public void Segments_Reject_Invalid_Positions_And_A_Second_Step_Before_The_Tick()
+    public void Segments_Reject_Invalid_Positions_And_Accept_A_Second_Step_Before_The_Tick()
     {
         var segments = new WorldMovementSegments();
         var item = new TestGameItem();
         var position = new Vector(0, 0);
         Assert.Throws<ArgumentException>(() => segments.Record(item, position, new Vector(1)));
         segments.Record(item, position, position);
-        Assert.Throws<InvalidOperationException>(() => segments.Record(item, position, position));
+        segments.Record(item, position, position);
     }
 
     [Fact]

@@ -28,15 +28,16 @@ public sealed class RegisterIoCDependencyErrorPolicy(
         };
         IoCRegistrar.Register(ErrorDependencies.Policy, _ => policy);
         IoCRegistrar.Register(ErrorDependencies.Log, _ => output);
-        if (_decorate is { } decorate)
+        IErrorRecovery CreateRecovery(string gameId) => new ErrorRecovery(gameId, policy, output, actions);
+        IoCRegistrar.Register(ErrorDependencies.Recovery, args => args is [string gameId]
+            ? CreateRecovery(gameId) : throw new ArgumentException("Error recovery requires a game id."));
+        IErrorRecovery MessageRecovery(IMessage message)
         {
-            Ioc.Resolve<IMessageInterpreter>(MessagePipelineDependencies.Decorate,
-                (Func<IMessageInterpreter, IMessageInterpreter>)(inner => new PolicyMessageInterpreter(inner,
-                    (message, action) => new ErrorPolicyCommand(action, decorate(message, new ErrorRecovery(message.GameId, policy, output, actions))))));
-            return;
+            var recovery = CreateRecovery(message.GameId);
+            return _decorate is { } decorate ? decorate(message, recovery) : recovery;
         }
         Ioc.Resolve<IMessageInterpreter>(MessagePipelineDependencies.Decorate,
             (Func<IMessageInterpreter, IMessageInterpreter>)(inner => new PolicyMessageInterpreter(inner,
-                (message, action) => new ErrorPolicyCommand(action, new ErrorRecovery(message.GameId, policy, output, actions)))));
+                (message, action) => new ErrorPolicyCommand(action, MessageRecovery(message)))));
     }
 }
