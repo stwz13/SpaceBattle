@@ -77,6 +77,7 @@ public sealed class BattleSimulationModule
         var rulesProgress = new RuleDrivenBattleProgress(new BattleProgressTracker(participants, restored));
         var progress = new BattleExecutionProgress(rulesProgress, Ioc.Resolve<bool>(BattleExecution.RestoredFailure));
         var execution = Ioc.Resolve<IBattleExecutionPolicy>(BattleExecution.Policy);
+        var namedActions = Ioc.Resolve<NamedErrorActions>(ErrorDependencies.NamedActions);
         IoCRegistrar.Register(BattleExecution.Outcome, _ => (Func<BattleOutcome?>)(() => progress.Outcome));
         var projectiles = new ProjectileLifetime(storage, _projectileMaxTicks);
         var battleRules = _battleRules.Install(new BattleRuleContext(ProjectileLifetime.IsFlying, projectiles.Retire));
@@ -176,8 +177,10 @@ public sealed class BattleSimulationModule
                 });
                 var protectedMovement = execution.Protect(new CommandReceiver(command => command.Execute()),
                     host.Id, BattleOperation.Movement, () => { });
-                recoverMovement = run => recovery.Execute(() => protectedMovement.Receive(new CallbackCommand(run)));
+                var namedMovement = namedActions.Protect(protectedMovement, host.Id, FailureSite.Movement);
+                recoverMovement = run => recovery.Execute(() => namedMovement.Receive(new CallbackCommand(run)));
                 var tick = execution.Protect(receiver, host.Id, BattleOperation.Tick, FailBattle);
+                tick = namedActions.Protect(tick, host.Id, FailureSite.Tick, FailBattle);
                 var ticks = Ioc.Resolve<LongOperationCommands>(GameTickDependencies.Create, tick);
                 stop = () =>
                 {

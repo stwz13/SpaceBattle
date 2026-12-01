@@ -124,6 +124,8 @@
 
 ## I. Ошибки и безопасность
 
+`Errors.NamedActions` без аргументов возвращает серверный диспетчер `NamedErrorActions`. Он регистрируется в `ServerComposition` после сборки модулей. [Именованные реакции](17-named-error-actions.md)
+
 | Ключ | Результат | Кто |
 |---|---|---|
 | `Errors.Policy` | `IErrorPolicy` | `…ErrorPolicy(rules, log)` |
