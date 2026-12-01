@@ -30,6 +30,8 @@
 
 ## C. Кодогенерация
 
+`RegisterIoCDependencyGameRuleAdapter` использует штатный ключ `GeneratedNames.AdapterDependency(typeof(TView))`. Один аргумент `IGameItem`, результат `TView`. `GameRuleAdapterModule` подключает регистрацию в серверном скоупе после встроенных адаптеров. [Внешние адаптеры](15-game-rule-extensions.md)
+
 | Ключ | Результат | Кто |
 |---|---|---|
 | `CodeGeneration.CommandFinder` | `ICommandFinder` | `…CodeGeneration` |
