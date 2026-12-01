@@ -1,8 +1,15 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 namespace SpaceBattle.Lib;
 
 public sealed record PlayerProgram(string Language, string Source);
 
-public sealed record ProgramShip(string Id, string Kind, IReadOnlyList<int>? Position, int? Direction, int? Fuel, int? Ammo);
+public sealed record ProgramShip(string Id, string Kind, IReadOnlyList<int>? Position, int? Direction, int? Fuel, int? Ammo)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, JsonElement>? Sections { get; init; }
+}
 
 public sealed record ProgramTurn(string GameId, string PlayerId, IReadOnlyList<ProgramShip> Ships);
 

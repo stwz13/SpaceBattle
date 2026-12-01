@@ -6,6 +6,11 @@ namespace SpaceBattle.Lib;
 
 public sealed class PlayerProgramGame(IServerApplication server, IBattleShipClassifier fleet) : IPlayerProgramGame
 {
+    private readonly StateSections<IReadableGameItem>? _sections;
+
+    public PlayerProgramGame(IServerApplication server, IBattleShipClassifier fleet,
+        IEnumerable<IStateSectionProvider<IReadableGameItem>> sections) : this(server, fleet) => _sections = new StateSections<IReadableGameItem>(sections);
+
     private static readonly JsonSerializerOptions MessageJson = new(JsonSerializerOptions.Web)
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
@@ -29,6 +34,8 @@ public sealed class PlayerProgramGame(IServerApplication server, IBattleShipClas
             ships = store.GetSnapshot().Where(item => fleet.IsShip(item) && !BattleItemProperties.IsDestroyed(item) &&
                     access.IsAllowed(player.PlayerId, FleetPermissions.ReadShipState, item))
                 .Select(ReadShip).OrderBy(ship => ship.Id, StringComparer.Ordinal).ToArray();
+            if (_sections is { HasProviders: true })
+                ships = ships.Select(ship => ship with { Sections = _sections.Read(new ReadableGameItem(store.Get(ship.Id))) }).ToArray();
         }).WaitAsync(cancellationToken);
 
         if (ships.Length == 0) throw new UnauthorizedAccessException("The player has no active ships in this game.");
