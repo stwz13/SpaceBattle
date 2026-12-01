@@ -4,8 +4,8 @@ internal sealed class BattleTickRules(IEnumerable<IBattleTickRule> rules, Func<T
 {
     private readonly IBattleTickRule[] _rules = rules.ToArray();
 
-    public BattleTickRuleActivation CreateActivation(IGameScope scope) =>
-        new(scope, _rules.OfType<IBattleTickRuleLifecycle>());
+    public BattleTickRuleActivation CreateActivation(IGameScope scope, IEnumerable<IBattleTickRuleLifecycle> additional) =>
+        new(scope, _rules.OfType<IBattleTickRuleLifecycle>().Concat(additional));
 
     public void ResumeClock() => localClock?.Start();
     public void PauseClock() => localClock?.Pause();

@@ -153,7 +153,8 @@ public sealed class BattleSimulationModule
             {
                 var owner = host.Thread;
                 var runner = host.Runner;
-                var ruleActivation = tickRules.CreateActivation(host.Game.Scope);
+                var ruleActivation = tickRules.CreateActivation(host.Game.Scope,
+                    battleRules.Lifecycles(() => progress.Current));
                 var reported = false;
                 finish = () =>
                 {
@@ -186,11 +187,7 @@ public sealed class BattleSimulationModule
                 {
                     ticks.Stop.Execute();
                     try { ruleActivation.Suspend(); }
-                    finally
-                    {
-                        tickRules.PauseClock();
-                        battleRules.Suspend();
-                    }
+                    finally { tickRules.PauseClock(); }
                 };
                 return new GameActivation(() =>
                 {
@@ -202,7 +199,6 @@ public sealed class BattleSimulationModule
                     ruleActivation.Activate();
                     if (IsInProgress(progress.Current))
                         tickRules.ResumeClock();
-                    battleRules.Activate(progress.Current);
                     ticks.Start.Execute();
                 }, stop);
             }));
