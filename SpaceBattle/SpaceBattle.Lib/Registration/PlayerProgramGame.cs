@@ -31,7 +31,7 @@ public sealed class PlayerProgramGame(IServerApplication server, IBattleShipClas
 
             var store = Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage);
             var access = Ioc.Resolve<IAuthorizationPolicy>(AuthorizationDependencies.Policy);
-            ships = store.GetSnapshot().Where(item => fleet.IsShip(item) && Property(item, "Destroyed") is not true &&
+            ships = store.GetSnapshot().Where(item => fleet.IsShip(item) && !BattleItemProperties.IsDestroyed(item) &&
                     access.IsAllowed(player.PlayerId, FleetPermissions.ReadShipState, item))
                 .Select(ReadShip).OrderBy(ship => ship.Id, StringComparer.Ordinal).ToArray();
             if (_sections is { HasProviders: true })
@@ -52,13 +52,7 @@ public sealed class PlayerProgramGame(IServerApplication server, IBattleShipClas
 
     private static ProgramShip ReadShip(IGameItem item) => new((string)item.GetProperty(SerializationDependencies.IdProperty),
         (string)item.GetProperty(SerializationDependencies.KindProperty),
-        (Property(item, "Position") as Vector)?.Coordinates.ToArray(),
-        (Property(item, "Direction") as Angle)?.Numerator,
-        Property(item, "Fuel") as int?, Property(item, "Ammo") as int?);
-
-    private static object? Property(IGameItem item, string name)
-    {
-        try { return item.GetProperty(name); }
-        catch (KeyNotFoundException) { return null; }
-    }
+        BattleItemProperties.Read<Vector>(item, "Position")?.Coordinates.ToArray(),
+        BattleItemProperties.Read<Angle>(item, "Direction")?.Numerator,
+        BattleItemProperties.Read(item, "Fuel") as int?, BattleItemProperties.Read(item, "Ammo") as int?);
 }

@@ -14,6 +14,7 @@ public sealed partial class BattleFeedbackHttpTests
 {
     private sealed class Factory : WebApplicationFactory<Program>
     {
+        public Action<IServiceCollection>? RegisterErrorActions { get; init; }
         public IBattleResultStore? Archive { get; init; }
         public Action<IServiceCollection>? RegisterProjections { get; init; }
 
@@ -32,6 +33,7 @@ public sealed partial class BattleFeedbackHttpTests
                     new PlayerAccessOptions { Commands = ["CreateItem", FleetOrderCommand.Name], Items = ["*"] }),
                 ItemKinds = new() { ["Ship"] = ["Owner", "Fuel", "Ammo", "Position", "Direction", "AngularVelocity"] },
             });
+            RegisterErrorActions?.Invoke(services);
         });
     }
 }

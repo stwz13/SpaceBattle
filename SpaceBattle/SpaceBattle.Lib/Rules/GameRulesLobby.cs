@@ -50,6 +50,7 @@ public sealed class GameRulesLobby : IGameRulesLobby, IConfirmedGameStart, IFlee
         {
             EnsureOpen();
             _parameters.Validate(rules.Parameters);
+            _parameters.ValidateRoster(rules.Parameters, Participants);
             _revision = checked(_revision + 1);
             _rules = rules;
             _confirmed.Clear();

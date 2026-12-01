@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public static class MessagePipelineDependencies
+public static partial class MessagePipelineDependencies
 {
     public const string Interpreter = "Messages.Interpreter";
     public const string Decorate = "Messages.Decorate";

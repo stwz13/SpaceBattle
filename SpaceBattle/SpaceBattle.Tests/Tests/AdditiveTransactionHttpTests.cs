@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using App;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -16,6 +17,44 @@ public sealed class AdditiveTransactionHttpTests
     private const string GameId = "transactions";
     private const string Rules = "/games/" + GameId + "/rules";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+
+    [Fact]
+    public async Task A_Snapshot_Extension_Receives_One_Argument_And_Can_Run_After_Item_Restoration()
+    {
+        var snapshots = new MemorySnapshotStore(new());
+        snapshots.Save("saved", """
+            {
+              "gameId": "saved",
+              "items": [{ "id": "s1", "kind": "Ship", "properties": { "Fuel": { "type": "int", "value": 5 } } }],
+              "extensions": { "test": { "item": "s1" } },
+              "commands": []
+            }
+            """);
+        var fuel = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var server = ServerComposition.Create(new ServerOptions
+        {
+            JwtSecret = AuthenticationTests.Secret,
+            RestoreOnStart = true,
+            ItemKinds = new() { ["Ship"] = ["Fuel"] }
+        }, snapshots, configureCommands: () =>
+        {
+            object Create(object[] args)
+            {
+                var data = Assert.IsType<JsonObject>(Assert.Single(args));
+                return new CallbackCommand(() =>
+                    Ioc.Resolve<ICommandReceiver>(SerializationDependencies.AfterRestoreItems).Receive(new CallbackCommand(() =>
+                    {
+                        var items = Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage);
+                        fuel.SetResult((int)items.Get(data["item"]!.GetValue<string>()).GetProperty("Fuel"));
+                    })));
+            }
+            Ioc.Resolve<App.ICommand>("IoC.Register", "Serialization.RestoreExtension.test",
+                (Func<object[], object>)Create).Execute();
+        });
+        await server.Start().WaitAsync(Timeout);
+        try { Assert.Equal(5, await fuel.Task.WaitAsync(Timeout)); }
+        finally { await server.Stop().WaitAsync(Timeout); }
+    }
 
     [Theory]
     [InlineData(false)]
@@ -51,6 +90,7 @@ public sealed class AdditiveTransactionHttpTests
             actions = new Dictionary<string, string[]>
             {
                 ["Advance"] = ["Test.Advance", burn],
+                ["StartThenFail"] = [MovementDependencies.Start, burn],
                 ["Turn"] = [rotate],
                 ["Hit"] = ["Context.ApplyDamage", "Context.DestroyIfDead"]
             },
@@ -78,6 +118,17 @@ public sealed class AdditiveTransactionHttpTests
             Assert.Equal(new Vector(enabled ? 0 : 3, 0), atomic.GetProperty("Position"));
             Assert.Equal(new Angle(1), atomic.GetProperty("Direction"));
             Assert.Equal(false, atomic.GetProperty("Destroyed"));
+            var move = Ioc.Resolve<Lib.ICommand>("Commands.Action", "Advance", atomic);
+            Assert.Throws<KeyNotFoundException>(move.Execute);
+            var startMoving = Ioc.Resolve<Lib.ICommand>("Commands.Action", "StartThenFail", atomic);
+            Assert.Throws<KeyNotFoundException>(startMoving.Execute);
+            string? json = null;
+            Ioc.Resolve<Lib.ICommand>(SerializationDependencies.Snapshot, game.Game, (Action<string>)(value => json = value)).Execute();
+            using var snapshot = JsonDocument.Parse(json!);
+            var battle = snapshot.RootElement.GetProperty("extensions").GetProperty("actionRules");
+            var paths = battle.GetProperty("movementSegments");
+            Assert.Equal(!enabled, paths.EnumerateArray().Any(path => path.GetProperty("ItemId").GetString() == "atomic"));
+            Assert.Equal(!enabled, battle.GetProperty("activeMovement").EnumerateArray().Any(item => item.GetString() == "atomic"));
 
             var projectile = new GameItem(new Dictionary<string, object> { ["Damage"] = 4 });
             var context = new CommandContext(new Dictionary<string, IGameItem> { ["Target"] = atomic, ["Source"] = projectile });
@@ -180,6 +231,7 @@ public sealed class AdditiveTransactionHttpTests
                     JwtSecret = AuthenticationTests.Secret,
                     AllowedCommands = ["CreateItem", FleetOrderCommand.Name],
                     CommandTargets = new() { ["CreateItem"] = "id", [FleetOrderCommand.Name] = "id" },
+                    ItemKinds = new() { ["Ship"] = ["Owner", "Position", "Direction", "Fuel", "Health"] },
                     Players = new[] { "p1", "p2" }.ToDictionary(player => player, _ =>
                         new PlayerAccessOptions { Commands = ["CreateItem", FleetOrderCommand.Name], Items = ["*"] })
                 });

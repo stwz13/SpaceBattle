@@ -32,6 +32,8 @@ public static class ServerComposition
             new RegisterIoCDependencyServerFoundation(options).Execute();
             new RegisterIoCDependencyServerRuntime(options, admission).Execute();
             BattleExecution.Register(() => extensions.BattlePolicy);
+            IoCRegistrar.Register(ErrorDependencies.NamedActions, args => args.Length == 0
+                ? extensions.NamedActions : throw new ArgumentException("Named error actions take no arguments."));
             new RegisterIoCDependencyServerSecurity(options).Execute();
             configureCommands?.Invoke();
             extensions.Install(output);

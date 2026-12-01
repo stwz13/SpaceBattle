@@ -32,9 +32,21 @@ public class ItemSerializer : IItemSerializer
         {
             ["id"] = (string)item.GetProperty(SerializationDependencies.IdProperty),
             ["kind"] = kind,
-            ["properties"] = new JsonObject(_schema.PropertiesOf(kind).Select(name =>
-                KeyValuePair.Create(name, (JsonNode?)_codec.Encode(item.GetProperty(name))))),
+            ["properties"] = new JsonObject(WriteProperties(item, kind)),
         };
+    }
+
+    private IEnumerable<KeyValuePair<string, JsonNode?>> WriteProperties(IGameItem item, string kind)
+    {
+        var properties = _schema.PropertiesOf(kind)
+            .GroupBy(member => member.EndsWith('?') ? member[..^1] : member, StringComparer.Ordinal);
+        foreach (var property in properties)
+        {
+            object value;
+            try { value = item.GetProperty(property.Key); }
+            catch (KeyNotFoundException) when (property.All(member => member.EndsWith('?'))) { continue; }
+            yield return KeyValuePair.Create(property.Key, (JsonNode?)_codec.Encode(value));
+        }
     }
 
     public IReadOnlyCollection<KeyValuePair<string, object>> Read(JsonObject node)

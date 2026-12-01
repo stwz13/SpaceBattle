@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public static class SerializationDependencies
+public static partial class SerializationDependencies
 {
     public const string Codec = DependencyNamespaces.Serialization + ".Codec";
     public const string CodecRegistry = DependencyNamespaces.Serialization + ".CodecRegistry";

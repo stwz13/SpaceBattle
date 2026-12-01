@@ -1,27 +1,57 @@
+using System.Runtime.CompilerServices;
+
 namespace SpaceBattle.Lib;
 
-internal sealed class ProjectileLifetime
+internal sealed class ProjectileLifetime(IGameItemStorage storage, int maxTicks)
 {
-    private readonly Func<TimeSpan, bool> _isExpired;
-    private readonly Dictionary<string, TimeSpan> _launches;
+    internal const string Kind = "Projectile";
+    private readonly ConditionalWeakTable<IGameItem, Flight> _flights = new();
 
-    public ProjectileLifetime(Func<TimeSpan, bool> isExpired, IReadOnlyDictionary<string, TimeSpan>? restored)
-    {
-        _isExpired = isExpired ?? throw new ArgumentNullException(nameof(isExpired));
-        _launches = new Dictionary<string, TimeSpan>(restored ?? new Dictionary<string, TimeSpan>(), StringComparer.Ordinal);
-    }
+    public static bool IsProjectile(IGameItem item) =>
+        BattleItemProperties.Read<string>(item, SerializationDependencies.KindProperty) == Kind;
 
-    public IEnumerable<IGameItem> Expired(IEnumerable<IGameItem> projectiles, TimeSpan elapsed)
+    public static bool IsFlying(IGameItem item) => IsProjectile(item) &&
+        !BattleItemProperties.IsDestroyed(item) &&
+        !string.IsNullOrWhiteSpace(BattleItemProperties.Read<string>(item, "Owner"));
+
+    public int GetAge(IGameItem projectile) => _flights.TryGetValue(projectile, out var flight) ? flight.Age : 0;
+
+    public void RestoreAge(IGameItem projectile, int age) => FlightFor(projectile).Age = age;
+
+    public bool HasExpired(IGameItem item) => GetAge(item) >= maxTicks;
+
+    public void CompleteTick(IReadOnlyCollection<IGameItem> items)
     {
-        var flying = projectiles.ToDictionary(item => (string)item.GetProperty(SerializationDependencies.IdProperty),
-            StringComparer.Ordinal);
-        foreach (var id in _launches.Keys.Where(id => !flying.ContainsKey(id)).ToArray()) _launches.Remove(id);
-        foreach (var (id, item) in flying)
+        foreach (var projectile in items.Where(IsFlying))
         {
-            if (_launches.TryAdd(id, elapsed)) continue;
-            if (_isExpired(elapsed - _launches[id])) yield return item;
+            var flight = FlightFor(projectile);
+            if (flight.Age >= maxTicks - 1)
+                Retire(projectile);
+            else
+                flight.Age++;
         }
     }
 
-    public IReadOnlyDictionary<string, TimeSpan> Save() => _launches;
+    private Flight FlightFor(IGameItem projectile) => _flights.GetValue(projectile, static _ => new Flight());
+
+    public void Retire(IGameItem projectile)
+    {
+        projectile.SetProperty(nameof(IDestructible.Destroyed), true);
+        _flights.Remove(projectile);
+        var id = (string)projectile.GetProperty(SerializationDependencies.IdProperty);
+        try
+        {
+            if (ReferenceEquals(storage.Get(id), projectile))
+                storage.Remove(id);
+        }
+        catch (KeyNotFoundException)
+        {
+            // A configured hit can already have removed the projectile.
+        }
+    }
+
+    private sealed class Flight
+    {
+        public int Age { get; set; }
+    }
 }
