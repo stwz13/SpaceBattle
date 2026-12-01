@@ -213,6 +213,8 @@
 | `POST /games/{id}/transfer` | то же + тело `{"destination": "<имя сервера>"}`; токен должен быть для игры `{id}` и содержать право `transfer` | `204` готово; `401`; `403`; `400`; `404` неизвестный получатель; `502` ошибка связи с получателем; `503` занят |
 
 Имена серверов-получателей приложение задаёт словарём `IReadOnlyDictionary<string, IRemoteServer>` (в `HostComposition` по умолчанию пуст: переносить некуда, пока он не заполнен).
+
+Штатная композиция заполняет словарь из `ServerTransfer:Peers`. `PeerTransferEndpoints` принимает запросы адаптера на `/internal/game-transfers`. Подготовка возвращает `201`. Подтверждение активированной партии возвращает `204` даже при повторе. `410` означает подтверждённую отмену, а `404` означает неизвестный идентификатор. Каждый запрос требует межсерверный `ServerTransfer:SharedKey`. Исходный запрос `POST /games/{id}/transfer` авторизуется JWT игрока с правом `transfer`.
 Настройки сервера — секция `Server` в `appsettings.json` (см. [07-playbook.md](07-playbook.md) §1).
 Тесты: `HttpApiTests`, `HttpTransferFailureTests`, `ServerLifetimeAbstractionTests` (на базе `Microsoft.AspNetCore.Mvc.Testing`); сквозной тест жизненного цикла — в ветке `test/server-e2e`.
 

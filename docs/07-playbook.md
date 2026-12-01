@@ -375,3 +375,42 @@ segments.Record(item, start, end);
 ```
 
 Для остановки поставьте `ticks.Stop` в ту же очередь. Для одного шага разрешите `Ioc.Resolve<ICommand>(GameTickDependencies.Step)` и поставьте полученную команду отдельно. Игра выполняет команды на потоке-владельце своего скоупа и очереди.
+
+## 16. Перенести работающую партию по HTTP
+
+Установите `Server__JwtSecret` и `ServerTransfer__SharedKey` в обоих процессах. Используйте один общий случайный межсерверный ключ, например 32 случайных байта в шестнадцатеричной записи. Для удалённых серверов указывайте HTTPS-адреса. Обычный HTTP поддерживается для локального запуска через loopback. На обоих серверах задайте одинаковые схемы `Server:ItemKinds` для объектов партии и зарегистрируйте используемые команды.
+
+На принимающем сервере в PowerShell запустите локальную партию с отдельным идентификатором. Источник перенесёт сюда партию `demo`.
+
+```powershell
+$env:Server__Games__0 = 'target-local'
+$env:Server__SnapshotOnStop = 'false'
+$env:Server__RestoreOnStart = 'false'
+dotnet run --project SpaceBattle/SpaceBattle.Http -- --urls http://127.0.0.1:5001
+```
+
+На исходном сервере в другом окне PowerShell настройте адрес получателя и запустите `demo`.
+
+```powershell
+$env:Server__Games__0 = 'demo'
+$env:Server__SnapshotOnStop = 'false'
+$env:Server__RestoreOnStart = 'false'
+${env:ServerTransfer__Peers__server-b} = 'http://127.0.0.1:5001'
+dotnet run --project SpaceBattle/SpaceBattle.Http -- --urls http://127.0.0.1:5000
+```
+
+Отправьте запрос на исходный сервер с JWT для `demo` и утверждением `permission = transfer`. Ответ `204` подтверждает перенос. Команды `/messages` для `demo`, отправленные на исходный сервер после переноса, пересылаются получателю. Если в партии запущен бой, его результат доступен на получателе по `GET /games/demo/result`.
+
+```powershell
+Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:5000/games/demo/transfer' `
+    -Headers @{ Authorization = "Bearer $token" } -ContentType 'application/json' `
+    -Body '{"destination":"server-b"}'
+```
+
+| Параметр `ServerTransfer` | Значение по умолчанию | Назначение |
+|---|---|---|
+| `SharedKey` | пусто | включает межсерверный доступ по общему ключу |
+| `Peers` | пусто | имена и адреса серверов-получателей |
+| `RequestTimeout` | `00:00:10` | таймаут одного HTTP-запроса |
+| `RetryDelay` | `00:00:01` | пауза между попытками получить решение |
+| `PreparedLifetime` | `00:01:00` | время ожидания подтверждения у получателя, больше `RequestTimeout` |
