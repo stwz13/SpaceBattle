@@ -19,12 +19,12 @@ public static class GameRuleEndpoints
                 rooms.Create(id, player, roster);
                 return Results.StatusCode(StatusCodes.Status201Created);
             }));
-        routes.MapPut("", (HttpContext context, string id, IGameRuleRooms rooms, IServerApplication server) =>
+        routes.MapPut("", (HttpContext context, string id, IGameRuleRooms rooms, IServerApplication server, IGameInputFacade input) =>
             Handle(context, id, server, async player =>
             {
-                using var document = await JsonDocument.ParseAsync(context.Request.Body,
-                    cancellationToken: context.RequestAborted);
-                var rules = GameRulesJson.Read(document.RootElement);
+                using var body = new StreamReader(context.Request.Body);
+                var normalized = input.ReadRules(await body.ReadToEndAsync(context.RequestAborted), GameInputHttp.Format(context.Request.ContentType));
+                var rules = GameInputCompatibility.ToRules(normalized);
                 return Results.Ok(new { revision = rooms.Find(id).Propose(player, rules) });
             }));
         routes.MapGet("", (HttpContext context, string id, IGameRuleRooms rooms, IServerApplication server) =>
@@ -59,6 +59,7 @@ public static class GameRuleEndpoints
         catch (ServerOverloadedException) { return Results.StatusCode(StatusCodes.Status503ServiceUnavailable); }
         catch (InvalidOperationException error) { return Results.Conflict(error.Message); }
         catch (ArgumentException error) { return Results.BadRequest(error.Message); }
+        catch (FormatException error) { return Results.BadRequest(error.Message); }
         catch (JsonException error) { return Results.BadRequest(error.Message); }
     }
 }

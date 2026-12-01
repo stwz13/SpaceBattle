@@ -11,9 +11,14 @@ public static class ServerComposition
 
     public static ServerApplication Create(ServerOptions options, ISnapshotStore? snapshots,
         Action? configureCommands, ILog? log, IEnumerable<IServerExtension> modules)
+        => Create(options, snapshots, configureCommands, log, modules, GameInputFacade.Default);
+
+    public static ServerApplication Create(ServerOptions options, ISnapshotStore? snapshots,
+        Action? configureCommands, ILog? log, IEnumerable<IServerExtension> modules, IGameInputFacade input)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(modules);
+        ArgumentNullException.ThrowIfNull(input);
         ArgumentOutOfRangeException.ThrowIfLessThan(options.ThreadCount, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(options.InboxCapacity, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(options.RingReplicas, 1);
@@ -30,7 +35,7 @@ public static class ServerComposition
         {
             var output = log ?? new MemoryLog(new System.Collections.Concurrent.ConcurrentQueue<(string, Exception, ErrorAction, int)>());
             new RegisterIoCDependencyServerFoundation(options).Execute();
-            new RegisterIoCDependencyServerRuntime(options, admission).Execute();
+            new RegisterIoCDependencyServerRuntime(options, admission) { Input = input }.Execute();
             BattleExecution.Register(() => extensions.BattlePolicy);
             IoCRegistrar.Register(ErrorDependencies.NamedActions, args => args.Length == 0
                 ? extensions.NamedActions : throw new ArgumentException("Named error actions take no arguments."));

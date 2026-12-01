@@ -2,6 +2,8 @@ namespace SpaceBattle.Lib;
 
 public sealed class RegisterIoCDependencyServerRuntime(ServerOptions options) : ICommand
 {
+    internal IGameInputFacade Input { get; init; } = GameInputFacade.Default;
+
     private readonly IGameIdAdmission? _admission;
 
     internal RegisterIoCDependencyServerRuntime(ServerOptions options, IGameIdAdmission admission) : this(options) =>
@@ -9,7 +11,7 @@ public sealed class RegisterIoCDependencyServerRuntime(ServerOptions options) : 
 
     public void Execute()
     {
-        new RegisterIoCDependencyGameSnapshot(options.OptionalItemProperties).Execute();
+        new RegisterIoCDependencyGameSnapshot(options.OptionalItemProperties) { Input = Input }.Execute();
         new RegisterIoCDependencyGameItems().Execute();
         options.ItemKinds.ToList().ForEach(kind => new RegisterIoCDependencyItemKind(kind.Key, kind.Value).Execute());
         new RegisterIoCDependencyItemKindDefinitions(options.ItemKindDefinitionsPath, options.ItemKinds).Execute();

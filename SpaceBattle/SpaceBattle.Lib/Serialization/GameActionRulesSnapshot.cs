@@ -85,7 +85,8 @@ internal static class GameActionRulesSnapshot
         var projectileAges = rules["projectileAges"]?.Deserialize<Dictionary<string, int>>();
         rules.Remove("projectileAges");
         var motion = new SavedBattleMotion(movements ?? [], activeMovement ?? [], projectileAges ?? []);
-        var history = GameRulesComposition.Install(GameRulesJson.Read(JsonSerializer.SerializeToElement(rules)), catalog, participants, contextOrders,
+        var input = Ioc.Resolve<IGameInputFacade>(GameInputDependencies.Facade);
+        var history = GameRulesComposition.Install(GameInputCompatibility.ToRules(input.ReadRules(rules.ToJsonString())), catalog, participants, contextOrders,
             simulation, progress, motion, tickRules);
         if (history is not null)
             Ioc.Resolve<ICommandReceiver>(SerializationDependencies.AfterRestoreItems).Receive(new CallbackCommand(history.Restore));

@@ -98,6 +98,8 @@
 
 ## G. Предметы и снимки
 
+`Game.Input.Facade` разрешается без аргументов и возвращает `IGameInputFacade`. Ключ регистрирует `RegisterIoCDependencyGameSnapshot` в серверном IoC-скоупе. HTTP-хост передаёт тот же фасад, который использует при чтении правил. [Выбор формата](18-game-input-facade.md)
+
 | Ключ | Аргументы | Результат | Кто |
 |---|---|---|---|
 | `Items.Create` | `string kind, string id, IEnumerable<KeyValuePair<string,object>>` | `IGameItem` (создан и положен в хранилище) | `…GameItems` |

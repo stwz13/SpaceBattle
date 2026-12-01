@@ -5,6 +5,7 @@ namespace SpaceBattle.Lib;
 
 public class RegisterIoCDependencyGameSnapshot : ICommand
 {
+    public IGameInputFacade Input { get; init; } = GameInputFacade.Default;
     private readonly IReadOnlyDictionary<string, string[]>? _optionalProperties;
 
     public RegisterIoCDependencyGameSnapshot() { }
@@ -20,6 +21,7 @@ public class RegisterIoCDependencyGameSnapshot : ICommand
         if (_optionalProperties is not null)
             items.Enrich = new OptionalItemSnapshotProperties(codec, _optionalProperties).Apply;
         var commands = new CommandJsonSerializer(serializers);
+        Register(GameInputDependencies.Facade, args => Checked(args, "The input facade takes no arguments.", Input));
         Register(SerializationDependencies.Codec, args => Checked(args, "The value codec takes no arguments.", codec));
         Register(SerializationDependencies.CodecRegistry, args => Checked(args, "The codec registry takes no arguments.", codec));
         Register(SerializationDependencies.CommandSerializers, args => Checked(args, "The command serializers take no arguments.", serializers));
@@ -38,16 +40,16 @@ public class RegisterIoCDependencyGameSnapshot : ICommand
             : throw new ArgumentException("A snapshot requires a game and a receiver of the result."));
         Register(SerializationDependencies.Restore, args =>
         {
-            if (args is not [string json])
+            if (args is not [string payload])
             {
                 throw new ArgumentException("A restore requires the serialized game.");
             }
-            var snapshot = JsonNode.Parse(json)!.AsObject();
-            var game = Ioc.Resolve<IGame>(GameDependencies.Create, snapshot["gameId"]!.GetValue<string>());
-            game.Post(new RestoreItemsCommand(snapshot["items"]!.AsArray(), Storage, items,
-                Ioc.Resolve<IGameItemFactory>(GameItemFactoryDependencies.Factory)));
-            GameSnapshotExtensions.Restore(game, snapshot);
-            snapshot["commands"]!.AsArray().Select(node => node!.AsObject()).ToList()
+            var snapshot = Input.ReadSnapshot(payload);
+            var game = Ioc.Resolve<IGame>(GameDependencies.Create, snapshot.GameId);
+            game.Post(new RestoreItemsCommand(snapshot.Items, Storage,
+                Ioc.Resolve<IGameItemFactory>(GameItemFactoryDependencies.Factory), item => GameInputCompatibility.DecodeProperties(item, codec)));
+            GameSnapshotExtensions.Restore(game, new JsonObject { ["extensions"] = GameInputCompatibility.ToNode(snapshot.Extensions) });
+            snapshot.Commands.Select(node => GameInputCompatibility.ToNode(node)!.AsObject()).ToList()
                 .ForEach(node => game.Post(commands.Read(node)));
             return game;
         });

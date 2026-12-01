@@ -9,6 +9,8 @@ public static class HostComposition
     {
         PeerTransferComposition.Configure(services, configuration);
         services.TryAddSingleton(_ => ServerConfigurationOptions.Read(configuration.GetSection("Server")));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameInputFormatReader, JsonGameInputReader>());
+        services.TryAddSingleton<IGameInputFacade, GameInputFacade>();
         PlayerTokenComposition.Configure(services, configuration);
         services.TryAddSingleton<GameRuleRooms>();
         PlayerProgramComposition.Configure(services, configuration);
@@ -26,12 +28,13 @@ public static class HostComposition
             provider.GetServices<IBattleRuleFactory>(), provider.GetService<TimeProvider>() ?? TimeProvider.System));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameRuleParameter, ShipSpeedRule>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameRuleParameter, ProjectileSettingsRule>());
-        services.TryAddSingleton(_ => StartingFleetCatalog.Load(configuration["GameRules:FleetCatalog"] ?? StartingFleetCatalog.DefaultPath,
-            configuration.GetSection("Server:BattleShipKinds").Get<string[]>() ?? ["Ship", "Tanker"]));
+        services.TryAddSingleton(provider => StartingFleetCatalog.Load(configuration["GameRules:FleetCatalog"] ?? StartingFleetCatalog.DefaultPath,
+            configuration.GetSection("Server:BattleShipKinds").Get<string[]>() ?? ["Ship", "Tanker"],
+            provider.GetRequiredService<IGameInputFacade>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameRuleParameter, StartingFleetParameter>());
         services.TryAddSingleton(provider => GameObjectRuleSchema.Load(
             configuration["GameRules:ObjectSchema"] ?? GameObjectRuleSchema.DefaultPath,
-            provider.GetServices<IGameObjectRuleValue>()));
+            provider.GetServices<IGameObjectRuleValue>(), null, provider.GetRequiredService<IGameInputFacade>()));
         services.TryAddSingleton(provider => new GameRuleParameterCatalog(
             provider.GetServices<IGameRuleParameter>().Concat(
                 provider.GetServices<RegisterIoCDependencyRuleCommand>().Select(command => command.Parameter).OfType<IGameRuleParameter>()),
@@ -53,7 +56,8 @@ public static class HostComposition
                     new RegisterIoCDependencyCommandPlugins(plugins, options.CommandTargets).Execute();
                 },
                 log: new ApplicationLog(provider.GetRequiredService<ILogger<ApplicationLog>>()),
-                modules: provider.GetServices<IServerExtension>());
+                modules: provider.GetServices<IServerExtension>(),
+                input: provider.GetRequiredService<IGameInputFacade>());
         });
         services.TryAddSingleton<IServerApplication>(provider => provider.GetRequiredService<ServerApplication>());
         services.TryAddSingleton<IReadOnlyDictionary<string, IRemoteServer>>(_ => new Dictionary<string, IRemoteServer>());

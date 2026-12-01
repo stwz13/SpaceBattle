@@ -57,12 +57,14 @@ public sealed class StartingFleetCatalog
 
     public static string DefaultPath => Path.Combine(AppContext.BaseDirectory, "Config", "StartingFleets.json");
 
-    public static StartingFleetCatalog Load(string path, IEnumerable<string> battleKinds)
+    public static StartingFleetCatalog Load(string path, IEnumerable<string> battleKinds) => Load(path, battleKinds, GameInputFacade.Default);
+
+    public static StartingFleetCatalog Load(string path, IEnumerable<string> battleKinds, IGameInputFacade input)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(battleKinds);
-        using var source = File.OpenRead(path);
-        return new StartingFleetCatalog(JsonSerializer.Deserialize<Catalog>(source, Json)
+        ArgumentNullException.ThrowIfNull(input);
+        return new StartingFleetCatalog(JsonSerializer.Deserialize<Catalog>(GameInputCompatibility.WriteJson(GameInputFile.Read(path, input)), Json)
             ?? throw new JsonException("Expected a starting fleet catalog."), battleKinds);
     }
 

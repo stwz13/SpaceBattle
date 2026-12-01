@@ -17,7 +17,8 @@ public static class GameRuleAdapterServices
             var configuration = provider.GetRequiredService<IConfiguration>();
             return GameObjectRuleSchema.Load(configuration["GameRules:ObjectSchema"] ?? GameObjectRuleSchema.DefaultPath,
                 provider.GetServices<IGameObjectRuleValue>(), provider.GetServices<RegisterIoCDependencyGameRuleAdapter>()
-                    .Where(adapter => adapter.IsGenerated).Select(adapter => adapter.View));
+                    .Where(adapter => adapter.IsGenerated).Select(adapter => adapter.View),
+                provider.GetService<IGameInputFacade>() ?? GameInputFacade.Default);
         }));
         return services;
     }

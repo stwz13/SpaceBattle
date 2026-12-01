@@ -1,0 +1,94 @@
+using System.Globalization;
+
+namespace SpaceBattle.Lib;
+
+public sealed class GameInputFacade : IGameInputFacade
+{
+    public static IGameInputFacade Default { get; } = new GameInputFacade([new JsonGameInputReader()]);
+    private const string SnapshotFormatPrefix = "#!spacebattle-format ";
+    private readonly IReadOnlyDictionary<string, IGameInputFormatReader> _readers;
+
+    public GameInputFacade(IEnumerable<IGameInputFormatReader> readers)
+    {
+        ArgumentNullException.ThrowIfNull(readers);
+        _readers = readers.ToDictionary(reader => reader.Format, StringComparer.OrdinalIgnoreCase);
+    }
+
+    public bool Supports(string format) => _readers.ContainsKey(format);
+
+    public IReadOnlyDictionary<string, object?> ReadDocument(string content, string? format = null)
+    {
+        format ??= "json";
+        if (!_readers.TryGetValue(format, out var reader)) throw new FormatException($"Unsupported game input format '{format}'.");
+        return reader.Read(content);
+    }
+
+    public GameRulesInput ReadRules(string content, string? format = null)
+    {
+        var root = ReadDocument(content, format);
+        var actions = root.GetValueOrDefault("actions");
+        var parameters = root.GetValueOrDefault("parameters");
+        if (actions is not IReadOnlyDictionary<string, object?> && parameters is not IReadOnlyDictionary<string, object?>)
+            return new GameRulesInput(Actions(root), Empty);
+        if (root.Keys.Any(key => key is not ("actions" or "parameters"))) throw new FormatException("Unknown field in game rules.");
+        return new GameRulesInput(Actions(OptionalObject(root, "actions")), OptionalObject(root, "parameters"));
+    }
+
+    public GameItemInput ReadItem(string content, string? format = null) => Item(ReadDocument(content, format));
+
+    public IReadOnlyDictionary<string, ItemFieldInput> ReadItemKind(string content, string? format = null) =>
+        ReadDocument(content, format).ToDictionary(field => field.Key, field => Field(Object(field.Value)), StringComparer.Ordinal);
+
+    public GameSnapshotInput ReadSnapshot(string content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        var format = "json";
+        if (content.StartsWith(SnapshotFormatPrefix, StringComparison.Ordinal))
+        {
+            var newline = content.IndexOf('\n');
+            if (newline < 0) throw new FormatException("The snapshot format header must end with a newline.");
+            format = content[SnapshotFormatPrefix.Length..newline].Trim();
+            content = content[(newline + 1)..];
+        }
+        var root = ReadDocument(content, format);
+        return new GameSnapshotInput(Text(root, "gameId"), Array(root.GetValueOrDefault("items")).Select(value => Item(Object(value))).ToArray(),
+            Array(root.GetValueOrDefault("commands")), root.GetValueOrDefault("extensions") as IReadOnlyDictionary<string, object?>);
+    }
+
+    private static readonly IReadOnlyDictionary<string, object?> Empty = new Dictionary<string, object?>(StringComparer.Ordinal);
+
+    private static GameItemInput Item(IReadOnlyDictionary<string, object?> fields) =>
+        new(Text(fields, "id"), Text(fields, "kind"), fields.GetValueOrDefault("properties") is { } properties ? Object(properties) : Empty);
+
+    private static ItemFieldInput Field(IReadOnlyDictionary<string, object?> values)
+    {
+        var fields = values.ToDictionary(field => field.Key, field => field.Value, StringComparer.OrdinalIgnoreCase);
+        return new(fields.GetValueOrDefault("default"), Flag(fields, "required"), Flag(fields, "snapshot"), Minimum(fields.GetValueOrDefault("minimum")));
+    }
+
+    private static bool Flag(IReadOnlyDictionary<string, object?> fields, string name) =>
+        fields.TryGetValue(name, out var value) ? value is bool flag ? flag : throw new FormatException($"'{name}' must be a boolean.") : false;
+
+    private static int? Minimum(object? value) => value switch
+    {
+        null => null,
+        int integer => integer,
+        GameInputNumber number when int.TryParse(number.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) => parsed,
+        _ => throw new FormatException("'minimum' must be an integer.")
+    };
+
+    private static Dictionary<string, string[]> Actions(IReadOnlyDictionary<string, object?> fields) =>
+        fields.ToDictionary(field => field.Key, field => Array(field.Value).Select(step => step as string
+            ?? throw new FormatException("Rule steps must be strings.")).ToArray(), StringComparer.Ordinal);
+
+    private static IReadOnlyDictionary<string, object?> OptionalObject(IReadOnlyDictionary<string, object?> fields, string name) =>
+        fields.TryGetValue(name, out var value) ? Object(value) : Empty;
+
+    private static IReadOnlyDictionary<string, object?> Object(object? value) =>
+        value as IReadOnlyDictionary<string, object?> ?? throw new FormatException("Expected an input object.");
+
+    private static IReadOnlyList<object?> Array(object? value) => value as IReadOnlyList<object?> ?? throw new FormatException("Expected an input array.");
+
+    private static string Text(IReadOnlyDictionary<string, object?> fields, string name) =>
+        fields.GetValueOrDefault(name) as string ?? throw new MessageFormatException($"The input has no string '{name}' field.");
+}
