@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public static class GameRuleParameterNames
+public static partial class GameRuleParameterNames
 {
     internal const string ObjectPrefix = "objects.";
     public static string ForObject(string kind) => ForTarget(ObjectPrefix, kind);

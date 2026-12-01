@@ -7,23 +7,28 @@ public static class HostComposition
 {
     public static void Configure(IServiceCollection services, IConfiguration configuration)
     {
+        PeerTransferComposition.Configure(services, configuration);
         services.TryAddSingleton(_ => configuration.GetSection("Server").Get<ServerOptions>() ?? new ServerOptions());
         PlayerTokenComposition.Configure(services, configuration);
         services.TryAddSingleton<GameRuleRooms>();
         PlayerProgramComposition.Configure(services, configuration);
         services.TryAddSingleton<IProjectileCollisionDetector, SegmentProjectileCollisionDetector>();
+        services.TryAddSingleton<IProjectileHitOrder, SequentialProjectileHitOrder>();
         services.TryAddSingleton<IBattleShipClassifier>(_ => new BattleShipKindClassifier(
             configuration.GetSection("Server:BattleShipKinds").Get<string[]>() ?? ["Ship", "Tanker"]));
-        services.TryAddSingleton<BattleSimulationModule>();
-        services.TryAddSingleton<Func<BattleLimits?>>(_ =>
-        {
-            var limits = configuration.GetSection("Server:BattleLimits").Get<BattleLimits>();
-            return () => limits;
-        });
-        services.TryAddSingleton(TimeProvider.System);
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameRuleParameter, BattleLimitsRule>());
+        services.TryAddSingleton(provider => new BattleSimulationModule(
+            provider.GetRequiredService<IBattleShipClassifier>(),
+            provider.GetRequiredService<IProjectileCollisionDetector>(),
+            provider.GetRequiredService<ServerOptions>().ProjectileMaxTicks,
+            provider.GetServices<WorldMovementRule>(),
+            provider.GetServices<Func<WorldCollisionFrame, ICommand>>(),
+            provider.GetRequiredService<IProjectileHitOrder>(),
+            provider.GetServices<IBattleRuleFactory>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameRuleParameter, ShipSpeedRule>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameRuleParameter, ProjectileSettingsRule>());
+        services.TryAddSingleton(_ => StartingFleetCatalog.Load(configuration["GameRules:FleetCatalog"] ?? StartingFleetCatalog.DefaultPath,
+            configuration.GetSection("Server:BattleShipKinds").Get<string[]>() ?? ["Ship", "Tanker"]));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameRuleParameter, StartingFleetParameter>());
         services.TryAddSingleton(provider => GameObjectRuleSchema.Load(
             configuration["GameRules:ObjectSchema"] ?? GameObjectRuleSchema.DefaultPath,
             provider.GetServices<IGameObjectRuleValue>()));
@@ -59,6 +64,7 @@ public static class HostComposition
                     ? application.Runtime.Transfer(id, target) : throw new KeyNotFoundException("Unknown destination."));
         });
         services.AddHostedService<ServerLifetime>();
+        PeerTransferComposition.AddExpiryService(services);
     }
 }
 

@@ -2,16 +2,13 @@ namespace SpaceBattle.Lib;
 
 internal static class BattleItemProperties
 {
-    public static T? Read<T>(IGameItem item, string name) where T : class
+    public static T? Read<T>(IGameItem item, string name) where T : class => Read(item, name) as T;
+
+    public static object? Read(IGameItem item, string name)
     {
-        try { return item.GetProperty(name) as T; }
+        try { return item.GetProperty(name); }
         catch (KeyNotFoundException) { return null; }
     }
 
-    public static bool IsDestroyed(IGameItem item)
-    {
-        try { return item.GetProperty("Destroyed") is true; }
-        catch (KeyNotFoundException) { return false; }
-    }
-
+    public static bool IsDestroyed(IGameItem item) => Read(item, nameof(IDestructible.Destroyed)) is true;
 }

@@ -2,26 +2,24 @@ namespace SpaceBattle.Lib;
 
 public sealed class SegmentProjectileCollisionDetector : IProjectileCollisionDetector
 {
-    public IGameItem? FirstHit(MovementSegment projectile, IEnumerable<(IGameItem Item, MovementSegment Path)> targets)
+    public IGameItem? FirstHit(MovementSegment projectile, IEnumerable<(IGameItem Item, MovementSegment Path)> targets) =>
+        FindContacts(projectile, targets).Select(contact => contact.Target).FirstOrDefault();
+
+    public IEnumerable<ProjectileContact> FindContacts(
+        MovementSegment projectile, IEnumerable<(IGameItem Item, MovementSegment Path)> targets)
     {
         ArgumentNullException.ThrowIfNull(targets);
-        IGameItem? first = null;
-        long firstNumerator = 1;
-        long firstDenominator = 1;
+        return Contacts(projectile, targets).OrderBy(contact => contact.Time);
+    }
+
+    private static IEnumerable<ProjectileContact> Contacts(
+        MovementSegment projectile, IEnumerable<(IGameItem Item, MovementSegment Path)> targets)
+    {
         foreach (var (item, path) in targets)
         {
-            if (!Contact(projectile, path, out var numerator, out var denominator))
-                continue;
-
-            if (first is not null && (Int128)numerator * firstDenominator >= (Int128)firstNumerator * denominator)
-                continue;
-
-            first = item;
-            firstNumerator = numerator;
-            firstDenominator = denominator;
+            if (Contact(projectile, path, out var numerator, out var denominator))
+                yield return new ProjectileContact(item, (decimal)numerator / denominator);
         }
-
-        return first;
     }
 
     private static bool Contact(MovementSegment projectile, MovementSegment target,
