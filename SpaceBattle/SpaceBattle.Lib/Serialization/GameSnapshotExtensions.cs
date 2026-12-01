@@ -12,6 +12,8 @@ internal static class GameSnapshotExtensions
         if (snapshot["extensions"] is not JsonObject extensions) return;
         if (game is not IManagedGame managed) throw new FormatException("Snapshot extensions require a game scope.");
         using var scope = managed.Scope.Enter();
+        var receiver = new CommandReceiver(command => game.Post(new TransientGameCommand(command)));
+        IoCRegistrar.Register(SerializationDependencies.AfterRestoreItems, _ => receiver);
         foreach (var extension in extensions)
             Ioc.Resolve<ICommand>(RestoreKey(extension.Key), extension.Value!).Execute();
     }

@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-internal sealed class BattleClock(TimeProvider clock, TimeSpan elapsed)
+internal sealed class BattleClock(TimeProvider clock, TimeSpan elapsed) : IBattleElapsed
 {
     private readonly TimeProvider _clock = clock ?? throw new ArgumentNullException(nameof(clock));
     private TimeSpan _elapsed = elapsed;
