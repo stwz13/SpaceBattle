@@ -14,6 +14,28 @@ public sealed class ItemKindDefinitionHttpTests
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     [Fact]
+    public async Task Custom_Descriptions_Override_Only_The_Corresponding_Stock_Kind()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(folder.FullName, "Ship.json"), """
+                {"Destroyed":{"default":{"type":"bool","value":true},"snapshot":true}}
+                """);
+            await using var source = new ItemKindDefinitionTestHost(folder.FullName, Match);
+            using var player = Player(source, Match, "p1");
+            await Create(player, "ship", "Ship");
+            await source.Game(Match).Enqueue(() =>
+            {
+                var definitions = Ioc.Resolve<IItemKindDefinitions>(ItemDependencies.KindDefinitions);
+                Assert.NotNull(definitions.Find("Tanker"));
+                Assert.Equal(true, Items().Get("ship").GetProperty("Destroyed"));
+            }).WaitAsync(Timeout);
+        }
+        finally { folder.Delete(recursive: true); }
+    }
+
+    [Fact]
     public async Task CreateItem_Applies_Defaults_Validates_Explicit_Values_And_Saves_The_Declared_Schema()
     {
         var folder = Directory.CreateTempSubdirectory();
