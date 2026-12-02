@@ -30,6 +30,8 @@ public class SnapshotGameCommand : ICommand
 
     public void Execute()
     {
+        // A control command can snapshot a restored game before its first scheduled turn.
+        foreach (var restoration in _game.Pending.OfType<RestoreGameStateCommand>()) restoration.Execute();
         var snapshot = new JsonObject
         {
             ["gameId"] = _game.Id,

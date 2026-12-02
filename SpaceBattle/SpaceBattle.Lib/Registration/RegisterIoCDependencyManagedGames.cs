@@ -8,14 +8,17 @@ namespace SpaceBattle.Lib;
 public sealed class RegisterIoCDependencyManagedGames : ICommand
 {
     internal IGameIdAdmission? Admission { get; init; }
+    public Func<IManagedGameHost, IGameActivation> ActivationFactory { get; init; } = _ => GameActivation.None;
 
     public void Execute()
     {
         Ioc.Resolve<App.ICommand>("IoC.Scope.Current.Set", Ioc.Resolve<object>("IoC.Scope.Create")).Execute();
         var scope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Current"));
         var server = Ioc.Resolve<IServer>(ServerDependencies.Instance);
+        var rebalanceRouting = new RebalanceRouting();
+        IoCRegistrar.Register(RuntimeServiceDependencies.RebalanceRoute, _ => rebalanceRouting);
         IMessageInterpreter interpreter = new IoCMessageInterpreter();
-        IoCRegistrar.Register(RuntimeServiceDependencies.ActivateGame, _ => (Func<IManagedGameHost, GameActivation>)(_ => GameActivation.None));
+        IoCRegistrar.Register(RuntimeServiceDependencies.ActivateGame, _ => ActivationFactory);
         IoCRegistrar.Register(MessagePipelineDependencies.Interpreter, _ => interpreter);
         IoCRegistrar.Register(MessagePipelineDependencies.Decorate, args => args is [Func<IMessageInterpreter, IMessageInterpreter> decorate]
             ? interpreter = decorate(interpreter) : throw new ArgumentException("Expected an interpreter decorator."));
@@ -42,9 +45,8 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
                         targetThread.Add(new PostToGameCommand(owner, new CompletionCommand(action, completion)));
                         return completion.Task;
                     }, owner => owner.Wake(), hostState);
-                host.TransferControl = new GameHostTransferService(hostState, gate, host.PauseAndSnapshot, host.ResumeBuffered);
                 using (game.Scope.Enter())
-                    host.Activation = Ioc.Resolve<Func<IManagedGameHost, GameActivation>>(RuntimeServiceDependencies.ActivateGame)(host);
+                    host.Activation = Ioc.Resolve<Func<IManagedGameHost, IGameActivation>>(RuntimeServiceDependencies.ActivateGame)(host);
                 return host;
             });
         var games = new GameLifecycle(server, registry, lifecycle, create, hostFactory);

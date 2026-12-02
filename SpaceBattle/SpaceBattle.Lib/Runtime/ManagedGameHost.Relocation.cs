@@ -4,14 +4,15 @@ public sealed partial class ManagedGameHost
 {
     public void Relocate(IManagedGameHost replacement)
     {
-        lock (gate)
+        ArgumentNullException.ThrowIfNull(replacement);
+        lock (_gate)
         {
-            replacement.Activate(TransferControl.Buffered);
+            replacement.Activate(_transfer.Buffered);
             _game = replacement.Game;
             _thread = replacement.Thread;
             _runner = replacement.Runner;
             Activation = replacement.Activation;
-            TransferControl.CompleteRelocation();
+            _transfer.CompleteRelocation();
         }
     }
 }

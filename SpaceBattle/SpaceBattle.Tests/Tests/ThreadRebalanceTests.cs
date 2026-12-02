@@ -1,6 +1,7 @@
 using App;
 using Moq;
 using SpaceBattle.Lib;
+using System.Text.Json.Nodes;
 
 namespace SpaceBattle.Tests;
 
@@ -43,6 +44,30 @@ public class ThreadRebalanceTests
         await host.Resume();
         activation.Verify(value => value.Suspend(), Times.Once);
         activation.Verify(value => value.Activate(), Times.Once);
+    }
+
+    [Fact]
+    public async Task Snapshot_Of_A_Restored_Game_Before_Its_First_Turn_Preserves_Its_Items()
+    {
+        await using var fixture = new RuntimeFixture();
+        const string payload = """
+            {"gameId":"game","items":[{"id":"s1","kind":"Ship","properties":{"Fuel":{"type":"int","value":12}}}],"commands":[]}
+            """;
+        var restored = fixture.Resolve<Func<string, IManagedGame>>(RuntimeServiceDependencies.Restore)(payload);
+        restored.Paused = true;
+        var host = fixture.Resolve<Func<IManagedGame, IServerThread?, IManagedGameHost>>(
+            RuntimeServiceDependencies.HostFactory)(restored, null);
+
+        var snapshot = await host.PauseAndSnapshot().WaitAsync(TimeSpan.FromSeconds(10));
+
+        var document = JsonNode.Parse(snapshot)!.AsObject();
+        var item = Assert.Single(document["items"]!.AsArray());
+        Assert.Equal(12, item!["properties"]!["Fuel"]!["value"]!.GetValue<int>());
+        Assert.Empty(document["commands"]!.AsArray());
+        await host.Resume().WaitAsync(TimeSpan.FromSeconds(10));
+        await host.Enqueue(() => Assert.Single(Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage.GetSnapshot()))
+            .WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Empty(fixture.Errors.Handled);
     }
 
     [Fact]

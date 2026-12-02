@@ -12,7 +12,7 @@ public sealed class RuntimeFixture : IAsyncDisposable
     public IGameScope Scope { get; }
     public ConcurrentQueue<(string Game, int Value)> Seen { get; } = new();
     public RecordingExceptionHandler Errors { get; } = new();
-    public RuntimeFixture(int threads = 2, int capacity = 1000)
+    public RuntimeFixture(int threads = 2, int capacity = 1000, Func<IManagedGameHost, IGameActivation>? activation = null)
     {
         new InitCommand().Execute();
         Ioc.Resolve<App.ICommand>("IoC.Scope.Current.Set", Ioc.Resolve<object>("IoC.Scope.Create")).Execute();
@@ -33,7 +33,9 @@ public sealed class RuntimeFixture : IAsyncDisposable
         Register(MessageDependencies.CommandKey("Record"), args => new CallbackCommand(() =>
             Seen.Enqueue((Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Id,
                 ((IMessage)args[0]).Args.GetInt32()))));
-        new RegisterIoCDependencyManagedGames().Execute();
+        var managedGames = activation is null ? new RegisterIoCDependencyManagedGames()
+            : new RegisterIoCDependencyManagedGames { ActivationFactory = activation };
+        managedGames.Execute();
         Scope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Current"));
         Runtime = Ioc.Resolve<GameRuntime>("Server.Games");
         Runtime.Server.Start();

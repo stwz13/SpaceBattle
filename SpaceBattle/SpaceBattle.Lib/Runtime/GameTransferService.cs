@@ -51,7 +51,7 @@ public sealed class GameTransferService(IServerAvailability server, IManagedGame
             return ArrivalFactory(messages =>
             {
                 registry.Add(game.Id, host);
-                try { host.Activate(messages); }
+                try { host.ActivateAsync(messages).GetAwaiter().GetResult(); }
                 catch { registry.Remove(game.Id); throw; }
                 lifecycle.Release();
             }, () => lifecycle.Release());

@@ -58,6 +58,29 @@ public class GameTransferFailureTests
     }
 
     [Fact]
+    public async Task Destination_Activation_Failure_Is_Reported_And_Leaves_The_Source_Running()
+    {
+        var activationError = new IOException("Destination activation failed.");
+        var activation = new Mock<IGameActivation>();
+        activation.Setup(value => value.Activate()).Throws(activationError);
+        await using var source = new RuntimeFixture();
+        await using var target = new RuntimeFixture(activation: _ => activation.Object);
+        GameTransferTests.Configure(source);
+        GameTransferTests.Configure(target);
+        var host = source.Runtime.Start("game");
+
+        var error = await Assert.ThrowsAsync<IOException>(() => source.Runtime.Transfer("game", target.Runtime)
+            .WaitAsync(TimeSpan.FromSeconds(10)));
+
+        Assert.Same(activationError, error);
+        Assert.Empty(target.Runtime.Games);
+        Assert.Equal(GameHostState.Running, host.State);
+        host.Send(RuntimeFixture.Message("game", 7));
+        await host.Enqueue(() => { }).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(7, Assert.Single(source.Seen).Value);
+    }
+
+    [Fact]
     public async Task Aborted_Arrival_Is_Invisible_And_Releases_Target_For_A_New_Transfer()
     {
         await using var target = new RuntimeFixture();

@@ -5,6 +5,7 @@ internal sealed class BattleExecutionProgress(IBattleProgressTracker tracker, bo
     private BattleProgress? _failure;
     public bool Failed => restoredFailure || _failure is not null;
     public BattleProgress Current => _failure ?? tracker.Current;
+    public bool IsInProgress => Current is { HasStarted: true, IsFinished: false };
     public BattleOutcome Outcome => BattleOutcome.From(Current, Failed);
 
     public void Observe(IEnumerable<IGameItem> ships)

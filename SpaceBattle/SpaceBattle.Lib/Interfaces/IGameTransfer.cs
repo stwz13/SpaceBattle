@@ -11,4 +11,11 @@ public partial interface IManagedGameHost
     void CommitTransfer(IGameArrival arrival, IRemoteServer remote);
     Task CancelTransfer();
     void Activate(IReadOnlyCollection<IMessage> messages);
+
+    /// <summary>Completes when the target has activated. Asynchronous hosts should override this operation.</summary>
+    Task ActivateAsync(IReadOnlyCollection<IMessage> messages)
+    {
+        Activate(messages);
+        return Task.CompletedTask;
+    }
 }

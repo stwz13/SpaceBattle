@@ -2,9 +2,15 @@ using App;
 
 namespace SpaceBattle.Lib;
 
-public sealed class RegisterIoCDependencyBattleObservation : ICommand
+public sealed class RegisterIoCDependencyBattleObservation : ICommand, IServerExtension
 {
     private const string Projection = "Battle.Observation.Project";
+
+    public void Configure(ServerExtensionRegistration registration)
+    {
+        ArgumentNullException.ThrowIfNull(registration);
+        registration.AfterCommands(_ => Execute());
+    }
 
     public void Execute() => IoCRegistrar.Register(Projection, _ => new BattleObservation(BattleSimulationModule.ReadOutcome(),
         Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage).GetSnapshot().Select(ReadItem).OfType<BattleObservedItem>()

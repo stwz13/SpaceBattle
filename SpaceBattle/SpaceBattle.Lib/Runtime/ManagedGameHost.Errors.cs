@@ -4,9 +4,9 @@ public sealed partial class ManagedGameHost
 {
     public void StopForError()
     {
-        lock (gate)
+        lock (_gate)
         {
-            lifecycle.Stop();
+            _lifecycle.Stop();
             _game.Paused = true;
         }
     }
