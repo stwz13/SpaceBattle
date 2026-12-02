@@ -14,6 +14,7 @@
     <script type="module" src="./orders.mjs"></script>
     <script type="module" src="./bots.mjs"></script>
     <script type="module" src="./replays.mjs"></script>
+    <script type="module" src="./training.mjs"></script>
 </head>
 <body>
     <a class="skip-link" href="#main">Перейти к игре</a>
@@ -186,6 +187,13 @@
                                 <button id="refuel" type="button" disabled>Заправить</button>
                             </div>
                             <ol class="order-log" id="order-log" aria-label="Журнал приказов"></ol>
+                        </div>
+                    </section>
+                    <section class="surface" id="training-panel" hidden>
+                        <header class="surface-head"><h2>Учебный полигон</h2><span id="training-count" class="subtle"></span></header>
+                        <div class="panel-body form-layout">
+                            <p class="subtle" id="training-feedback">Выберите Vega-02 и стреляйте по цели справа.</p>
+                            <button id="training-reset" type="button">Начать заново</button>
                         </div>
                     </section>
                 </aside>

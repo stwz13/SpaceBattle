@@ -10,6 +10,9 @@ export const receiptLabels = Object.freeze({
 export const terminalReceipt = state => ['Executed', 'Rejected', 'Failed', 'Accepted', 'Expired'].includes(state);
 
 export function mayCommand(view, id) {
+    if (view.mode === 'training' && !view.frame?.progress?.isFinished)
+        return view.frame?.items.find(item => item.id === id && ['Ship', 'Tanker'].includes(item.kind)
+            && item.owner === view.player && !item.destroyed) ?? null;
     if (view.mode !== 'live' || !view.frame?.progress?.hasStarted || view.frame.progress.isFinished) return null;
     return view.frame.items.find(item => item.id === id && ['Ship', 'Tanker'].includes(item.kind)
         && item.owner === view.player && !item.destroyed) ?? null;

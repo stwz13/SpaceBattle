@@ -25,6 +25,7 @@ function updateButtons() {
     byId('order-help').textContent = unit ? 'Выберите действие.'
         : view.mode !== 'live' ? 'Приказы доступны в живом бою.'
             : selected ? 'Этим объектом нельзя управлять.' : 'Выберите свой корабль на карте или в списке.';
+    if (!unit && view.mode === 'training') byId('order-help').textContent = 'Выберите учебный корабль.';
     for (const button of commands) {
         const action = button.dataset.order;
         button.disabled = !unit || (action === 'Shooting' && unit.kind !== 'Ship') || busy(unit.id, action);
