@@ -99,6 +99,7 @@ async function execute(run) {
     controls();
     message(run ? 'Сервер выполняет ход…' : 'Загрузка…');
     try {
+        if (run) uploaded = null;
         await uploadProgram(session, currentLanguage, source.value, signal);
         if (getSession() !== session) return;
         if (!run) { message('Программа загружена.'); return; }

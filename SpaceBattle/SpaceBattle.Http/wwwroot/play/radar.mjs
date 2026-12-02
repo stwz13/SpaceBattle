@@ -155,6 +155,9 @@ function renderRoster() {
         label.textContent = unit.destroyed ? 'Потерян' : unit.owner === view?.player ? 'Свой' : unit.owner ?? unit.kind;
         button.append(label);
         button.addEventListener('click', () => selectUnit(unit.id));
+        button.addEventListener('click', event => {
+            if (event.detail > 0) canvas.focus({ preventScroll: true });
+        });
         list.append(button);
     }
     roster.replaceChildren(list);
@@ -229,6 +232,8 @@ observeBattle(next => {
     view = next;
     sampleAt = performance.now();
     poster.hidden = Boolean(frame?.items.length);
+    poster.textContent = frame?.archived ? 'Бой завершён. Корабли в архиве.'
+        : next.mode === 'live' ? 'Ожидание объектов партии' : 'Нет активного боя';
     byId('battle-caption').textContent = next.mode === 'training' ? 'Учебная карта · локальное упражнение'
         : next.game ? `Партия ${next.game}` : 'Тактическая карта и управление кораблями';
     if (initial && frame?.items.length) fit();

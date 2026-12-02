@@ -20,3 +20,9 @@ test('malformed files and non-monotonic clocks are rejected', () => {
         { at: 4, frame: { items: [] } }, { at: 3, frame: { items: [] } }
     ] })));
 });
+
+test('subsecond battles have distinguishable replay timestamps', () => {
+    assert.equal(replayTime(0), '0:00,0');
+    assert.equal(replayTime(470), '0:00,4');
+    assert.equal(replayTime(1240), '0:01,2');
+});
