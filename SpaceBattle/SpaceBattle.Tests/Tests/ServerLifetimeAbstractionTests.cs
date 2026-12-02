@@ -9,6 +9,12 @@ namespace SpaceBattle.Tests;
 public class ServerLifetimeAbstractionTests
 {
     [Fact]
+    public void Hosted_Server_Rejects_Missing_Application_At_Construction()
+    {
+        Assert.Throws<ArgumentNullException>("application", () => new ServerLifetime(null!));
+    }
+
+    [Fact]
     public async Task Host_Uses_Injected_Application_Without_Constructing_Default_Server()
     {
         var application = new Mock<IServerApplication>();

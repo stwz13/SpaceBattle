@@ -2,18 +2,20 @@ namespace SpaceBattle.Lib;
 
 public class ShootCommand(IShooting shooting) : ICommand
 {
+    private readonly IShooting _shooting = shooting ?? throw new ArgumentNullException(nameof(shooting));
+
     public void Execute()
     {
-        var ammo = shooting.Ammo;
+        var ammo = _shooting.Ammo;
         if (ammo <= 0)
         {
             throw new InvalidOperationException("Not enough ammunition to shoot.");
         }
 
-        var storage = shooting.Storage;
-        var projectile = shooting.ProjectileFactory.Create(
-            shooting.Position, shooting.Direction, shooting.ProjectileSpeed, shooting.ProjectileDamage);
+        var storage = _shooting.Storage;
+        var projectile = _shooting.ProjectileFactory.Create(
+            _shooting.Position, _shooting.Direction, _shooting.ProjectileSpeed, _shooting.ProjectileDamage);
         storage.Add((string)projectile.GetProperty("Id"), projectile);
-        shooting.Ammo = ammo - 1;
+        _shooting.Ammo = ammo - 1;
     }
 }
