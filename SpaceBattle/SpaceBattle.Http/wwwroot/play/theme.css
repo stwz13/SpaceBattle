@@ -90,9 +90,14 @@ h1 { font-size: clamp(27px, 3.4vw, 43px); line-height: 1.09; font-weight: 720; l
 .form-layout { display: grid; gap: 12px; }
 .feedback:not(:empty) { display: block; margin-top: 10px; color: var(--muted); font-size: 13px; }
 .feedback[data-error="true"] { color: var(--risk); }
+.lobby-layout { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lobby-participants { padding: 0; margin: 0; list-style: none; }
+.lobby-participants li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.lobby-participants li span { color: var(--muted); font-size: 12px; }
 
 @media (max-width: 800px) {
     .battle-layout { grid-template-columns: minmax(0, 1fr); }
+    .lobby-layout { grid-template-columns: minmax(0, 1fr); }
     .viewport { height: min(54vh, 570px); }
 }
 @media (max-width: 560px) {
