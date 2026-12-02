@@ -103,6 +103,8 @@ kbd { font: 10px var(--mono); color: var(--muted); border: 1px solid var(--borde
 .order-log li[data-status="Executed"] { border-color: var(--accent); }
 .order-log li[data-status="Rejected"], .order-log li[data-status="Failed"] { border-color: var(--risk); }
 .order-log small { color: var(--muted); font-size: 11px; }
+.workbench-layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(260px, 1fr); gap: 12px; align-items: start; }
+.code-input { display: block; width: 100%; min-height: 220px; background: #070e1b; color: #d4e5ff; font: 13px/1.6 var(--mono); tab-size: 4; }
 .narrow { max-width: 550px; }
 .form-layout { display: grid; gap: 12px; }
 .feedback:not(:empty) { display: block; margin-top: 10px; color: var(--muted); font-size: 13px; }
@@ -113,6 +115,7 @@ kbd { font: 10px var(--mono); color: var(--muted); border: 1px solid var(--borde
 .lobby-participants li span { color: var(--muted); font-size: 12px; }
 
 @media (max-width: 800px) {
+    .workbench-layout { grid-template-columns: minmax(0, 1fr); }
     .battle-layout { grid-template-columns: minmax(0, 1fr); }
     .lobby-layout { grid-template-columns: minmax(0, 1fr); }
     .viewport { height: min(54vh, 570px); }
