@@ -11,6 +11,7 @@
     <script type="module" src="./lobby.mjs"></script>
     <script type="module" src="./radar.mjs"></script>
     <script type="module" src="./live-battle.mjs"></script>
+    <script type="module" src="./orders.mjs"></script>
 </head>
 <body>
     <a class="skip-link" href="#main">Перейти к игре</a>
@@ -112,6 +113,24 @@
                             <p id="battle-status" role="status" class="subtle">Нет соединения с партией.</p>
                             <p id="battle-result" class="results" hidden></p>
                             <a href="#lobby" class="button" id="battle-to-lobby">В лобби</a>
+                        </div>
+                    </section>
+                    <section class="surface" id="orders-panel">
+                        <header class="surface-head"><h2>Приказы</h2><span class="subtle" id="selected-unit"></span></header>
+                        <div class="panel-body form-layout">
+                            <p id="order-help" class="subtle">Выберите свой корабль на карте или в списке.</p>
+                            <div id="order-actions" class="command-grid">
+                                <button data-order="Movement" type="button" disabled>Шаг <kbd>W</kbd></button>
+                                <button data-order="Rotation" type="button" disabled>Поворот <kbd>R</kbd></button>
+                                <button data-order="StartMovement" type="button" disabled>Ход <kbd>E</kbd></button>
+                                <button data-order="StopMovement" type="button" disabled>Стоп <kbd>S</kbd></button>
+                                <button data-order="Shooting" class="attack" type="button" disabled>Выстрел <kbd>Пробел</kbd></button>
+                            </div>
+                            <div id="refuel-controls" class="form-layout" hidden>
+                                <label>Кого заправить <select id="refuel-target"></select></label>
+                                <button id="refuel" type="button" disabled>Заправить</button>
+                            </div>
+                            <ol class="order-log" id="order-log" aria-label="Журнал приказов"></ol>
                         </div>
                     </section>
                 </aside>
