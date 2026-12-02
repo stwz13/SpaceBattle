@@ -18,6 +18,8 @@ export function showPage(page, { replace = false } = {}) {
 function showFromLocation() {
     const requested = location.hash.slice(1);
     const pages = [...document.querySelectorAll('[data-page]')];
+    const defaultPage = pages.findIndex(section => section.id === 'battle');
+    if (defaultPage > 0) pages.unshift(pages.splice(defaultPage, 1)[0]);
     const page = pages.find(section => section.id === requested) ?? pages[0];
     for (const section of pages) section.hidden = section !== page;
     for (const tab of document.querySelectorAll('[data-tab]')) {

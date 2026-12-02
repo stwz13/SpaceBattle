@@ -110,6 +110,12 @@ kbd { font: 10px var(--mono); color: var(--muted); border: 1px solid var(--borde
 .replay-track input { padding: 0; accent-color: var(--accent); }
 .replay-transport output { font: 12px var(--mono); color: var(--muted); }
 .replay-transport label:last-child { display: flex; align-items: center; }
+.pilot-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 2fr); gap: 8px; margin: 0 0 12px; }
+.pilot-strip div { min-width: 0; border: 1px solid var(--border); border-radius: 8px; background: #101c2d; padding: 8px 11px; }
+.pilot-strip dt { color: var(--quiet); font-size: 11px; }
+.pilot-strip dd { font: 13px/1.55 var(--mono); margin: 2px 0 0; overflow-wrap: anywhere; }
+#pilot-allied { color: var(--accent); }
+#pilot-enemy { color: var(--amber); }
 .narrow { max-width: 550px; }
 .form-layout { display: grid; gap: 12px; }
 .feedback:not(:empty) { display: block; margin-top: 10px; color: var(--muted); font-size: 13px; }
@@ -120,12 +126,14 @@ kbd { font: 10px var(--mono); color: var(--muted); border: 1px solid var(--borde
 .lobby-participants li span { color: var(--muted); font-size: 12px; }
 
 @media (max-width: 800px) {
+    #orders-panel { grid-row: 1; }
     .workbench-layout { grid-template-columns: minmax(0, 1fr); }
     .battle-layout { grid-template-columns: minmax(0, 1fr); }
     .lobby-layout { grid-template-columns: minmax(0, 1fr); }
     .viewport { height: min(54vh, 570px); }
 }
 @media (max-width: 560px) {
+    .pilot-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .top-inner { flex-wrap: wrap; gap: 0 11px; padding-top: 9px; }
     .nav { order: 2; flex: 0 0 100%; overflow: auto; min-height: 38px; gap: 16px; }
     .nav a { min-height: 38px; }

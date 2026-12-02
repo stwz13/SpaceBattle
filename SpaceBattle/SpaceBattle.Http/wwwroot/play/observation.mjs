@@ -7,6 +7,7 @@ export function observationDelay({ failures, retryAfter, inactive, missing }) {
 
 export function battleOutcome(frame, pilot) {
     if (!frame?.progress?.isFinished) return null;
+    if (frame.progress.failed) return 'Бой прерван сервером';
     const winner = frame.progress.winner;
     if (!winner) return 'Ничья';
     return winner === pilot ? 'Победа' : `Победитель · ${winner}`;
