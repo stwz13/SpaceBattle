@@ -9,6 +9,7 @@ function cleanFrame(frame) {
     if (!Array.isArray(frame?.items) || frame.items.length > maxItems) throw new Error('В кадре слишком много объектов или неверная структура.');
     const clean = normalizeFrame(frame);
     if (clean.progress) clean.progress = {
+        failed: clean.progress.failed === true,
         hasStarted: clean.progress.hasStarted === true,
         isFinished: clean.progress.isFinished === true,
         winner: typeof clean.progress.winner === 'string' ? clean.progress.winner : null

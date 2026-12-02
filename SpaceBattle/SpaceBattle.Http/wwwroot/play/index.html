@@ -15,6 +15,7 @@
     <script type="module" src="./bots.mjs"></script>
     <script type="module" src="./replays.mjs"></script>
     <script type="module" src="./training.mjs"></script>
+    <script type="module" src="./pilot-panel.mjs"></script>
 </head>
 <body>
     <a class="skip-link" href="#main">Перейти к игре</a>
@@ -109,6 +110,14 @@
                         </div>
                     </div>
                 </section>
+                <section class="surface" id="invite" hidden>
+                    <header class="surface-head"><h2>Приглашение</h2></header>
+                    <div class="panel-body form-layout">
+                        <label>Ссылка на вход в партию <input id="invite-url" readonly></label>
+                        <button id="invite-copy" type="button">Скопировать ссылку</button>
+                        <output id="invite-feedback" class="feedback" aria-live="polite"></output>
+                    </div>
+                </section>
             </div>
         </section>
         <section id="login" data-page hidden>
@@ -135,6 +144,12 @@
                 <div><h1>Центр управления флотом</h1><p id="battle-caption">Тактическая карта и управление кораблями</p></div>
                 <div class="toolbar" id="battle-toolbar"></div>
             </div>
+            <dl id="pilot-strip" class="pilot-strip" aria-label="Сводка боя" hidden>
+                <div><dt>Режим</dt><dd id="pilot-mode"></dd></div>
+                <div><dt>Свой флот</dt><dd id="pilot-allied"></dd></div>
+                <div><dt>Противник</dt><dd id="pilot-enemy"></dd></div>
+                <div><dt>Выбранный объект</dt><dd id="pilot-target"></dd></div>
+            </dl>
             <div class="battle-layout">
                 <section class="surface arena" aria-labelledby="map-title">
                     <header class="surface-head"><h2 id="map-title">Тактическая карта</h2><div id="map-tools" class="toolbar"></div></header>
