@@ -7,4 +7,5 @@ public static partial class RuntimeServiceDependencies
     public const string Lifecycle = "Server.LifecycleGate";
     public const string Restore = "Server.RestoreGame";
     public const string HostFactory = "Server.GameHostFactory";
+    internal const string RebalanceRoute = "Server.RebalanceRoute";
 }

@@ -20,10 +20,10 @@ public sealed class RegisterIoCDependencyBoundedLoadRouting : ICommand
 
     public void Execute()
     {
-        var runtime = Ioc.Resolve<GameRuntime>("Server.Games");
+        var games = Ioc.Resolve<IManagedGameRegistry>(RuntimeServiceDependencies.Registry);
         var ring = Ioc.Resolve<IConsistentHashRing<IServerThread>>(RoutingDependencies.Ring);
         var moves = new PlannedMoves<IServerThread>();
-        var meter = new PlacementLoadMeter<IServerThread>(() => runtime.Games
+        var meter = new PlacementLoadMeter<IServerThread>(() => games.Games
             .Where(game => game.State is GameHostState.Running or GameHostState.Moving)
             .Select(game => (game.Id, moves.Placement(game.Id, game.Thread, game.State == GameHostState.Moving)))
             .ToArray());
@@ -32,6 +32,7 @@ public sealed class RegisterIoCDependencyBoundedLoadRouting : ICommand
             args.Length == 1 && args[0] is string gameId
                 ? router.Route(gameId)
                 : throw new ArgumentException("Routing requires the identifier of a game."));
-        runtime.Route = new PlanningRouter<IServerThread>(router, moves).Route;
+        var rebalance = new PlanningRouter<IServerThread>(router, moves);
+        Ioc.Resolve<RebalanceRouting>(RuntimeServiceDependencies.RebalanceRoute).Use(rebalance.Route);
     }
 }

@@ -1,6 +1,7 @@
 using App;
 using Moq;
 using SpaceBattle.Lib;
+using System.Text.Json.Nodes;
 
 namespace SpaceBattle.Tests;
 
@@ -43,6 +44,135 @@ public class ThreadRebalanceTests
         await host.Resume();
         activation.Verify(value => value.Suspend(), Times.Once);
         activation.Verify(value => value.Activate(), Times.Once);
+    }
+
+    [Fact]
+    public async Task Snapshot_Of_A_Restored_Game_Before_Its_First_Turn_Preserves_Its_Items()
+    {
+        await using var fixture = new RuntimeFixture();
+        const string payload = """
+            {"gameId":"game","items":[{"id":"s1","kind":"Ship","properties":{"Fuel":{"type":"int","value":12}}}],"commands":[]}
+            """;
+        var restored = fixture.Resolve<Func<string, IManagedGame>>(RuntimeServiceDependencies.Restore)(payload);
+        restored.Paused = true;
+        var host = fixture.Resolve<Func<IManagedGame, IServerThread?, IManagedGameHost>>(
+            RuntimeServiceDependencies.HostFactory)(restored, null);
+
+        var snapshot = await host.PauseAndSnapshot().WaitAsync(TimeSpan.FromSeconds(10));
+
+        var document = JsonNode.Parse(snapshot)!.AsObject();
+        var item = Assert.Single(document["items"]!.AsArray());
+        Assert.Equal(12, item!["properties"]!["Fuel"]!["value"]!.GetValue<int>());
+        Assert.Empty(document["commands"]!.AsArray());
+        await host.Resume().WaitAsync(TimeSpan.FromSeconds(10));
+        await host.Enqueue(() => Assert.Single(Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage.GetSnapshot()))
+            .WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Empty(fixture.Errors.Handled);
+    }
+
+    [Fact]
+    public async Task Thread_Removal_Rolls_Back_When_A_Moved_Game_Cannot_Activate()
+    {
+        var activationError = new InvalidOperationException("The relocated game could not activate.");
+        IManagedGame? original = null;
+        await using var fixture = new RuntimeFixture(activation: host =>
+        {
+            var activation = new Mock<IGameActivation>();
+            activation.Setup(value => value.Activate()).Callback(() =>
+            {
+                if (!ReferenceEquals(host.Game, original)) throw activationError;
+            });
+            original ??= host.Game;
+            return activation.Object;
+        });
+        Configure(fixture);
+        using (fixture.Scope.Enter()) new RegisterIoCDependencyThreadRemoval().Execute();
+        var source = fixture.Runtime.Start("game");
+        var member = fixture.Runtime.Server.Threads.Single(entry => entry.Thread == source.Thread);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            fixture.Runtime.RemoveThread(member.Id).WaitAsync(TimeSpan.FromSeconds(10)));
+
+        Assert.Same(activationError, error);
+        Assert.Same(source, fixture.Runtime.Find("game"));
+        Assert.Same(member.Thread, source.Thread);
+        Assert.Same(original, source.Game);
+        Assert.Equal(GameHostState.Running, source.State);
+        Assert.Contains(member, fixture.Runtime.Server.Threads);
+        source.Send(RuntimeFixture.Message("game", 7));
+        await source.Enqueue(() => { }).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(7, Assert.Single(fixture.Seen).Value);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Rebalance_Uses_Asynchronous_Activation_Before_Changing_Placement(bool activationFails)
+    {
+        await using var fixture = new RuntimeFixture(2);
+        GameTransferTests.Configure(fixture);
+        var host = fixture.Runtime.Start("game");
+        var origin = host.Thread;
+        var member = fixture.Runtime.Server.Threads.Single(entry => entry.Thread == origin);
+        var target = fixture.Runtime.Server.Threads.Single(entry => entry.Id != member.Id).Thread;
+        var originalFactory = fixture.Resolve<Func<IManagedGame, IServerThread?, IManagedGameHost>>(
+            RuntimeServiceDependencies.HostFactory);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var activationError = new InvalidOperationException("The asynchronous activation failed.");
+        var replacement = new Mock<IManagedGameHost>();
+        var overrides = fixture.Resolve<object>("IoC.Scope.Create");
+        using (new GameScope(overrides).Enter())
+        {
+            RuntimeFixture.Register(RuntimeServiceDependencies.HostFactory, _ =>
+                (Func<IManagedGame, IServerThread?, IManagedGameHost>)((game, thread) =>
+                {
+                    var destination = originalFactory(game, thread);
+                    replacement.SetupGet(value => value.Game).Returns(game);
+                    replacement.SetupGet(value => value.Thread).Returns(destination.Thread);
+                    replacement.SetupGet(value => value.Runner).Returns(destination.Runner);
+                    replacement.SetupGet(value => value.Activation).Returns(destination.Activation);
+                    replacement.Setup(value => value.ActivateAsync(It.IsAny<IReadOnlyCollection<IMessage>>()))
+                        .Returns(async (IReadOnlyCollection<IMessage> messages) =>
+                        {
+                            entered.SetResult();
+                            await release.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                            if (activationFails) throw activationError;
+                            await destination.ActivateAsync(messages);
+                        });
+                    host.Send(RuntimeFixture.Message("game", 7));
+                    return replacement.Object;
+                }));
+            new RegisterIoCDependencyRebalancing().Execute();
+            new RegisterIoCDependencyThreadRemoval().Execute();
+        }
+
+        var rebalance = fixture.Runtime.RemoveThread(member.Id);
+        try
+        {
+            Assert.Same(entered.Task, await Task.WhenAny(entered.Task, rebalance).WaitAsync(TimeSpan.FromSeconds(10)));
+            Assert.Same(origin, host.Thread);
+            Assert.Equal(GameHostState.Moving, host.State);
+            Assert.Throws<ServerOverloadedException>(() => host.Send(RuntimeFixture.Message("game", 99)));
+            Assert.Throws<InvalidOperationException>(() => { _ = host.CancelTransfer(); });
+        }
+        finally { release.TrySetResult(); }
+
+        if (activationFails)
+        {
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => rebalance.WaitAsync(TimeSpan.FromSeconds(10)));
+            Assert.Same(activationError, error);
+        }
+        else await rebalance.WaitAsync(TimeSpan.FromSeconds(10));
+
+        replacement.Verify(value => value.ActivateAsync(It.IsAny<IReadOnlyCollection<IMessage>>()), Times.Once);
+        Assert.Same(activationFails ? origin : target, host.Thread);
+        Assert.Same(host, fixture.Runtime.Find("game"));
+        Assert.Equal(GameHostState.Running, host.State);
+        host.Send(RuntimeFixture.Message("game", 8));
+        await host.Enqueue(() => { }).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(new[] { 7, 8 }, fixture.Seen.Select(entry => entry.Value));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.RelocateAsync(replacement.Object));
     }
 
     [Fact]

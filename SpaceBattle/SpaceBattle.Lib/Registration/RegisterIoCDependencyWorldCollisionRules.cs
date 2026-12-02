@@ -10,12 +10,19 @@ public sealed class RegisterIoCDependencyWorldCollisionRules : ICommand
         _rules = rules.ToArray();
     }
 
-    public void Execute()
+    public void Execute() => Install(RegisterSegments());
+
+    internal static WorldMovementSegments RegisterSegments()
     {
         var segments = new WorldMovementSegments();
         IoCRegistrar.Register(WorldCollisionDependencies.MovementSegments, args => args.Length == 0
             ? segments
             : throw new ArgumentException("World movement segments take no arguments."));
+        return segments;
+    }
+
+    internal void Install(WorldMovementSegments segments)
+    {
         IoCRegistrar.Register(WorldCollisionDependencies.Check, args => args is [IReadOnlyCollection<IGameItem> items]
             ? new CallbackCommand(() =>
             {

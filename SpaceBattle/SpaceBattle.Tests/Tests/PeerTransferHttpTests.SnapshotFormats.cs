@@ -33,10 +33,11 @@ public partial class PeerTransferHttpTests
     }
 
     [Fact]
-    public async Task A_Snapshot_Writer_Requires_A_Matching_Reader()
+    public void A_Snapshot_Writer_Requires_A_Matching_Reader()
     {
-        await using var source = new Host("demo", configure: services =>
-            services.AddSingleton<IGameSnapshotFormatWriter, AlternateSnapshotFormat>());
-        Assert.Throws<ArgumentException>("writer", () => source.CreateClient());
+        var options = new ServerOptions { JwtSecret = AuthenticationTests.Secret };
+        Assert.Throws<ArgumentException>("writer", () => ServerComposition.Create(options,
+            snapshots: null, configureCommands: null, log: null, modules: [], input: GameInputFacade.Default,
+            snapshotWriter: new AlternateSnapshotFormat()));
     }
 }

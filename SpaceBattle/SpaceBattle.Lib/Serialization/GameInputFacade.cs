@@ -43,8 +43,14 @@ public sealed class GameInputFacade : IGameInputFacade
         ArgumentNullException.ThrowIfNull(content);
         var (format, body) = SnapshotDocumentFormat.Read(content);
         var root = ReadDocument(body, format);
+        var extensions = root.GetValueOrDefault("extensions") switch
+        {
+            null => null,
+            IReadOnlyDictionary<string, object?> fields => fields,
+            _ => throw new FormatException("Snapshot 'extensions' must be an object.")
+        };
         return new GameSnapshotInput(Text(root, "gameId"), Array(root.GetValueOrDefault("items")).Select(value => Item(Object(value))).ToArray(),
-            Array(root.GetValueOrDefault("commands")), root.GetValueOrDefault("extensions") as IReadOnlyDictionary<string, object?>);
+            Array(root.GetValueOrDefault("commands")), extensions);
     }
 
     private static readonly IReadOnlyDictionary<string, object?> Empty = new Dictionary<string, object?>(StringComparer.Ordinal);

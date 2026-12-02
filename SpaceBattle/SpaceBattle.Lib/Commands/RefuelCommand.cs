@@ -7,14 +7,19 @@ public class RefuelCommand : ICommand
 
     public RefuelCommand(IRefuelTarget target, IRefuelSource source)
     {
-        _target = target;
-        _source = source;
+        _target = target ?? throw new ArgumentNullException(nameof(target));
+        _source = source ?? throw new ArgumentNullException(nameof(source));
     }
 
     public void Execute()
     {
-        var amount = Math.Min(_source.RefuelAmount, _source.FuelReserve);
-        _target.Fuel += amount;
-        _source.FuelReserve -= amount;
+        var limit = _source.RefuelAmount;
+        var reserve = _source.FuelReserve;
+        if (limit < 0 || reserve < 0)
+            throw new InvalidOperationException("The refuelling limit and fuel reserve cannot be negative.");
+
+        var amount = Math.Min(limit, reserve);
+        _target.Fuel = checked(_target.Fuel + amount);
+        _source.FuelReserve = reserve - amount;
     }
 }

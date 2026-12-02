@@ -49,11 +49,11 @@ public sealed class ExtensionDependencyBranchTests
     {
         VerifyGuards("OrderTrackingReceiver", [Mock.Of<IMessageReceiver>(),
             (Func<Func<IMessage, PlayerIdentity, IMessage>, IMessageReceiver>)(_ => Mock.Of<IMessageReceiver>()),
-            (Func<IMessage, PlayerIdentity, IMessage>)((message, _) => message), Mock.Of<IOrderReceiptBook>()],
-            "create", "authenticate", "book", "inner");
+            (Func<IMessage, PlayerIdentity, IMessage>)((message, _) => message), Mock.Of<IOrderReceiptBook>(), (Func<IMessage, bool>)(_ => true)],
+            "create", "authenticate", "book", "tracks", "inner");
         VerifyGuards("ReportingErrorRecovery", [Mock.Of<IErrorRecovery>(), (Action)(() => { }), (Action<Exception?>)(_ => { })],
             "inner", "start", "complete");
-        VerifyGuards("FinishedTrackedOrderInterpreter", [Mock.Of<IMessageInterpreter>(), (Func<BattleProgress?>)(() => null)], "inner", "progress");
+        VerifyGuards("BattleMessageInterpreter", [Mock.Of<IMessageInterpreter>(), (Func<BattleProgress?>)(() => null)], "inner", "progress");
         VerifyGuards("ReceiptCommandSerializer", [Mock.Of<ICommandSerializer>()], "inner");
         VerifyGuards("TrackedOrderMessage", [null, Guid.Empty], "message");
         VerifyGuards("OptionalItemSnapshotProperties", [new JsonValueCodec(), new Dictionary<string, string[]>()], "codec", "fields");

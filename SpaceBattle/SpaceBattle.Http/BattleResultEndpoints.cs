@@ -8,7 +8,7 @@ internal static class BattleResultEndpoints
     {
         app.MapGet("/games/{id}/result", async (HttpContext context, string id, IServerApplication server) =>
         {
-            var player = await ApiEndpoints.AuthenticatePlayer(context, server.Tokens);
+            var player = await PlayerRequestAuthentication.Authenticate(context, server.Tokens);
             if (player is null) return Results.Unauthorized();
             if (player.GameId != id) return Results.StatusCode(StatusCodes.Status403Forbidden);
             if (context.RequestServices.GetService<IHttpBattleResultReader>() is { } legacy)

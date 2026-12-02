@@ -6,7 +6,7 @@ public class MoveCommand : ICommand
 
     public MoveCommand(IMoving moving)
     {
-        _moving = moving;
+        _moving = moving ?? throw new ArgumentNullException(nameof(moving));
     }
 
     public void Execute()

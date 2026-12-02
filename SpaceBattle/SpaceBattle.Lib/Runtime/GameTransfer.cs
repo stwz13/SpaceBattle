@@ -17,24 +17,27 @@ public interface IGameArrival
 
 public sealed class GameArrival(object gate, Action<IReadOnlyCollection<IMessage>> commit, Action abort) : IGameArrival
 {
+    private readonly object _gate = gate ?? throw new ArgumentNullException(nameof(gate));
+    private readonly Action<IReadOnlyCollection<IMessage>> _commit = commit ?? throw new ArgumentNullException(nameof(commit));
+    private readonly Action _abort = abort ?? throw new ArgumentNullException(nameof(abort));
     private int _state;
-    public bool IsCommitted { get { lock (gate) return _state == 1; } }
+    public bool IsCommitted { get { lock (_gate) return _state == 1; } }
     public void Commit(IReadOnlyCollection<IMessage> buffered)
     {
-        lock (gate)
+        lock (_gate)
         {
             if (_state == 1) return;
             if (_state == 2) throw new InvalidOperationException("The transfer was aborted.");
-            commit(buffered);
+            _commit(buffered);
             _state = 1;
         }
     }
     public void Abort()
     {
-        lock (gate)
+        lock (_gate)
         {
             if (_state != 0) return;
-            abort();
+            _abort();
             _state = 2;
         }
     }

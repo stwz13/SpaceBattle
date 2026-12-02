@@ -46,4 +46,16 @@ public class FuelCommandTests
 
         obj.VerifySet(o => o.Fuel = 7, Times.Once);
     }
+
+    [Fact]
+    public void Burn_Rejects_A_Negative_Consumption_Without_Writing_Fuel()
+    {
+        var obj = new Mock<IFuelBurnable>();
+        obj.SetupGet(o => o.Fuel).Returns(10);
+        obj.SetupGet(o => o.FuelConsumption).Returns(-3);
+
+        Assert.Throws<InvalidOperationException>(new BurnFuelCommand(obj.Object).Execute);
+
+        obj.VerifySet(o => o.Fuel = It.IsAny<int>(), Times.Never);
+    }
 }

@@ -71,6 +71,18 @@ public class MovementTests
     }
 
     [Fact]
+    public void Movement_Rejects_A_Negative_Consumption_Before_Changing_Position()
+    {
+        var ship = Ship(10, -3);
+        var position = ship.Properties["Position"];
+
+        Assert.Throws<InvalidOperationException>(() => Movement(ship).Execute());
+
+        Assert.Same(position, ship.Properties["Position"]);
+        Assert.Equal(10, ship.Properties["Fuel"]);
+    }
+
+    [Fact]
     public void Creating_Movement_Returns_A_Macro_Without_Executing_It()
     {
         var ship = Ship(10, 3);

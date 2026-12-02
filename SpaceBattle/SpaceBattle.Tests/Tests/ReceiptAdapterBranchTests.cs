@@ -105,7 +105,7 @@ public sealed class ReceiptAdapterBranchTests
         var book = new Mock<IOrderReceiptBook>(MockBehavior.Strict);
         var adapter = Assert.IsAssignableFrom<IOrderMessageReceiver>(ExtensionDependencyBranchTests.CreateLib("OrderTrackingReceiver",
             [receiver.Object, (Func<Func<IMessage, PlayerIdentity, IMessage>, IMessageReceiver>)(_ => throw new InvalidOperationException()),
-                (Func<IMessage, PlayerIdentity, IMessage>)((message, _) => message), book.Object]));
+                (Func<IMessage, PlayerIdentity, IMessage>)((message, _) => message), book.Object, (Func<IMessage, bool>)(_ => true)]));
 
         adapter.Receive("original order text");
         receiver.Verify(value => value.Receive("original order text"), Times.Once);
@@ -125,7 +125,8 @@ public sealed class ReceiptAdapterBranchTests
             return mock.Object;
         };
         var adapter = Assert.IsAssignableFrom<IOrderMessageReceiver>(ExtensionDependencyBranchTests.CreateLib("OrderTrackingReceiver",
-            [Mock.Of<IMessageReceiver>(), create, (Func<IMessage, PlayerIdentity, IMessage>)((value, _) => value), book.Object]));
+            [Mock.Of<IMessageReceiver>(), create, (Func<IMessage, PlayerIdentity, IMessage>)((value, _) => value),
+                book.Object, (Func<IMessage, bool>)(_ => true)]));
 
         Assert.Throws<InvalidOperationException>(() => adapter.ReceiveWithReceipt("order"));
         book.VerifyNoOtherCalls();

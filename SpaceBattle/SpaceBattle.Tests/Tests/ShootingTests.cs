@@ -54,6 +54,12 @@ public class ShootingTests
     private static Lib.ICommand Shooting(IGameItem ship) =>
         Ioc.Resolve<Lib.ICommand>("Commands.Action", "Shooting", ship);
 
+    [Fact]
+    public void Shooting_Command_Rejects_Missing_View_At_Construction()
+    {
+        Assert.Throws<ArgumentNullException>("shooting", () => new ShootCommand(null!));
+    }
+
     [Theory]
     [InlineData(0, 10, 0)]
     [InlineData(1, 7, 7)]

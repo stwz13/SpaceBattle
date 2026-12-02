@@ -59,9 +59,14 @@ public class RegisterIoCDependencyGameSnapshot : ICommand
             }
             var snapshot = Input.ReadSnapshot(payload);
             var game = Ioc.Resolve<IGame>(GameDependencies.Create, snapshot.GameId);
-            game.Post(new RestoreItemsCommand(snapshot.Items, Storage,
-                Ioc.Resolve<IGameItemFactory>(GameItemFactoryDependencies.Factory), item => GameInputCompatibility.DecodeProperties(item, codec)));
-            GameSnapshotExtensions.Restore(game, new JsonObject { ["extensions"] = GameInputCompatibility.ToNode(snapshot.Extensions) });
+            List<ICommand> restoreSteps =
+            [
+                new RestoreItemsCommand(snapshot.Items, Storage,
+                    Ioc.Resolve<IGameItemFactory>(GameItemFactoryDependencies.Factory), item => GameInputCompatibility.DecodeProperties(item, codec))
+            ];
+            GameSnapshotExtensions.Restore(game, GameInputCompatibility.ToNode(snapshot.Extensions)?.AsObject(),
+                new CommandReceiver(restoreSteps.Add));
+            game.Post(new RestoreGameStateCommand(restoreSteps.ToArray()));
             snapshot.Commands.Select(node => GameInputCompatibility.ToNode(node)!.AsObject()).ToList()
                 .ForEach(node => game.Post(commands.Read(node)));
             return game;

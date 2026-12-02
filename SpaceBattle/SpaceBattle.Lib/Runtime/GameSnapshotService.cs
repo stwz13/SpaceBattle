@@ -3,27 +3,44 @@ namespace SpaceBattle.Lib;
 public sealed class GameSnapshotService(IServer server, IManagedGameRegistry registry, SemaphoreSlim lifecycle,
     Func<string, IManagedGame> restore, IGameStarter starter) : IServerSnapshots
 {
+    private readonly IServerLifecycle _serverLifecycle = server ?? throw new ArgumentNullException(nameof(server));
+    private readonly IServerAvailability _serverAvailability = server;
+    private readonly IManagedGameRegistry _registry = registry ?? throw new ArgumentNullException(nameof(registry));
+    private readonly SemaphoreSlim _lifecycle = lifecycle ?? throw new ArgumentNullException(nameof(lifecycle));
+    private readonly Func<string, IManagedGame> _restore = restore ?? throw new ArgumentNullException(nameof(restore));
+    private readonly IGameStarter _starter = starter ?? throw new ArgumentNullException(nameof(starter));
+
     public async Task<IReadOnlyDictionary<string, string>> SnapshotAndStop(ISnapshotStore store)
     {
         ArgumentNullException.ThrowIfNull(store);
-        await lifecycle.WaitAsync().ConfigureAwait(false);
-        var games = registry.Games.Where(game => game.State == GameHostState.Running).ToArray();
+        await _lifecycle.WaitAsync().ConfigureAwait(false);
         try
         {
-            var snapshots = await Task.WhenAll(games.Select(game => game.PauseAndSnapshot())).ConfigureAwait(false);
+            var games = _registry.Games.Where(game => game.State == GameHostState.Running).ToArray();
+            return await SaveAndStop(store, games).ConfigureAwait(false);
+        }
+        finally { _lifecycle.Release(); }
+    }
+
+    private async Task<IReadOnlyDictionary<string, string>> SaveAndStop(ISnapshotStore store, IManagedGameHost[] games)
+    {
+        try
+        {
+            var snapshots = await Task.WhenAll(games.Select(async game =>
+                await game.PauseAndSnapshot().ConfigureAwait(false))).ConfigureAwait(false);
             var result = games.Select((game, index) => KeyValuePair.Create(game.Id, snapshots[index])).ToDictionary();
             SnapshotSets.Save(store, result);
-            await server.SoftStop().ConfigureAwait(false);
+            await _serverLifecycle.SoftStop().ConfigureAwait(false);
             Array.ForEach(games, game => game.MarkStopped());
             return result;
         }
         catch
         {
-            if (server.IsRunning)
-                await Task.WhenAll(games.Where(game => game.State == GameHostState.Moving).Select(game => game.Resume())).ConfigureAwait(false);
+            if (_serverAvailability.IsRunning)
+                await Task.WhenAll(games.Where(game => game.State == GameHostState.Moving).Select(async game =>
+                    await game.Resume().ConfigureAwait(false))).ConfigureAwait(false);
             throw;
         }
-        finally { lifecycle.Release(); }
     }
 
     internal Func<IEnumerable<string>, IEnumerable<string>> SelectGameIds { get; set; } = ids => ids;
@@ -31,15 +48,15 @@ public sealed class GameSnapshotService(IServer server, IManagedGameRegistry reg
     public async Task Restore(ISnapshotStore store)
     {
         ArgumentNullException.ThrowIfNull(store);
-        await lifecycle.WaitAsync().ConfigureAwait(false);
+        await _lifecycle.WaitAsync().ConfigureAwait(false);
         try
         {
-            var games = SnapshotSets.Read(store, SelectGameIds).Select(restore).ToArray();
-            if (games.Select(game => game.Id).Distinct().Count() != games.Length || games.Any(game => registry.Contains(game.Id)))
+            var games = SnapshotSets.Read(store, SelectGameIds).Select(_restore).ToArray();
+            if (games.Select(game => game.Id).Distinct().Count() != games.Length || games.Any(game => _registry.Contains(game.Id)))
                 throw new ArgumentException("The snapshot contains an existing game.");
-            var started = games.Select(starter.StartCore).ToArray();
-            await Task.WhenAll(started.Select(game => game.Execute(() => { }))).ConfigureAwait(false);
+            await Task.WhenAll(games.Select(async game =>
+                await _starter.StartCoreAsync(game).ConfigureAwait(false))).ConfigureAwait(false);
         }
-        finally { lifecycle.Release(); }
+        finally { _lifecycle.Release(); }
     }
 }

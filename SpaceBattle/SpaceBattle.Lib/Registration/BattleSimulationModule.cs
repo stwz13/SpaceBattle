@@ -98,61 +98,32 @@ public sealed class BattleSimulationModule
             ProjectileLifetime.Kind, item => item.GetProperty(nameof(IMoving.Velocity)), legacy: true);
         new RegisterIoCDependencyBattleMovementControls(movement).Execute();
 
-        BattleTickRules? tickRules = null;
+        var segments = RegisterIoCDependencyWorldCollisionRules.RegisterSegments();
+        var tickRules = RegisterIoCDependencyBattleTickRules.Bind(new BattleTickRuleContext(storage, segments, _ships, _collisions), _clock);
         var collisionRules = _collisionRules.Append(frame =>
             new CallbackCommand(() =>
             {
-                if (IsInProgress(progress.Current))
+                if (progress.IsInProgress)
                     new CheckProjectileHitsCommand(frame, projectiles.IsFlying, _ships, _collisions, _hitOrder,
                         (projectile, target) => new ErrorPolicyCommand(
                             () => ProjectileHit(projectiles.Retire, projectile, target).Execute(), recovery)).Execute();
             })).Append(frame => new CallbackCommand(() =>
             {
-                if (IsInProgress(progress.Current))
-                    tickRules!.Collide(frame);
+                if (progress.IsInProgress)
+                    tickRules.Collide(frame);
             }));
-        new RegisterIoCDependencyWorldCollisionRules(collisionRules).Execute();
-        var segments = Ioc.Resolve<WorldMovementSegments>(WorldCollisionDependencies.MovementSegments);
-        tickRules = RegisterIoCDependencyBattleTickRules.Bind(new BattleTickRuleContext(storage, segments, _ships, _collisions), _clock);
+        new RegisterIoCDependencyWorldCollisionRules(collisionRules).Install(segments);
         new RegisterIoCDependencyMovementTracking(segments).Execute();
         var history = new BattleMovementHistory(storage, segments, movement, projectiles, restoredMotion);
 
-        RegisterPhase(WorldCollisionDependencies.Before, items => new CallbackCommand(() =>
-        {
-            progress.Observe(items.Where(_ships.IsShip));
-            if (IsInProgress(progress.Current))
-            {
-                battleRules.BeforeMovement(items);
-                tickRules.Prepare(items);
-            }
-        }));
-        RegisterPhase(MovementDependencies.Advance, items => new CallbackCommand(() =>
-        {
-            if (!IsInProgress(progress.Current))
-                return;
-
-            movement.Advance(items, item => segments.HasPath(item) || projectiles.HasExpired(item));
-        }));
-        RegisterPhase(WorldCollisionDependencies.After, items => new CallbackCommand(() =>
-        {
-            if (IsInProgress(progress.Current))
-            {
-                tickRules.Complete(items);
-                projectiles.CompleteTick(items);
-            }
-            progress.Observe(items.Where(_ships.IsShip));
-            if (IsInProgress(progress.Current) && battleRules.RequestsDraw())
-                rulesProgress.Draw();
-            if (progress.Current.IsFinished)
-            {
-                foreach (var item in items)
-                    movement.Stop(item);
-                activation.StopAndReport();
-            }
-        }));
+        var phases = new BattleTickPhases(progress, _ships, battleRules, tickRules, movement, segments,
+            projectiles, rulesProgress.Draw, activation.StopAndReport);
+        RegisterPhase(WorldCollisionDependencies.Before, phases.Prepare);
+        RegisterPhase(MovementDependencies.Advance, phases.Advance);
+        RegisterPhase(WorldCollisionDependencies.After, phases.Complete);
         IoCRegistrar.Register(Progress, _ => (Func<BattleProgress?>)(() => progress.Current));
         IoCRegistrar.Register(RuntimeServiceDependencies.ActivateGame, _ =>
-            (Func<IManagedGameHost, GameActivation>)(host => activation.Create(host, tickRules,
+            (Func<IManagedGameHost, IGameActivation>)(host => activation.Create(host, tickRules,
                 battleRules.Lifecycles(() => progress.Current), () =>
                 {
                     foreach (var item in storage.GetSnapshot())
@@ -160,8 +131,6 @@ public sealed class BattleSimulationModule
                 }, receiver => Ioc.Resolve<LongOperationCommands>(GameTickDependencies.Create, receiver))));
         return (progress, history);
     }
-
-    private static bool IsInProgress(BattleProgress progress) => progress.HasStarted && !progress.IsFinished;
 
     private static ICommand ProjectileHit(Action<IGameItem> retire, IGameItem projectile, IGameItem target)
     {
@@ -172,9 +141,9 @@ public sealed class BattleSimulationModule
         ]);
     }
 
-    private static void RegisterPhase(string key, Func<IReadOnlyCollection<IGameItem>, ICommand> create) =>
+    private static void RegisterPhase(string key, Action<IReadOnlyCollection<IGameItem>> execute) =>
         IoCRegistrar.Register(key, args => args is [IReadOnlyCollection<IGameItem> items]
-            ? create(items)
+            ? new CallbackCommand(() => execute(items))
             : throw new ArgumentException("A tick phase requires a snapshot of game items."));
 
     public static BattleProgress? ReadProgress() => Ioc.Resolve<Func<BattleProgress?>>(Progress)();

@@ -3,6 +3,10 @@ namespace SpaceBattle.Lib;
 public sealed partial class GameRuntime(IServer server, IManagedGameRegistry registry,
     IGameLifecycle games, IServerSnapshots snapshots) : IGameRuntime
 {
+    private readonly IManagedGameRegistry _registry = registry ?? throw new ArgumentNullException(nameof(registry));
+    private readonly IGameLifecycle _games = games ?? throw new ArgumentNullException(nameof(games));
+    private readonly IServerSnapshots _snapshots = snapshots ?? throw new ArgumentNullException(nameof(snapshots));
+
     public GameRuntime(IServer server, IManagedGameRegistry registry, IGameLifecycle games, IServerSnapshots snapshots,
         IGameTransferService transfers, IGameRebalanceService rebalancing, IThreadRemoval threadRemoval)
         : this(server, registry, games, snapshots)
@@ -12,15 +16,15 @@ public sealed partial class GameRuntime(IServer server, IManagedGameRegistry reg
         ThreadRemoval = threadRemoval ?? throw new ArgumentNullException(nameof(threadRemoval));
     }
 
-    public IServer Server => server;
-    public IReadOnlyCollection<IManagedGameHost> Games => registry.Games;
-    public IGameHost Find(string id) => registry.Find(id);
-    public void Add(string id, IGameHost host) => registry.Add(id, host);
-    public bool Remove(string id) => registry.Remove(id);
-    public IManagedGameHost Start(string id) => games.Start(id);
-    public IManagedGameHost Start(IManagedGame game) => games.Start(game);
-    public Task<IReadOnlyDictionary<string, string>> SnapshotAndStop(ISnapshotStore store) => snapshots.SnapshotAndStop(store);
-    public Task Restore(ISnapshotStore store) => snapshots.Restore(store);
+    public IServer Server { get; } = server ?? throw new ArgumentNullException(nameof(server));
+    public IReadOnlyCollection<IManagedGameHost> Games => _registry.Games;
+    public IGameHost Find(string id) => _registry.Find(id);
+    public void Add(string id, IGameHost host) => _registry.Add(id, host);
+    public bool Remove(string id) => _registry.Remove(id);
+    public IManagedGameHost Start(string id) => _games.Start(id);
+    public IManagedGameHost Start(IManagedGame game) => _games.Start(game);
+    public Task<IReadOnlyDictionary<string, string>> SnapshotAndStop(ISnapshotStore store) => _snapshots.SnapshotAndStop(store);
+    public Task Restore(ISnapshotStore store) => _snapshots.Restore(store);
 
     private static T Require<T>(T? service, string operation) where T : class =>
         service ?? throw new InvalidOperationException($"The runtime is not configured for {operation}.");

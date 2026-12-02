@@ -13,13 +13,12 @@ internal static class GameSnapshotExtensions
             Ioc.Resolve<GameSnapshotExtensionWriters>(SerializationDependencies.ExtensionWriters).Capture())
         : null;
 
-    public static void Restore(IGame game, JsonObject snapshot)
+    public static void Restore(IGame game, JsonObject? extensions, ICommandReceiver afterItems)
     {
-        if (snapshot["extensions"] is not JsonObject extensions) return;
+        if (extensions is null) return;
         if (game is not IManagedGame managed) throw new FormatException("Snapshot extensions require a game scope.");
         using var scope = managed.Scope.Enter();
-        var receiver = new CommandReceiver(command => game.Post(new TransientGameCommand(command)));
-        IoCRegistrar.Register(SerializationDependencies.AfterRestoreItems, _ => receiver);
+        IoCRegistrar.Register(SerializationDependencies.AfterRestoreItems, _ => afterItems);
         foreach (var extension in extensions.OrderBy(section => section.Key != ActionRules))
             Ioc.Resolve<ICommand>(RestoreKey(extension.Key), extension.Value!).Execute();
     }
