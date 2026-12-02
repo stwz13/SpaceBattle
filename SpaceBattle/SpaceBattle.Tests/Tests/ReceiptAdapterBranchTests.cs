@@ -51,6 +51,35 @@ public sealed class ReceiptAdapterBranchTests
         Assert.Null(decorator.Write(plain)["orderId"]);
     }
 
+    [Fact]
+    public void Alternate_Message_Command_Roundtrips_An_Alternate_Tracked_Message()
+    {
+        var id = Guid.NewGuid();
+        var tracked = new Mock<ITrackedOrderMessage>();
+        tracked.SetupGet(value => value.OrderId).Returns(id);
+        tracked.SetupGet(value => value.PlayerId).Returns("author");
+        var command = new Mock<IMessageCommand>();
+        command.SetupGet(value => value.Message).Returns(tracked.Object);
+
+        var restored = new Mock<IMessageCommand>();
+        restored.SetupGet(value => value.Message).Returns(tracked.Object);
+        var rebound = new Mock<IMessageCommand>();
+        restored.Setup(value => value.WithMessage(It.Is<ITrackedOrderMessage>(message =>
+            message.OrderId == id && message.PlayerId == "author"))).Returns(rebound.Object);
+        var core = new AuthenticatedCommandSerializer(Mock.Of<IMessageInterpreter>(),
+            message => new JsonObject { ["author"] = message.PlayerId }, _ => tracked.Object,
+            (_, _) => restored.Object);
+        var decorator = Assert.IsAssignableFrom<ICommandSerializer>(
+            ExtensionDependencyBranchTests.CreateLib("ReceiptCommandSerializer", [core]));
+        var serializer = new CommandJsonSerializer([decorator]);
+
+        var snapshot = serializer.Write(command.Object);
+
+        Assert.Equal("author", snapshot["author"]!.GetValue<string>());
+        Assert.Equal(id, snapshot["orderId"]!.GetValue<Guid>());
+        Assert.Same(rebound.Object, serializer.Read(snapshot));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -115,5 +144,21 @@ public sealed class ReceiptAdapterBranchTests
         adapter.SendOrder(player, order);
         game.Verify(value => value.SendOrder(player, order), Times.Exactly(2));
         receiver.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public void A_Standard_Program_Sender_Preserves_The_Authenticated_Receiver_Without_Receipts()
+    {
+        var player = new PlayerIdentity("p1", "demo", false);
+        var receiver = new Mock<IMessageReceiver>();
+        var sender = new ProgramOrderSender(identity =>
+        {
+            Assert.Same(player, identity);
+            return receiver.Object;
+        });
+
+        Assert.Null(sender.SendOrderWithReceipt(player, new ProgramOrder("s1", "Rotation", null)));
+        receiver.Verify(target => target.Receive(It.Is<string>(text => text.Contains("\"gameId\":\"demo\"") &&
+            text.Contains("\"id\":\"s1\""))), Times.Once);
     }
 }

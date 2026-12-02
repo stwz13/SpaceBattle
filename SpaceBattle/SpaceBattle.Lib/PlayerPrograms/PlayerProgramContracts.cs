@@ -42,9 +42,4 @@ public interface IPlayerProgramLanguage
     Task<string> Run(string source, ProgramTurn turn, CancellationToken cancellationToken);
 }
 
-public interface IPlayerProgramGame
-{
-    Task<ProgramTurn> ReadTurn(PlayerIdentity player, CancellationToken cancellationToken);
-    /// <summary>Queues one order under the supplied authenticated identity.</summary>
-    void SendOrder(PlayerIdentity player, ProgramOrder order);
-}
+public interface IPlayerProgramGame : IProgramTurnReader, IProgramOrderSender { }

@@ -11,17 +11,20 @@ public static class HostComposition
         services.TryAddSingleton(_ => ServerConfigurationOptions.Read(configuration.GetSection("Server")));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameInputFormatReader, JsonGameInputReader>());
         services.TryAddSingleton<IGameInputFacade, GameInputFacade>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IActionConfigurationSource, DirectoryActionConfigurationSource>());
         PlayerTokenComposition.Configure(services, configuration);
         services.TryAddSingleton<GameRuleRooms>();
         PlayerProgramComposition.Configure(services, configuration);
         services.TryAddSingleton<IProjectileCollisionDetector, SegmentProjectileCollisionDetector>();
         services.TryAddSingleton<IProjectileHitOrder, SequentialProjectileHitOrder>();
+        services.TryAddSingleton<IProjectileLifecycleFactory>(provider =>
+            new ProjectileLifetimeFactory(provider.GetRequiredService<ServerOptions>().ProjectileMaxTicks));
         services.TryAddSingleton<IBattleShipClassifier>(_ => new BattleShipKindClassifier(
             configuration.GetSection("Server:BattleShipKinds").Get<string[]>() ?? ["Ship", "Tanker"]));
         services.TryAddSingleton(provider => new BattleSimulationModule(
             provider.GetRequiredService<IBattleShipClassifier>(),
             provider.GetRequiredService<IProjectileCollisionDetector>(),
-            provider.GetRequiredService<ServerOptions>().ProjectileMaxTicks,
+            provider.GetRequiredService<IProjectileLifecycleFactory>(),
             provider.GetServices<WorldMovementRule>(),
             provider.GetServices<Func<WorldCollisionFrame, ICommand>>(),
             provider.GetRequiredService<IProjectileHitOrder>(),
@@ -30,7 +33,7 @@ public static class HostComposition
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameRuleParameter, ProjectileSettingsRule>());
         services.TryAddSingleton(provider => StartingFleetCatalog.Load(configuration["GameRules:FleetCatalog"] ?? StartingFleetCatalog.DefaultPath,
             configuration.GetSection("Server:BattleShipKinds").Get<string[]>() ?? ["Ship", "Tanker"],
-            provider.GetRequiredService<IGameInputFacade>()));
+            provider.GetRequiredService<IGameInputFacade>(), provider.GetServices<IStartingFleetValueType>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameRuleParameter, StartingFleetParameter>());
         services.TryAddSingleton(provider => GameObjectRuleSchema.Load(
             configuration["GameRules:ObjectSchema"] ?? GameObjectRuleSchema.DefaultPath,
@@ -46,18 +49,20 @@ public static class HostComposition
             var paths = configuration.GetSection("Server:CommandPlugins").Get<string[]>() ?? [];
             var plugins = CommandPluginLoader.Load(paths, options);
             return ServerComposition.Create(options,
-                snapshots: null,
+                snapshots: provider.GetService<ISnapshotStore>(),
                 configureCommands: () =>
                 {
                     provider.GetRequiredService<GameRuleRooms>().Bind(
                         GameRuleComposition.Configure(provider.GetServices<RegisterIoCDependencyRuleCommand>(),
                             provider.GetRequiredService<GameRuleParameterCatalog>(), provider.GetServices<FleetContextOrder>(),
-                            provider.GetRequiredService<BattleSimulationModule>()));
+                            provider.GetRequiredService<BattleSimulationModule>(),
+                            provider.GetServices<IActionConfigurationSource>().SelectMany(source => source.Read())));
                     new RegisterIoCDependencyCommandPlugins(plugins, options.CommandTargets).Execute();
                 },
                 log: new ApplicationLog(provider.GetRequiredService<ILogger<ApplicationLog>>()),
                 modules: provider.GetServices<IServerExtension>(),
-                input: provider.GetRequiredService<IGameInputFacade>());
+                input: provider.GetRequiredService<IGameInputFacade>(),
+                snapshotWriter: provider.GetService<IGameSnapshotFormatWriter>());
         });
         services.TryAddSingleton<IServerApplication>(provider => provider.GetRequiredService<ServerApplication>());
         services.TryAddSingleton<IReadOnlyDictionary<string, IRemoteServer>>(_ => new Dictionary<string, IRemoteServer>());

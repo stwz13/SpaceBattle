@@ -2,15 +2,13 @@ using System.Runtime.CompilerServices;
 
 namespace SpaceBattle.Lib;
 
-internal sealed class ProjectileLifetime(IGameItemStorage storage, int maxTicks)
+internal sealed partial class ProjectileLifetime(IGameItemStorage storage, int maxTicks) : IProjectileLifecycle
 {
     internal const string Kind = "Projectile";
     private readonly ConditionalWeakTable<IGameItem, Flight> _flights = new();
 
-    public static bool IsProjectile(IGameItem item) =>
-        BattleItemProperties.Read<string>(item, SerializationDependencies.KindProperty) == Kind;
-
-    public static bool IsFlying(IGameItem item) => IsProjectile(item) &&
+    public bool IsFlying(IGameItem item) =>
+        BattleItemProperties.Read<string>(item, SerializationDependencies.KindProperty) == Kind &&
         !BattleItemProperties.IsDestroyed(item) &&
         !string.IsNullOrWhiteSpace(BattleItemProperties.Read<string>(item, "Owner"));
 
@@ -48,10 +46,5 @@ internal sealed class ProjectileLifetime(IGameItemStorage storage, int maxTicks)
         {
             // A configured hit can already have removed the projectile.
         }
-    }
-
-    private sealed class Flight
-    {
-        public int Age { get; set; }
     }
 }

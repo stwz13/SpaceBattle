@@ -1,6 +1,8 @@
 namespace SpaceBattle.Lib;
 
-internal sealed record GameActivation(Action Activate, Action Suspend)
+internal sealed class GameActivation(Action activate, Action suspend) : IGameActivation
 {
     public static GameActivation None { get; } = new(() => { }, () => { });
+    public void Activate() => activate();
+    public void Suspend() => suspend();
 }

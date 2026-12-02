@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -6,12 +7,13 @@ using App;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Moq;
 using SpaceBattle.Http;
 using SpaceBattle.Lib;
 
 namespace SpaceBattle.Tests;
 
-public sealed class BattleResultHttpTests
+public sealed partial class BattleResultHttpTests
 {
     private const string GameId = "battle-demo";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
@@ -277,10 +279,19 @@ public sealed class BattleResultHttpTests
         }).WaitAsync(Timeout);
     }
 
-    [Fact]
-    public async Task Restored_Projectile_Keeps_Its_Remaining_Ticks_With_A_Custom_Item_Schema()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Restored_Projectile_Keeps_Its_Remaining_Ticks_With_A_Custom_Item_Schema(bool replaceFactory)
     {
-        await using var source = new Factory(projectileMaxTicks: 3);
+        var restoredAges = new ConcurrentQueue<int>();
+        var replacement = new Mock<IProjectileLifecycleFactory>(MockBehavior.Strict);
+        var standard = new ProjectileLifetimeFactory(3);
+        replacement.Setup(factory => factory.Create(It.IsAny<IGameItemStorage>()))
+            .Returns((IGameItemStorage storage) => new ObservedProjectileLifecycle(standard.Create(storage), restoredAges.Enqueue));
+        var flights = replaceFactory ? replacement.Object : null;
+        var configuredLimit = replaceFactory ? 100_000 : 3;
+        await using var source = new Factory(projectileMaxTicks: configuredLimit, flights: flights);
         using var first = Player(source, "p1");
         using var second = Player(source, "p2");
         await Start(first, second);
@@ -298,7 +309,7 @@ public sealed class BattleResultHttpTests
         var snapshots = new MemorySnapshotStore(new());
         await source.Application.Runtime.SnapshotAndStop(snapshots).WaitAsync(Timeout);
         var steps = new List<int>();
-        await using var destination = new Factory(projectileMaxTicks: 3, collisionRule: frame =>
+        await using var destination = new Factory(projectileMaxTicks: configuredLimit, flights: flights, collisionRule: frame =>
             new CallbackCommand(() =>
             {
                 foreach (var item in frame.Items.Where(IsProjectile))
@@ -318,6 +329,11 @@ public sealed class BattleResultHttpTests
             return expired;
         });
         await restored.Enqueue(() => Assert.Equal(new[] { 6, 9 }, steps)).WaitAsync(Timeout);
+        if (replaceFactory)
+        {
+            replacement.Verify(factory => factory.Create(It.IsAny<IGameItemStorage>()), Times.Exactly(2));
+            Assert.Equal(1, Assert.Single(restoredAges));
+        }
     }
 
     [Fact]
@@ -480,7 +496,7 @@ public sealed class BattleResultHttpTests
 
     private sealed class Factory(int projectileMaxTicks = 100_000, WorldMovementRule? automaticMovement = null,
         Func<WorldCollisionFrame, Lib.ICommand>? collisionRule = null, bool registerDerivedMovement = false,
-        IProjectileHitOrder? hitOrder = null)
+        IProjectileHitOrder? hitOrder = null, IProjectileLifecycleFactory? flights = null)
         : WebApplicationFactory<Program>
     {
         public IServerApplication Application => Services.GetRequiredService<IServerApplication>();
@@ -493,6 +509,8 @@ public sealed class BattleResultHttpTests
                 services.AddSingleton(collisionRule);
             if (hitOrder is not null)
                 services.AddSingleton(hitOrder);
+            if (flights is not null)
+                services.AddSingleton(flights);
             if (registerDerivedMovement)
             {
                 services.AddSingleton<IGameRuleParameter>(new GameClassParameter<bool>("Test.DerivedMovement",

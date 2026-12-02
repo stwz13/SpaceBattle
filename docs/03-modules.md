@@ -27,6 +27,7 @@
 - `RegisterIoCDependencyComputedVelocity`: `Vector(round(speed·cos θ), round(speed·sin θ))`, округление от нуля; `speed < 0` → `ArgumentOutOfRangeException`; переполнение → `OverflowException`. Для `Angle(1)` и `speed = 10` получается `(7, 7)`.
 - `RegisterIoCDependencyContextCommand(depKey, commandKey, role)` регистрирует ключ, который берёт из `ICommandContext` предмет роли и резолвит `commandKey` с ним; `depKey` и `commandKey` должны различаться.
 - `Vector.operator +` с разной размерностью → `ArgumentException`.
+- `IMessageCommand` открывает сообщение штатным сериализаторам. Для квитанций `ITrackedOrderMessage` дополнительно предоставляет идентификатор приказа.
 
 ### 3.2 Движение и топливо
 
@@ -134,7 +135,7 @@
 - `ICommandQueue`: `Add`, `AddFirst`, `TryAdd` (с учётом ёмкости), `Take` (блокирует), `TryTake`, `CompleteAdding`, `Count`; после `CompleteAdding` добавление → `InvalidOperationException`.
 - `BlockingCommandQueue` — простая FIFO; `PriorityCommandQueue` — по приоритету (`IPrioritizedCommand.Priority`, больше — раньше), внутри приоритета FIFO; `AddFirst` обгоняет всех.
 - `QueueScheduler` — FIFO запланированных игр (не потокобезопасен).
-- `ServerThread`: `Start`, `Add`, `Interrupt`, обработка исключений. `HardStopCommand`/`SoftStopCommand` проверяют, что выполняются потоком, которому предназначены.
+- `ServerThread` управляет запуском, очередью и остановкой потока. `IServerThreadLoop` отвечает за выполнение очередного шага и опустошение очереди. Приёмник команд в цикле передаёт ошибки в `IExceptionHandler`. `HardStopCommand` и `SoftStopCommand` проверяют, что выполняются потоком, которому предназначены.
 - Ёмкость ящика — `ServerOptions.InboxCapacity`. Когда поток не может принять сообщение, а также когда игра сейчас не в состоянии `Running` или буфер переноса полон, бросается `ServerOverloadedException` (HTTP 503 с `Retry-After: 1`).
 - Тесты: `ServerThreadTests`, `ServerThreadRegistrationTests`, `CommandCollectionsTests`, `PriorityQueueTests`.
 

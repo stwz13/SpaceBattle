@@ -39,10 +39,11 @@ internal static class PeerTransferEndpoints
             || !key.Accepts(context.Request.Headers.Authorization.ToString())) return Results.Unauthorized();
         try { return await next(invocation); }
         catch (ServerOverloadedException) { return Results.StatusCode(StatusCodes.Status503ServiceUnavailable); }
+        catch (TransferConflictException) { return Results.Conflict(); }
         catch (KeyNotFoundException) { return Results.NotFound(); }
         catch (UnauthorizedAccessException) { return Results.StatusCode(StatusCodes.Status403Forbidden); }
         catch (IOException) { return Results.StatusCode(StatusCodes.Status502BadGateway); }
-        catch (Exception error) when (error is MessageFormatException or JsonException or ArgumentException)
+        catch (Exception error) when (error is FormatException or JsonException or ArgumentException)
         {
             return Results.BadRequest();
         }

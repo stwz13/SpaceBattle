@@ -7,7 +7,7 @@ internal sealed class FinishedTrackedOrderInterpreter(IMessageInterpreter inner,
 
     public ICommand Interpret(IMessage message)
     {
-        if (message is TrackedOrderMessage && _progress()?.IsFinished == true) throw new BattleFinishedException();
+        if (message is ITrackedOrderMessage && _progress()?.IsFinished == true) throw new BattleFinishedException();
         return _inner.Interpret(message);
     }
 }

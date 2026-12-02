@@ -15,9 +15,7 @@ public sealed partial class ManagedGameHost
         return invoke(_thread, () =>
         {
             Array.ForEach(commands, command => command.Execute());
-            _game.Paused = false;
-            wake(_runner);
-            Activation.Activate();
+            ActivateCurrentGame();
         });
     }
 }

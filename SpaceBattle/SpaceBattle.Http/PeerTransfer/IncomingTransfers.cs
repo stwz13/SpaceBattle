@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Text.Json;
 using SpaceBattle.Lib;
 
 namespace SpaceBattle.Http;
@@ -20,7 +19,7 @@ internal interface ITransferExpiry
 }
 
 internal sealed class IncomingTransfers(Func<IRemoteServer> local, PeerTransferOptions options, TimeProvider clock,
-    ILogger<IncomingTransfers> log) : IIncomingTransfers, ITransferExpiry
+    ILogger<IncomingTransfers> log, IGameInputFacade input) : IIncomingTransfers, ITransferExpiry
 {
     private readonly ConcurrentDictionary<Guid, IncomingTransfer> _transfers = new();
 
@@ -28,13 +27,11 @@ internal sealed class IncomingTransfers(Func<IRemoteServer> local, PeerTransferO
     {
         if (id == Guid.Empty || string.IsNullOrWhiteSpace(preparation.Snapshot) || _transfers.ContainsKey(id))
             throw new MessageFormatException("Invalid transfer preparation.");
-        using var snapshot = JsonDocument.Parse(preparation.Snapshot);
-        if (snapshot.RootElement.ValueKind != JsonValueKind.Object
-            || !snapshot.RootElement.TryGetProperty("gameId", out var game)
-            || game.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(game.GetString()))
+        var gameId = input.ReadSnapshot(preparation.Snapshot).GameId;
+        if (string.IsNullOrWhiteSpace(gameId))
             throw new MessageFormatException("The snapshot needs a game identifier.");
         var arrival = await local().Receive(preparation.Snapshot).ConfigureAwait(false);
-        var transfer = new IncomingTransfer(arrival, game.GetString()!, clock.GetUtcNow() + options.PreparedLifetime, log);
+        var transfer = new IncomingTransfer(arrival, gameId, clock.GetUtcNow() + options.PreparedLifetime, log);
         if (_transfers.TryAdd(id, transfer)) return;
         arrival.Abort();
         throw new MessageFormatException("The transfer already exists.");

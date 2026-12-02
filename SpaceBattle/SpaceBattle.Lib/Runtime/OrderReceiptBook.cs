@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace SpaceBattle.Lib;
 
 public sealed partial class OrderReceiptBook : IOrderReceiptBook
@@ -7,16 +5,22 @@ public sealed partial class OrderReceiptBook : IOrderReceiptBook
     private readonly int _capacity;
     private readonly TimeSpan _retention;
     private readonly TimeProvider _clock;
+    private readonly OrderFailureClassification _failures;
     private readonly Dictionary<Guid, Entry> _receipts = new();
     private readonly object _gate = new();
 
     public OrderReceiptBook(int capacity, TimeSpan retention, TimeProvider clock)
+        : this(capacity, retention, clock, []) { }
+
+    public OrderReceiptBook(int capacity, TimeSpan retention, TimeProvider clock,
+        IEnumerable<IOrderFailureClassifier> classifiers)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
         if (retention <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(retention));
         _capacity = capacity;
         _retention = retention;
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
+        _failures = new OrderFailureClassification(classifiers);
     }
 
     public Guid Begin(PlayerIdentity player)
@@ -55,17 +59,15 @@ public sealed partial class OrderReceiptBook : IOrderReceiptBook
         lock (_gate)
         {
             if (!_receipts.TryGetValue(id, out var entry) || entry.Receipt.Status is not (OrderExecutionStatus.Queued or OrderExecutionStatus.Running)) return;
-            var (status, reason) = error switch
+            if (error is null)
             {
-                null => (OrderExecutionStatus.Executed, (string?)null),
-                UnauthorizedAccessException => (OrderExecutionStatus.Rejected, "forbidden"),
-                MessageFormatException => (OrderExecutionStatus.Rejected, "invalid_order"),
-                KeyNotFoundException => (OrderExecutionStatus.Rejected, "resource_not_found"),
-                BattleFinishedException => (OrderExecutionStatus.Rejected, "battle_finished"),
-                InvalidOperationException => (OrderExecutionStatus.Failed, "operation_failed"),
-                _ => (OrderExecutionStatus.Failed, "execution_failed"),
-            };
-            _receipts[id] = entry with { Receipt = new OrderReceipt(id, status, reason) };
+                _receipts[id] = entry with { Receipt = new OrderReceipt(id, OrderExecutionStatus.Executed) };
+                return;
+            }
+
+            var failure = _failures.Classify(error);
+            var status = failure.Rejected ? OrderExecutionStatus.Rejected : OrderExecutionStatus.Failed;
+            _receipts[id] = entry with { Receipt = new OrderReceipt(id, status, failure.Reason) };
         }
     }
 

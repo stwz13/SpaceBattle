@@ -11,7 +11,7 @@ internal sealed class ReceiptCommandSerializer(ICommandSerializer inner) : IComm
     public JsonObject Write(ICommand value)
     {
         var node = _inner.Write(value);
-        if (value is InterpretMessageCommand { Message: TrackedOrderMessage tracked })
+        if (value is IMessageCommand { Message: ITrackedOrderMessage tracked })
             node["orderId"] = JsonValue.Create(tracked.OrderId);
         return node;
     }
@@ -19,7 +19,7 @@ internal sealed class ReceiptCommandSerializer(ICommandSerializer inner) : IComm
     public ICommand Read(JsonObject node)
     {
         var command = _inner.Read(node);
-        return node["orderId"] is { } id && command is InterpretMessageCommand { Message: IAuthenticatedMessage message } interpreter
+        return node["orderId"] is { } id && command is IMessageCommand { Message: IAuthenticatedMessage message } interpreter
             ? interpreter.WithMessage(new TrackedOrderMessage(message, id.GetValue<Guid>())) : command;
     }
 }

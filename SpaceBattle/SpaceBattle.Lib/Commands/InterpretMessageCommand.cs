@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public class InterpretMessageCommand : ICommand
+public class InterpretMessageCommand : IMessageCommand
 {
     private readonly IMessageInterpreter _interpreter;
     private readonly IMessage _message;
@@ -17,5 +17,5 @@ public class InterpretMessageCommand : ICommand
 
     public IMessage Message => _message;
 
-    internal InterpretMessageCommand WithMessage(IMessage message) => new(_interpreter, message);
+    IMessageCommand IMessageCommand.WithMessage(IMessage message) => new InterpretMessageCommand(_interpreter, message);
 }

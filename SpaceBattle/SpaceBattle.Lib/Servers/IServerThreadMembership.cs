@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-internal interface IServerThreadMembership
+public interface IServerThreadMembership
 {
     ServerThreadMember BeginRemoval(string id);
     void RollbackRemoval(ServerThreadMember member);

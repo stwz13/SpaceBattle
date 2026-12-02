@@ -11,7 +11,8 @@ public sealed partial class ManagedGameHost(
     private IManagedGame _game = game;
     private IServerThread _thread = thread;
     private IGameRunner _runner = runner;
-    internal GameActivation Activation { get; set; } = GameActivation.None;
+    internal IGameActivation Activation { get; set; } = GameActivation.None;
+    IGameActivation IManagedGameHost.Activation => Activation;
     public IManagedGame Game => _game;
     public IGameRunner Runner => _runner;
     public string Id => _game.Id;
@@ -61,13 +62,16 @@ public sealed partial class ManagedGameHost(
         }
     }
 
-    public Task Wake() => invoke(Thread, () =>
+    public Task Wake() => invoke(Thread, ActivateCurrentGame);
+
+    private void ActivateCurrentGame()
     {
         _game.Paused = false;
         // The runner also handles a restored queue which was filled before it was created.
         wake(_runner);
+        using var entered = _game.Scope.Enter();
         Activation.Activate();
-    });
+    }
 
     public async Task<string> PauseAndSnapshot()
     {

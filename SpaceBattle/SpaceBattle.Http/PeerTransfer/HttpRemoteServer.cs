@@ -37,6 +37,7 @@ internal sealed class PeerTransferConnection(IHttpClientFactory clients, Uri ori
         {
             HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => new UnauthorizedAccessException("The transfer peer refused the request."),
             HttpStatusCode.ServiceUnavailable => new ServerOverloadedException("The transfer peer is busy."),
+            HttpStatusCode.Conflict => new TransferConflictException(),
             HttpStatusCode.NotFound => new KeyNotFoundException("The transfer peer could not find the game."),
             _ => new IOException($"The transfer peer returned HTTP {(int)actual}."),
         };

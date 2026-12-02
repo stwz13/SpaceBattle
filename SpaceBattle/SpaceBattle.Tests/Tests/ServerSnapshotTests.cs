@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using App;
+using Moq;
 using SpaceBattle.Lib;
 
 namespace SpaceBattle.Tests;
@@ -18,6 +19,41 @@ public class ServerSnapshotTests
         await command.Completion!.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(new[] { "current" }, store.GameIds);
         Assert.Throws<InvalidOperationException>(command.Execute);
+    }
+
+    [Fact]
+    public async Task Single_Record_Store_Restores_Only_The_Latest_Server_Snapshot_Set()
+    {
+        var data = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["old"] = """{"gameId":"old","items":[],"commands":[]}"""
+        };
+        var store = new Mock<ISnapshotStore>();
+        store.SetupGet(value => value.GameIds).Returns(() => data.Keys.ToArray());
+        store.Setup(value => value.Load(It.IsAny<string>())).Returns((string key) => data[key]);
+        store.Setup(value => value.Save(It.IsAny<string>(), It.IsAny<string>()))
+            .Callback((string key, string snapshot) => data[key] = snapshot);
+        await using var source = new RuntimeFixture();
+        source.Runtime.Start("current");
+        await source.Runtime.SnapshotAndStop(store.Object);
+        Assert.Contains("old", data.Keys);
+
+        await using var target = new RuntimeFixture();
+        await target.Runtime.Restore(store.Object);
+        Assert.Equal("current", Assert.Single(target.Runtime.Games).Id);
+        store.Verify(value => value.Save(It.IsAny<string>(), It.IsAny<string>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Invalid_Snapshot_Set_Does_Not_Fall_Back_To_Stale_Games()
+    {
+        await using var target = new RuntimeFixture();
+        var store = new MemorySnapshotStore(new());
+        store.Save("old", """{"gameId":"old","items":[],"commands":[]}""");
+        store.Save("SpaceBattle.ServerSnapshotSet", "#!spacebattle-snapshot-set 1\nnull");
+
+        await Assert.ThrowsAsync<FormatException>(() => target.Runtime.Restore(store));
+        Assert.Empty(target.Runtime.Games);
     }
 
     [Fact]

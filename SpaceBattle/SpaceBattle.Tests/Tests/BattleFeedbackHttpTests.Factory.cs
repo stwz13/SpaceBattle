@@ -5,6 +5,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using SpaceBattle.Http;
 using SpaceBattle.Lib;
 
@@ -17,6 +18,9 @@ public sealed partial class BattleFeedbackHttpTests
         public Action<IServiceCollection>? RegisterErrorActions { get; init; }
         public IBattleResultStore? Archive { get; init; }
         public Action<IServiceCollection>? RegisterProjections { get; init; }
+        public IOrderFailureClassifier[] Classifiers { get; init; } = [];
+        public IActionConfigurationSource[] ActionSources { get; init; } = [];
+        public bool ReplaceActionSources { get; init; }
 
         protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureServices(services =>
         {
@@ -24,6 +28,9 @@ public sealed partial class BattleFeedbackHttpTests
             if (Archive is not null) services.AddSingleton(Archive);
             services.AddSingleton<IPlayerProgramLanguage, TestLanguage>();
             RegisterProjections?.Invoke(services);
+            foreach (var classifier in Classifiers) services.AddSingleton(classifier);
+            if (ReplaceActionSources) services.RemoveAll<IActionConfigurationSource>();
+            foreach (var source in ActionSources) services.AddSingleton(source);
             services.AddSingleton(new ServerOptions
             {
                 JwtSecret = AuthenticationTests.Secret,

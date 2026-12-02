@@ -12,11 +12,7 @@ public sealed class GameSnapshotService(IServer server, IManagedGameRegistry reg
         {
             var snapshots = await Task.WhenAll(games.Select(game => game.PauseAndSnapshot())).ConfigureAwait(false);
             var result = games.Select((game, index) => KeyValuePair.Create(game.Id, snapshots[index])).ToDictionary();
-            if (store is ISnapshotReplacementStore replacement) replacement.ReplaceAll(result);
-            else
-                if (store is ISnapshotBatchStore batch) batch.SaveAll(result);
-                else
-                    result.ToList().ForEach(pair => store.Save(pair.Key, pair.Value));
+            SnapshotSets.Save(store, result);
             await server.SoftStop().ConfigureAwait(false);
             Array.ForEach(games, game => game.MarkStopped());
             return result;
@@ -38,8 +34,7 @@ public sealed class GameSnapshotService(IServer server, IManagedGameRegistry reg
         await lifecycle.WaitAsync().ConfigureAwait(false);
         try
         {
-            store = new SnapshotSelection(store, SelectGameIds);
-            var games = store.GameIds.Select(id => restore(store.Load(id))).ToArray();
+            var games = SnapshotSets.Read(store, SelectGameIds).Select(restore).ToArray();
             if (games.Select(game => game.Id).Distinct().Count() != games.Length || games.Any(game => registry.Contains(game.Id)))
                 throw new ArgumentException("The snapshot contains an existing game.");
             var started = games.Select(starter.StartCore).ToArray();

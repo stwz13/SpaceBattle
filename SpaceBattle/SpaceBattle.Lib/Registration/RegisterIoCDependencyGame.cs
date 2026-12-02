@@ -4,7 +4,16 @@ namespace SpaceBattle.Lib;
 
 public class RegisterIoCDependencyGame : ICommand
 {
-    public void Execute() => Ioc.Resolve<App.ICommand>("IoC.Register", GameDependencies.Create, (object[] args) =>
+    internal Func<IGameQueue> CreateQueue { get; init; } = () => new GameQueue();
+
+    public void Execute()
+    {
+        IoCRegistrar.Register(GameDependencies.Queue, args => args.Length == 0 ? CreateQueue()
+            : throw new ArgumentException("A game queue takes no arguments."));
+        IoCRegistrar.Register(GameDependencies.Create, Create);
+    }
+
+    private static IGame Create(object[] args)
     {
         if (args.Length != 1 || args[0] is not string id)
         {
@@ -18,6 +27,6 @@ public class RegisterIoCDependencyGame : ICommand
         {
             new RegisterIoCDependencyBattleContext(context).Execute();
         }
-        return new Game(id, new GameQueue(), scope, Ioc.Resolve<IQuantum>(GameDependencies.Quantum));
-    }).Execute();
+        return new Game(id, Ioc.Resolve<IGameQueue>(GameDependencies.Queue), scope, Ioc.Resolve<IQuantum>(GameDependencies.Quantum));
+    }
 }

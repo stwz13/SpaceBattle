@@ -4,15 +4,15 @@ namespace SpaceBattle.Lib;
 
 public class RegisterIoCDependencyGameRunner : ICommand
 {
+    internal IGameRunnerFactory Factory { get; init; } = new GameRunnerFactory();
+
     public void Execute()
     {
-        Register(GameDependencies.Runner, args =>
+        Register(GameDependencies.Runner, args => args switch
         {
-            if (args.Length != 2 || args[0] is not IGame game || args[1] is not IServerThread thread)
-            {
-                throw new ArgumentException("A game runner requires a game and the server thread it runs on.");
-            }
-            return new GameRunner(game, thread);
+            [IGame game, IServerThread thread] => Factory.Create(game, thread, null),
+            [IGame game, IServerThread thread, Func<bool> canRun] => Factory.Create(game, thread, canRun),
+            _ => throw new ArgumentException("A game runner requires a game and the server thread it runs on.")
         });
         Register(GameDependencies.Post, args =>
         {

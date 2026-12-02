@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public sealed class ServerExtensionRegistration
+public sealed partial class ServerExtensionRegistration
 {
     private readonly List<Action<ServerOptions>> _options = [];
     private readonly List<IGameIdAdmission> _admission = [];

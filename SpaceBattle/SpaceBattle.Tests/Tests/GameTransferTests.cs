@@ -58,7 +58,7 @@ public class GameTransferTests
         Configure(source); Configure(target);
         var first = source.Runtime.Start("game");
         var second = target.Runtime.Start("game");
-        await Assert.ThrowsAsync<ArgumentException>(() => source.Runtime.Transfer("game", target.Runtime));
+        await Assert.ThrowsAsync<TransferConflictException>(() => source.Runtime.Transfer("game", target.Runtime));
         first.Send(RuntimeFixture.Message("game", 1)); second.Send(RuntimeFixture.Message("game", 2));
         await Task.WhenAll(first.Enqueue(() => { }), second.Enqueue(() => { }));
         Assert.Equal(1, Assert.Single(source.Seen).Value);

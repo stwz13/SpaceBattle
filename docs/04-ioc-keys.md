@@ -44,6 +44,7 @@
 | Ключ | Аргументы | Результат |
 |---|---|---|
 | `Adapters.M(IFoo)Adapter` | `IGameItem` | адаптер, реализующий `IFoo` |
+| `Adapters.ByKind.InstallForGame` | – | `Action`, устанавливающий выбор адаптеров по виду в текущем скоупе игры |
 | `Commands.M(FooCommand)` | `IGameItem` | `FooCommand` вокруг адаптера |
 | `Properties.M(IView).M(IDeclaring).Prop` | `IGameItem` | значение свойства |
 | `Properties.M(IView).M(IDeclaring).Prop.Set` | `IGameItem, object` | `Lib.ICommand` (`SetPropertyCommand`) |
@@ -77,7 +78,8 @@
 |---|---|---|---|
 | `Games.Quantum` | – | `IQuantum` | `…GameQuantum(duration[, TimeProvider])` |
 | `Games.Create` | `string id` | `IManagedGame` (своя игра и скоуп) | `…ManagedGames` (на базе `…Game`) |
-| `Games.Runner` | `IGame, IServerThread` | `IGameRunner` | `…GameRunner` |
+| `Games.Queue` | – | новый `IGameQueue` | `…Game` |
+| `Games.Runner` | `IGame, IServerThread`, для управляемой партии дополнительно `Func<bool>` | `IGameRunner` | `…GameRunner` |
 | `Games.Post` | `IGameRunner, Lib.ICommand` | `PostToGameCommand` | то же |
 | `Games.Registry` | – | `IGameRegistry` | `…Messages` |
 | `Games.Start` | `string gameId` | `IGameHost` | то же |
@@ -107,6 +109,7 @@
 | `Items.Creator` | без аргументов | `IItemCreator`, использующий фабрику и хранилище текущей игры | `…GameItems`, разрешается в скоупе игры |
 | `Serialization.Codec`, `Serialization.CodecRegistry` | – | `IValueCodec` / реестр типов | `…GameSnapshot` |
 | `Serialization.CommandSerializers` | – | список `ICommandSerializer` | то же |
+| `Serialization.BindMessageInterpreter` | – | `Action<IMessageInterpreter>` | внутренняя связь между регистрацией снимков и регистрацией управляемых игр в скоупе сервера |
 | `Serialization.Schema.<kind>` | – | `string[]` свойств вида | `…ItemKind(kind, свойства)` |
 | `Games.Snapshot` | `IGame, Action<string>` | `Lib.ICommand` (результат — в приёмник) | `…GameSnapshot` |
 | `Games.Restore` | `string json` | `IGame` | то же |

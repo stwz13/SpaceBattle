@@ -1,9 +1,10 @@
 namespace SpaceBattle.Lib;
 
-public interface IGameCatalog : IGameRegistry
+public interface IGameCatalog : IGameRegistry, IGameCatalogView
 {
     IServer Server { get; }
-    IReadOnlyCollection<IManagedGameHost> Games { get; }
+    new IReadOnlyCollection<IManagedGameHost> Games { get; }
+    IReadOnlyCollection<IManagedGameHost> IGameCatalogView.Games => Games;
 }
 public interface IGameLifecycle
 {

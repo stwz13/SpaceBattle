@@ -2,7 +2,7 @@ namespace SpaceBattle.Lib;
 
 internal sealed class BattleMovementHistory(
     IGameItemStorage storage, WorldMovementSegments segments, WorldMovement movement,
-    ProjectileLifetime projectiles, SavedBattleMotion restored)
+    IProjectileFlightState projectiles, SavedBattleMotion restored)
 {
     private SavedBattleMotion _restored = restored;
 
@@ -14,7 +14,7 @@ internal sealed class BattleMovementHistory(
         var active = _restored.Active.Concat(items.Where(movement.IsActive).Select(ItemId))
             .Distinct(StringComparer.Ordinal).ToArray();
         var ages = _restored.ProjectileAges.ToDictionary(StringComparer.Ordinal);
-        foreach (var item in items.Where(ProjectileLifetime.IsFlying))
+        foreach (var item in items.Where(projectiles.IsFlying))
         {
             var age = projectiles.GetAge(item);
             if (age > 0)
@@ -42,18 +42,11 @@ internal sealed class BattleMovementHistory(
         }
         foreach (var (id, age) in _restored.ProjectileAges)
         {
-            if (items.TryGetValue(id, out var item) && ProjectileLifetime.IsFlying(item))
+            if (items.TryGetValue(id, out var item) && projectiles.IsFlying(item))
                 projectiles.RestoreAge(item, age);
         }
         _restored = SavedBattleMotion.Empty;
     }
 
     internal static string ItemId(IGameItem item) => (string)item.GetProperty(SerializationDependencies.IdProperty);
-}
-
-internal sealed record SavedMovement(string ItemId, int StartX, int StartY, int EndX, int EndY)
-{
-    public static SavedMovement From(IGameItem item, MovementSegment path) =>
-        new(BattleMovementHistory.ItemId(item),
-            path.StartX, path.StartY, path.EndX, path.EndY);
 }

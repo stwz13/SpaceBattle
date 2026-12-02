@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using App;
 
 namespace SpaceBattle.Lib;
@@ -11,7 +10,7 @@ public sealed class BattleSimulationModule
     private readonly IProjectileHitOrder _hitOrder;
     private readonly WorldMovementRule[] _movementRules;
     private readonly Func<WorldCollisionFrame, ICommand>[] _collisionRules;
-    private readonly int _projectileMaxTicks;
+    private readonly IProjectileLifecycleFactory _projectileLifecycles;
     private readonly RegisterIoCDependencyBattleRules _battleRules;
     private readonly TimeProvider _clock;
 
@@ -33,18 +32,25 @@ public sealed class BattleSimulationModule
         int projectileMaxTicks, IEnumerable<WorldMovementRule> movementRules,
         IEnumerable<Func<WorldCollisionFrame, ICommand>> collisionRules, IProjectileHitOrder? hitOrder,
         IEnumerable<IBattleRuleFactory> battleRules, TimeProvider clock)
+        : this(ships, collisions, new ProjectileLifetimeFactory(projectileMaxTicks), movementRules,
+            collisionRules, hitOrder, battleRules, clock) { }
+
+    public BattleSimulationModule(IBattleShipClassifier ships, IProjectileCollisionDetector collisions,
+        IProjectileLifecycleFactory projectileLifecycles, IEnumerable<WorldMovementRule> movementRules,
+        IEnumerable<Func<WorldCollisionFrame, ICommand>> collisionRules, IProjectileHitOrder? hitOrder,
+        IEnumerable<IBattleRuleFactory> battleRules, TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(ships);
         ArgumentNullException.ThrowIfNull(collisions);
+        ArgumentNullException.ThrowIfNull(projectileLifecycles);
         ArgumentNullException.ThrowIfNull(movementRules);
         ArgumentNullException.ThrowIfNull(collisionRules);
         ArgumentNullException.ThrowIfNull(battleRules);
         ArgumentNullException.ThrowIfNull(clock);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(projectileMaxTicks);
         _ships = ships;
         _collisions = collisions;
         _hitOrder = hitOrder ?? new SequentialProjectileHitOrder();
-        _projectileMaxTicks = projectileMaxTicks;
+        _projectileLifecycles = projectileLifecycles;
         _movementRules = movementRules.ToArray();
         _collisionRules = collisionRules.ToArray();
         _clock = clock;
@@ -79,25 +85,25 @@ public sealed class BattleSimulationModule
         var execution = Ioc.Resolve<IBattleExecutionPolicy>(BattleExecution.Policy);
         var namedActions = Ioc.Resolve<NamedErrorActions>(ErrorDependencies.NamedActions);
         IoCRegistrar.Register(BattleExecution.Outcome, _ => (Func<BattleOutcome?>)(() => progress.Outcome));
-        var projectiles = new ProjectileLifetime(storage, _projectileMaxTicks);
-        var battleRules = _battleRules.Install(new BattleRuleContext(ProjectileLifetime.IsFlying, projectiles.Retire));
+        var projectiles = _projectileLifecycles.Create(storage);
+        var battleRules = _battleRules.Install(new BattleRuleContext(projectiles.IsFlying, projectiles.Retire));
         var recovery = Ioc.Resolve<IErrorRecovery>(ErrorDependencies.Recovery, battle.Id);
-        Action<Action> recoverMovement = recovery.Execute;
+        var activation = new BattleSimulationActivation(progress, execution, namedActions, recovery);
         var rules = _movementRules.Append(new WorldMovementRule(
-            "ProjectileFlight", ProjectileLifetime.IsFlying, projectiles.Retire)).ToArray();
+            "ProjectileFlight", projectiles.IsFlying, projectiles.Retire)).ToArray();
         var movement = new WorldMovement(rules,
-            (action, item) => Ioc.Resolve<ICommand>("Commands.Action", action, item), execute => recoverMovement(execute));
+            (action, item) => Ioc.Resolve<ICommand>("Commands.Action", action, item), activation.RecoverMovement);
         var velocity = GeneratedNames.PropertyDependency(typeof(IMoving), typeof(IMoving).GetProperty(nameof(IMoving.Velocity))!);
         Ioc.Resolve<GameObjectRuleBindings>(GameObjectRuleBindings.Dependency).Add(velocity,
             ProjectileLifetime.Kind, item => item.GetProperty(nameof(IMoving.Velocity)), legacy: true);
-        RegisterMovementControls(movement);
+        new RegisterIoCDependencyBattleMovementControls(movement).Execute();
 
         BattleTickRules? tickRules = null;
         var collisionRules = _collisionRules.Append(frame =>
             new CallbackCommand(() =>
             {
                 if (IsInProgress(progress.Current))
-                    new CheckProjectileHitsCommand(frame, ProjectileLifetime.IsFlying, _ships, _collisions, _hitOrder,
+                    new CheckProjectileHitsCommand(frame, projectiles.IsFlying, _ships, _collisions, _hitOrder,
                         (projectile, target) => new ErrorPolicyCommand(
                             () => ProjectileHit(projectiles.Retire, projectile, target).Execute(), recovery)).Execute();
             })).Append(frame => new CallbackCommand(() =>
@@ -111,8 +117,6 @@ public sealed class BattleSimulationModule
         new RegisterIoCDependencyMovementTracking(segments).Execute();
         var history = new BattleMovementHistory(storage, segments, movement, projectiles, restoredMotion);
 
-        Action stop = () => { };
-        Action finish = () => { };
         RegisterPhase(WorldCollisionDependencies.Before, items => new CallbackCommand(() =>
         {
             progress.Observe(items.Where(_ships.IsShip));
@@ -143,85 +147,21 @@ public sealed class BattleSimulationModule
             {
                 foreach (var item in items)
                     movement.Stop(item);
-                stop();
-                finish();
+                activation.StopAndReport();
             }
         }));
         IoCRegistrar.Register(Progress, _ => (Func<BattleProgress?>)(() => progress.Current));
         IoCRegistrar.Register(RuntimeServiceDependencies.ActivateGame, _ =>
-            (Func<IManagedGameHost, GameActivation>)(host =>
-            {
-                var owner = host.Thread;
-                var runner = host.Runner;
-                var ruleActivation = tickRules.CreateActivation(host.Game.Scope,
-                    battleRules.Lifecycles(() => progress.Current));
-                var reported = false;
-                finish = () =>
+            (Func<IManagedGameHost, GameActivation>)(host => activation.Create(host, tickRules,
+                battleRules.Lifecycles(() => progress.Current), () =>
                 {
-                    if (reported) return;
-                    reported = true;
-                    execution.Complete(host, progress.Outcome);
-                };
-                void FailBattle()
-                {
-                    if (progress.Current.IsFinished) return;
-                    progress.Fail();
                     foreach (var item in storage.GetSnapshot())
                         movement.Stop(item);
-                    stop();
-                    finish();
-                }
-                var receiver = new CommandReceiver(command =>
-                {
-                    if (!owner.IsStopping)
-                        runner.Post(new TransientGameCommand(command));
-                });
-                var protectedMovement = execution.Protect(new CommandReceiver(command => command.Execute()),
-                    host.Id, BattleOperation.Movement, () => { });
-                var namedMovement = namedActions.Protect(protectedMovement, host.Id, FailureSite.Movement);
-                recoverMovement = run => recovery.Execute(() => namedMovement.Receive(new CallbackCommand(run)));
-                var tick = execution.Protect(receiver, host.Id, BattleOperation.Tick, FailBattle);
-                tick = namedActions.Protect(tick, host.Id, FailureSite.Tick, FailBattle);
-                var ticks = Ioc.Resolve<LongOperationCommands>(GameTickDependencies.Create, tick);
-                stop = () =>
-                {
-                    ticks.Stop.Execute();
-                    try { ruleActivation.Suspend(); }
-                    finally { tickRules.PauseClock(); }
-                };
-                return new GameActivation(() =>
-                {
-                    if (progress.Current.IsFinished)
-                    {
-                        finish();
-                        return;
-                    }
-                    ruleActivation.Activate();
-                    if (IsInProgress(progress.Current))
-                        tickRules.ResumeClock();
-                    ticks.Start.Execute();
-                }, stop);
-            }));
+                }, receiver => Ioc.Resolve<LongOperationCommands>(GameTickDependencies.Create, receiver))));
         return (progress, history);
     }
 
     private static bool IsInProgress(BattleProgress progress) => progress.HasStarted && !progress.IsFinished;
-
-    private static void RegisterMovementControls(WorldMovement movement)
-    {
-        var operations = new ConditionalWeakTable<IGameItem, LongOperationCommands>();
-        void SetActive(IGameItem item, bool active) =>
-            movement.SetActive(item, active, Ioc.Resolve<Func<ITransactionUndo?>>(TransactionScopeBindings.Undo)());
-
-        IoCRegistrar.Register(MovementDependencies.CreateOperation, args => args is [IGameItem item]
-            ? operations.GetValue(item, actor => new LongOperationCommands(
-                new StartCommand(() => SetActive(actor, true)), new StopCommand(() => SetActive(actor, false))))
-            : throw new ArgumentException("A movement operation requires a game item."));
-        IoCRegistrar.Register(MovementDependencies.Start,
-            args => Ioc.Resolve<LongOperationCommands>(MovementDependencies.CreateOperation, args).Start);
-        IoCRegistrar.Register(MovementDependencies.Stop,
-            args => Ioc.Resolve<LongOperationCommands>(MovementDependencies.CreateOperation, args).Stop);
-    }
 
     private static ICommand ProjectileHit(Action<IGameItem> retire, IGameItem projectile, IGameItem target)
     {

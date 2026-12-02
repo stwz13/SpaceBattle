@@ -5,7 +5,8 @@ namespace SpaceBattle.Http;
 internal static class GameRuleComposition
 {
     public static AgreedGameStarter Configure(IEnumerable<RegisterIoCDependencyRuleCommand> extensions,
-        GameRuleParameterCatalog parameters, IEnumerable<FleetContextOrder> orders, BattleSimulationModule simulation)
+        GameRuleParameterCatalog parameters, IEnumerable<FleetContextOrder> orders, BattleSimulationModule simulation,
+        IEnumerable<ActionConfiguration> configurations)
     {
         new RegisterIoCDependencyCodeGeneration().Execute();
         new RegisterIoCDependencyComputedVelocity().Execute();
@@ -22,12 +23,12 @@ internal static class GameRuleComposition
         new RegisterIoCDependencyContextActionComposition().Execute();
         var fleetOrders = orders.Append(new FleetContextOrder("Refuel", "Source", ["Target"])).ToArray();
         new RegisterIoCDependencyFleetOrders(fleetOrders).Execute();
-        var directory = Path.Combine(AppContext.BaseDirectory, "Config");
-        new RegisterIoCDependencyActionConfigurations(directory).Execute();
+        var actions = configurations.GroupBy(configuration => configuration.Name, StringComparer.Ordinal)
+            .Select(group => group.Last()).ToArray();
+        RegisterIoCDependencyActionConfigurations.FromEntries(actions).Execute();
         var modules = extensions.ToDictionary(extension => extension.Name, StringComparer.Ordinal);
-        foreach (var step in Directory.EnumerateFiles(directory, "*.config")
-            .Where(path => !string.Equals(Path.GetFileName(path), "Tick.config", StringComparison.Ordinal))
-            .SelectMany(path => (string[])ActionConfigurationStrategy.Create(path)([])).Except(modules.Keys, StringComparer.Ordinal))
+        foreach (var step in actions.Where(action => action.Name != "Tick").SelectMany(action => action.ReadSteps())
+            .Except(modules.Keys, StringComparer.Ordinal))
             RegisterIoCDependencyRuleCommand.FromExisting(step).Execute();
         foreach (var extension in modules.Values) extension.Execute();
         simulation.Configure();

@@ -50,4 +50,34 @@ public class RuntimeAbstractionTests
         Assert.Equal("snapshot", (await command.Completion!)["a"]);
         snapshots.Verify(value => value.SnapshotAndStop(store.Object), Times.Once);
     }
+
+    [Fact]
+    public async Task Explicit_Composition_Uses_The_Provided_Runtime_Capabilities()
+    {
+        var server = Mock.Of<IServer>();
+        var registry = Mock.Of<IManagedGameRegistry>();
+        var lifecycle = Mock.Of<IGameLifecycle>();
+        var snapshots = Mock.Of<IServerSnapshots>();
+        var basic = new GameRuntime(server, registry, lifecycle, snapshots);
+        var target = Mock.Of<IRemoteServer>();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => basic.Transfer("demo", target));
+        await Assert.ThrowsAsync<InvalidOperationException>(basic.Rebalance);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => basic.RemoveThread("retired"));
+
+        var transfers = new Mock<IGameTransferService>();
+        transfers.Setup(service => service.Transfer("demo", target)).Returns(Task.CompletedTask);
+        var rebalancing = new Mock<IGameRebalanceService>();
+        rebalancing.Setup(service => service.Rebalance()).Returns(Task.CompletedTask);
+        var removal = new Mock<IThreadRemoval>();
+        removal.Setup(service => service.RemoveThread("retired")).Returns(Task.CompletedTask);
+        IGameRuntime runtime = new GameRuntime(server, registry, lifecycle, snapshots,
+            transfers.Object, rebalancing.Object, removal.Object);
+
+        await runtime.Transfer("demo", target);
+        await runtime.Rebalance();
+        await runtime.RemoveThread("retired");
+        transfers.Verify(service => service.Transfer("demo", target), Times.Once);
+        rebalancing.Verify(service => service.Rebalance(), Times.Once);
+        removal.Verify(service => service.RemoveThread("retired"), Times.Once);
+    }
 }

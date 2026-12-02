@@ -13,18 +13,16 @@ public sealed class BattleFeedbackHostingStartup : IHostingStartup
         {
             var options = provider.GetService<OrderReceiptOptions>() ?? provider.GetRequiredService<ServerOptions>()
                 .ModuleSettings?.Read<OrderReceiptOptions>("OrderReceipts");
-            var book = options is null ? null : new OrderReceiptBook(options.Capacity, options.Retention, TimeProvider.System);
+            var book = options is null ? null : new OrderReceiptBook(options.Capacity, options.Retention, TimeProvider.System,
+                provider.GetServices<IOrderFailureClassifier>());
             return new OrderFeedbackAccess(book);
         });
         services.AddSingleton<IServerExtension>(provider => new RegisterIoCDependencyOrderReceipts(provider.GetRequiredService<OrderFeedbackAccess>().Book));
         services.TryAddSingleton<IBattleObservationReader>(provider => new BattleObservationReader(
             provider.GetRequiredService<IServerApplication>().Runtime, provider.GetRequiredService<BattleArchiveAccess>().Store,
             RegisterIoCDependencyBattleObservation.ProjectWith(provider.GetServices<IStateSectionProvider<BattleObservation>>())));
-        services.TryAddSingleton<PlayerProgramGame>();
-        services.TryAddSingleton<IPlayerProgramGame>(provider => new ReceiptPlayerProgramGame(
-            provider.GetRequiredService<PlayerProgramGame>(), provider.GetRequiredService<IServerApplication>().Receiver));
         services.TryAddSingleton<IHttpMessageSubmission, ReceiptMessageSubmission>();
-        services.TryAddSingleton<IHttpProgramSubmission, ReceiptProgramSubmission>();
+        services.TryAddSingleton<IHttpProgramOrderSubmission, ReceiptProgramSubmission>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHttpRouteModule, BattleFeedbackEndpoints>());
     });
 }

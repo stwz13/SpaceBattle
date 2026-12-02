@@ -3,13 +3,10 @@ namespace SpaceBattle.Lib;
 public class ServerThread : IServerThread, ICommand
 {
     private readonly ICommandProducer _inboxIn;
-    private readonly ICommandConsumer _inboxOut;
     private readonly ICommandQueue _loop;
     private readonly IScheduler _scheduler;
-    private readonly IExceptionHandler _handler;
     private readonly IExceptionFactory _exceptions;
-    private Action _behaviour;
-    private bool _running = true;
+    private readonly IServerThreadLoop _processing;
     private int _threadId;
     private int _started;
     private int _closing;
@@ -17,19 +14,21 @@ public class ServerThread : IServerThread, ICommand
 
     public ServerThread(ICommandQueue inbox, ICommandQueue loop, IScheduler scheduler,
         IExceptionHandler handler, IExceptionFactory exceptions)
+        : this(inbox, loop, scheduler, exceptions, new ServerThreadLoop(inbox, scheduler, new SafeThreadCommandReceiver(handler))) { }
+
+    public ServerThread(ICommandQueue inbox, ICommandQueue loop, IScheduler scheduler,
+        IExceptionFactory exceptions, IServerThreadLoop processing)
     {
         ArgumentNullException.ThrowIfNull(inbox);
         ArgumentNullException.ThrowIfNull(loop);
         ArgumentNullException.ThrowIfNull(scheduler);
-        ArgumentNullException.ThrowIfNull(handler);
         ArgumentNullException.ThrowIfNull(exceptions);
+        ArgumentNullException.ThrowIfNull(processing);
         _inboxIn = inbox;
-        _inboxOut = inbox;
         _loop = loop;
         _scheduler = scheduler;
-        _handler = handler;
         _exceptions = exceptions;
-        _behaviour = Process;
+        _processing = processing;
     }
 
     public int ThreadId => Volatile.Read(ref _threadId);
@@ -55,8 +54,8 @@ public class ServerThread : IServerThread, ICommand
 
     public void Execute()
     {
-        _behaviour();
-        if (_running)
+        _processing.Step();
+        if (_processing.IsRunning)
         {
             _loop.Add(this);
         }
@@ -74,75 +73,19 @@ public class ServerThread : IServerThread, ICommand
 
     public void Schedule(ICommand command) => _scheduler.Add(command);
 
-    public void UpdateBehaviour(Action behaviour)
-    {
-        ArgumentNullException.ThrowIfNull(behaviour);
-        _behaviour = behaviour;
-    }
+    public void UpdateBehaviour(Action behaviour) => _processing.UpdateBehaviour(behaviour);
 
     public void HardStop()
     {
         Interlocked.Exchange(ref _closing, 1);
         _inboxIn.CompleteAdding();
-        _running = false;
+        _processing.StopImmediately();
     }
 
     public void SoftStop()
     {
         Interlocked.Exchange(ref _closing, 1);
         _inboxIn.CompleteAdding();
-        UpdateBehaviour(Drain);
-    }
-
-    private void Process()
-    {
-        if (_scheduler.HasCommand())
-        {
-            RunNew();
-            RunScheduled();
-        }
-        else
-        {
-            Handle(_inboxOut.Take());
-        }
-    }
-
-    private void Drain()
-    {
-        if (_inboxOut.Count == 0 && !_scheduler.HasCommand())
-        {
-            _running = false;
-            return;
-        }
-        RunNew();
-        RunScheduled();
-    }
-
-    private void RunNew()
-    {
-        if (_inboxOut.TryTake(out var command))
-        {
-            Handle(command);
-        }
-    }
-
-    private void RunScheduled()
-    {
-        if (_running && _scheduler.HasCommand())
-        {
-            Handle(_scheduler.Select());
-        }
-    }
-
-    private void Handle(ICommand command)
-    {
-        try
-        {
-            command.Execute();
-        }
-        catch (Exception exception)
-        {
-            _handler.Handle(command, exception);
-        }
+        _processing.SwitchToDrain();
     }
 }

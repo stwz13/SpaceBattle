@@ -3,6 +3,7 @@ namespace SpaceBattle.Lib;
 public interface IRemoteServer
 {
     void Send(IMessage message);
+    /// <exception cref="TransferConflictException">The destination already hosts the game.</exception>
     Task<IGameArrival> Receive(string snapshot);
 }
 

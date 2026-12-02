@@ -13,7 +13,7 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Tests;
 
-public sealed class StartingFleetHttpTests
+public sealed partial class StartingFleetHttpTests
 {
     private const string GameId = "fleet-match";
     private const string Rules = "/games/" + GameId + "/rules";
@@ -203,7 +203,8 @@ public sealed class StartingFleetHttpTests
 
     private static IGameItemStorage Items() => Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage;
 
-    private sealed class Factory(string? catalog = null, string spareGame = "source-host") : WebApplicationFactory<Program>
+    private sealed class Factory(string? catalog = null, string spareGame = "source-host",
+        Action<IServiceCollection>? compose = null) : WebApplicationFactory<Program>
     {
         public IServerApplication ServerApplication => Services.GetRequiredService<IServerApplication>();
         public IManagedGameHost Game => Assert.IsAssignableFrom<IManagedGameHost>(ServerApplication.Runtime.Find(GameId));
@@ -221,6 +222,6 @@ public sealed class StartingFleetHttpTests
                 ["Server:Players:p1:Items:0"] = "*",
                 ["GameRules:FleetCatalog"] = catalog,
             });
-        });
+        }).ConfigureServices(services => compose?.Invoke(services));
     }
 }

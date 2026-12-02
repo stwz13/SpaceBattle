@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Moq;
 using SpaceBattle.Http;
 using SpaceBattle.Lib;
 
@@ -55,6 +56,20 @@ public sealed class GameRuleAdapterHttpTests
             () => App.Ioc.Resolve<App.ICommand>("IoC.Register", GeneratedNames.AdapterDependency(typeof(IRefuelSource)),
                 (Func<object[], object>)(_ => new object())).Execute(), null, [new GameRuleAdapterModule([standard])]));
         Assert.Contains("already registered", error.Message);
+    }
+
+    [Fact]
+    public async Task A_Direct_Kind_Registration_Can_Be_Used_In_A_Scope_Without_A_Default()
+    {
+        await using var fixture = new RuntimeFixture();
+        var adapter = Mock.Of<IRefuelSource>();
+        var registration = RegisterIoCDependencyGameRuleAdapter.ForKind<IRefuelSource>("Tanker", _ => adapter);
+        using (fixture.Scope.Enter()) registration.Execute();
+        var key = GeneratedNames.AdapterDependency(typeof(IRefuelSource));
+        IGameItem OfKind(string kind) => new GameItem(new Dictionary<string, object> { ["Kind"] = kind });
+
+        Assert.Same(adapter, fixture.Resolve<IRefuelSource>(key, OfKind("Tanker")));
+        Assert.Throws<KeyNotFoundException>(() => fixture.Resolve<IRefuelSource>(key, OfKind("Ship")));
     }
 
     private static void Configure(IServiceCollection services)

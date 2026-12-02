@@ -27,10 +27,10 @@ public sealed partial class ServerExtensionHttpTests
             Task.FromResult(Results.NoContent());
         public async Task<IResult> Read(IGameRuntime runtime, string gameId)
         {
-            var host = Assert.IsAssignableFrom<IManagedGameHost>(runtime.Find(gameId));
+            var host = Assert.Single(runtime.Games, host => host.Id == gameId);
             BattleOutcome? outcome = null;
             await host.Execute(() => outcome = BattleSimulationModule.ReadOutcome()).WaitAsync(Timeout);
-            return Results.Ok(outcome);
+            return Results.Json(outcome, statusCode: StatusCodes.Status202Accepted);
         }
     }
 }

@@ -5,6 +5,7 @@ namespace SpaceBattle.Lib;
 public interface ISnapshotStore
 {
     IReadOnlyCollection<string> GameIds { get; }
+    /// <summary>Atomically saves or replaces the value for one storage key.</summary>
     void Save(string gameId, string json);
     string Load(string gameId);
 }

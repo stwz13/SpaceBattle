@@ -29,7 +29,7 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
             {
                 if (Admission?.Denial(game.Id) is { } reason) throw new InvalidOperationException(reason);
                 var thread = target ?? Ioc.Resolve<IServerThread>(RoutingDependencies.Thread, game.Id);
-                var runner = new GameRunner(game, thread, () => !game.Paused);
+                var runner = Ioc.Resolve<IGameRunner>(GameDependencies.Runner, game, thread, (Func<bool>)(() => !game.Paused));
                 var gate = new object();
                 var hostState = new GameHostLifecycle(gate);
                 var host = new ManagedGameHost(game, thread, runner, gate,
@@ -55,9 +55,9 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
         IoCRegistrar.Register(RuntimeServiceDependencies.Lifecycle, _ => lifecycle);
         IoCRegistrar.Register(RuntimeServiceDependencies.Restore, _ => restore);
         IoCRegistrar.Register(RuntimeServiceDependencies.HostFactory, _ => hostFactory);
-        var serializers = Ioc.Resolve<List<ICommandSerializer>>(SerializationDependencies.CommandSerializers);
-        serializers[0] = new MessageCommandSerializer(new DelegatingMessageInterpreter(
-            () => ScopeExecution.InScope(scope, () => Ioc.Resolve<IMessageInterpreter>(MessagePipelineDependencies.Interpreter))));
+        Ioc.Resolve<Action<IMessageInterpreter>>(SerializationDependencies.BindMessageInterpreter)(
+            new DelegatingMessageInterpreter(
+                () => ScopeExecution.InScope(scope, () => Ioc.Resolve<IMessageInterpreter>(MessagePipelineDependencies.Interpreter))));
         IoCRegistrar.Register(RuntimeDependencies.Games, _ => runtime);
         IoCRegistrar.Register(GameDependencies.Registry, _ => runtime);
         IoCRegistrar.Register(GameDependencies.Start, args => args switch
@@ -89,10 +89,12 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
             var storage = new TransactionalGameItemStorage(context.Storage, insertions.Resolve);
             new RegisterIoCDependencyBattleContext(new BattleContext(context.Id, storage)).Execute();
             IoCRegistrar.Register(TransactionScopeBindings.ItemInsertionUndo, _ => insertions);
+            RegisterIoCDependencyKindAdapters.InstallInGame();
             RegisterIoCDependencyGameSnapshotExtension.InitializeWriters();
         }
         var state = new GameExecutionState();
-        return new ManagedGame(new Game(id, new GameQueue(), scope, Ioc.Resolve<IQuantum>(GameDependencies.Quantum), () => !state.Paused), scope, state);
+        return new ManagedGame(new Game(id, Ioc.Resolve<IGameQueue>(GameDependencies.Queue), scope,
+            Ioc.Resolve<IQuantum>(GameDependencies.Quantum), () => !state.Paused), scope, state);
     }
 
     internal static Task Invoke(IServerThread thread, Action action)
