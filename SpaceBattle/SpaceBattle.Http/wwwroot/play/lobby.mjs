@@ -105,6 +105,7 @@ form.addEventListener('submit', event => {
         const rules = startingRules(session.player, opponent, preset);
         if (!lobbyExists) {
             await callGame(path(session) + '/lobby', { method: 'POST', data: [session.player, opponent] });
+            if (getSession() !== session) return;
             lobbyExists = true;
         }
         await callGame(path(session), { method: 'PUT', data: rules });

@@ -93,6 +93,7 @@ h1 { font-size: clamp(27px, 3.4vw, 43px); line-height: 1.09; font-weight: 720; l
 .fleet-items button { justify-content: space-between; text-align: left; }
 .fleet-items button[aria-pressed="true"] { border-color: var(--accent); background: #132f38; }
 .fleet-items small { color: var(--muted); font: 11px var(--mono); }
+.results { background: #133136; border: 1px solid #285854; border-radius: 8px; color: #bef3e4; padding: 10px; }
 .narrow { max-width: 550px; }
 .form-layout { display: grid; gap: 12px; }
 .feedback:not(:empty) { display: block; margin-top: 10px; color: var(--muted); font-size: 13px; }
