@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0b101d">
+    <title>SpaceBattle · Центр управления флотом</title>
+    <link rel="stylesheet" href="./theme.css">
+    <script type="module" src="./shell.mjs"></script>
+</head>
+<body>
+    <a class="skip-link" href="#main">Перейти к игре</a>
+    <header class="topbar">
+        <div class="top-inner">
+            <a class="brand" href="#battle"><span class="brand-mark" aria-hidden="true"></span>Space<span>Battle</span></a>
+            <nav class="nav" aria-label="Разделы игры">
+                <a href="#battle" data-tab="battle" aria-current="page">Бой</a>
+            </nav>
+            <span id="connection" class="connection" data-tone="muted" role="status">Автономно</span>
+        </div>
+    </header>
+    <main id="main">
+        <div id="announcements" class="announcements" aria-live="polite"></div>
+        <section id="battle" data-page>
+            <div class="section-title">
+                <div><h1>Центр управления флотом</h1><p id="battle-caption">Тактическая карта и управление кораблями</p></div>
+                <div class="toolbar" id="battle-toolbar"></div>
+            </div>
+            <div class="battle-layout">
+                <section class="surface arena" aria-labelledby="map-title">
+                    <header class="surface-head"><h2 id="map-title">Тактическая карта</h2><div id="map-tools" class="toolbar"></div></header>
+                    <div class="viewport" id="viewport">
+                        <canvas id="battle-map" aria-label="Тактическая карта боя" role="img" tabindex="0"></canvas>
+                        <div id="arena-message" class="arena-message">Нет активного боя</div>
+                    </div>
+                    <footer class="map-footer" id="map-footer">
+                        <span class="legend-item friendly">Свой флот</span><span class="legend-item hostile">Противник</span>
+                    </footer>
+                </section>
+                <aside class="side-layout" id="battle-panels" aria-label="Панели управления">
+                    <section class="surface">
+                        <header class="surface-head"><h2>Флот</h2><span id="fleet-count" class="subtle"></span></header>
+                        <div class="panel-body" id="fleet-list"><p class="subtle">Корабли появятся после начала боя.</p></div>
+                    </section>
+                </aside>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

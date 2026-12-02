@@ -7,6 +7,7 @@ public static class HostComposition
 {
     public static void Configure(IServiceCollection services, IConfiguration configuration)
     {
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IHttpRouteModule, WebClientRoutes>());
         services.TryAddSingleton(_ => configuration.GetSection("Dashboard").Get<DashboardOptions>() ?? new DashboardOptions());
         services.TryAddSingleton<DashboardMetrics>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IServerExtension, DashboardRuntimeExtension>());
