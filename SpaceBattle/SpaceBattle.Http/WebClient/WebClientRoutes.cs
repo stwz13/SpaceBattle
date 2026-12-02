@@ -10,6 +10,7 @@ internal sealed class WebClientRoutes : IHttpRouteModule
             : Results.Redirect($"{context.Request.PathBase}{context.Request.Path}/"));
         client.MapGet("/{asset}", (string asset, HttpContext context) =>
         {
+            if (!BotArenaAssets.Includes(asset)) return Results.NotFound();
             var contentType = Path.GetExtension(asset) switch
             {
                 ".mjs" => "text/javascript; charset=utf-8",
@@ -24,6 +25,7 @@ internal sealed class WebClientRoutes : IHttpRouteModule
 
     private static IResult Serve(HttpContext context, IWebHostEnvironment environment, string file, string contentType)
     {
+        if (file == "index.html") file = BotArenaAssets.Page;
         var asset = environment.WebRootFileProvider.GetFileInfo($"play/{file}");
         if (!asset.Exists) return Results.NotFound();
         context.Response.Headers.CacheControl = "no-cache";

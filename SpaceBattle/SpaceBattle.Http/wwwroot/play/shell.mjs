@@ -5,6 +5,7 @@ export function announce(message) {
 }
 
 export function showPage(page, { replace = false } = {}) {
+    if (byId('bot-arena')) return;
     const hash = '#' + page;
     if (location.hash === hash) return;
     if (replace) {

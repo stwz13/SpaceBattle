@@ -5,11 +5,13 @@ import { normalizeFrame } from './radar-model.mjs';
 import { callGame, getSession, observeSession } from './session.mjs';
 import { byId, showPage } from './shell.mjs';
 
+const arena = Boolean(byId('bot-arena'));
 const join = document.createElement('button');
 join.type = 'button';
 join.id = 'open-live';
 join.className = 'primary';
 join.textContent = 'Подключиться к бою';
+if (arena) join.textContent = 'Обновить статус';
 byId('battle-toolbar').prepend(join);
 const status = byId('battle-status');
 const delay = byId('battle-delay');
@@ -19,6 +21,7 @@ let timer;
 let lastSample = 0;
 let failures = 0;
 let battleVisible = location.hash === '#battle' || !location.hash;
+if (arena) battleVisible = true;
 
 function writeStatus(next) {
     if (status.textContent !== next) status.textContent = next;
@@ -73,7 +76,7 @@ async function fetchFrame() {
         missing = error.status === 404;
         retryAfter = error.retryAfter;
         failures = missing ? 0 : failures + 1;
-        writeStatus(missing ? 'Партия ещё не запущена. Проверьте лобби.'
+        writeStatus(missing ? (arena ? 'Партия ещё не запущена.' : 'Партия ещё не запущена. Проверьте лобби.')
             : controller.signal.reason === 'timeout' ? 'Сервер долго не отвечал. Повторяю запрос…'
                 : `${error.status === 503 ? error.message : 'Связь прервана.'} Повторяю запрос…`);
         if (missing) publishBattle({ mode: 'live', game: session.game, player: session.player, frame: null, blend: 0 });
@@ -104,6 +107,7 @@ observeSession(session => {
     if (session && battleVisible && getBattle().mode === 'idle') enter();
 });
 document.addEventListener('play:navigation', event => {
+    if (arena) return;
     battleVisible = event.detail === 'battle';
     if (battleVisible && getSession() && getBattle().mode === 'idle') enter();
 });

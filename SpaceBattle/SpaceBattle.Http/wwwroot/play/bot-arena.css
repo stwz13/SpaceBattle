@@ -1,0 +1,29 @@
+body { min-height: 100vh; }
+
+.bot-arena-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(285px, 1fr);
+    grid-template-areas: "editor side" "history side";
+    align-items: start;
+    gap: 12px;
+}
+
+.bot-arena-editor { grid-area: editor; }
+.bot-arena-history { grid-area: history; }
+.bot-arena-side { grid-area: side; display: grid; gap: 12px; }
+.bot-arena-editor #bot-language { width: min(100%, 13rem); }
+.bot-arena-editor .code-input { min-height: 290px; }
+.bot-arena-side #pilot-session { overflow-wrap: anywhere; }
+.bot-arena-side #battle-delay { font-family: var(--mono); }
+.bot-arena-side #lobby-enter { justify-self: start; }
+.bot-arena-proposal { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+#revision:empty { display: none; }
+#arena-setup { border-top: 1px solid var(--border); padding-top: 12px; }
+#arena-setup .lobby-participants:empty, #bot-history:empty { display: none; }
+
+@media (max-width: 800px) {
+    .bot-arena-layout {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "editor" "side" "history";
+    }
+}

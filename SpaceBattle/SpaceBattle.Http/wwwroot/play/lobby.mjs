@@ -5,10 +5,12 @@ import { byId, showPage } from './shell.mjs';
 
 const form = byId('lobby-form');
 const output = byId('lobby-message');
+const arenaMatch = byId('arena-match');
 const path = session => gamePath(session.game) + '/rules';
 let current = null;
 let lobbyExists = false;
 let visible = location.hash === '#lobby';
+if (arenaMatch) visible = true;
 let busy = false;
 let known = false;
 let pending;
@@ -21,8 +23,13 @@ function feedback(text, error = false) {
 
 function render() {
     const session = getSession();
-    byId('lobby-meta').textContent = session ? `Партия ${session.game} · ${session.player}` : 'Войдите, чтобы подключиться к партии.';
-    byId('lobby-login').hidden = Boolean(session);
+    if (arenaMatch) {
+        arenaMatch.hidden = !session;
+        byId('arena-setup').hidden = Boolean(current?.hasStarted);
+    } else {
+        byId('lobby-meta').textContent = session ? `Партия ${session.game} · ${session.player}` : 'Войдите, чтобы подключиться к партии.';
+        byId('lobby-login').hidden = Boolean(session);
+    }
     byId('lobby-propose').disabled = !session || !known || busy || Boolean(current?.hasStarted);
     const confirmed = current?.confirmedBy ?? [];
     const fleets = proposalFleets(current);
@@ -139,6 +146,7 @@ observeSession(() => {
     refresh();
 });
 document.addEventListener('play:navigation', event => {
+    if (arenaMatch) return;
     visible = event.detail === 'lobby';
     refresh();
 });

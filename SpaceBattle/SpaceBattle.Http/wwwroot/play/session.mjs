@@ -3,6 +3,10 @@ import { announce, byId, showPage } from './shell.mjs';
 
 const request = createApi();
 const form = byId('sign-in');
+if (byId('bot-arena')) {
+    const game = new URL(location.href).searchParams.get('game');
+    if (game && game.length <= form.elements.game.maxLength) form.elements.game.value = game;
+}
 const message = byId('session-message');
 const observers = new Set();
 let active = null;

@@ -14,7 +14,7 @@ public sealed partial class StartingFleetHttpTests
         using var first = Player(factory, "p1");
         using var second = Player(factory, "p2");
         var page = await first.GetStringAsync("/play/", timeout.Token);
-        Assert.Contains("./pilot-panel.mjs", page);
+        Assert.Contains("./bots.mjs", page);
 
         await OpenLobby(first);
         var revision = await Propose(first, Proposal);

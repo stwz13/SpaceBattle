@@ -135,3 +135,4 @@ observeSession(() => {
 observeBattle(controls);
 document.addEventListener('play:navigation', event => { if (event.detail === 'bots') fetchLanguages(); });
 if (location.hash === '#bots') fetchLanguages();
+if (byId('bot-arena')) fetchLanguages();

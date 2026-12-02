@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0b101d">
+    <title>SpaceBattle · Арена ботов</title>
+    <link rel="stylesheet" href="./theme.css">
+    <link rel="stylesheet" href="./bot-arena.css">
+    <script type="module" src="./lobby.mjs"></script>
+    <script type="module" src="./live-battle.mjs"></script>
+    <script type="module" src="./bots.mjs"></script>
+</head>
+<body>
+    <a class="skip-link" href="#bot-source">К редактору</a>
+    <header class="topbar">
+        <div class="top-inner">
+            <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Space<span>Battle</span></a>
+            <span id="connection" class="connection" data-tone="muted" role="status">Автономно</span>
+        </div>
+    </header>
+    <main id="bot-arena">
+        <div id="announcements" class="announcements" aria-live="polite"></div>
+        <section id="bots" data-page aria-labelledby="arena-heading">
+            <div class="section-title"><div><h1 id="arena-heading">Арена ботов</h1><p>Напишите программу, подключитесь к партии и выполните ход.</p></div></div>
+            <div class="bot-arena-layout">
+                <section class="surface bot-arena-editor" aria-labelledby="editor-heading">
+                    <header class="surface-head"><h2 id="editor-heading">Редактор программы</h2><span id="bot-size" class="subtle"></span></header>
+                    <div class="panel-body">
+                        <form class="form-layout" id="bot-form">
+                            <label>Язык <select name="language" id="bot-language" aria-describedby="bot-feedback" disabled></select></label>
+                            <label>Программа <textarea id="bot-source" name="source" class="code-input" rows="14" spellcheck="false" autocapitalize="off" autocomplete="off" required></textarea></label>
+                            <div class="toolbar">
+                                <button id="bot-run" class="primary" type="button" disabled>Выполнить ход</button>
+                                <button id="bot-upload" type="submit" disabled>Загрузить</button>
+                            </div>
+                        </form>
+                        <output id="bot-feedback" class="feedback" aria-live="polite"></output>
+                    </div>
+                </section>
+                <div class="bot-arena-side">
+                    <section class="surface" id="arena-login" aria-labelledby="connection-heading">
+                        <header class="surface-head"><h2 id="connection-heading">Подключение к партии</h2></header>
+                        <div class="panel-body">
+                            <form id="sign-in" class="form-layout">
+                                <label>Партия <input name="game" autocomplete="off" maxlength="150" required></label>
+                                <label>Логин <input name="login" autocomplete="username" maxlength="150" required></label>
+                                <label>Пароль <input name="password" type="password" autocomplete="current-password" required></label>
+                                <div class="toolbar"><button class="primary" type="submit">Войти</button></div>
+                            </form>
+                            <div id="signed-in" class="form-layout" hidden>
+                                <div class="toolbar"><p id="pilot-session"></p><button id="sign-out" type="button">Выйти</button></div>
+                            </div>
+                            <output id="session-message" class="feedback" aria-live="polite"></output>
+                        </div>
+                    </section>
+                    <section class="surface" id="arena-match" aria-labelledby="match-heading" hidden>
+                        <header class="surface-head"><h2 id="match-heading">Партия ботов</h2><span id="battle-delay" class="subtle"></span></header>
+                        <div class="panel-body form-layout">
+                            <p id="battle-status" class="subtle" role="status">Нет соединения с партией.</p>
+                            <p id="battle-result" class="results" role="status" hidden></p>
+                            <div id="battle-toolbar" class="toolbar"></div>
+                            <div id="arena-setup" class="form-layout">
+                                <form id="lobby-form" class="form-layout">
+                                    <label>ID второго пилота <input name="opponent" maxlength="150" required></label>
+                                    <label>Состав флота
+                                        <select name="preset">
+                                            <option value="duel">Дуэль · один истребитель</option>
+                                            <option value="escort">Эскорт · два истребителя и заправщик</option>
+                                            <option value="squadron">Эскадрилья · три истребителя</option>
+                                        </select>
+                                    </label>
+                                    <div class="toolbar"><button id="lobby-propose" type="submit" disabled>Предложить состав</button></div>
+                                </form>
+                                <div class="form-layout">
+                                    <div class="bot-arena-proposal">
+                                        <p id="proposal-detail" class="subtle" aria-live="polite">Загружаю условия партии…</p>
+                                        <span id="revision" class="subtle"></span>
+                                    </div>
+                                    <ul id="participants" class="lobby-participants"></ul>
+                                    <div class="toolbar">
+                                        <button id="lobby-confirm" type="button" disabled>Подтвердить</button>
+                                        <button id="lobby-start" class="primary" type="button" disabled>Начать партию</button>
+                                    </div>
+                                </div>
+                                <output id="lobby-message" class="feedback" aria-live="polite"></output>
+                            </div>
+                            <a id="lobby-enter" class="button" href="#bot-source" hidden>К редактору</a>
+                        </div>
+                    </section>
+                </div>
+                <section class="surface bot-arena-history" aria-labelledby="history-heading">
+                    <header class="surface-head"><h2 id="history-heading">Исходы ходов</h2></header>
+                    <div class="panel-body form-layout">
+                        <p id="bot-context" class="subtle">Войдите, чтобы отправить программу на сервер.</p>
+                        <ol id="bot-history" class="order-log" aria-live="polite"></ol>
+                    </div>
+                </section>
+            </div>
+        </section>
+    </main>
+</body>
+</html>
