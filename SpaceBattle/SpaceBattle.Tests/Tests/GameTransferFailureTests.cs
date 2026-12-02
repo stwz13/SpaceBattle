@@ -81,6 +81,33 @@ public class GameTransferFailureTests
     }
 
     [Fact]
+    public async Task Failed_Remote_Abort_Still_Resumes_The_Source_And_Reports_Both_Failures()
+    {
+        await using var fixture = new RuntimeFixture();
+        GameTransferTests.Configure(fixture);
+        var host = fixture.Runtime.Start("game");
+        var commitError = new IOException("Cannot publish target.");
+        var abortError = new IOException("Cannot reach target to abort.");
+        var arrival = new GameArrival(new object(), _ => throw commitError, () => throw abortError);
+        var remote = new Mock<IRemoteServer>();
+        remote.Setup(value => value.Receive(It.IsAny<string>())).Returns(() =>
+        {
+            host.Send(RuntimeFixture.Message("game", 7));
+            return Task.FromResult<IGameArrival>(arrival);
+        });
+
+        var error = await Record.ExceptionAsync(() =>
+            fixture.Runtime.Transfer("game", remote.Object).WaitAsync(TimeSpan.FromSeconds(10)));
+
+        Assert.Equal(GameHostState.Running, host.State);
+        host.Send(RuntimeFixture.Message("game", 8));
+        await host.Enqueue(() => { }).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(new[] { 7, 8 }, fixture.Seen.Select(entry => entry.Value));
+        Assert.Equal(new[] { commitError, abortError }, Assert.IsType<AggregateException>(error).InnerExceptions);
+        Assert.Equal("next", fixture.Runtime.Start("next").Id);
+    }
+
+    [Fact]
     public async Task A_Reentrant_Send_During_Commit_Is_Rejected_Without_Losing_Buffered_Orders()
     {
         await using var fixture = new RuntimeFixture();
@@ -123,6 +150,42 @@ public class GameTransferFailureTests
         Assert.True(accepted.IsCommitted);
         Assert.Equal(5, Assert.Single(target.Seen).Value);
         Assert.Equal("next", target.Runtime.Start("next").Id);
+    }
+
+    [Fact]
+    public async Task A_Send_During_Remote_Confirmation_Is_Rejected_Without_Waiting_For_The_Transport()
+    {
+        await using var fixture = new RuntimeFixture();
+        GameTransferTests.Configure(fixture);
+        var host = fixture.Runtime.Start("game");
+        using var release = new ManualResetEventSlim();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var arrival = new GameArrival(new object(), buffer =>
+        {
+            Assert.Equal(7, Assert.Single(buffer).Args.GetInt32());
+            entered.SetResult();
+            Assert.True(release.Wait(TimeSpan.FromSeconds(10)));
+        }, () => { });
+        var remote = new Mock<IRemoteServer>();
+        remote.Setup(value => value.Receive(It.IsAny<string>())).Returns(() =>
+        {
+            host.Send(RuntimeFixture.Message("game", 7));
+            return Task.FromResult<IGameArrival>(arrival);
+        });
+        var transferring = Task.Run(() => fixture.Runtime.Transfer("game", remote.Object));
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            var error = await Task.Run(() => Record.Exception(() => host.Send(RuntimeFixture.Message("game", 8))))
+                .WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.IsType<ServerOverloadedException>(error);
+        }
+        finally { release.Set(); }
+
+        await transferring.WaitAsync(TimeSpan.FromSeconds(10));
+        host.Send(RuntimeFixture.Message("game", 9));
+        remote.Verify(value => value.Send(It.Is<IMessage>(message => message.Args.GetInt32() == 9)), Times.Once);
+        Assert.Equal(GameHostState.Moved, host.State);
     }
 
     [Fact]

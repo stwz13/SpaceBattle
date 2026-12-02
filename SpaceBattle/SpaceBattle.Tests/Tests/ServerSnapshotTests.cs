@@ -129,6 +129,28 @@ public class ServerSnapshotTests
     }
 
     [Fact]
+    public async Task Catalog_Error_During_Snapshot_Releases_The_Slot_For_A_Retry()
+    {
+        var catalogError = new IOException("Cannot read the game catalog.");
+        var catalog = new Mock<IManagedGameRegistry>();
+        catalog.SetupSequence(value => value.Games).Throws(catalogError).Returns([]);
+        var server = new Mock<IServer>();
+        server.Setup(value => value.SoftStop()).Returns(Task.CompletedTask);
+        using var lifecycle = new SemaphoreSlim(1);
+        var snapshots = new GameSnapshotService(server.Object, catalog.Object, lifecycle,
+            _ => throw new InvalidOperationException(), Mock.Of<IGameStarter>());
+        var runtime = new GameRuntime(server.Object, catalog.Object, Mock.Of<IGameLifecycle>(), snapshots);
+        var store = new MemorySnapshotStore(new());
+
+        var error = await Assert.ThrowsAsync<IOException>(() => runtime.SnapshotAndStop(store));
+
+        Assert.Same(catalogError, error);
+        server.Verify(value => value.SoftStop(), Times.Never);
+        Assert.Empty(await runtime.SnapshotAndStop(store).WaitAsync(TimeSpan.FromSeconds(5)));
+        server.Verify(value => value.SoftStop(), Times.Once);
+    }
+
+    [Fact]
     public async Task Registrations_Start_An_Already_Restored_Game_And_Validate_Arguments()
     {
         await using var fixture = new RuntimeFixture();

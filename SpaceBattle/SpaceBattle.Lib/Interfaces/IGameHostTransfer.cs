@@ -14,4 +14,11 @@ public interface IGameHostTransfer
         activate(Buffered);
         CompleteRelocation();
     }
+
+    async Task ConfirmRelocation(Func<IReadOnlyCollection<IMessage>, Task> activate, Action adoptPlacement)
+    {
+        await activate(Buffered).ConfigureAwait(false);
+        adoptPlacement();
+        CompleteRelocation();
+    }
 }

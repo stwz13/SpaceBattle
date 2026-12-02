@@ -67,4 +67,49 @@ public partial class RuntimeAbstractionTests
 
         transfer.Verify(value => value.CompleteRelocation(), Times.Once);
     }
+
+    [Fact]
+    public async Task Transfer_Control_Confirms_Activation_Before_Publishing_Placement_With_The_Original_Contract()
+    {
+        var transfer = new Mock<IGameHostTransfer> { CallBase = true };
+        var message = RuntimeFixture.Message("demo", 1);
+        transfer.SetupGet(value => value.Buffered).Returns([message]);
+        var activated = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var placementChanged = false;
+
+        var relocation = transfer.Object.ConfirmRelocation(messages =>
+        {
+            Assert.Same(message, Assert.Single(messages));
+            return activated.Task;
+        }, () => placementChanged = true);
+
+        Assert.False(placementChanged);
+        transfer.Verify(value => value.CompleteRelocation(), Times.Never);
+        activated.SetResult();
+        await relocation.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.True(placementChanged);
+        transfer.Verify(value => value.CompleteRelocation(), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Stock_Transfer_Control_Resumes_Through_Both_Synchronous_Relocation_Methods(bool activate)
+    {
+        var gate = new object();
+        var lifecycle = new GameHostLifecycle(gate);
+        var transfer = new GameHostTransferService(lifecycle, gate, () =>
+        {
+            lifecycle.BeginMove();
+            return Task.FromResult("snapshot");
+        }, _ => Task.CompletedTask);
+        var message = RuntimeFixture.Message("demo", 1);
+        await transfer.Begin([message], 10);
+
+        if (activate) transfer.CompleteRelocation(buffer => Assert.Same(message, Assert.Single(buffer)));
+        else transfer.CompleteRelocation();
+
+        Assert.Equal(GameHostState.Running, lifecycle.State);
+        Assert.Empty(transfer.Buffered);
+    }
 }
