@@ -58,7 +58,7 @@ internal static class PeerTransferComposition
         services.TryAddSingleton(provider => new IncomingTransfers(
             () => provider.GetRequiredService<IServerApplication>().Runtime,
             provider.GetRequiredService<PeerTransferOptions>(), provider.GetRequiredService<TimeProvider>(),
-            provider.GetRequiredService<ILogger<IncomingTransfers>>()));
+            provider.GetRequiredService<ILogger<IncomingTransfers>>(), provider.GetRequiredService<IGameInputFacade>()));
         services.TryAddSingleton<IIncomingTransfers>(provider => provider.GetRequiredService<IncomingTransfers>());
         services.TryAddSingleton<ITransferExpiry>(provider => provider.GetRequiredService<IncomingTransfers>());
         services.AddHttpClient(PeerTransferConnection.ClientName, (provider, client) =>

@@ -13,13 +13,14 @@ public class MessageCommandSerializer : ICommandSerializer
         _interpreter = interpreter;
     }
 
-    public string Tag => "message";
+    public const string FormatTag = "message";
+    public string Tag => FormatTag;
 
-    public bool Handles(ICommand command) => command is InterpretMessageCommand;
+    public bool Handles(ICommand command) => command is IMessageCommand;
 
     public JsonObject Write(ICommand command)
     {
-        if (command is not InterpretMessageCommand interpret)
+        if (command is not IMessageCommand interpret)
             throw new ArgumentException($"A command of type {command.GetType().Name} is not a message.", nameof(command));
 
         var message = interpret.Message;

@@ -14,11 +14,13 @@ public sealed class StartingFleetCatalog
 
     private readonly Catalog _catalog;
     private readonly HashSet<string> _battleKinds;
+    private readonly IReadOnlyDictionary<string, IStartingFleetValueType> _valueTypes;
 
-    private StartingFleetCatalog(Catalog catalog, IEnumerable<string> battleKinds)
+    private StartingFleetCatalog(Catalog catalog, IEnumerable<string> battleKinds, IEnumerable<IStartingFleetValueType> valueTypes)
     {
         _catalog = catalog;
         _battleKinds = battleKinds.ToHashSet(StringComparer.Ordinal);
+        _valueTypes = valueTypes.Prepend(new IntegerStartingFleetValueType()).ToDictionary(type => type.Tag, StringComparer.Ordinal);
         if (catalog.MaxSize < 1 || catalog.Spawns is not { Length: 2 } || catalog.Templates is not { Count: > 0 }
             || catalog.Spawns.Any(spawn => spawn is null || spawn.Step == 0 ||
                 spawn.Y + (catalog.MaxSize - 1L) * spawn.Step is < int.MinValue or > int.MaxValue)
@@ -29,15 +31,14 @@ public sealed class StartingFleetCatalog
             if (string.IsNullOrWhiteSpace(name) || template is null || string.IsNullOrWhiteSpace(template.Kind)
                 || template.Properties is null || template.Properties.Keys.Any(Reserved.Contains))
                 throw new ArgumentException($"Invalid fleet template '{name}'.");
-            foreach (var (property, range) in template.Adjustable ?? [])
+            foreach (var (property, constraint) in template.Adjustable ?? [])
             {
-                if (range is null || range.Min < 0 || range.Min > range.Max
-                    || !template.Properties.TryGetValue(property, out var baseline) || baseline.ValueKind != JsonValueKind.Object
+                if (!template.Properties.TryGetValue(property, out var baseline) || baseline.ValueKind != JsonValueKind.Object
                     || !baseline.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String
-                    || type.GetString() != "int" || !baseline.TryGetProperty("value", out var value)
-                    || value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var number)
-                    || number < range.Min || number > range.Max)
+                    || !_valueTypes.TryGetValue(type.GetString()!, out var reader)
+                    || !baseline.TryGetProperty("value", out var value))
                     throw new ArgumentException($"Invalid adjustable property '{name}.{property}'.");
+                reader.Read(value, constraint);
             }
         }
         foreach (var kind in catalog.Templates.Values.GroupBy(template => template.Kind, StringComparer.Ordinal))
@@ -59,18 +60,23 @@ public sealed class StartingFleetCatalog
 
     public static StartingFleetCatalog Load(string path, IEnumerable<string> battleKinds) => Load(path, battleKinds, GameInputFacade.Default);
 
-    public static StartingFleetCatalog Load(string path, IEnumerable<string> battleKinds, IGameInputFacade input)
+    public static StartingFleetCatalog Load(string path, IEnumerable<string> battleKinds, IGameInputFacade input) =>
+        Load(path, battleKinds, input, []);
+
+    public static StartingFleetCatalog Load(string path, IEnumerable<string> battleKinds, IGameInputFacade input,
+        IEnumerable<IStartingFleetValueType> valueTypes)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(battleKinds);
         ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(valueTypes);
         return new StartingFleetCatalog(JsonSerializer.Deserialize<Catalog>(GameInputCompatibility.WriteJson(GameInputFile.Read(path, input)), Json)
-            ?? throw new JsonException("Expected a starting fleet catalog."), battleKinds);
+            ?? throw new JsonException("Expected a starting fleet catalog."), battleKinds, valueTypes);
     }
 
     internal Selection Read(JsonElement value)
     {
-        var settings = value.Deserialize<Selection>(Json);
+        var settings = value.Deserialize<SelectionInput>(Json);
         if (settings?.Fleets is not { Count: 2 } || settings.Fleets.Keys.Any(string.IsNullOrWhiteSpace))
             throw new ArgumentException("Starting fleets require two distinct participants.");
         foreach (var (player, fleet) in settings.Fleets)
@@ -83,16 +89,24 @@ public sealed class StartingFleetCatalog
         }
 
         var selected = settings.Fleets.Values.SelectMany(fleet => fleet).ToHashSet(StringComparer.Ordinal);
+        var initial = new Dictionary<string, Dictionary<string, object>>(StringComparer.Ordinal);
         foreach (var (name, properties) in settings.Initial ?? [])
         {
             if (!selected.Contains(name) || properties is null)
                 throw new ArgumentException($"Unknown initial settings for template '{name}'.");
-            var adjustable = Find(name).Adjustable ?? [];
-            if (properties.Any(property => !adjustable.TryGetValue(property.Key, out var range)
-                || property.Value < range.Min || property.Value > range.Max))
-                throw new ArgumentException($"An initial setting is outside the allowed range for '{name}'.");
+            var template = Find(name);
+            var adjustable = template.Adjustable ?? [];
+            var decoded = new Dictionary<string, object>(StringComparer.Ordinal);
+            foreach (var (property, supplied) in properties)
+            {
+                if (!adjustable.TryGetValue(property, out var constraint))
+                    throw new ArgumentException($"An initial setting is outside the allowed range for '{name}'.");
+                var tag = template.Properties[property].GetProperty("type").GetString()!;
+                decoded.Add(property, _valueTypes[tag].Read(supplied, constraint));
+            }
+            initial.Add(name, decoded);
         }
-        return settings;
+        return new Selection(settings.Fleets, initial);
     }
 
     internal Template Find(string name) => !string.IsNullOrWhiteSpace(name) && _catalog.Templates.TryGetValue(name, out var template)
@@ -104,9 +118,9 @@ public sealed class StartingFleetCatalog
         selection.Fleets.Values.SelectMany(fleet => fleet).Select(Find).DistinctBy(template => template.Kind)
             .Select(template => KeyValuePair.Create(template.Kind, template.Properties.Keys.Concat(Managed)));
 
-    internal sealed record Selection(Dictionary<string, string[]> Fleets, Dictionary<string, Dictionary<string, int>>? Initial);
-    internal sealed record Template(string Kind, Dictionary<string, JsonElement> Properties, Dictionary<string, Range>? Adjustable);
-    internal sealed record Range(int Min, int Max);
+    internal sealed record Selection(Dictionary<string, string[]> Fleets, Dictionary<string, Dictionary<string, object>> Initial);
+    private sealed record SelectionInput(Dictionary<string, string[]> Fleets, Dictionary<string, Dictionary<string, JsonElement>>? Initial);
+    internal sealed record Template(string Kind, Dictionary<string, JsonElement> Properties, Dictionary<string, JsonElement>? Adjustable);
     internal sealed record Spawn(int X, int Y, int Step, int Direction);
     private sealed record Catalog(int MaxSize, Spawn[] Spawns, Dictionary<string, Template> Templates);
 }

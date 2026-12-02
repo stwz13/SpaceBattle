@@ -2,9 +2,10 @@ using System.Text.Json;
 
 namespace SpaceBattle.Lib;
 
-public interface ISnapshotBatchStore : ISnapshotStore
+public interface ISnapshotBatchStore : ISnapshotReplacementStore
 {
     void SaveAll(IReadOnlyDictionary<string, string> snapshots);
+    void ISnapshotReplacementStore.ReplaceAll(IReadOnlyDictionary<string, string> snapshots) => SaveAll(snapshots);
 }
 
 /// <summary>One atomic file replacement publishes the complete server snapshot, removing stale games.</summary>

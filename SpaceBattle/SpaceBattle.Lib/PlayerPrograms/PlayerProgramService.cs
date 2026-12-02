@@ -2,7 +2,7 @@ using System.Text;
 
 namespace SpaceBattle.Lib;
 
-public sealed class PlayerProgramService
+public sealed class PlayerProgramService : IProgramOrderFlow
 {
     private readonly IPlayerProgramStore _store;
     private readonly IReadOnlyDictionary<string, IPlayerProgramLanguage> _languages;

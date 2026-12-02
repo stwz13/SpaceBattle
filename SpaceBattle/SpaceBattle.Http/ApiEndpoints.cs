@@ -63,6 +63,7 @@ public static class ApiEndpoints
             context.Response.Headers.RetryAfter = "1";
             return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
         }
+        catch (TransferConflictException error) { return Results.Conflict(new { error = error.Message }); }
         catch (MessageFormatException error) { return Results.BadRequest(new { error = error.Message }); }
         catch (FormatException error) { return Results.BadRequest(new { error = error.Message }); }
         catch (JsonException) { return Results.BadRequest(new { error = "Invalid JSON." }); }

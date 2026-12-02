@@ -56,13 +56,15 @@ public sealed class ExtensionDependencyBranchTests
         VerifyGuards("FinishedTrackedOrderInterpreter", [Mock.Of<IMessageInterpreter>(), (Func<BattleProgress?>)(() => null)], "inner", "progress");
         VerifyGuards("ReceiptCommandSerializer", [Mock.Of<ICommandSerializer>()], "inner");
         VerifyGuards("TrackedOrderMessage", [null, Guid.Empty], "message");
-        VerifyGuards("SnapshotSelection", [Mock.Of<ISnapshotStore>(), (Func<IEnumerable<string>, IEnumerable<string>>)(ids => ids)], "source", "select");
         VerifyGuards("OptionalItemSnapshotProperties", [new JsonValueCodec(), new Dictionary<string, string[]>()], "codec", "fields");
         VerifyGuards("ProjectileInsertionCompensation", [Mock.Of<ICommand>(), Mock.Of<ITransactionUndo>(), Mock.Of<IGameItemStorage>()],
             "command", "undo", "storage");
 
         Assert.Throws<ArgumentNullException>("game", () => new ReceiptPlayerProgramGame(null!, _ => Mock.Of<IMessageReceiver>()));
         Assert.Throws<ArgumentNullException>("receiver", () => new ReceiptPlayerProgramGame(Mock.Of<IPlayerProgramGame>(), null!));
+        Assert.Throws<ArgumentNullException>("receiver", () => new ProgramOrderSender(null!));
+        Assert.Throws<ArgumentNullException>("reader", () => new PlayerProgramGame(null!, Mock.Of<IProgramOrderSender>()));
+        Assert.Throws<ArgumentNullException>("sender", () => new PlayerProgramGame(Mock.Of<IProgramTurnReader>(), null!));
         Assert.Throws<ArgumentNullException>("games", () => new BattleObservationReader(null!, null, () => new BattleObservation(null, [])));
         Assert.Throws<ArgumentNullException>("project", () => new BattleObservationReader(Mock.Of<IGameCatalog>(), null, null!));
     }

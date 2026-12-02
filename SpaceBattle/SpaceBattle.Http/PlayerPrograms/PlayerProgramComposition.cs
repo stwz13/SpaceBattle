@@ -26,11 +26,20 @@ internal static class PlayerProgramComposition
                 provider.GetRequiredService<IPlayerProgramSandbox>()));
         }
         services.TryAddSingleton<IPlayerProgramStore, MemoryPlayerProgramStore>();
-        services.TryAddSingleton<IPlayerProgramGame, PlayerProgramGame>();
+        services.TryAddSingleton<IProgramTurnReader>(provider => ProgramGameComposition.Reader(
+            provider.GetRequiredService<IServerApplication>().Runtime.Find,
+            provider.GetRequiredService<IBattleShipClassifier>(),
+            provider.GetServices<IStateSectionProvider<IReadableGameItem>>()));
+        services.TryAddSingleton<IProgramOrderSender>(provider =>
+            new ProgramOrderSender(provider.GetRequiredService<IServerApplication>().Receiver));
+        services.TryAddSingleton(provider => new PlayerProgramGame(provider.GetRequiredService<IProgramTurnReader>(),
+            provider.GetRequiredService<IProgramOrderSender>()));
+        services.TryAddSingleton<IPlayerProgramGame>(provider => provider.GetRequiredService<PlayerProgramGame>());
         services.TryAddSingleton<IProgramProcess>(provider =>
             new ProgramProcess(provider.GetRequiredService<DockerProgramSettings>().StreamDrainTimeout));
         services.TryAddSingleton<IPlayerProgramSandbox, DockerPlayerProgramSandbox>();
         services.TryAddSingleton<PlayerProgramService>();
+        services.TryAddSingleton<IProgramOrderFlow>(provider => provider.GetRequiredService<PlayerProgramService>());
     }
 
     private static T Required<T>(IConfiguration configuration, string key) where T : class =>

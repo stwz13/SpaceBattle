@@ -39,12 +39,13 @@ public sealed class GameTransferService(IServerAvailability server, IManagedGame
 
     public async Task<IGameArrival> Receive(string snapshot)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(snapshot);
         if (!await lifecycle.WaitAsync(0).ConfigureAwait(false)) throw new ServerOverloadedException("The target is busy.");
         try
         {
             server.EnsureRunning();
             var game = restore(snapshot);
-            if (registry.Contains(game.Id)) throw new ArgumentException("The target already hosts this game.");
+            if (registry.Contains(game.Id)) throw new TransferConflictException();
             game.Paused = true;
             var host = hostFactory(game, null);
             return ArrivalFactory(messages =>

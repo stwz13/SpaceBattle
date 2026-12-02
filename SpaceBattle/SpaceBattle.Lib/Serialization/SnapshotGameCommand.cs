@@ -26,6 +26,7 @@ public class SnapshotGameCommand : ICommand
     }
 
     internal Func<IGame, JsonObject?>? SaveExtensions { get; init; }
+    internal Func<JsonObject, string> WriteDocument { get; init; } = snapshot => snapshot.ToJsonString();
 
     public void Execute()
     {
@@ -33,12 +34,12 @@ public class SnapshotGameCommand : ICommand
         {
             ["gameId"] = _game.Id,
             ["items"] = new JsonArray(_storage().GetSnapshot().Select(item => (JsonNode?)_items.Write(item)).ToArray()),
-            ["commands"] = new JsonArray(_game.Pending.Where(command => command is not TransientGameCommand)
+            ["commands"] = new JsonArray(_game.Pending.Where(command => command is not ITransientGameCommand)
                 .Select(command => (JsonNode?)_commands.Write(command)).ToArray()),
         };
         if (SaveExtensions?.Invoke(_game) is { Count: > 0 } extensions)
             snapshot["extensions"] = extensions;
 
-        _sink(snapshot.ToJsonString());
+        _sink(WriteDocument(snapshot));
     }
 }

@@ -2,20 +2,38 @@ namespace SpaceBattle.Lib;
 
 public sealed class RegisterIoCDependencyServerFoundation(ServerOptions options) : ICommand
 {
+    internal ServerExtensionRegistration? Extensions { get; init; }
+
     public void Execute()
     {
         new RegisterIoCDependencyExceptionFactory().Execute();
-        new RegisterIoCDependencyBattleContextFactory().Execute();
-        new RegisterIoCDependencyGameItemFactory().Execute();
+        new RegisterIoCDependencyBattleContextFactory { Factory = Extensions?.BattleContexts }.Execute();
+        new RegisterIoCDependencyGameItemFactory { Factory = Extensions?.GameItems }.Execute();
         new RegisterIoCDependencyGameQuantum(TimeSpan.FromMilliseconds(options.QuantumMilliseconds)).Execute();
-        new RegisterIoCDependencyGame().Execute();
+        new RegisterIoCDependencyGame { CreateQueue = Extensions?.GameQueues ?? (() => new GameQueue()) }.Execute();
         var handler = new DeferredExceptionHandler();
         IoCRegistrar.Register(ServerThreadDependencies.ExceptionHandler, _ => handler);
-        if (options.PriorityQueues) new RegisterIoCDependencyPriorityThreads(options.InboxCapacity).Execute();
-        else new RegisterIoCDependencyServerThread(options.InboxCapacity).Execute();
+        if (options.PriorityQueues)
+            new RegisterIoCDependencyPriorityThreads(options.InboxCapacity)
+            {
+                Inbox = Extensions?.ThreadInboxes,
+                Scheduler = Extensions?.ThreadSchedulers,
+                LoopFactory = Extensions?.ThreadLoops
+            }.Execute();
+        else
+            new RegisterIoCDependencyServerThread(options.InboxCapacity)
+            {
+                Inbox = Extensions?.ThreadInboxes,
+                Scheduler = Extensions?.ThreadSchedulers,
+                LoopFactory = Extensions?.ThreadLoops
+            }.Execute();
         new RegisterIoCDependencyRouting(options.RingReplicas).Execute();
-        new RegisterIoCDependencyGameRunner().Execute();
+        new RegisterIoCDependencyGameRunner { Factory = Extensions?.GameRunners ?? new GameRunnerFactory() }.Execute();
         new RegisterIoCDependencyMessages().Execute();
-        new RegisterIoCDependencyServer(options.ThreadCount).Execute();
+        new RegisterIoCDependencyServer(options.ThreadCount)
+        {
+            TopologyFactory = Extensions?.ThreadTopology,
+            ThreadRemoval = Extensions?.ThreadRemoval
+        }.Execute();
     }
 }

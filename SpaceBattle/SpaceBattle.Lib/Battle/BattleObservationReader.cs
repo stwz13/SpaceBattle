@@ -1,9 +1,9 @@
 namespace SpaceBattle.Lib;
 
-public sealed class BattleObservationReader(IGameCatalog games, IBattleResultReader? archive, Func<BattleObservation> project)
+public sealed class BattleObservationReader(IGameCatalogView games, IBattleResultReader? archive, Func<BattleObservation> project)
     : IBattleObservationReader
 {
-    private readonly IGameCatalog _games = games ?? throw new ArgumentNullException(nameof(games));
+    private readonly IGameCatalogView _games = games ?? throw new ArgumentNullException(nameof(games));
     private readonly Func<BattleObservation> _project = project ?? throw new ArgumentNullException(nameof(project));
 
     public async Task<BattleObservation?> Read(string gameId, CancellationToken cancellationToken)

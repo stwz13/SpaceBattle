@@ -1,4 +1,5 @@
 using App;
+using Moq;
 using SpaceBattle.Lib;
 
 namespace SpaceBattle.Tests;
@@ -10,6 +11,38 @@ public class ThreadRebalanceTests
         GameTransferTests.Configure(fixture);
         using var scope = fixture.Scope.Enter();
         new RegisterIoCDependencyRebalancing().Execute();
+    }
+
+    [Fact]
+    public async Task Relocated_Host_Uses_The_Target_Activation_Through_Its_Contract()
+    {
+        await using var fixture = new RuntimeFixture(2);
+        Configure(fixture);
+        var host = fixture.Runtime.Start("game");
+        var target = fixture.Runtime.Server.Threads.Single(entry => entry.Thread != host.Thread).Thread;
+        var payload = await host.BeginTransfer([], 10);
+        var restored = fixture.Resolve<Func<string, IManagedGame>>(RuntimeServiceDependencies.Restore)(payload);
+        restored.Paused = true;
+        var destination = fixture.Resolve<Func<IManagedGame, IServerThread?, IManagedGameHost>>(
+            RuntimeServiceDependencies.HostFactory)(restored, target);
+        var activation = new Mock<IGameActivation>();
+        activation.Setup(value => value.Activate()).Callback(() =>
+            Assert.Equal(restored.Id, Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Id));
+        var substitute = new Mock<IManagedGameHost>(MockBehavior.Strict);
+        substitute.SetupGet(value => value.Game).Returns(destination.Game);
+        substitute.SetupGet(value => value.Thread).Returns(destination.Thread);
+        substitute.SetupGet(value => value.Runner).Returns(destination.Runner);
+        substitute.SetupGet(value => value.Activation).Returns(activation.Object);
+        substitute.Setup(value => value.Activate(It.IsAny<IReadOnlyCollection<IMessage>>()))
+            .Callback((IReadOnlyCollection<IMessage> messages) => destination.Activate(messages));
+        host.Relocate(substitute.Object);
+        Assert.Same(host, fixture.Runtime.Find("game"));
+        Assert.Same(target, host.Thread);
+
+        await host.PauseAndSnapshot();
+        await host.Resume();
+        activation.Verify(value => value.Suspend(), Times.Once);
+        activation.Verify(value => value.Activate(), Times.Once);
     }
 
     [Fact]

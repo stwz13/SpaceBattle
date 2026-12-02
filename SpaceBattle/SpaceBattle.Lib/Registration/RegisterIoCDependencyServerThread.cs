@@ -6,6 +6,9 @@ public class RegisterIoCDependencyServerThread : ICommand
 {
     private readonly int _inboxCapacity;
     private readonly Func<ICommandQueue>? _queueFactory;
+    internal Func<int, ICommandQueue>? Inbox { get; init; }
+    internal Func<IScheduler>? Scheduler { get; init; }
+    internal IServerThreadLoopFactory? LoopFactory { get; init; }
 
     public RegisterIoCDependencyServerThread(int inboxCapacity, Func<ICommandQueue> queueFactory) : this(inboxCapacity)
     {
@@ -27,13 +30,13 @@ public class RegisterIoCDependencyServerThread : ICommand
             {
                 throw new ArgumentException("A server thread takes no arguments.");
             }
-            if (_queueFactory is not null)
-                return new ServerThread(_queueFactory(), new BlockingCommandQueue(), new QueueScheduler(),
-                    Ioc.Resolve<IExceptionHandler>(ServerThreadDependencies.ExceptionHandler),
-                    Ioc.Resolve<IExceptionFactory>(ExceptionDependencies.Factory));
-            return new ServerThread(new BlockingCommandQueue(_inboxCapacity), new BlockingCommandQueue(), new QueueScheduler(),
-                Ioc.Resolve<IExceptionHandler>(ServerThreadDependencies.ExceptionHandler),
-                Ioc.Resolve<IExceptionFactory>(ExceptionDependencies.Factory));
+            var inbox = Inbox?.Invoke(_inboxCapacity) ?? _queueFactory?.Invoke() ?? new BlockingCommandQueue(_inboxCapacity);
+            var scheduler = Scheduler?.Invoke() ?? new QueueScheduler();
+            var commands = new SafeThreadCommandReceiver(Ioc.Resolve<IExceptionHandler>(ServerThreadDependencies.ExceptionHandler));
+            var processing = LoopFactory is { } factory ? factory.Create(inbox, scheduler, commands)
+                : new ServerThreadLoop(inbox, scheduler, commands);
+            return new ServerThread(inbox, new BlockingCommandQueue(), scheduler,
+                Ioc.Resolve<IExceptionFactory>(ExceptionDependencies.Factory), processing);
         });
         Register(ServerThreadDependencies.HardStop, args =>
             new HardStopCommand(ServerThreadOf(args), Ioc.Resolve<IExceptionFactory>(ExceptionDependencies.Factory)));

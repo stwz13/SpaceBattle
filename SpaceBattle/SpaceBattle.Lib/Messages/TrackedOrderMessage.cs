@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace SpaceBattle.Lib;
 
-internal sealed class TrackedOrderMessage(IAuthenticatedMessage message, Guid id) : IAuthenticatedMessage
+internal sealed class TrackedOrderMessage(IAuthenticatedMessage message, Guid id) : ITrackedOrderMessage
 {
     private readonly IAuthenticatedMessage _message = message ?? throw new ArgumentNullException(nameof(message));
     public Guid OrderId { get; } = id;

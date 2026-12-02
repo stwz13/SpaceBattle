@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using App;
 using App.Scopes;
+using Moq;
 using SpaceBattle.Lib;
 
 namespace SpaceBattle.Tests;
@@ -231,6 +232,25 @@ public class GameSnapshotTests
         Ioc.Resolve<IGame>(SerializationDependencies.Restore, json).Execute();
 
         Assert.Equal(1, Ping.Executed);
+    }
+
+    [Fact]
+    public void Snapshot_Accepts_An_Alternate_Message_Command_And_Skips_A_Transient_Command()
+    {
+        var game = Create("Battle");
+        var executed = new Mock<ITransientGameCommand>();
+        var message = new Mock<IMessageCommand>();
+        message.SetupGet(command => command.Message).Returns(Echo("Battle", "restored"));
+        message.Setup(command => command.Execute()).Callback(() => _echoed.Add("original"));
+        game.Post(Ioc.Resolve<Lib.ICommand>(SerializationDependencies.Snapshot, game,
+            (Action<string>)(snapshot => Ioc.Resolve<IGame>(SerializationDependencies.Restore, snapshot).Execute())));
+        game.Post(executed.Object);
+        game.Post(message.Object);
+
+        game.Execute();
+
+        Assert.Equal(new[] { "restored", "original" }, _echoed);
+        executed.Verify(command => command.Execute(), Times.Once);
     }
 
     [Fact]

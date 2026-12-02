@@ -28,7 +28,7 @@ public sealed class JsonGameInputReader : IGameInputFormatReader
         _ => null
     };
 
-    private static IReadOnlyDictionary<string, object?> ReadObject(JsonElement value)
+    internal static IReadOnlyDictionary<string, object?> ReadObject(JsonElement value)
     {
         var fields = new Dictionary<string, object?>(StringComparer.Ordinal);
         foreach (var field in value.EnumerateObject())

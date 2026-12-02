@@ -23,11 +23,11 @@ public sealed partial class ServerExtensionHttpTests
             receiver.Receive(text);
             return Results.Accepted();
         }
-        public Task<IResult> Run(PlayerProgramService programs, PlayerIdentity player, CancellationToken cancellationToken) =>
+        public Task<IResult> Run(IProgramOrderFlow programs, PlayerIdentity player, CancellationToken cancellationToken) =>
             Task.FromResult(Results.NoContent());
-        public async Task<IResult> Read(IGameRuntime runtime, string gameId)
+        public async Task<IResult> Read(IGameCatalogView games, string gameId)
         {
-            var host = Assert.IsAssignableFrom<IManagedGameHost>(runtime.Find(gameId));
+            var host = Assert.Single(games.Games, host => host.Id == gameId);
             BattleOutcome? outcome = null;
             await host.Execute(() => outcome = BattleSimulationModule.ReadOutcome()).WaitAsync(Timeout);
             return Results.Ok(outcome);

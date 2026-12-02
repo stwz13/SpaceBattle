@@ -51,7 +51,7 @@ internal sealed class StartingFleetPlan(StartingFleetCatalog catalog, IValueCode
         var template = catalog.Find(name);
         var properties = template.Properties.ToDictionary(pair => pair.Key, pair => values.Decode(JsonNode.Parse(pair.Value.GetRawText())!),
             StringComparer.Ordinal);
-        if (selection.Initial?.TryGetValue(name, out var overrides) == true)
+        if (selection.Initial.TryGetValue(name, out var overrides))
             foreach (var (key, value) in overrides) properties[key] = value;
         var spawn = catalog.Seat(seat);
         properties.Add(StartingFleetCatalog.Owner, player);

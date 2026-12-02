@@ -10,6 +10,8 @@ public sealed class StartingFleetCatalogTests
     [InlineData("reserved")]
     [InlineData("range")]
     [InlineData("incompatible")]
+    [InlineData("unregistered-type")]
+    [InlineData("missing-value")]
     public async Task Invalid_Catalog_Cannot_Be_Used_To_Create_A_Fleet(string problem)
     {
         var path = Path.GetTempFileName();
@@ -23,6 +25,8 @@ public sealed class StartingFleetCatalogTests
                 case "overlap": catalog["spawns"]![1]!["x"] = catalog["spawns"]![0]!["x"]!.DeepClone(); break;
                 case "reserved": fighter["properties"]!["Owner"] = "p1"; break;
                 case "range": fighter["adjustable"]!["Ammo"]!["max"] = 1; break;
+                case "unregistered-type": fighter["properties"]!["Ammo"]!["type"] = "unsupported"; break;
+                case "missing-value": fighter["properties"]!["Ammo"]!.AsObject().Remove("value"); break;
                 case "incompatible":
                     var copy = fighter.DeepClone();
                     copy["properties"]!.AsObject().Remove("Health");
@@ -34,4 +38,9 @@ public sealed class StartingFleetCatalogTests
         }
         finally { File.Delete(path); }
     }
+
+    [Fact]
+    public void Value_Type_Catalog_Is_Required_For_Explicit_Composition() =>
+        Assert.Throws<ArgumentNullException>("valueTypes", () =>
+            StartingFleetCatalog.Load(StartingFleetCatalog.DefaultPath, ["Ship"], GameInputFacade.Default, null!));
 }

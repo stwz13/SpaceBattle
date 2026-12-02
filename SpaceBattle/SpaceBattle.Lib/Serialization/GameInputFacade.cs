@@ -5,7 +5,6 @@ namespace SpaceBattle.Lib;
 public sealed class GameInputFacade : IGameInputFacade
 {
     public static IGameInputFacade Default { get; } = new GameInputFacade([new JsonGameInputReader()]);
-    private const string SnapshotFormatPrefix = "#!spacebattle-format ";
     private readonly IReadOnlyDictionary<string, IGameInputFormatReader> _readers;
 
     public GameInputFacade(IEnumerable<IGameInputFormatReader> readers)
@@ -42,15 +41,8 @@ public sealed class GameInputFacade : IGameInputFacade
     public GameSnapshotInput ReadSnapshot(string content)
     {
         ArgumentNullException.ThrowIfNull(content);
-        var format = "json";
-        if (content.StartsWith(SnapshotFormatPrefix, StringComparison.Ordinal))
-        {
-            var newline = content.IndexOf('\n');
-            if (newline < 0) throw new FormatException("The snapshot format header must end with a newline.");
-            format = content[SnapshotFormatPrefix.Length..newline].Trim();
-            content = content[(newline + 1)..];
-        }
-        var root = ReadDocument(content, format);
+        var (format, body) = SnapshotDocumentFormat.Read(content);
+        var root = ReadDocument(body, format);
         return new GameSnapshotInput(Text(root, "gameId"), Array(root.GetValueOrDefault("items")).Select(value => Item(Object(value))).ToArray(),
             Array(root.GetValueOrDefault("commands")), root.GetValueOrDefault("extensions") as IReadOnlyDictionary<string, object?>);
     }

@@ -3,6 +3,7 @@ namespace SpaceBattle.Lib;
 public sealed class RegisterIoCDependencyServerRuntime(ServerOptions options) : ICommand
 {
     internal IGameInputFacade Input { get; init; } = GameInputFacade.Default;
+    internal IGameSnapshotFormatWriter? SnapshotWriter { get; init; }
 
     private readonly IGameIdAdmission? _admission;
 
@@ -11,7 +12,7 @@ public sealed class RegisterIoCDependencyServerRuntime(ServerOptions options) : 
 
     public void Execute()
     {
-        new RegisterIoCDependencyGameSnapshot(options.OptionalItemProperties) { Input = Input }.Execute();
+        new RegisterIoCDependencyGameSnapshot(options.OptionalItemProperties) { Input = Input, Writer = SnapshotWriter }.Execute();
         new RegisterIoCDependencyGameItems().Execute();
         options.ItemKinds.ToList().ForEach(kind => new RegisterIoCDependencyItemKind(kind.Key, kind.Value).Execute());
         new RegisterIoCDependencyItemKindDefinitions(options.ItemKindDefinitionsPath, options.ItemKinds).Execute();

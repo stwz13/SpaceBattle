@@ -12,7 +12,7 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Tests;
 
-public class PeerTransferHttpTests
+public partial class PeerTransferHttpTests
 {
     private const string SharedKey = "peer-transfer-test-key-00000000000000";
     private const string Transfer = "/games/demo/transfer";
@@ -258,7 +258,8 @@ public class PeerTransferHttpTests
 
     private static object Fuel(string id) => Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage.Get(id).GetProperty("Fuel");
 
-    private sealed class Host(string game, Func<HttpMessageHandler>? handler = null, string key = SharedKey, TimeProvider? clock = null)
+    private sealed class Host(string game, Func<HttpMessageHandler>? handler = null, string key = SharedKey, TimeProvider? clock = null,
+        Action<IServiceCollection>? configure = null)
         : WebApplicationFactory<Program>
     {
         public IGameRuntime Runtime => Services.GetRequiredService<IServerApplication>().Runtime;
@@ -283,6 +284,7 @@ public class PeerTransferHttpTests
             {
                 if (handler is not null) services.AddHttpClient("PeerTransfer").ConfigurePrimaryHttpMessageHandler(handler);
                 if (clock is not null) services.AddSingleton(clock);
+                configure?.Invoke(services);
             });
         }
     }

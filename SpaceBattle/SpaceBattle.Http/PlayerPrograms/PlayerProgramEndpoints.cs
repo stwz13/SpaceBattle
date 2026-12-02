@@ -27,7 +27,7 @@ internal static class PlayerProgramEndpoints
     }
 
     private static async Task<IResult> Run(HttpContext context, string id, IServerApplication server,
-        PlayerProgramService programs)
+        IProgramOrderFlow programs)
     {
         var player = await ApiEndpoints.AuthenticatePlayer(context, server.Tokens);
         if (player is null) return Results.Unauthorized();
@@ -36,7 +36,8 @@ internal static class PlayerProgramEndpoints
         {
             if (context.RequestServices.GetService<IHttpProgramSubmission>() is { } extension)
                 return await extension.Run(programs, player, context.RequestAborted);
-            return await programs.Run(player, context.RequestAborted) ? Results.Accepted() : Results.NoContent();
+            var order = await programs.ReadOrder(player, context.RequestAborted);
+            return programs.Dispatch(player, order) ? Results.Accepted() : Results.NoContent();
         }
         catch (UnauthorizedAccessException) { return Results.StatusCode(StatusCodes.Status403Forbidden); }
         catch (KeyNotFoundException) { return Results.NotFound(); }

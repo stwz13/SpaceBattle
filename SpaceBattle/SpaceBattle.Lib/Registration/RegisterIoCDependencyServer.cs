@@ -5,6 +5,8 @@ namespace SpaceBattle.Lib;
 public class RegisterIoCDependencyServer : ICommand
 {
     private readonly int _threadCount;
+    internal IServerThreadTopologyFactory? TopologyFactory { get; init; }
+    internal IServerThreadRemovalExecutor? ThreadRemoval { get; init; }
 
     public RegisterIoCDependencyServer(int threadCount)
     {
@@ -15,12 +17,15 @@ public class RegisterIoCDependencyServer : ICommand
     public void Execute()
     {
         var scope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Current"));
-        var server = new Server(
-            Ioc.Resolve<IConsistentHashRing<IServerThread>>(RoutingDependencies.Ring),
-            () => ScopeExecution.InScope(scope, () => Ioc.Resolve<IServerThread>(ServerThreadDependencies.Create)),
-            thread => ScopeExecution.InScope(scope, () => Ioc.Resolve<Lib.ICommand>(ServerThreadDependencies.SoftStop, thread)),
-            thread => ScopeExecution.InScope(scope, () => Ioc.Resolve<Lib.ICommand>(ServerThreadDependencies.HardStop, thread)),
-            _threadCount);
+        var ring = Ioc.Resolve<IConsistentHashRing<IServerThread>>(RoutingDependencies.Ring);
+        IServerThread CreateThread() =>
+            ScopeExecution.InScope(scope, () => Ioc.Resolve<IServerThread>(ServerThreadDependencies.Create));
+        ICommand SoftStop(IServerThread thread) =>
+            ScopeExecution.InScope(scope, () => Ioc.Resolve<Lib.ICommand>(ServerThreadDependencies.SoftStop, thread));
+        ICommand HardStop(IServerThread thread) =>
+            ScopeExecution.InScope(scope, () => Ioc.Resolve<Lib.ICommand>(ServerThreadDependencies.HardStop, thread));
+        var topology = TopologyFactory is { } factory ? factory.Create(ring, CreateThread) : new ServerThreadTopology(ring, CreateThread);
+        var server = new Server(topology, SoftStop, HardStop, ThreadRemoval ?? new ServerThreadRemovalService(SoftStop), _threadCount);
         Register(ServerDependencies.Instance, args => Checked(args, server));
         Register(ServerDependencies.Start, args => Checked(args, new StartServerCommand(server)));
         Register(ServerDependencies.SoftStop, args => Checked(args, new SoftStopServerCommand(server)));

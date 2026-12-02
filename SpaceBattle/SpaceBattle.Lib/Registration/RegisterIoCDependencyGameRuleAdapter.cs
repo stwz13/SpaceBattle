@@ -1,18 +1,18 @@
-using App;
-
 namespace SpaceBattle.Lib;
 
 public sealed class RegisterIoCDependencyGameRuleAdapter : ICommand
 {
     private readonly Func<IGameItem, object>? _factory;
 
-    private RegisterIoCDependencyGameRuleAdapter(Type view, Func<IGameItem, object>? factory)
+    private RegisterIoCDependencyGameRuleAdapter(Type view, Func<IGameItem, object>? factory, string? kind = null)
     {
         View = view;
         _factory = factory;
+        Kind = kind;
     }
 
     public Type View { get; }
+    public string? Kind { get; }
     public bool IsGenerated => _factory is null;
 
     public static RegisterIoCDependencyGameRuleAdapter Generate<TView>() where TView : class
@@ -29,6 +29,14 @@ public sealed class RegisterIoCDependencyGameRuleAdapter : ICommand
         return new RegisterIoCDependencyGameRuleAdapter(typeof(TView), item => factory(item));
     }
 
+    public static RegisterIoCDependencyGameRuleAdapter ForKind<TView>(string kind, Func<IGameItem, TView> factory)
+        where TView : class
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(kind);
+        var adapter = Explicit(factory);
+        return new RegisterIoCDependencyGameRuleAdapter(adapter.View, adapter._factory, kind);
+    }
+
     public void Execute()
     {
         if (_factory is null)
@@ -37,8 +45,17 @@ public sealed class RegisterIoCDependencyGameRuleAdapter : ICommand
             return;
         }
 
-        Ioc.Resolve<App.ICommand>("IoC.Register", GeneratedNames.AdapterDependency(View), (Func<object[], object>)(args =>
-            args is [IGameItem item] ? _factory(item)
-                : throw new ArgumentException($"Adapter '{View}' requires one game item."))).Execute();
+        if (Kind is { } kind)
+        {
+            new RegisterIoCDependencyKindAdapters(View, new Dictionary<string, RegisterIoCDependencyGameRuleAdapter>(StringComparer.Ordinal)
+            {
+                [kind] = this
+            }).Execute();
+            return;
+        }
+        IoCRegistrar.Register(GeneratedNames.AdapterDependency(View), Create);
     }
+
+    internal object Create(object[] args) => args is [IGameItem item]
+        ? _factory!(item) : throw new ArgumentException($"Adapter '{View}' requires one game item.");
 }

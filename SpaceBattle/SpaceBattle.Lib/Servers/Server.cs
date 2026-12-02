@@ -3,76 +3,59 @@ namespace SpaceBattle.Lib;
 public class Server : IServer, IServerContext, IServerThreadMembership
 {
     private readonly object _gate = new();
-    private readonly List<ServerThreadMember> _members = [];
-    private readonly IConsistentHashRing<IServerThread> _ring;
-    private readonly Func<IServerThread> _createThread;
+    private readonly IServerThreadTopology _topology;
     private readonly Func<IServerThread, ICommand> _softStop;
     private readonly Func<IServerThread, ICommand> _hardStop;
+    private readonly IServerThreadRemovalExecutor _threadRemoval;
     private readonly int _initialThreads;
-    private readonly string _prefix;
     private IServerState _state = CreatedServerState.Instance;
-    private int _next;
-    private bool _removing;
 
     public IReadOnlyList<(string Id, IServerThread Thread, Task? Completion)> Threads
     {
-        get { lock (_gate) return _members.Select(member => (member.Id, member.Thread, member.Completion)).ToArray(); }
+        get { lock (_gate) return _topology.Snapshot(); }
     }
 
-    private readonly ServerThreadRemovalService _threadRemoval;
-    public Task RemoveThread(string id, Func<IServerThread, Task> evacuate) => _threadRemoval.Remove(id, evacuate);
+    public Task RemoveThread(string id, Func<IServerThread, Task> evacuate) => _threadRemoval.Remove(this, id, evacuate);
 
     ServerThreadMember IServerThreadMembership.BeginRemoval(string id)
     {
         lock (_gate)
         {
             _state.EnsureRunning();
-            Require(!_removing, "The server is not available for thread removal.");
-            Require(_members.Count > 1, "The last server thread cannot be removed.");
-            var member = _members.SingleOrDefault(candidate => candidate.Id == id)
-                ?? throw new KeyNotFoundException($"Thread '{id}' was not found.");
-            _removing = true;
-            _ring.Remove(id);
-            return member;
+            return _topology.BeginRemoval(id);
         }
     }
     void IServerThreadMembership.RollbackRemoval(ServerThreadMember member)
     {
-        lock (_gate) _ring.Add(member.Id, member.Thread);
+        lock (_gate) _topology.RollbackRemoval(member);
     }
     void IServerThreadMembership.CompleteRemoval(ServerThreadMember member)
     {
-        lock (_gate) _members.Remove(member);
+        lock (_gate) _topology.CompleteRemoval(member);
     }
-    void IServerThreadMembership.EndRemoval() { lock (_gate) _removing = false; }
+    void IServerThreadMembership.EndRemoval() { lock (_gate) _topology.EndRemoval(); }
 
-    public void StopThread(IServerThread thread)
-    {
-        lock (_gate)
-        {
-            foreach (var member in _members.Where(member => ReferenceEquals(member.Thread, thread)))
-                _ring.Remove(member.Id);
-            thread.HardStop();
-        }
-    }
+    public void StopThread(IServerThread thread) { lock (_gate) _topology.StopThread(thread); }
 
     public Server(IConsistentHashRing<IServerThread> ring, Func<IServerThread> createThread,
         Func<IServerThread, ICommand> softStop, Func<IServerThread, ICommand> hardStop,
         int threadCount, string prefix = "Thread")
+        : this(new ServerThreadTopology(ring, createThread, prefix), softStop, hardStop,
+            new ServerThreadRemovalService(softStop), threadCount) { }
+
+    public Server(IServerThreadTopology topology, Func<IServerThread, ICommand> softStop,
+        Func<IServerThread, ICommand> hardStop, IServerThreadRemovalExecutor threadRemoval, int threadCount)
     {
-        ArgumentNullException.ThrowIfNull(ring);
-        ArgumentNullException.ThrowIfNull(createThread);
+        ArgumentNullException.ThrowIfNull(topology);
         ArgumentNullException.ThrowIfNull(softStop);
         ArgumentNullException.ThrowIfNull(hardStop);
+        ArgumentNullException.ThrowIfNull(threadRemoval);
         ArgumentOutOfRangeException.ThrowIfLessThan(threadCount, 1);
-        ArgumentException.ThrowIfNullOrWhiteSpace(prefix);
-        _ring = ring;
-        _createThread = createThread;
+        _topology = topology;
         _softStop = softStop;
         _hardStop = hardStop;
         _initialThreads = threadCount;
-        _prefix = prefix;
-        _threadRemoval = new ServerThreadRemovalService(this, softStop);
+        _threadRemoval = threadRemoval;
     }
 
     public bool IsRunning
@@ -92,7 +75,7 @@ public class Server : IServer, IServerContext, IServerThreadMembership
         {
             lock (_gate)
             {
-                return _members.Count;
+                return _topology.Count;
             }
         }
     }
@@ -117,7 +100,7 @@ public class Server : IServer, IServerContext, IServerThreadMembership
     {
         lock (_gate)
         {
-            Require(!_removing, "Thread removal is in progress.");
+            EnsureNoRemovalInProgress();
             return _state.AddThread(this);
         }
     }
@@ -130,7 +113,7 @@ public class Server : IServer, IServerContext, IServerThreadMembership
     {
         lock (_gate)
         {
-            Require(!_removing, "Thread removal is in progress.");
+            EnsureNoRemovalInProgress();
             return _state.Stop(this, send);
         }
     }
@@ -141,55 +124,18 @@ public class Server : IServer, IServerContext, IServerThreadMembership
     {
         foreach (var _ in Enumerable.Range(0, _initialThreads))
         {
-            Spawn();
+            _topology.Spawn();
         }
     }
 
-    void IServerContext.RunThreads()
-    {
-        foreach (var member in _members)
-        {
-            member.Completion = member.Thread.Start();
-        }
-    }
+    void IServerContext.RunThreads() => _topology.RunAll();
+    IServerThread IServerContext.Spawn() => _topology.Spawn();
+    IServerThread IServerContext.SpawnAndRun() => _topology.SpawnAndRun();
+    Task IServerContext.Shutdown(Action<IServerThread> send) => _topology.Shutdown(send);
 
-    IServerThread IServerContext.Spawn() => Spawn().Thread;
-
-    IServerThread IServerContext.SpawnAndRun()
+    private void EnsureNoRemovalInProgress()
     {
-        var member = Spawn();
-        member.Completion = member.Thread.Start();
-        return member.Thread;
-    }
-
-    Task IServerContext.Shutdown(Action<IServerThread> send)
-    {
-        foreach (var member in _members)
-        {
-            _ring.Remove(member.Id);
-            if (member.Completion is not null)
-            {
-                if (member.Completion.IsCompleted) continue;
-                if (member.Thread.IsStopping) continue;
-                send(member.Thread);
-            }
-        }
-        return Task.WhenAll(_members.Select(member => member.Completion).OfType<Task>().ToArray());
-    }
-
-    private ServerThreadMember Spawn()
-    {
-        var member = new ServerThreadMember($"{_prefix}-{_next++}", _createThread());
-        _ring.Add(member.Id, member.Thread);
-        _members.Add(member);
-        return member;
-    }
-
-    private static void Require(bool condition, string message)
-    {
-        if (!condition)
-        {
-            throw new InvalidOperationException(message);
-        }
+        if (_topology.RemovalInProgress)
+            throw new InvalidOperationException("Thread removal is in progress.");
     }
 }

@@ -6,6 +6,7 @@ namespace SpaceBattle.Lib;
 public class RegisterIoCDependencyGameSnapshot : ICommand
 {
     public IGameInputFacade Input { get; init; } = GameInputFacade.Default;
+    public IGameSnapshotFormatWriter? Writer { get; init; }
     private readonly IReadOnlyDictionary<string, string[]>? _optionalProperties;
 
     public RegisterIoCDependencyGameSnapshot() { }
@@ -16,7 +17,13 @@ public class RegisterIoCDependencyGameSnapshot : ICommand
     public void Execute()
     {
         var codec = new JsonValueCodec();
-        var serializers = new List<ICommandSerializer> { new MessageCommandSerializer(new IoCMessageInterpreter()) };
+        IMessageInterpreter interpreter = new IoCMessageInterpreter();
+        var serializers = new List<ICommandSerializer>
+        {
+            new MessageCommandSerializer(new DelegatingMessageInterpreter(() => interpreter))
+        };
+        Register(SerializationDependencies.BindMessageInterpreter, args => Checked(args,
+            "The snapshot interpreter binding takes no arguments.", (Action<IMessageInterpreter>)(value => interpreter = value)));
         var items = new ItemSerializer(codec, new IoCItemSchema());
         if (_optionalProperties is not null)
             items.Enrich = new OptionalItemSnapshotProperties(codec, _optionalProperties).Apply;
@@ -35,8 +42,14 @@ public class RegisterIoCDependencyGameSnapshot : ICommand
         new RegisterIoCDependencyValueType<Vector>("vector",
             value => new JsonArray(value.Coordinates.Select(coordinate => (JsonNode?)JsonValue.Create(coordinate)).ToArray()),
             node => new Vector(node.AsArray().Select(coordinate => coordinate!.GetValue<int>()).ToArray())).Execute();
+        Func<JsonObject, string> write = Writer is { } writer
+            ? new SnapshotDocumentFormat(writer, Input).Write : snapshot => snapshot.ToJsonString();
         Register(SerializationDependencies.Snapshot, args => args is [IGame game, Action<string> sink]
-            ? new SnapshotGameCommand(game, Storage, items, commands, sink) { SaveExtensions = GameSnapshotExtensions.Save }
+            ? new SnapshotGameCommand(game, Storage, items, commands, sink)
+            {
+                SaveExtensions = GameSnapshotExtensions.Save,
+                WriteDocument = write
+            }
             : throw new ArgumentException("A snapshot requires a game and a receiver of the result."));
         Register(SerializationDependencies.Restore, args =>
         {

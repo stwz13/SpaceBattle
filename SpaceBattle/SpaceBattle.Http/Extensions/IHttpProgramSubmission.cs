@@ -2,4 +2,4 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Http;
 
-public interface IHttpProgramSubmission { Task<IResult> Run(PlayerProgramService programs, PlayerIdentity player, CancellationToken cancellationToken); }
+public interface IHttpProgramSubmission { Task<IResult> Run(IProgramOrderFlow programs, PlayerIdentity player, CancellationToken cancellationToken); }
