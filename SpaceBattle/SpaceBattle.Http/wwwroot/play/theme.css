@@ -86,6 +86,10 @@ h1 { font-size: clamp(27px, 3.4vw, 43px); line-height: 1.09; font-weight: 720; l
 .legend-item::before { content: ""; width: 7px; height: 7px; transform: rotate(45deg); border-radius: 1px; background: var(--quiet); }
 .legend-item.friendly::before { background: var(--accent); }
 .legend-item.hostile::before { background: var(--amber); }
+.narrow { max-width: 550px; }
+.form-layout { display: grid; gap: 12px; }
+.feedback:not(:empty) { display: block; margin-top: 10px; color: var(--muted); font-size: 13px; }
+.feedback[data-error="true"] { color: var(--risk); }
 
 @media (max-width: 800px) {
     .battle-layout { grid-template-columns: minmax(0, 1fr); }
