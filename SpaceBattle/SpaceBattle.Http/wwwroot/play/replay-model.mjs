@@ -60,5 +60,6 @@ export function importReplay(text) {
 
 export function replayTime(at) {
     const seconds = Math.floor(at / 1000);
+    if (at < 10_000) return `0:${String(seconds).padStart(2, '0')},${Math.floor(at % 1000 / 100)}`;
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
