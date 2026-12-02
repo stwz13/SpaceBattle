@@ -13,6 +13,7 @@
     <script type="module" src="./live-battle.mjs"></script>
     <script type="module" src="./orders.mjs"></script>
     <script type="module" src="./bots.mjs"></script>
+    <script type="module" src="./replays.mjs"></script>
 </head>
 <body>
     <a class="skip-link" href="#main">Перейти к игре</a>
@@ -23,6 +24,7 @@
                 <a href="#battle" data-tab="battle" aria-current="page">Бой</a>
                 <a href="#lobby" data-tab="lobby">Лобби</a>
                 <a href="#bots" data-tab="bots">Боты</a>
+                <a href="#replays" data-tab="replays">Повторы</a>
                 <a href="#login" data-tab="login">Аккаунт</a>
             </nav>
             <span id="connection" class="connection" data-tone="muted" role="status">Автономно</span>
@@ -30,6 +32,21 @@
     </header>
     <main id="main">
         <div id="announcements" class="announcements" aria-live="polite"></div>
+        <section id="replays" data-page hidden>
+            <div class="section-title"><div><h1>Повторы боёв</h1><p>Записывайте снимки матча и переносите запись одним JSON-файлом.</p></div></div>
+            <section class="surface narrow">
+                <header class="surface-head"><h2>Последняя запись</h2></header>
+                <div class="panel-body form-layout">
+                    <p class="subtle" id="replay-summary">Записи ещё нет. Начните её на карте во время боя.</p>
+                    <div class="toolbar">
+                        <button id="replay-open" class="primary" type="button" disabled>Смотреть на карте</button>
+                        <button id="replay-export" type="button" disabled>Скачать JSON</button>
+                    </div>
+                    <label>Импорт записи <input id="replay-import" type="file" accept=".json,application/json"></label>
+                    <output id="replay-note" aria-live="polite" class="feedback"></output>
+                </div>
+            </section>
+        </section>
         <section id="bots" data-page hidden>
             <div class="section-title"><div><h1>Арена ботов</h1><p>Программа читает состояние своего флота и выдаёт один приказ за ход.</p></div></div>
             <div class="workbench-layout">
@@ -129,6 +146,16 @@
                         <span class="legend-item neutral">Метеоры</span><span class="legend-item ordnance">Снаряды</span>
                         <output id="map-scale" class="map-scale"></output>
                     </footer>
+                    <div class="replay-transport" id="replay-transport" hidden>
+                        <button id="replay-play" type="button">Воспроизвести</button>
+                        <label class="replay-track">Кадр <input id="replay-seek" type="range" min="0" value="0" max="0"></label>
+                        <output id="replay-time"></output>
+                        <label>Скорость
+                            <select id="replay-speed">
+                                <option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
+                            </select>
+                        </label>
+                    </div>
                 </section>
                 <aside class="side-layout" id="battle-panels" aria-label="Панели управления">
                     <section class="surface">

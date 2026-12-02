@@ -105,6 +105,11 @@ kbd { font: 10px var(--mono); color: var(--muted); border: 1px solid var(--borde
 .order-log small { color: var(--muted); font-size: 11px; }
 .workbench-layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(260px, 1fr); gap: 12px; align-items: start; }
 .code-input { display: block; width: 100%; min-height: 220px; background: #070e1b; color: #d4e5ff; font: 13px/1.6 var(--mono); tab-size: 4; }
+.replay-transport { border-top: 1px solid var(--border); display: flex; align-items: center; flex-wrap: wrap; gap: 9px; padding: 9px 14px; }
+.replay-track { flex: 1 1 145px; }
+.replay-track input { padding: 0; accent-color: var(--accent); }
+.replay-transport output { font: 12px var(--mono); color: var(--muted); }
+.replay-transport label:last-child { display: flex; align-items: center; }
 .narrow { max-width: 550px; }
 .form-layout { display: grid; gap: 12px; }
 .feedback:not(:empty) { display: block; margin-top: 10px; color: var(--muted); font-size: 13px; }
