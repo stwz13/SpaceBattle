@@ -9,6 +9,7 @@
     <script type="module" src="./shell.mjs"></script>
     <script type="module" src="./session.mjs"></script>
     <script type="module" src="./lobby.mjs"></script>
+    <script type="module" src="./radar.mjs"></script>
 </head>
 <body>
     <a class="skip-link" href="#main">Перейти к игре</a>
@@ -95,6 +96,8 @@
                     </div>
                     <footer class="map-footer" id="map-footer">
                         <span class="legend-item friendly">Свой флот</span><span class="legend-item hostile">Противник</span>
+                        <span class="legend-item neutral">Метеоры</span><span class="legend-item ordnance">Снаряды</span>
+                        <output id="map-scale" class="map-scale"></output>
                     </footer>
                 </section>
                 <aside class="side-layout" id="battle-panels" aria-label="Панели управления">

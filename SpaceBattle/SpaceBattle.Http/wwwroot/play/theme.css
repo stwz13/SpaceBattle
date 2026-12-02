@@ -86,6 +86,13 @@ h1 { font-size: clamp(27px, 3.4vw, 43px); line-height: 1.09; font-weight: 720; l
 .legend-item::before { content: ""; width: 7px; height: 7px; transform: rotate(45deg); border-radius: 1px; background: var(--quiet); }
 .legend-item.friendly::before { background: var(--accent); }
 .legend-item.hostile::before { background: var(--amber); }
+.legend-item.ordnance::before { background: var(--blue); }
+.map-scale { margin-left: auto; font-family: var(--mono); color: var(--quiet); }
+.viewport canvas { cursor: crosshair; touch-action: none; }
+.fleet-items { display: grid; gap: 6px; max-height: 320px; overflow: auto; padding: 3px; }
+.fleet-items button { justify-content: space-between; text-align: left; }
+.fleet-items button[aria-pressed="true"] { border-color: var(--accent); background: #132f38; }
+.fleet-items small { color: var(--muted); font: 11px var(--mono); }
 .narrow { max-width: 550px; }
 .form-layout { display: grid; gap: 12px; }
 .feedback:not(:empty) { display: block; margin-top: 10px; color: var(--muted); font-size: 13px; }
