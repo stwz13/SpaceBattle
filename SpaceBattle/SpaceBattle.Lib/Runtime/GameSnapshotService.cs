@@ -26,7 +26,8 @@ public sealed class GameSnapshotService(IServer server, IManagedGameRegistry reg
     {
         try
         {
-            var snapshots = await Task.WhenAll(games.Select(game => game.PauseAndSnapshot())).ConfigureAwait(false);
+            var snapshots = await Task.WhenAll(games.Select(async game =>
+                await game.PauseAndSnapshot().ConfigureAwait(false))).ConfigureAwait(false);
             var result = games.Select((game, index) => KeyValuePair.Create(game.Id, snapshots[index])).ToDictionary();
             SnapshotSets.Save(store, result);
             await _serverLifecycle.SoftStop().ConfigureAwait(false);
@@ -36,7 +37,8 @@ public sealed class GameSnapshotService(IServer server, IManagedGameRegistry reg
         catch
         {
             if (_serverAvailability.IsRunning)
-                await Task.WhenAll(games.Where(game => game.State == GameHostState.Moving).Select(game => game.Resume())).ConfigureAwait(false);
+                await Task.WhenAll(games.Where(game => game.State == GameHostState.Moving).Select(async game =>
+                    await game.Resume().ConfigureAwait(false))).ConfigureAwait(false);
             throw;
         }
     }
@@ -52,7 +54,8 @@ public sealed class GameSnapshotService(IServer server, IManagedGameRegistry reg
             var games = SnapshotSets.Read(store, SelectGameIds).Select(_restore).ToArray();
             if (games.Select(game => game.Id).Distinct().Count() != games.Length || games.Any(game => _registry.Contains(game.Id)))
                 throw new ArgumentException("The snapshot contains an existing game.");
-            await Task.WhenAll(games.Select(_starter.StartCoreAsync)).ConfigureAwait(false);
+            await Task.WhenAll(games.Select(async game =>
+                await _starter.StartCoreAsync(game).ConfigureAwait(false))).ConfigureAwait(false);
         }
         finally { _lifecycle.Release(); }
     }

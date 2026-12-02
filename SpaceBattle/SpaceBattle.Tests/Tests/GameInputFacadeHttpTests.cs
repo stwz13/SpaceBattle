@@ -192,6 +192,26 @@ public sealed class GameInputFacadeHttpTests
         Assert.Equal("step", Assert.Single(GameInputFacade.Default.ReadRules("{\"Rotation\":[\"step\"]}").Actions["Rotation"]));
     }
 
+    [Theory]
+    [InlineData("json")]
+    [InlineData("testxml")]
+    public async Task Restore_Rejects_A_Non_Object_Extension_Section_In_Either_Format(string format)
+    {
+        const string snapshot = """
+            {"gameId":"format-match","items":[],"commands":[],"extensions":[{"counter":3}]}
+            """;
+        await using var model = new ItemKindDefinitionTestHost(null);
+        await using var host = WithFormats(model);
+        var runtime = host.Services.GetRequiredService<IServerApplication>().Runtime;
+        var store = new MemorySnapshotStore(new());
+        store.Save(Match, format == "json" ? snapshot : "#!spacebattle-format " + format + "\n" + Encode(format, snapshot));
+
+        var error = await Assert.ThrowsAsync<FormatException>(() => runtime.Restore(store).WaitAsync(Timeout));
+
+        Assert.Contains("extensions", error.Message);
+        Assert.Empty(runtime.Games);
+    }
+
     private static IManagedGameHost Game(IServerApplication app) => Assert.IsAssignableFrom<IManagedGameHost>(app.Runtime.Find(Match));
 
     private static void AssertProbe(int direction)

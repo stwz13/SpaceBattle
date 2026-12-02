@@ -153,6 +153,40 @@ public class GameTransferFailureTests
     }
 
     [Fact]
+    public async Task Incoming_Game_Is_Published_Only_After_Activation()
+    {
+        using var release = new ManualResetEventSlim();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var activation = new Mock<IGameActivation>();
+        activation.Setup(value => value.Activate()).Callback(() =>
+        {
+            entered.SetResult();
+            Assert.True(release.Wait(TimeSpan.FromSeconds(10)));
+        });
+        await using var target = new RuntimeFixture(activation: _ => activation.Object);
+        GameTransferTests.Configure(target);
+        var arrival = await target.Runtime.Receive(EmptyGame);
+        var committing = Task.Run(() => arrival.Commit([RuntimeFixture.Message("game", 7)]));
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Throws<KeyNotFoundException>(() => target.Runtime.Find("game"));
+            Assert.Throws<KeyNotFoundException>(() => target.Runtime.Send(RuntimeFixture.Message("game", 99)));
+            Assert.Empty(target.Runtime.Games);
+            Assert.False(target.Runtime.Remove("game"));
+            Assert.Throws<ArgumentException>(() => target.Runtime.Add("game", Mock.Of<IGameHost>()));
+        }
+        finally { release.Set(); }
+
+        await committing.WaitAsync(TimeSpan.FromSeconds(10));
+        var host = Assert.IsAssignableFrom<IManagedGameHost>(target.Runtime.Find("game"));
+        target.Runtime.Send(RuntimeFixture.Message("game", 8));
+        await host.Enqueue(() => { }).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.True(arrival.IsCommitted);
+        Assert.Equal(new[] { 7, 8 }, target.Seen.Select(entry => entry.Value));
+    }
+
+    [Fact]
     public async Task A_Send_During_Remote_Confirmation_Is_Rejected_Without_Waiting_For_The_Transport()
     {
         await using var fixture = new RuntimeFixture();

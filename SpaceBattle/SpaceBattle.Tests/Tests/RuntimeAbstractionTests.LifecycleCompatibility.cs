@@ -5,6 +5,55 @@ namespace SpaceBattle.Tests;
 
 public partial class RuntimeAbstractionTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Legacy_Catalog_Receives_Only_An_Activated_Game(bool activationFails)
+    {
+        var catalog = new Mock<IManagedGameRegistry> { CallBase = true };
+        var available = Mock.Of<IServer>();
+        var game = Mock.Of<IManagedGame>(value => value.Id == "game");
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var activationError = new InvalidOperationException("The game cannot activate.");
+        var host = new Mock<IManagedGameHost>();
+        host.Setup(value => value.Wake()).Returns(() =>
+        {
+            entered.SetResult();
+            return ready.Task;
+        });
+        using var gate = new SemaphoreSlim(1);
+        var lifecycle = new GameLifecycle(available, catalog.Object, gate, _ => game, (_, _) => host.Object);
+        var runtime = new GameRuntime(available, catalog.Object, lifecycle, Mock.Of<IServerSnapshots>());
+
+        var starting = Task.Run(() => runtime.Start("game"));
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            catalog.Verify(value => value.Add(It.IsAny<string>(), It.IsAny<IGameHost>()), Times.Never);
+        }
+        finally
+        {
+            if (activationFails) ready.TrySetException(activationError);
+            else ready.TrySetResult();
+        }
+
+        if (activationFails)
+        {
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => starting.WaitAsync(TimeSpan.FromSeconds(10)));
+            Assert.Same(activationError, error);
+            catalog.Verify(value => value.Add(It.IsAny<string>(), It.IsAny<IGameHost>()), Times.Never);
+        }
+        else
+        {
+            Assert.Same(host.Object, await starting.WaitAsync(TimeSpan.FromSeconds(10)));
+            catalog.Verify(value => value.Add("game", host.Object), Times.Once);
+        }
+        catalog.Setup(value => value.Contains("game")).Returns(true);
+        Assert.Throws<ArgumentException>(() => runtime.Start("game"));
+        host.Verify(value => value.Wake(), Times.Once);
+    }
+
     [Fact]
     public async Task Server_Restore_Still_Uses_A_Starter_With_A_Synchronous_Contract()
     {

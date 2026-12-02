@@ -27,17 +27,11 @@ public sealed class GameLifecycle(IServerAvailability server, IManagedGameRegist
         ArgumentNullException.ThrowIfNull(game);
         _server.EnsureRunning();
         var host = _hostFactory(game, null);
-        _games.Add(game.Id, host);
-        try
+        await _games.RegisterAfterActivation(game.Id, host, () =>
         {
             game.Paused = true;
-            await host.Wake().ConfigureAwait(false);
-            return host;
-        }
-        catch
-        {
-            _games.Remove(game.Id);
-            throw;
-        }
+            return host.Wake();
+        }).ConfigureAwait(false);
+        return host;
     }
 }

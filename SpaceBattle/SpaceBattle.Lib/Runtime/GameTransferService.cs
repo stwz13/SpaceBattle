@@ -77,9 +77,8 @@ public sealed class GameTransferService(IServerAvailability server, IManagedGame
             var host = _hostFactory(game, null);
             return _arrivalFactory(messages =>
             {
-                _registry.Add(game.Id, host);
-                try { host.ActivateAsync(messages).GetAwaiter().GetResult(); }
-                catch { _registry.Remove(game.Id); throw; }
+                _registry.RegisterAfterActivation(game.Id, host, () => host.ActivateAsync(messages))
+                    .GetAwaiter().GetResult();
                 _lifecycle.Release();
             }, () => _lifecycle.Release());
         }
