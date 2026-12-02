@@ -36,7 +36,7 @@ public sealed class GameRebalanceService(IServerThreads server, IManagedGameRegi
             var snapshot = await host.BeginTransfer(TransferBuffer(), TransferBufferLimit).ConfigureAwait(false);
             var game = restore(snapshot);
             game.Paused = true;
-            host.Relocate(hostFactory(game, target));
+            await host.RelocateAsync(hostFactory(game, target)).ConfigureAwait(false);
         }
         catch
         {

@@ -81,6 +81,29 @@ public class GameTransferFailureTests
     }
 
     [Fact]
+    public async Task A_Reentrant_Send_During_Commit_Is_Rejected_Without_Losing_Buffered_Orders()
+    {
+        await using var fixture = new RuntimeFixture();
+        var host = fixture.Runtime.Start("game");
+        var destination = Mock.Of<IRemoteServer>();
+        var arrival = new GameArrival(new object(), buffer =>
+        {
+            Assert.Single(buffer);
+            Assert.Throws<ServerOverloadedException>(() => host.Send(RuntimeFixture.Message("game", 8)));
+            throw new IOException("The destination did not commit.");
+        }, () => { });
+        Assert.Throws<InvalidOperationException>(() => host.CommitTransfer(arrival, destination));
+        await host.BeginTransfer([], 2).WaitAsync(TimeSpan.FromSeconds(10));
+        host.Send(RuntimeFixture.Message("game", 7));
+
+        Assert.Throws<IOException>(() => host.CommitTransfer(arrival, destination));
+        await host.CancelTransfer().WaitAsync(TimeSpan.FromSeconds(10));
+        await host.Enqueue(() => { }).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(7, Assert.Single(fixture.Seen).Value);
+    }
+
+    [Fact]
     public async Task Aborted_Arrival_Is_Invisible_And_Releases_Target_For_A_New_Transfer()
     {
         await using var target = new RuntimeFixture();

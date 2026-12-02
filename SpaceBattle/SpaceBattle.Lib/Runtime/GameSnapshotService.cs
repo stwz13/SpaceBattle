@@ -37,8 +37,7 @@ public sealed class GameSnapshotService(IServer server, IManagedGameRegistry reg
             var games = SnapshotSets.Read(store, SelectGameIds).Select(restore).ToArray();
             if (games.Select(game => game.Id).Distinct().Count() != games.Length || games.Any(game => registry.Contains(game.Id)))
                 throw new ArgumentException("The snapshot contains an existing game.");
-            var started = games.Select(starter.StartCore).ToArray();
-            await Task.WhenAll(started.Select(game => game.Execute(() => { }))).ConfigureAwait(false);
+            await Task.WhenAll(games.Select(starter.StartCoreAsync)).ConfigureAwait(false);
         }
         finally { lifecycle.Release(); }
     }

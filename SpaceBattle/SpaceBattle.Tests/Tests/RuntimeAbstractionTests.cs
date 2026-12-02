@@ -4,7 +4,7 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Tests;
 
-public class RuntimeAbstractionTests
+public partial class RuntimeAbstractionTests
 {
     [Fact]
     public async Task Runtime_Starts_And_Snapshots_Custom_Game_Host_And_Replacement_Store()

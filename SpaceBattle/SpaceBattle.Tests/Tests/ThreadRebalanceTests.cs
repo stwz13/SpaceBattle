@@ -71,6 +71,40 @@ public class ThreadRebalanceTests
     }
 
     [Fact]
+    public async Task Thread_Removal_Rolls_Back_When_A_Moved_Game_Cannot_Activate()
+    {
+        var activationError = new InvalidOperationException("The relocated game could not activate.");
+        IManagedGame? original = null;
+        await using var fixture = new RuntimeFixture(activation: host =>
+        {
+            var activation = new Mock<IGameActivation>();
+            activation.Setup(value => value.Activate()).Callback(() =>
+            {
+                if (!ReferenceEquals(host.Game, original)) throw activationError;
+            });
+            original ??= host.Game;
+            return activation.Object;
+        });
+        Configure(fixture);
+        using (fixture.Scope.Enter()) new RegisterIoCDependencyThreadRemoval().Execute();
+        var source = fixture.Runtime.Start("game");
+        var member = fixture.Runtime.Server.Threads.Single(entry => entry.Thread == source.Thread);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            fixture.Runtime.RemoveThread(member.Id).WaitAsync(TimeSpan.FromSeconds(10)));
+
+        Assert.Same(activationError, error);
+        Assert.Same(source, fixture.Runtime.Find("game"));
+        Assert.Same(member.Thread, source.Thread);
+        Assert.Same(original, source.Game);
+        Assert.Equal(GameHostState.Running, source.State);
+        Assert.Contains(member, fixture.Runtime.Server.Threads);
+        source.Send(RuntimeFixture.Message("game", 7));
+        await source.Enqueue(() => { }).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(7, Assert.Single(fixture.Seen).Value);
+    }
+
+    [Fact]
     public async Task Adding_Fourth_Thread_Moves_Only_Remapped_Games_And_Keeps_Hosts_Stable()
     {
         await using var fixture = new RuntimeFixture(3);

@@ -8,4 +8,10 @@ public interface IGameHostTransfer
     Task Cancel();
     IReadOnlyCollection<IMessage> Buffered { get; }
     void CompleteRelocation();
+
+    void CompleteRelocation(Action<IReadOnlyCollection<IMessage>> activate)
+    {
+        activate(Buffered);
+        CompleteRelocation();
+    }
 }

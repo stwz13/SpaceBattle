@@ -57,6 +57,30 @@ public class ServerSnapshotTests
     }
 
     [Fact]
+    public async Task Restore_Reports_Activation_Failure_And_Releases_The_Game_Id()
+    {
+        var activationError = new InvalidOperationException("The restored game could not activate.");
+        var fail = true;
+        var activation = new Mock<IGameActivation>();
+        activation.Setup(value => value.Activate()).Callback(() =>
+        {
+            if (fail) throw activationError;
+        });
+        await using var target = new RuntimeFixture(activation: _ => activation.Object);
+        var store = new MemorySnapshotStore(new());
+        store.Save("demo", """{"gameId":"demo","items":[],"commands":[]}""");
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            target.Runtime.Restore(store).WaitAsync(TimeSpan.FromSeconds(10)));
+
+        Assert.Same(activationError, error);
+        Assert.Empty(target.Runtime.Games);
+        fail = false;
+        await target.Runtime.Restore(store).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal("demo", Assert.Single(target.Runtime.Games).Id);
+    }
+
+    [Fact]
     public async Task Two_Games_Preserve_Items_And_Exactly_The_Unexecuted_Tail()
     {
         await using var source = new RuntimeFixture(1);

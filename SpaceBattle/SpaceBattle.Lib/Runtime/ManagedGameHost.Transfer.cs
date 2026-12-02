@@ -14,14 +14,10 @@ public sealed partial class ManagedGameHost
     {
         ArgumentNullException.ThrowIfNull(messages);
         var commands = messages.Select(message => _post(_runner, message)).ToArray();
-        void Activate()
+        return RunOnThread(_thread, () =>
         {
             Array.ForEach(commands, command => command.Execute());
             ActivateCurrentGame();
-        }
-
-        if (_thread.ThreadId != Environment.CurrentManagedThreadId) return _invoke(_thread, Activate);
-        Activate();
-        return Task.CompletedTask;
+        });
     }
 }

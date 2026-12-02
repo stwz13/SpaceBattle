@@ -31,7 +31,7 @@ public sealed partial class ManagedGameHost : IManagedGameHost
         _enqueue = enqueue ?? throw new ArgumentNullException(nameof(enqueue));
         _wake = wake ?? throw new ArgumentNullException(nameof(wake));
         _lifecycle = lifecycle ?? throw new ArgumentNullException(nameof(lifecycle));
-        _transfer = new GameHostTransferService(_lifecycle, _gate, PauseAndSnapshot, ActivateBuffered);
+        _transfer = GameHostTransferService.Create(_lifecycle, _gate, PauseAndSnapshot, ActivateBuffered);
     }
 
     internal IGameActivation Activation { get; set; } = GameActivation.None;
@@ -79,7 +79,14 @@ public sealed partial class ManagedGameHost : IManagedGameHost
         }
     }
 
-    public Task Wake() => _invoke(Thread, ActivateCurrentGame);
+    public Task Wake() => RunOnThread(Thread, ActivateCurrentGame);
+
+    private Task RunOnThread(IServerThread thread, Action action)
+    {
+        if (thread.ThreadId != Environment.CurrentManagedThreadId) return _invoke(thread, action);
+        action();
+        return Task.CompletedTask;
+    }
 
     private void ActivateCurrentGame()
     {
