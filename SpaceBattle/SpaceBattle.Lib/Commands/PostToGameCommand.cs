@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace SpaceBattle.Lib;
 
 public class PostToGameCommand : ICommand
@@ -11,6 +13,8 @@ public class PostToGameCommand : ICommand
         ArgumentNullException.ThrowIfNull(command);
         _runner = runner;
         _command = command;
+        if (runner is GameRunner { ObservesMessages: true } && command is InterpretMessageCommand message)
+            message.ReceivedAt = Stopwatch.GetTimestamp();
     }
 
     public void Execute() => _runner.Post(_command);

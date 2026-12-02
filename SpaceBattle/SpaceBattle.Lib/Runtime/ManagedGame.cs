@@ -6,6 +6,7 @@ public sealed class ManagedGame(IGame inner, IGameScope scope, IGameExecutionSta
     private readonly IGameExecutionState _state = state ?? throw new ArgumentNullException(nameof(state));
 
     public IGameScope Scope { get; } = scope ?? throw new ArgumentNullException(nameof(scope));
+    public GameMeasurements? Measurements => (_inner as Game)?.Measurements;
     public bool Paused { get => _state.Paused; set => _state.Paused = value; }
     public string Id => _inner.Id;
     public bool HasCommands => !Paused && _inner.HasCommands;

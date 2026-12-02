@@ -14,6 +14,8 @@ public partial class Program
         BattleResultEndpoints.Map(app);
         PlayerProgramEndpoints.Map(app);
         foreach (var routes in app.Services.GetServices<IHttpRouteModule>()) routes.Map(app);
+        var dashboard = app.Services.GetRequiredService<DashboardOptions>();
+        if (dashboard.Enabled) DashboardEndpoints.Map(app, dashboard);
         app.Run();
     }
 }

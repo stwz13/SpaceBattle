@@ -7,6 +7,10 @@ public static class HostComposition
 {
     public static void Configure(IServiceCollection services, IConfiguration configuration)
     {
+        services.TryAddSingleton(_ => configuration.GetSection("Dashboard").Get<DashboardOptions>() ?? new DashboardOptions());
+        services.TryAddSingleton<DashboardMetrics>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IServerExtension, DashboardRuntimeExtension>());
+        services.AddHostedService<DashboardSampler>();
         PeerTransferComposition.Configure(services, configuration);
         services.TryAddSingleton(_ => ServerConfigurationOptions.Read(configuration.GetSection("Server")));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameInputFormatReader, JsonGameInputReader>());
