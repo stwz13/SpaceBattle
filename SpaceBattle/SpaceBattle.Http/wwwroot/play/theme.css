@@ -94,6 +94,15 @@ h1 { font-size: clamp(27px, 3.4vw, 43px); line-height: 1.09; font-weight: 720; l
 .fleet-items button[aria-pressed="true"] { border-color: var(--accent); background: #132f38; }
 .fleet-items small { color: var(--muted); font: 11px var(--mono); }
 .results { background: #133136; border: 1px solid #285854; border-radius: 8px; color: #bef3e4; padding: 10px; }
+.command-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.command-grid button { justify-content: space-between; }
+.command-grid .attack { grid-column: span 2; border-color: #79583e; color: #ffd5a3; background: #2d2330; }
+kbd { font: 10px var(--mono); color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 1px 4px; }
+.order-log { padding: 0; margin: 0; list-style: none; display: grid; gap: 5px; max-height: 175px; overflow: auto; font-size: 12px; }
+.order-log li { display: grid; gap: 3px; background: #111e33; border-radius: 6px; border-left: 2px solid var(--quiet); padding: 5px 7px; overflow-wrap: anywhere; }
+.order-log li[data-status="Executed"] { border-color: var(--accent); }
+.order-log li[data-status="Rejected"], .order-log li[data-status="Failed"] { border-color: var(--risk); }
+.order-log small { color: var(--muted); font-size: 11px; }
 .narrow { max-width: 550px; }
 .form-layout { display: grid; gap: 12px; }
 .feedback:not(:empty) { display: block; margin-top: 10px; color: var(--muted); font-size: 13px; }
