@@ -123,9 +123,12 @@ byId('lobby-start').addEventListener('click', () => {
     if (revision == null) return;
     update(async session => {
         await callGame(`${path(session)}/${revision}/start`, { method: 'POST' });
+        if (getSession() === session) byId('open-live')?.click();
         showPage('battle');
     }, 'Бой начался.');
 });
+
+byId('lobby-enter').addEventListener('click', () => byId('open-live')?.click());
 
 observeSession(() => {
     current = null;

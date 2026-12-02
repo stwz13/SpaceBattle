@@ -16,6 +16,7 @@ const statusText = {
 export function createApi(base = new URL('../', import.meta.url), send = globalThis.fetch) {
     const root = new URL(base);
     return async function request(path, { method = 'GET', token, data, text, signal } = {}) {
+        signal ??= AbortSignal.timeout(12_000);
         if (!path.startsWith('/') || path.startsWith('//')) throw new TypeError('Expected an API path.');
         const url = new URL(path.slice(1), root);
         if (url.origin !== root.origin || !url.pathname.startsWith(root.pathname)) throw new TypeError('Invalid API path.');
