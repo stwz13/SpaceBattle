@@ -1,0 +1,80 @@
+using System.Net;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using App;
+using Microsoft.Extensions.DependencyInjection;
+using Moq;
+using SpaceBattle.Http;
+using SpaceBattle.Lib;
+
+namespace SpaceBattle.Tests;
+
+public sealed partial class StartingFleetHttpTests
+{
+    [Fact]
+    public async Task Registered_Fleet_Value_Type_And_Kind_Adapter_Work_On_The_Standard_Http_Path()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            var document = JsonNode.Parse(await File.ReadAllTextAsync(StartingFleetCatalog.DefaultPath))!;
+            var fighter = document["templates"]!["fighter"]!;
+            fighter["properties"]!["ShieldEfficiency"] = new JsonObject { ["type"] = "double", ["value"] = 0.5 };
+            fighter["adjustable"]!["ShieldEfficiency"] = new JsonObject { ["max"] = 1 };
+            await File.WriteAllTextAsync(path, document.ToJsonString());
+
+            var decimalInput = new Mock<IStartingFleetValueType>();
+            decimalInput.SetupGet(type => type.Tag).Returns("double");
+            decimalInput.Setup(type => type.Read(It.IsAny<JsonElement>(), It.IsAny<JsonElement>()))
+                .Returns((JsonElement value, JsonElement constraint) => value.GetDouble() <= constraint.GetProperty("max").GetDouble()
+                    ? value.GetDouble() : throw new ArgumentException("Efficiency exceeds the configured limit."));
+            void Register(IServiceCollection services)
+            {
+                services.AddSingleton(decimalInput.Object);
+                services.AddGameRuleAdapter(RegisterIoCDependencyGameRuleAdapter.ForKind<IRefuelSource>(
+                    "Tanker", item => new CappedRefuelSource(item)));
+            }
+
+            await using var source = new Factory(path, compose: Register);
+            using var first = Player(source, "p1");
+            using var second = Player(source, "p2");
+            await OpenLobby(first);
+            string WithEfficiency(double efficiency)
+            {
+                var proposal = JsonNode.Parse(Proposal)!;
+                proposal["parameters"]!["Fleet.Starting"]!["initial"]!["fighter"]!["ShieldEfficiency"] = efficiency;
+                return proposal.ToJsonString();
+            }
+
+            using var invalidPayload = Json(WithEfficiency(2));
+            using var invalid = await first.PutAsync(Rules, invalidPayload);
+            Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+            var revision = await Propose(first, WithEfficiency(0.75));
+            await Respond(first, $"{revision}/confirm", HttpStatusCode.NoContent);
+            await Respond(second, $"{revision}/confirm", HttpStatusCode.NoContent);
+            await Respond(first, $"{revision}/start", HttpStatusCode.NoContent);
+            await Send(first, "FleetOrder", new
+            {
+                id = "fleet-1-2", action = "Refuel", roles = new Dictionary<string, string> { ["Target"] = "fleet-1-1" }
+            });
+            await source.Game.Enqueue(() =>
+            {
+                var ship = Items().Get("fleet-1-1");
+                Assert.Equal(0.75, ship.GetProperty("ShieldEfficiency"));
+                Assert.Equal(19, ship.GetProperty("Fuel"));
+                Assert.Equal(76, Items().Get("fleet-1-2").GetProperty("FuelReserve"));
+                ship.SetProperty("RefuelAmount", 12);
+                Assert.Equal(12, Ioc.Resolve<IRefuelSource>(GeneratedNames.AdapterDependency(typeof(IRefuelSource)), ship).RefuelAmount);
+            }).WaitAsync(Timeout);
+
+            var snapshots = new MemorySnapshotStore(new());
+            await source.ServerApplication.Runtime.SnapshotAndStop(snapshots).WaitAsync(Timeout);
+            await using var target = new Factory(path, "restore-host", Register);
+            using var recovered = Player(target, "p1");
+            await target.ServerApplication.Runtime.Restore(snapshots).WaitAsync(Timeout);
+            await target.Game.Enqueue(() =>
+                Assert.Equal(0.75, Items().Get("fleet-1-1").GetProperty("ShieldEfficiency"))).WaitAsync(Timeout);
+        }
+        finally { File.Delete(path); }
+    }
+}
