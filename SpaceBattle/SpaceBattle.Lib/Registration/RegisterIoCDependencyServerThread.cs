@@ -35,6 +35,9 @@ public class RegisterIoCDependencyServerThread : ICommand
             var commands = new SafeThreadCommandReceiver(Ioc.Resolve<IExceptionHandler>(ServerThreadDependencies.ExceptionHandler));
             var processing = LoopFactory is { } factory ? factory.Create(inbox, scheduler, commands)
                 : new ServerThreadLoop(inbox, scheduler, commands);
+            if (processing is ServerThreadLoop { Measurements: { } measurements })
+                return new ServerThread(inbox, new BlockingCommandQueue(), scheduler,
+                    Ioc.Resolve<IExceptionFactory>(ExceptionDependencies.Factory), processing, measurements);
             return new ServerThread(inbox, new BlockingCommandQueue(), scheduler,
                 Ioc.Resolve<IExceptionFactory>(ExceptionDependencies.Factory), processing);
         });

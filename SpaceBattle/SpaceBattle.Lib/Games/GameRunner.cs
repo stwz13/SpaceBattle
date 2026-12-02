@@ -6,6 +6,7 @@ public class GameRunner : IGameRunner
     private readonly IServerThread _thread;
     private readonly Func<bool>? _canRun;
     private bool _scheduled;
+    internal bool ObservesMessages => _game is ManagedGame { Measurements: not null };
 
     public GameRunner(IGame game, IServerThread thread, Func<bool>? canRun = null)
     {

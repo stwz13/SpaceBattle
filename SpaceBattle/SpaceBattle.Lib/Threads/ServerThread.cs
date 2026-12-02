@@ -3,6 +3,7 @@ namespace SpaceBattle.Lib;
 public class ServerThread : IServerThread, ICommand
 {
     private readonly ICommandProducer _inboxIn;
+    private readonly ICommandConsumer _inboxOut;
     private readonly ICommandQueue _loop;
     private readonly IScheduler _scheduler;
     private readonly IExceptionFactory _exceptions;
@@ -25,13 +26,24 @@ public class ServerThread : IServerThread, ICommand
         ArgumentNullException.ThrowIfNull(exceptions);
         ArgumentNullException.ThrowIfNull(processing);
         _inboxIn = inbox;
+        _inboxOut = inbox;
         _loop = loop;
         _scheduler = scheduler;
         _exceptions = exceptions;
         _processing = processing;
     }
 
+    internal ServerThread(ICommandQueue inbox, ICommandQueue loop, IScheduler scheduler,
+        IExceptionFactory exceptions, IServerThreadLoop processing, WorkerMeasurements measurements)
+        : this(inbox, loop, scheduler, exceptions, processing)
+    {
+        Measurements = measurements ?? throw new ArgumentNullException(nameof(measurements));
+        _inboxIn = new ObservedWorkerProducer(inbox, measurements);
+    }
+
     public int ThreadId => Volatile.Read(ref _threadId);
+    public int InboxDepth => _inboxOut.Count;
+    public WorkerMeasurements? Measurements { get; }
 
     public Task Start()
     {
