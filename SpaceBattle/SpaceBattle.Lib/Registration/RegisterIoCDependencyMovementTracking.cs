@@ -5,6 +5,8 @@ namespace SpaceBattle.Lib;
 
 internal sealed class RegisterIoCDependencyMovementTracking(WorldMovementSegments segments) : ICommand
 {
+    private readonly WorldMovementSegments _segments = segments ?? throw new ArgumentNullException(nameof(segments));
+
     public void Execute()
     {
         var create = Ioc.Resolve<Func<PropertyInfo, IGameItem, object, ICommand>>(GeneratedNames.PropertyWriter);
@@ -17,14 +19,9 @@ internal sealed class RegisterIoCDependencyMovementTracking(WorldMovementSegment
             if (property.DeclaringType != typeof(IMoving) || property.Name != nameof(IMoving.Position))
                 return write;
 
-            return new CallbackCommand(() =>
-            {
-                var start = (Vector)item.GetProperty(nameof(IMoving.Position));
-                var path = new MovementSegment(start, (Vector)value);
-                var undo = Ioc.Resolve<Func<ITransactionUndo?>>(TransactionScopeBindings.Undo)();
-                write.Execute();
-                segments.Record(item, path, undo);
-            });
+            return new TrackMovementWriteCommand(write,
+                () => (Vector)item.GetProperty(nameof(IMoving.Position)), (Vector)value,
+                path => _segments.Record(item, path, Ioc.Resolve<Func<ITransactionUndo?>>(TransactionScopeBindings.Undo)()));
         }
     }
 }

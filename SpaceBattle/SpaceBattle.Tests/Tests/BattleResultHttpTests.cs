@@ -396,6 +396,43 @@ public sealed partial class BattleResultHttpTests
         }).WaitAsync(Timeout);
     }
 
+    [Theory]
+    [InlineData(false, 3)]
+    [InlineData(true, 2)]
+    public async Task Movement_Uses_The_Position_Stored_By_The_Selected_Item_Factory(bool clamped, int expectedX)
+    {
+        var observed = new TaskCompletionSource<MovementSegment>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var factory = new Mock<IGameItemFactory>();
+        factory.Setup(value => value.Create(It.IsAny<IEnumerable<KeyValuePair<string, object>>>()))
+            .Returns((IEnumerable<KeyValuePair<string, object>> properties) =>
+                new ClampedPositionItem(new GameItemFactory().Create(properties)));
+        await using var host = new Factory(collisionRule: frame => new CallbackCommand(() =>
+        {
+            var ship = frame.Items.SingleOrDefault(item => Equals(item.GetProperty("Id"), "s1"));
+            if (ship is not null && frame.TryGetMovement(ship, out var path))
+                observed.TrySetResult(path);
+        }), itemFactory: clamped ? factory.Object : null);
+        using var first = Player(host, "p1");
+        using var second = Player(host, "p2");
+        await Start(first, second);
+        await Ship(first, "s1", "p1", 0);
+        await Ship(second, "s2", "p2", 100);
+        await Game(host).Enqueue(() => Assert.Equal(2, Items().GetSnapshot().Count)).WaitAsync(Timeout);
+
+        await Send(first, FleetOrderCommand.Name, new { id = "s1", action = "Movement" });
+        var movement = await observed.Task.WaitAsync(Timeout);
+
+        Assert.Equal(0, movement.StartX);
+        Assert.Equal(expectedX, movement.EndX);
+        await Game(host).Enqueue(() =>
+        {
+            var ship = Items().Get("s1");
+            Assert.Equal(clamped, ship is ClampedPositionItem);
+            Assert.Equal(new Vector(expectedX, 0), ship.GetProperty("Position"));
+            Assert.Equal(int.MaxValue - 1, ship.GetProperty("Fuel"));
+        }).WaitAsync(Timeout);
+    }
+
     private static void Tick() => Ioc.Resolve<Lib.ICommand>(GameTickDependencies.Step).Execute();
 
     private static void Order(string player, string itemId, string action) =>
@@ -494,9 +531,26 @@ public sealed partial class BattleResultHttpTests
             candidates.OrderBy(candidate => candidate.Time);
     }
 
+    private sealed class ClampedPositionItem(IGameItem inner) : IGameItem
+    {
+        public object GetProperty(string name) => inner.GetProperty(name);
+
+        public void SetProperty(string name, object value)
+        {
+            if (name == nameof(IMoving.Position) && value is Vector position)
+                value = new Vector(Math.Min(2, position.Coordinates[0]), position.Coordinates[1]);
+            inner.SetProperty(name, value);
+        }
+    }
+
+    private sealed class ItemFactoryExtension(IGameItemFactory itemFactory) : IServerExtension
+    {
+        public void Configure(ServerExtensionRegistration registration) => registration.UseGameItemFactory(itemFactory);
+    }
+
     private sealed class Factory(int projectileMaxTicks = 100_000, WorldMovementRule? automaticMovement = null,
         Func<WorldCollisionFrame, Lib.ICommand>? collisionRule = null, bool registerDerivedMovement = false,
-        IProjectileHitOrder? hitOrder = null, IProjectileLifecycleFactory? flights = null)
+        IProjectileHitOrder? hitOrder = null, IProjectileLifecycleFactory? flights = null, IGameItemFactory? itemFactory = null)
         : WebApplicationFactory<Program>
     {
         public IServerApplication Application => Services.GetRequiredService<IServerApplication>();
@@ -511,6 +565,8 @@ public sealed partial class BattleResultHttpTests
                 services.AddSingleton(hitOrder);
             if (flights is not null)
                 services.AddSingleton(flights);
+            if (itemFactory is not null)
+                services.AddSingleton<IServerExtension>(new ItemFactoryExtension(itemFactory));
             if (registerDerivedMovement)
             {
                 services.AddSingleton<IGameRuleParameter>(new GameClassParameter<bool>("Test.DerivedMovement",

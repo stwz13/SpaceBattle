@@ -11,8 +11,10 @@ namespace SpaceBattle.Tests;
 
 public sealed partial class StartingFleetHttpTests
 {
-    [Fact]
-    public async Task Registered_Fleet_Value_Type_And_Kind_Adapter_Work_On_The_Standard_Http_Path()
+    [Theory]
+    [InlineData(false, 20)]
+    [InlineData(true, 4)]
+    public async Task Refuel_Uses_The_Selected_Source_Adapter_Before_And_After_Restore(bool alternate, int amount)
     {
         var path = Path.GetTempFileName();
         try
@@ -31,8 +33,9 @@ public sealed partial class StartingFleetHttpTests
             void Register(IServiceCollection services)
             {
                 services.AddSingleton(decimalInput.Object);
-                services.AddGameRuleAdapter(RegisterIoCDependencyGameRuleAdapter.ForKind<IRefuelSource>(
-                    "Tanker", item => new CappedRefuelSource(item)));
+                if (alternate)
+                    services.AddGameRuleAdapter(RegisterIoCDependencyGameRuleAdapter.ForKind<IRefuelSource>(
+                        "Tanker", item => new CappedRefuelSource(item)));
             }
 
             await using var source = new Factory(path, compose: Register);
@@ -53,16 +56,20 @@ public sealed partial class StartingFleetHttpTests
             await Respond(first, $"{revision}/confirm", HttpStatusCode.NoContent);
             await Respond(second, $"{revision}/confirm", HttpStatusCode.NoContent);
             await Respond(first, $"{revision}/start", HttpStatusCode.NoContent);
-            await Send(first, "FleetOrder", new
+            var refuel = new
             {
                 id = "fleet-1-2", action = "Refuel", roles = new Dictionary<string, string> { ["Target"] = "fleet-1-1" }
-            });
+            };
+            await Send(first, "FleetOrder", refuel);
             await source.Game.Enqueue(() =>
             {
                 var ship = Items().Get("fleet-1-1");
                 Assert.Equal(0.75, ship.GetProperty("ShieldEfficiency"));
-                Assert.Equal(19, ship.GetProperty("Fuel"));
-                Assert.Equal(76, Items().Get("fleet-1-2").GetProperty("FuelReserve"));
+                Assert.Equal(15 + amount, ship.GetProperty("Fuel"));
+                var tanker = Items().Get("fleet-1-2");
+                Assert.Equal(80 - amount, tanker.GetProperty("FuelReserve"));
+                Assert.Equal(alternate, Ioc.Resolve<IRefuelSource>(
+                    GeneratedNames.AdapterDependency(typeof(IRefuelSource)), tanker) is CappedRefuelSource);
                 ship.SetProperty("RefuelAmount", 12);
                 Assert.Equal(12, Ioc.Resolve<IRefuelSource>(GeneratedNames.AdapterDependency(typeof(IRefuelSource)), ship).RefuelAmount);
             }).WaitAsync(Timeout);
@@ -72,8 +79,14 @@ public sealed partial class StartingFleetHttpTests
             await using var target = new Factory(path, "restore-host", Register);
             using var recovered = Player(target, "p1");
             await target.ServerApplication.Runtime.Restore(snapshots).WaitAsync(Timeout);
+            await Send(recovered, "FleetOrder", refuel);
             await target.Game.Enqueue(() =>
-                Assert.Equal(0.75, Items().Get("fleet-1-1").GetProperty("ShieldEfficiency"))).WaitAsync(Timeout);
+            {
+                var ship = Items().Get("fleet-1-1");
+                Assert.Equal(0.75, ship.GetProperty("ShieldEfficiency"));
+                Assert.Equal(15 + 2 * amount, ship.GetProperty("Fuel"));
+                Assert.Equal(80 - 2 * amount, Items().Get("fleet-1-2").GetProperty("FuelReserve"));
+            }).WaitAsync(Timeout);
         }
         finally { File.Delete(path); }
     }

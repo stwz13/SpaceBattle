@@ -6,11 +6,11 @@ public class BurnFuelCommand : ICommand
 
     public BurnFuelCommand(IFuelBurnable obj)
     {
-        _object = obj;
+        _object = obj ?? throw new ArgumentNullException(nameof(obj));
     }
 
     public void Execute()
     {
-        _object.Fuel -= _object.FuelConsumption;
+        _object.Fuel = checked(_object.Fuel - FuelConsumption.RequireNonNegative(_object.FuelConsumption));
     }
 }
