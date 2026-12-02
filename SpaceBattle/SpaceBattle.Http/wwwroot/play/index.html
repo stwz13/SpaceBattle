@@ -12,6 +12,7 @@
     <script type="module" src="./radar.mjs"></script>
     <script type="module" src="./live-battle.mjs"></script>
     <script type="module" src="./orders.mjs"></script>
+    <script type="module" src="./bots.mjs"></script>
 </head>
 <body>
     <a class="skip-link" href="#main">Перейти к игре</a>
@@ -21,6 +22,7 @@
             <nav class="nav" aria-label="Разделы игры">
                 <a href="#battle" data-tab="battle" aria-current="page">Бой</a>
                 <a href="#lobby" data-tab="lobby">Лобби</a>
+                <a href="#bots" data-tab="bots">Боты</a>
                 <a href="#login" data-tab="login">Аккаунт</a>
             </nav>
             <span id="connection" class="connection" data-tone="muted" role="status">Автономно</span>
@@ -28,6 +30,32 @@
     </header>
     <main id="main">
         <div id="announcements" class="announcements" aria-live="polite"></div>
+        <section id="bots" data-page hidden>
+            <div class="section-title"><div><h1>Арена ботов</h1><p>Программа читает состояние своего флота и выдаёт один приказ за ход.</p></div></div>
+            <div class="workbench-layout">
+                <section class="surface">
+                    <header class="surface-head"><h2>Редактор</h2><span id="bot-size" class="subtle"></span></header>
+                    <div class="panel-body">
+                        <form class="form-layout" id="bot-form">
+                            <label>Язык <select name="language" id="bot-language" aria-describedby="bot-feedback" disabled></select></label>
+                            <label>Программа <textarea id="bot-source" name="source" class="code-input" rows="13" spellcheck="false" autocapitalize="off" autocomplete="off" required></textarea></label>
+                            <div class="toolbar">
+                                <button id="bot-upload" type="submit" disabled>Загрузить</button>
+                                <button id="bot-run" class="primary" type="button" disabled>Выполнить ход</button>
+                            </div>
+                        </form>
+                        <output id="bot-feedback" class="feedback" aria-live="polite"></output>
+                    </div>
+                </section>
+                <section class="surface">
+                    <header class="surface-head"><h2>Исходы ходов</h2></header>
+                    <div class="panel-body form-layout">
+                        <p id="bot-context" class="subtle">Войдите и запустите бой, чтобы отправить программу на сервер.</p>
+                        <ol id="bot-history" class="order-log"></ol>
+                    </div>
+                </section>
+            </div>
+        </section>
         <section id="lobby" data-page hidden>
             <div class="section-title"><div><h1>Лобби</h1><p id="lobby-meta">Войдите, чтобы подключиться к партии.</p></div></div>
             <div class="lobby-layout">
