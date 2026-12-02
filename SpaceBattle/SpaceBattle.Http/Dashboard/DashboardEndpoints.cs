@@ -56,6 +56,9 @@ internal static class DashboardEndpoints
             : Results.Redirect($"{context.Request.PathBase}{context.Request.Path}/"));
         dashboard.MapGet("/style.css", () => Asset(app, "style.css", "text/css; charset=utf-8"));
         dashboard.MapGet("/app.js", () => Asset(app, "app.js", "text/javascript; charset=utf-8"));
+        dashboard.MapGet("/lab.js", () => Asset(app, "lab.js", "text/javascript; charset=utf-8"));
+        dashboard.MapGet("/lab-charts.mjs", () => Asset(app, "lab-charts.mjs", "text/javascript; charset=utf-8"));
+        LoadLabEndpoints.Map(dashboard);
         dashboard.MapGet("/api", (int? minutes, string? epoch, long? after, long? until) =>
             Results.Json(metrics.Read(Math.Clamp(minutes ?? 5, 1, 60), epoch, Math.Max(0, after ?? 0), until)));
     }
