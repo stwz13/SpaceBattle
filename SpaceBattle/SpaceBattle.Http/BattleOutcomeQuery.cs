@@ -2,7 +2,7 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Http;
 
-internal sealed class BattleOutcomeQuery(IBattleResultReader? archive) : IHttpBattleResultReader
+internal sealed class BattleOutcomeQuery(IBattleResultReader? archive) : IHttpBattleResultQuery
 {
     public async Task<IResult> Read(IGameCatalogView games, string gameId)
     {

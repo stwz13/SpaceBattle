@@ -83,7 +83,9 @@ public sealed partial class ServerExtensionHttpTests
         var outcome = await factory.Extension.Finished.Task.WaitAsync(Timeout);
         Assert.True(outcome.Failed);
         Assert.True(outcome.IsFinished);
-        Assert.Equal(outcome, await one.GetFromJsonAsync<BattleOutcome>($"/games/{Match}/result"));
+        using var result = await one.GetAsync($"/games/{Match}/result");
+        Assert.Equal(HttpStatusCode.Accepted, result.StatusCode);
+        Assert.Equal(outcome, await result.Content.ReadFromJsonAsync<BattleOutcome>());
         Assert.Equal(Match, await factory.Extension.Released.Task.WaitAsync(Timeout));
         Assert.True(factory.Extension.Received >= 2);
         Assert.True(factory.Extension.Recovered >= 2);

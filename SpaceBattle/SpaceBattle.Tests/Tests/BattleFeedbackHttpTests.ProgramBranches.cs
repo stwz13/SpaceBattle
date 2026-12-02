@@ -31,7 +31,7 @@ public sealed partial class BattleFeedbackHttpTests
         await using var factory = new Factory();
         await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
-            if (!extensionEnabled) services.RemoveAll<IHttpProgramSubmission>();
+            if (!extensionEnabled) services.RemoveAll<IHttpProgramOrderSubmission>();
             services.AddSingleton(game.Object);
             services.AddSingleton(language.Object);
         }));

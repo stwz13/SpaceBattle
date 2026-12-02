@@ -22,7 +22,7 @@ public sealed class BattleFeedbackHostingStartup : IHostingStartup
             provider.GetRequiredService<IServerApplication>().Runtime, provider.GetRequiredService<BattleArchiveAccess>().Store,
             RegisterIoCDependencyBattleObservation.ProjectWith(provider.GetServices<IStateSectionProvider<BattleObservation>>())));
         services.TryAddSingleton<IHttpMessageSubmission, ReceiptMessageSubmission>();
-        services.TryAddSingleton<IHttpProgramSubmission, ReceiptProgramSubmission>();
+        services.TryAddSingleton<IHttpProgramOrderSubmission, ReceiptProgramSubmission>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHttpRouteModule, BattleFeedbackEndpoints>());
     });
 }

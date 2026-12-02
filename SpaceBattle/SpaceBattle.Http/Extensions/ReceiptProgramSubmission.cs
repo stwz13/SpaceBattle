@@ -2,7 +2,7 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Http;
 
-internal sealed class ReceiptProgramSubmission(IPlayerProgramGame game) : IHttpProgramSubmission
+internal sealed class ReceiptProgramSubmission(IPlayerProgramGame game) : IHttpProgramOrderSubmission
 {
     private readonly IPlayerProgramGame _game = game ?? throw new ArgumentNullException(nameof(game));
 

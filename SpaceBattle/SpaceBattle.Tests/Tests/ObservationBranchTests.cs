@@ -67,6 +67,6 @@ public sealed class ObservationBranchTests
     }
 
     private static BattleObservation UnexpectedProjection() => throw new InvalidOperationException("The active view is stale.");
-    private static IGameCatalog Catalog(params IManagedGameHost[] hosts) => Mock.Of<IGameCatalog>(catalog => catalog.Games == hosts);
+    private static IGameCatalogView Catalog(params IManagedGameHost[] hosts) => Mock.Of<IGameCatalogView>(catalog => catalog.Games == hosts);
     private static IBattleResultReader Archive(bool exists) => Mock.Of<IBattleResultReader>(archive => archive.Find(Game) == (exists ? Archived : null));
 }

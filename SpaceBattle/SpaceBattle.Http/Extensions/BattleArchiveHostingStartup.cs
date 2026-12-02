@@ -18,6 +18,6 @@ public sealed class BattleArchiveHostingStartup : IHostingStartup
         });
         services.AddSingleton<IServerExtension>(provider => new RegisterIoCDependencyBattleCompletion(
             provider.GetRequiredService<BattleArchiveAccess>().Store, provider.GetRequiredService<GameRuleRooms>().Forget));
-        services.TryAddSingleton<IHttpBattleResultReader>(provider => new BattleOutcomeQuery(provider.GetRequiredService<BattleArchiveAccess>().Store));
+        services.TryAddSingleton<IHttpBattleResultQuery>(provider => new BattleOutcomeQuery(provider.GetRequiredService<BattleArchiveAccess>().Store));
     });
 }
