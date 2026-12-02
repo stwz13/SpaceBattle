@@ -94,6 +94,7 @@ observeBattle(view => {
     outcome.hidden = !result;
     if (view.mode !== 'live') {
         stop();
+        if (view.mode === 'replay') { writeStatus('Просмотр записи боя.'); return; }
         writeStatus(view.mode === 'training' ? 'Учебная расстановка.' : 'Нет соединения с партией.');
     }
 });
