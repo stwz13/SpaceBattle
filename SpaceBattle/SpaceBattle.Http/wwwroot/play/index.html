@@ -10,6 +10,7 @@
     <script type="module" src="./session.mjs"></script>
     <script type="module" src="./lobby.mjs"></script>
     <script type="module" src="./radar.mjs"></script>
+    <script type="module" src="./live-battle.mjs"></script>
 </head>
 <body>
     <a class="skip-link" href="#main">Перейти к игре</a>
@@ -104,6 +105,14 @@
                     <section class="surface">
                         <header class="surface-head"><h2>Флот</h2><span id="fleet-count" class="subtle"></span></header>
                         <div class="panel-body" id="fleet-list"><p class="subtle">Корабли появятся после начала боя.</p></div>
+                    </section>
+                    <section class="surface">
+                        <header class="surface-head"><h2>Ход боя</h2><span id="battle-delay" class="map-scale"></span></header>
+                        <div class="panel-body form-layout">
+                            <p id="battle-status" role="status" class="subtle">Нет соединения с партией.</p>
+                            <p id="battle-result" class="results" hidden></p>
+                            <a href="#lobby" class="button" id="battle-to-lobby">В лобби</a>
+                        </div>
                     </section>
                 </aside>
             </div>
