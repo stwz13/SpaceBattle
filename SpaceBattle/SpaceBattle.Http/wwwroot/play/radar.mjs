@@ -1,7 +1,6 @@
-import { RadarCamera, closestItem, displayedPosition } from './radar-model.mjs';
-import { getBattle, getSelection, observeBattle, observeSelection, publishBattle, selectUnit } from './battle-state.mjs';
+import { RadarCamera, closestItem, displayedPosition, offscreenProjectile } from './radar-model.mjs';
+import { getSelection, observeBattle, observeSelection, selectUnit } from './battle-state.mjs';
 import { byId } from './shell.mjs';
-import { trainingFrame, trainingPilot } from './training-field.mjs';
 
 const canvas = byId('battle-map');
 const ctx = canvas.getContext('2d');
@@ -11,7 +10,7 @@ const tone = { allied: '#56e8c4', rival: '#ffbf76', asteroid: '#91a2ba', shot: '
 let width = 0, height = 0;
 let previous = new Map(), frame = null, view = null;
 let animation = 0, sampleAt = 0, capture = null, rosterKey = '';
-let fitNeeded = false;
+let fitNeeded = false, manualCamera = false;
 
 function resize() {
     const size = canvas.getBoundingClientRect();
@@ -22,19 +21,23 @@ function resize() {
     canvas.width = Math.round(width * dpi);
     canvas.height = Math.round(height * dpi);
     ctx.setTransform(dpi, 0, 0, dpi, 0, 0);
-    if (fitNeeded) fit();
+    if (fitNeeded || (!manualCamera && frame?.items.length)) fit();
     else redraw();
 }
 
-function fit() {
+export function fit() {
     if (!width || !height || !frame) { fitNeeded = true; return; }
     camera.fit(frame.items, width, height);
     fitNeeded = false;
+    manualCamera = false;
     redraw();
 }
 
 const screen = (x, y) => camera.screen(x, y, width, height);
 const poster = byId('arena-message');
+const caption = byId('battle-caption');
+const idleMessage = poster.textContent;
+const idleCaption = caption.textContent;
 
 function color(item) {
     if (item.kind === 'Projectile') return tone.shot;
@@ -73,6 +76,10 @@ function paintSpace() {
 function paintItem(item, position, selected) {
     if (!position) return;
     const [x, y] = screen(...position);
+    if (item.kind === 'Projectile' && !item.destroyed) {
+        const marker = offscreenProjectile(x, y, width, height);
+        if (marker) { paintProjectileMarker(marker); return; }
+    }
     if (x < -55 || x > width + 55 || y < -35 || y > height + 35) return;
     const shade = color(item);
     const radius = item.kind === 'Meteor' ? 10 : 14;
@@ -111,6 +118,20 @@ function paintItem(item, position, selected) {
         ctx.textAlign = 'center';
         ctx.fillText(item.id.slice(0, 24), 0, 27);
     }
+    ctx.restore();
+}
+
+function paintProjectileMarker({ x, y, angle }) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.strokeStyle = tone.shot;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-6, -5);
+    ctx.lineTo(0, 0);
+    ctx.lineTo(-6, 5);
+    ctx.stroke();
     ctx.restore();
 }
 
@@ -175,7 +196,14 @@ function placeTool(label, name, operation) {
 
 function zoom(multiplier, x = width / 2, y = height / 2) {
     if (!width || !height) return;
+    manualCamera = true;
     camera.zoom(multiplier, x, y, width, height);
+    redraw();
+}
+
+function panCamera(dx, dy) {
+    manualCamera = true;
+    camera.pan(dx, dy);
     redraw();
 }
 
@@ -196,7 +224,7 @@ canvas.addEventListener('pointermove', event => {
     if (capture?.id !== event.pointerId) return;
     const dx = event.clientX - capture.x, dy = event.clientY - capture.y;
     capture = { id: capture.id, x: event.clientX, y: event.clientY, distance: capture.distance + Math.hypot(dx, dy) };
-    if (capture.distance >= 5) { camera.pan(dx, dy); redraw(); }
+    if (capture.distance >= 5) panCamera(dx, dy);
 });
 canvas.addEventListener('pointerup', event => {
     if (capture?.id !== event.pointerId) return;
@@ -211,21 +239,11 @@ canvas.addEventListener('keydown', event => {
     const pan = { ArrowLeft: [30, 0], ArrowRight: [-30, 0], ArrowUp: [0, 30], ArrowDown: [0, -30] }[event.key];
     if (!pan) return;
     event.preventDefault();
-    camera.pan(...pan);
-    redraw();
-});
-const training = document.createElement('button');
-training.id = 'open-training';
-training.type = 'button';
-training.textContent = 'Учебная карта';
-byId('battle-toolbar').append(training);
-training.addEventListener('click', () => {
-    if (getBattle().mode === 'training') { fit(); return; }
-    publishBattle({ mode: 'training', game: null, player: trainingPilot, frame: trainingFrame(), blend: 0 });
+    panCamera(...pan);
 });
 
 observeBattle(next => {
-    const usePrevious = next.mode === view?.mode && next.game === view?.game;
+    const usePrevious = next.mode === view?.mode && next.game === view?.game && next.player === view?.player;
     previous = new Map((usePrevious ? frame?.items ?? [] : []).map(item => [item.id, item]));
     const initial = !frame?.items.length || !usePrevious;
     frame = next.frame;
@@ -233,9 +251,9 @@ observeBattle(next => {
     sampleAt = performance.now();
     poster.hidden = Boolean(frame?.items.length);
     poster.textContent = frame?.archived ? 'Бой завершён. Корабли в архиве.'
-        : next.mode === 'live' ? 'Ожидание объектов партии' : 'Нет активного боя';
-    byId('battle-caption').textContent = next.mode === 'training' ? 'Учебная карта · локальное упражнение'
-        : next.game ? `Партия ${next.game}` : 'Тактическая карта и управление кораблями';
+        : next.mode === 'live' ? 'Ожидание объектов партии' : idleMessage;
+    caption.textContent = next.mode === 'training' ? 'Учебная карта · локальное упражнение'
+        : next.game ? `Партия ${next.game}` : idleCaption;
     if (initial && frame?.items.length) fit();
     renderRoster();
     redraw();

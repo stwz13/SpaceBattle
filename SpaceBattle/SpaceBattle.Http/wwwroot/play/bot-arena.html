@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="./theme.css">
     <link rel="stylesheet" href="./bot-arena.css">
     <script type="module" src="./lobby.mjs"></script>
+    <script type="module" src="./radar.mjs"></script>
     <script type="module" src="./live-battle.mjs"></script>
     <script type="module" src="./bots.mjs"></script>
 </head>
@@ -24,14 +25,45 @@
         <section id="bots" data-page aria-labelledby="arena-heading">
             <div class="section-title"><div><h1 id="arena-heading">Арена ботов</h1><p>Напишите программу, подключитесь к партии и выполните ход.</p></div></div>
             <div class="bot-arena-layout">
+                <section class="surface arena bot-arena-field" aria-labelledby="field-heading">
+                    <header class="surface-head">
+                        <div><h2 id="field-heading">Игровое поле</h2><p id="battle-caption" class="subtle">Корабли и снаряды текущей партии</p></div>
+                        <div id="map-tools" class="toolbar" aria-label="Камера"></div>
+                    </header>
+                    <div class="viewport">
+                        <canvas id="battle-map" aria-label="Тактическая карта партии ботов" role="img" tabindex="0"></canvas>
+                        <p id="arena-message" class="arena-message" role="status">Поле откроется после начала партии</p>
+                    </div>
+                    <footer class="map-footer">
+                        <span class="legend-item friendly">Свой флот</span>
+                        <span class="legend-item hostile">Противник</span>
+                        <span class="legend-item ordnance">Снаряды и указатели</span>
+                        <span class="legend-item">Препятствия</span>
+                        <output id="map-scale" class="map-scale"></output>
+                    </footer>
+                    <div class="bot-arena-fleet">
+                        <div class="toolbar"><h3>Корабли</h3><span id="fleet-count" class="subtle"></span></div>
+                        <div id="fleet-list" class="subtle"></div>
+                    </div>
+                </section>
                 <section class="surface bot-arena-editor" aria-labelledby="editor-heading">
                     <header class="surface-head"><h2 id="editor-heading">Редактор программы</h2><span id="bot-size" class="subtle"></span></header>
                     <div class="panel-body">
                         <form class="form-layout" id="bot-form">
                             <label>Язык <select name="language" id="bot-language" aria-describedby="bot-feedback" disabled></select></label>
                             <label>Программа <textarea id="bot-source" name="source" class="code-input" rows="14" spellcheck="false" autocapitalize="off" autocomplete="off" required></textarea></label>
+                            <fieldset class="bot-modes">
+                                <legend>Управление флотилией</legend>
+                                <div class="toolbar">
+                                    <button id="bot-manual-mode" type="button" aria-pressed="true">Ручной ход</button>
+                                    <button id="bot-auto-mode" type="button" aria-pressed="false">Автопилот</button>
+                                </div>
+                            </fieldset>
+                            <p id="bot-auto-status" class="subtle" role="status" hidden></p>
                             <div class="toolbar">
                                 <button id="bot-run" class="primary" type="button" disabled>Выполнить ход</button>
+                                <button id="bot-auto-start" class="primary" type="button" hidden disabled>Включить автопилот</button>
+                                <button id="bot-auto-stop" type="button" hidden disabled>Выключить автопилот</button>
                                 <button id="bot-upload" type="submit" disabled>Загрузить</button>
                             </div>
                         </form>

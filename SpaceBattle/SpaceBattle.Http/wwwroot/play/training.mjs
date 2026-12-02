@@ -1,12 +1,23 @@
 import { getBattle, getSelection, observeBattle, observeSelection, publishBattle } from './battle-state.mjs';
+import { fit } from './radar.mjs';
 import { byId } from './shell.mjs';
-import { trainingPilot } from './training-field.mjs';
+import { trainingFrame, trainingPilot } from './training-field.mjs';
 import { TrainingRange } from './training-model.mjs';
 
 const pane = byId('training-panel');
 const feedback = byId('training-feedback');
 const count = byId('training-count');
 let exercise, timer;
+
+const training = document.createElement('button');
+training.id = 'open-training';
+training.type = 'button';
+training.textContent = 'Учебная карта';
+byId('battle-toolbar').append(training);
+training.addEventListener('click', () => {
+    if (getBattle().mode === 'training') { fit(); return; }
+    publishBattle({ mode: 'training', game: null, player: trainingPilot, frame: trainingFrame(), blend: 0 });
+});
 
 function describe() {
     if (!exercise) return;

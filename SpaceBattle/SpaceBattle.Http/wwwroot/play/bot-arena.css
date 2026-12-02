@@ -2,17 +2,25 @@ body { min-height: 100vh; }
 
 .bot-arena-layout {
     display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(285px, 1fr);
-    grid-template-areas: "editor side" "history side";
+    grid-template-columns: minmax(0, 1.45fr) minmax(315px, 1fr);
+    grid-template-areas: "field editor" "field side" "history side";
     align-items: start;
     gap: 12px;
 }
 
 .bot-arena-editor { grid-area: editor; }
+.bot-arena-field { grid-area: field; }
 .bot-arena-history { grid-area: history; }
 .bot-arena-side { grid-area: side; display: grid; gap: 12px; }
+.bot-arena-field .viewport { min-height: 0; height: clamp(325px, 50vh, 595px); }
+.bot-arena-field .map-footer { border-bottom: 1px solid var(--border); }
+.bot-arena-fleet { display: grid; gap: 5px; padding: 9px 14px 13px; }
+.bot-arena-fleet h3 { font-size: 13px; }
+.bot-arena-fleet .fleet-items { grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); max-height: 160px; }
 .bot-arena-editor #bot-language { width: min(100%, 13rem); }
 .bot-arena-editor .code-input { min-height: 290px; }
+.bot-modes { padding: 8px 10px 10px; }
+.bot-modes button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: #132f38; }
 .bot-arena-side #pilot-session { overflow-wrap: anywhere; }
 .bot-arena-side #battle-delay { font-family: var(--mono); }
 .bot-arena-side #lobby-enter { justify-self: start; }
@@ -24,6 +32,7 @@ body { min-height: 100vh; }
 @media (max-width: 800px) {
     .bot-arena-layout {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-areas: "editor" "side" "history";
+        grid-template-areas: "field" "editor" "side" "history";
     }
+    .bot-arena-field .viewport { height: clamp(245px, 42vh, 375px); }
 }

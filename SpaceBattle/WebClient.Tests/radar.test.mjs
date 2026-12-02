@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RadarCamera, closestItem, displayedPosition, normalizeFrame } from '../SpaceBattle.Http/wwwroot/play/radar-model.mjs';
+import { RadarCamera, closestItem, displayedPosition, normalizeFrame, offscreenProjectile } from '../SpaceBattle.Http/wwwroot/play/radar-model.mjs';
 
 test('zoom keeps the cursor over the same world coordinates', () => {
     const camera = new RadarCamera();
@@ -17,4 +17,12 @@ test('snapshots retain valid items and interpolation follows server positions', 
     assert.equal(frame.items[1].position, null);
     assert.deepEqual(displayedPosition(frame.items[0], { position: [2, 2] }, .5), [4, 3]);
     assert.equal(closestItem(frame.items, [6, 5], (x, y) => [x, y]).id, 'one');
+});
+
+test('an offscreen projectile points from the edge toward its actual position', () => {
+    assert.equal(offscreenProjectile(260, 30, 400, 240), null);
+    assert.equal(offscreenProjectile(-500, 120, 24, 240), null);
+    assert.deepEqual(offscreenProjectile(200, -100, 400, 240), { x: 200, y: 16, angle: -Math.PI / 2 });
+    assert.deepEqual(offscreenProjectile(1000, 120, 400, 240), { x: 384, y: 120, angle: 0 });
+    assert.deepEqual(offscreenProjectile(800, -480, 400, 240), { x: 304, y: 16, angle: -Math.PI / 4 });
 });

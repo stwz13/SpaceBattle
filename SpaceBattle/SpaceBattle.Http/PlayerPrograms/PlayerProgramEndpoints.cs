@@ -27,11 +27,13 @@ internal static class PlayerProgramEndpoints
     }
 
     private static async Task<IResult> Run(HttpContext context, string id, IServerApplication server,
-        IProgramOrderFlow programs)
+        IProgramOrderFlow programs, AutopilotSchedule schedule)
     {
         var player = await PlayerRequestAuthentication.Authenticate(context, server.Tokens);
         if (player is null) return Results.Unauthorized();
         if (player.GameId != id) return Results.StatusCode(StatusCodes.Status403Forbidden);
+        using var manual = schedule.BeginManual(player);
+        if (manual is null) return Results.Conflict(new { error = "Выключите автопилот и дождитесь завершения предыдущего запроса." });
         try
         {
             if (context.RequestServices.GetService<IHttpProgramSubmission>() is { } legacy)

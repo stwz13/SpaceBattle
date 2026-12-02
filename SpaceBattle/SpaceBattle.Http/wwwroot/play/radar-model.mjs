@@ -58,6 +58,16 @@ export function displayedPosition(item, previous, fraction) {
     return item.position.map((position, axis) => previous.position[axis] + (position - previous.position[axis]) * fraction);
 }
 
+export function offscreenProjectile(x, y, width, height) {
+    const inset = 16;
+    if (width <= 2 * inset || height <= 2 * inset) return null;
+    if (x >= 0 && x <= width && y >= 0 && y <= height) return null;
+    const dx = x - width / 2;
+    const dy = y - height / 2;
+    const fraction = Math.min((width / 2 - inset) / Math.abs(dx), (height / 2 - inset) / Math.abs(dy));
+    return { x: width / 2 + dx * fraction, y: height / 2 + dy * fraction, angle: Math.atan2(dy, dx) };
+}
+
 export function closestItem(items, pointer, toScreen, radius = 17) {
     let chosen = null;
     let best = radius ** 2;

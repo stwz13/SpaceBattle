@@ -80,6 +80,7 @@ public static class HostComposition
                     ? application.Runtime.Transfer(id, target) : throw new KeyNotFoundException("Unknown destination."));
         });
         services.AddHostedService<ServerLifetime>();
+        AutopilotComposition.Configure(services, configuration);
         PeerTransferComposition.AddExpiryService(services);
     }
 }

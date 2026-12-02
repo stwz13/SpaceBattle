@@ -26,7 +26,8 @@ public class WebClientRouteTests
             Assert.Contains("Арена ботов", html);
             Assert.Contains("id=\"bot-run\"", html);
             Assert.Contains("id=\"sign-in\"", html);
-            Assert.DoesNotContain("battle-map", html);
+            Assert.Contains("id=\"battle-map\"", html);
+            Assert.Contains("./radar.mjs", html);
             Assert.DoesNotContain("data-tab=", html);
             Assert.DoesNotContain("replay-", html);
             Assert.DoesNotContain("training-", html);
@@ -39,8 +40,11 @@ public class WebClientRouteTests
             using var arena = await client.GetAsync("/play/bot-arena.css");
             Assert.Equal(HttpStatusCode.OK, arena.StatusCode);
             Assert.Equal("text/css", arena.Content.Headers.ContentType?.MediaType);
+            using var radar = await client.GetAsync("/play/radar.mjs");
+            Assert.Equal(HttpStatusCode.OK, radar.StatusCode);
+            Assert.Equal("text/javascript", radar.Content.Headers.ContentType?.MediaType);
 
-            foreach (var asset in new[] { "radar.mjs", "training.mjs", "replays.mjs", "orders.mjs", "pilot-panel.mjs", "bot-arena.html" })
+            foreach (var asset in new[] { "training.mjs", "training-field.mjs", "replays.mjs", "orders.mjs", "pilot-panel.mjs", "bot-arena.html" })
             {
                 using var retired = await client.GetAsync("/play/" + asset);
                 Assert.Equal(HttpStatusCode.NotFound, retired.StatusCode);
