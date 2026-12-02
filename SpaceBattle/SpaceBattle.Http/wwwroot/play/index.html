@@ -7,6 +7,7 @@
     <title>SpaceBattle · Центр управления флотом</title>
     <link rel="stylesheet" href="./theme.css">
     <script type="module" src="./shell.mjs"></script>
+    <script type="module" src="./session.mjs"></script>
 </head>
 <body>
     <a class="skip-link" href="#main">Перейти к игре</a>
@@ -15,12 +16,32 @@
             <a class="brand" href="#battle"><span class="brand-mark" aria-hidden="true"></span>Space<span>Battle</span></a>
             <nav class="nav" aria-label="Разделы игры">
                 <a href="#battle" data-tab="battle" aria-current="page">Бой</a>
+                <a href="#login" data-tab="login">Аккаунт</a>
             </nav>
             <span id="connection" class="connection" data-tone="muted" role="status">Автономно</span>
         </div>
     </header>
     <main id="main">
         <div id="announcements" class="announcements" aria-live="polite"></div>
+        <section id="login" data-page hidden>
+            <div class="section-title"><div><h1>Аккаунт пилота</h1><p>Войдите под игроком, у которого есть доступ к партии.</p></div></div>
+            <section class="surface narrow">
+                <header class="surface-head"><h2>Подключение</h2></header>
+                <div class="panel-body">
+                    <form id="sign-in" class="form-layout">
+                        <label>Партия <input name="game" autocomplete="off" maxlength="150" required></label>
+                        <label>Логин <input name="login" autocomplete="username" maxlength="150" required></label>
+                        <label>Пароль <input name="password" type="password" autocomplete="current-password" required></label>
+                        <div class="toolbar"><button class="primary" type="submit">Войти</button></div>
+                    </form>
+                    <div id="signed-in" class="form-layout" hidden>
+                        <p id="pilot-session"></p>
+                        <div class="toolbar"><a class="button primary" href="#battle">К карте</a><button id="sign-out" type="button">Выйти</button></div>
+                    </div>
+                    <output id="session-message" class="feedback" aria-live="polite"></output>
+                </div>
+            </section>
+        </section>
         <section id="battle" data-page>
             <div class="section-title">
                 <div><h1>Центр управления флотом</h1><p id="battle-caption">Тактическая карта и управление кораблями</p></div>
