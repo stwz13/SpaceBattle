@@ -10,6 +10,8 @@ public static class HostComposition
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHttpRouteModule, WebClientRoutes>());
         services.TryAddSingleton(_ => configuration.GetSection("Dashboard").Get<DashboardOptions>() ?? new DashboardOptions());
         services.TryAddSingleton<DashboardMetrics>();
+        services.TryAddSingleton<DashboardLoadLab>();
+        services.AddHostedService(provider => provider.GetRequiredService<DashboardLoadLab>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IServerExtension, DashboardRuntimeExtension>());
         services.AddHostedService<DashboardSampler>();
         PeerTransferComposition.Configure(services, configuration);

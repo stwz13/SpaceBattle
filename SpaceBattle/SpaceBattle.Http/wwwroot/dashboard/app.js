@@ -5,8 +5,10 @@ const decimalFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 
 const axisFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 3 });
 const minuteClock = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' });
 const secondClock = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const dashboardClocks = { secondClock, minuteClock };
 const count = n => n == null ? '—' : countFormat.format(n);
 const decimal = n => n == null ? '—' : decimalFormat.format(n);
+const dashboardTooltipValue = decimal;
 const ms = n => n == null ? '—' : `${decimal(n)} мс`;
 const pct = n => n == null ? '—' : `${decimal(n)} %`;
 const mib = n => n / (1024 ** 2);
@@ -192,6 +194,7 @@ class LineChart {
         }
         ctx.textBaseline = 'top';
         const divisions = width < 370 ? 3 : 5;
+        const { secondClock, minuteClock } = this.config.clocks ?? dashboardClocks;
         const clock = end - start < 150_000 ? secondClock : minuteClock;
         for (let i = 0; i <= divisions; i++) {
             ctx.textAlign = i === 0 ? 'left' : i === divisions ? 'right' : 'center';
@@ -215,6 +218,7 @@ class LineChart {
         ctx.setLineDash([]);
         const time = document.createElement('time');
         time.textContent = secondClock.format(point.at);
+        const { tooltipValue: decimal = dashboardTooltipValue } = this.config;
         this.tip.replaceChildren(time, ...active.map(item => {
             const row = document.createElement('span');
             const value = item.value(point);
@@ -524,3 +528,5 @@ window.addEventListener('resize', renderSparks, { passive: true });
 syncNavigation();
 render();
 refresh();
+
+export { LineChart, colors, series, renderRows };
