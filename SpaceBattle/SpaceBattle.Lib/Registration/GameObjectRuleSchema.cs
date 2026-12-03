@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace SpaceBattle.Lib;
 
-public sealed class GameObjectRuleSchema
+public sealed class GameObjectRuleSchema : IGameObjectRuleSchema
 {
     private readonly IReadOnlyDictionary<string, Field> _fields;
 
@@ -42,6 +42,10 @@ public sealed class GameObjectRuleSchema
     }
 
     internal static bool Supports(string name) => name.StartsWith(GameRuleParameterNames.ObjectPrefix, StringComparison.Ordinal);
+
+    bool IGameObjectRuleSchema.Supports(string name) => Supports(name);
+    void IGameObjectRuleSchema.Validate(string name, JsonElement value) => Validate(name, value);
+    void IGameObjectRuleSchema.Install(string name, JsonElement value) => Install(name, value);
 
     internal void Validate(string name, JsonElement value) => _ = Read(name, value);
 

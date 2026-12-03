@@ -13,6 +13,10 @@ public sealed class BattleSimulationModule
     private readonly IProjectileLifecycleFactory _projectileLifecycles;
     private readonly RegisterIoCDependencyBattleRules _battleRules;
     private readonly TimeProvider _clock;
+    private readonly Func<IBattleProgressTracker, bool, IBattleExecutionProgress> _createProgress;
+
+    public static IBattleExecutionProgress CreateExecutionProgress(IBattleProgressTracker tracker, bool restoredFailure) =>
+        new BattleExecutionProgress(tracker, restoredFailure);
 
     public BattleSimulationModule(IBattleShipClassifier ships, IProjectileCollisionDetector collisions)
         : this(ships, collisions, ServerOptions.DefaultProjectileMaxTicks, [], []) { }
@@ -39,6 +43,14 @@ public sealed class BattleSimulationModule
         IProjectileLifecycleFactory projectileLifecycles, IEnumerable<WorldMovementRule> movementRules,
         IEnumerable<Func<WorldCollisionFrame, ICommand>> collisionRules, IProjectileHitOrder? hitOrder,
         IEnumerable<IBattleRuleFactory> battleRules, TimeProvider clock)
+        : this(ships, collisions, projectileLifecycles, movementRules, collisionRules, hitOrder,
+            battleRules, clock, CreateExecutionProgress) { }
+
+    public BattleSimulationModule(IBattleShipClassifier ships, IProjectileCollisionDetector collisions,
+        IProjectileLifecycleFactory projectileLifecycles, IEnumerable<WorldMovementRule> movementRules,
+        IEnumerable<Func<WorldCollisionFrame, ICommand>> collisionRules, IProjectileHitOrder? hitOrder,
+        IEnumerable<IBattleRuleFactory> battleRules, TimeProvider clock,
+        Func<IBattleProgressTracker, bool, IBattleExecutionProgress> createProgress)
     {
         ArgumentNullException.ThrowIfNull(ships);
         ArgumentNullException.ThrowIfNull(collisions);
@@ -54,6 +66,7 @@ public sealed class BattleSimulationModule
         _movementRules = movementRules.ToArray();
         _collisionRules = collisionRules.ToArray();
         _clock = clock;
+        _createProgress = createProgress ?? throw new ArgumentNullException(nameof(createProgress));
         _battleRules = new RegisterIoCDependencyBattleRules(battleRules.ToDictionary(
             rule => rule.Name, StringComparer.Ordinal));
     }
@@ -75,13 +88,13 @@ public sealed class BattleSimulationModule
                 new BattleMessageInterpreter(inner, ReadProgress)));
     }
 
-    internal (IBattleProgressTracker Progress, BattleMovementHistory History) Install(
+    internal (IBattleExecutionProgress Progress, BattleMovementHistory History) Install(
         IReadOnlyList<string> participants, BattleProgress? restored, SavedBattleMotion restoredMotion)
     {
         var battle = Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context);
         var storage = battle.Storage;
         var rulesProgress = new RuleDrivenBattleProgress(new BattleProgressTracker(participants, restored));
-        var progress = new BattleExecutionProgress(rulesProgress, Ioc.Resolve<bool>(BattleExecution.RestoredFailure));
+        var progress = _createProgress(rulesProgress, Ioc.Resolve<bool>(BattleExecution.RestoredFailure));
         var execution = Ioc.Resolve<IBattleExecutionPolicy>(BattleExecution.Policy);
         var namedActions = Ioc.Resolve<NamedErrorActions>(ErrorDependencies.NamedActions);
         IoCRegistrar.Register(BattleExecution.Outcome, _ => (Func<BattleOutcome?>)(() => progress.Outcome));

@@ -3,12 +3,17 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Http;
 
-public sealed class GameRuleRooms(GameRuleParameterCatalog parameters) : IGameRuleRooms
+public sealed class GameRuleRooms(Func<string, IEnumerable<string>, IGameRulesRoom> createRoom) : IGameRuleRooms
 {
-    private readonly ConcurrentDictionary<string, GameRulesLobby> _rooms = new(StringComparer.Ordinal);
-    private AgreedGameStarter? _starter;
+    private readonly Func<string, IEnumerable<string>, IGameRulesRoom> _createRoom =
+        createRoom ?? throw new ArgumentNullException(nameof(createRoom));
+    private readonly ConcurrentDictionary<string, IGameRulesRoom> _rooms = new(StringComparer.Ordinal);
+    private Action<IConfirmedGameStart, string, long>? _start;
 
-    internal void Bind(AgreedGameStarter starter) => _starter = starter;
+    public GameRuleRooms(GameRuleParameterCatalog parameters)
+        : this((id, participants) => new GameRulesLobby(id, participants, parameters)) { }
+
+    internal void Bind(Action<IConfirmedGameStart, string, long> start) => _start = start;
 
     internal void Forget(string id) => _rooms.TryRemove(id, out _);
 
@@ -17,15 +22,15 @@ public sealed class GameRuleRooms(GameRuleParameterCatalog parameters) : IGameRu
         ArgumentNullException.ThrowIfNull(participants);
         if (!participants.Contains(player, StringComparer.Ordinal))
             throw new UnauthorizedAccessException("The proposing player must be a participant.");
-        var room = new GameRulesLobby(id, participants, parameters);
+        var room = _createRoom(id, participants);
         if (!_rooms.TryAdd(id, room)) throw new InvalidOperationException("The lobby already exists.");
     }
 
     public IGameRulesLobby Find(string id) => GetRoom(id);
 
-    private GameRulesLobby GetRoom(string id) => _rooms.TryGetValue(id, out var room)
+    private IGameRulesRoom GetRoom(string id) => _rooms.TryGetValue(id, out var room)
         ? room : throw new KeyNotFoundException("Unknown lobby.");
 
     public void Start(string id, string player, long revision) =>
-        (_starter ?? throw new InvalidOperationException("Game actions are not configured.")).Start(GetRoom(id), player, revision);
+        (_start ?? throw new InvalidOperationException("Game actions are not configured."))(GetRoom(id), player, revision);
 }

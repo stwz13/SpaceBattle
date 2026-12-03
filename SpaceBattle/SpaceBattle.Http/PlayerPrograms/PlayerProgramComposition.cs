@@ -38,6 +38,7 @@ internal static class PlayerProgramComposition
         services.TryAddSingleton<IProgramProcess>(provider =>
             new ProgramProcess(provider.GetRequiredService<DockerProgramSettings>().StreamDrainTimeout));
         services.TryAddSingleton<IPlayerProgramSandbox, DockerPlayerProgramSandbox>();
+        services.TryAddSingleton<IProgramOrderReader, JsonProgramOrderReader>();
         services.TryAddSingleton<PlayerProgramService>();
         services.TryAddSingleton<IProgramOrderFlow>(provider => provider.GetRequiredService<PlayerProgramService>());
     }

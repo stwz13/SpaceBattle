@@ -42,7 +42,12 @@ public static class ServerComposition
             var output = log ?? new MemoryLog(new System.Collections.Concurrent.ConcurrentQueue<(string, Exception, ErrorAction, int)>());
             output = extensions.WrapLog(output);
             new RegisterIoCDependencyServerFoundation(options) { Extensions = extensions }.Execute();
-            new RegisterIoCDependencyServerRuntime(options, admission) { Input = input, SnapshotWriter = snapshotWriter }.Execute();
+            new RegisterIoCDependencyServerRuntime(options, admission)
+            {
+                Input = input,
+                SnapshotWriter = snapshotWriter,
+                CommandSnapshotCodecFactory = extensions.CommandSnapshotCodecFactory
+            }.Execute();
             BattleExecution.Register(() => extensions.BattlePolicy);
             IoCRegistrar.Register(ErrorDependencies.NamedActions, args => args.Length == 0
                 ? extensions.NamedActions : throw new ArgumentException("Named error actions take no arguments."));

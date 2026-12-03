@@ -4,6 +4,7 @@ public sealed partial class ServerExtensionRegistration
 {
     internal IBattleContextFactory? BattleContexts { get; private set; }
     internal IGameItemFactory? GameItems { get; private set; }
+    internal Func<IReadOnlyList<ICommandSerializer>, ICommandSnapshotCodec>? CommandSnapshotCodecFactory { get; private set; }
     internal Func<IGameQueue>? GameQueues { get; private set; }
     internal IGameRunnerFactory? GameRunners { get; private set; }
     internal Func<IScheduler>? ThreadSchedulers { get; private set; }
@@ -16,6 +17,8 @@ public sealed partial class ServerExtensionRegistration
         BattleContexts = factory ?? throw new ArgumentNullException(nameof(factory));
     public void UseGameItemFactory(IGameItemFactory factory) =>
         GameItems = factory ?? throw new ArgumentNullException(nameof(factory));
+    public void UseCommandSnapshotCodecFactory(Func<IReadOnlyList<ICommandSerializer>, ICommandSnapshotCodec> factory) =>
+        CommandSnapshotCodecFactory = factory ?? throw new ArgumentNullException(nameof(factory));
     public void UseGameQueueFactory(Func<IGameQueue> factory) =>
         GameQueues = factory ?? throw new ArgumentNullException(nameof(factory));
     public void UseGameRunnerFactory(IGameRunnerFactory factory) =>

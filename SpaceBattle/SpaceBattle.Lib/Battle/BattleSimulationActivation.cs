@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-internal sealed class BattleSimulationActivation(BattleExecutionProgress progress, IBattleExecutionPolicy execution,
+internal sealed class BattleSimulationActivation(IBattleExecutionProgress progress, IBattleExecutionPolicy execution,
     NamedErrorActions namedActions, IErrorRecovery recovery)
 {
     private Action _stop = () => { };

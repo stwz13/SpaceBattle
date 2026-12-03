@@ -28,7 +28,7 @@ public sealed class RegisterIoCDependencyWorldCollisions : ICommand
 
     private ICommand CreateRule(WorldCollisionFrame frame)
     {
-        var tree = Ioc.Resolve<CollisionTree>(_treeKey);
+        var tree = Ioc.Resolve<ICollisionIndex>(_treeKey);
         return new CheckWorldCollisionsCommand(frame, _isTarget, _isSource,
             (target, source, offset) => new CollisionCommand(tree, offset,
                 new CallbackCommand(() => ExecuteConsequence(target, source))));

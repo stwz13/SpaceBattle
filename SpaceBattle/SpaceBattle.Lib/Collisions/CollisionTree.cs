@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public class CollisionTree
+public class CollisionTree : ICollisionIndex
 {
     private readonly IReadOnlyDictionary<int, CollisionTree> _children;
     private readonly bool _terminal;

@@ -6,7 +6,9 @@ using System.Text.Json.Nodes;
 using App;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Moq;
 using SpaceBattle.Http;
 using SpaceBattle.Lib;
 
@@ -17,6 +19,30 @@ public sealed class PlayerProgramsHttpTests
     private const string GameId = "program-match";
     private const string Run = "/games/" + GameId + "/program/run";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+
+    [Fact]
+    public async Task Program_Run_Uses_The_Registered_Order_Reader()
+    {
+        var reader = new Mock<IProgramOrderReader>(MockBehavior.Strict);
+        reader.Setup(value => value.Read("s1:Rotation", It.IsAny<IPlayerProgramLimits>()))
+            .Returns(new ProgramOrder("s1", "Rotation", null));
+        await using var standard = new Factory();
+        await using var host = standard.WithWebHostBuilder(builder => builder.ConfigureTestServices(
+            services => services.AddSingleton(reader.Object)));
+        using var first = Player(host, "p1");
+        using var second = Player(host, "p2");
+        await Start(first, second);
+        await CreateShip(first, "s1", "p1");
+        await Upload(first, "python", "test", HttpStatusCode.NoContent);
+        standard.Engine.Output = "s1:Rotation";
+
+        await Invoke(first, HttpStatusCode.Accepted);
+
+        var game = Assert.IsAssignableFrom<IManagedGameHost>(host.Services.GetRequiredService<IServerApplication>().Runtime.Find(GameId));
+        await game.Enqueue(() => Assert.Equal(new Angle(2),
+            Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage).Get("s1").GetProperty("Direction"))).WaitAsync(Timeout);
+        reader.Verify(value => value.Read("s1:Rotation", It.IsAny<IPlayerProgramLimits>()), Times.Once());
+    }
 
     [Fact]
     public async Task An_Uploaded_Program_Orders_Its_Own_Ship_Through_The_Existing_Pipeline()
@@ -177,7 +203,7 @@ public sealed class PlayerProgramsHttpTests
         start.EnsureSuccessStatusCode();
     }
 
-    private static HttpClient Player(Factory host, string player, string game = GameId)
+    private static HttpClient Player(WebApplicationFactory<Program> host, string player, string game = GameId)
     {
         var client = host.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AuthenticationTests.Token(player, game));

@@ -1,10 +1,10 @@
 namespace SpaceBattle.Lib;
 
-internal sealed class BattleTickPhases(BattleExecutionProgress progress, IBattleShipClassifier ships,
+internal sealed class BattleTickPhases(IBattleExecutionProgress progress, IBattleShipClassifier ships,
     BattleRuleSet rules, BattleTickRules tickRules, WorldMovement movement, WorldMovementSegments segments,
     IProjectileLifecycle projectiles, Action draw, Action finish)
 {
-    private readonly BattleExecutionProgress _progress = progress ?? throw new ArgumentNullException(nameof(progress));
+    private readonly IBattleExecutionProgress _progress = progress ?? throw new ArgumentNullException(nameof(progress));
     private readonly IBattleShipClassifier _ships = ships ?? throw new ArgumentNullException(nameof(ships));
     private readonly BattleRuleSet _rules = rules ?? throw new ArgumentNullException(nameof(rules));
     private readonly BattleTickRules _tickRules = tickRules ?? throw new ArgumentNullException(nameof(tickRules));

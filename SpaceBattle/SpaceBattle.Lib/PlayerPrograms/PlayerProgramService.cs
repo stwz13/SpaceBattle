@@ -8,9 +8,14 @@ public sealed class PlayerProgramService : IProgramOrderFlow
     private readonly IReadOnlyDictionary<string, IPlayerProgramLanguage> _languages;
     private readonly IPlayerProgramGame _game;
     private readonly IPlayerProgramLimits _limits;
+    private readonly IProgramOrderReader _orders;
 
     public PlayerProgramService(IPlayerProgramStore store, IEnumerable<IPlayerProgramLanguage> languages,
         IPlayerProgramGame game, IPlayerProgramLimits limits)
+        : this(store, languages, game, limits, new JsonProgramOrderReader()) { }
+
+    public PlayerProgramService(IPlayerProgramStore store, IEnumerable<IPlayerProgramLanguage> languages,
+        IPlayerProgramGame game, IPlayerProgramLimits limits, IProgramOrderReader orders)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(languages);
@@ -20,6 +25,7 @@ public sealed class PlayerProgramService : IProgramOrderFlow
         _languages = languages.ToDictionary(language => language.Name, StringComparer.OrdinalIgnoreCase);
         _game = game;
         _limits = limits;
+        _orders = orders ?? throw new ArgumentNullException(nameof(orders));
     }
 
     public IEnumerable<string> Languages => _languages.Keys.Order(StringComparer.Ordinal);
@@ -53,8 +59,9 @@ public sealed class PlayerProgramService : IProgramOrderFlow
         cancellationToken.ThrowIfCancellationRequested();
         var result = await language.Run(program.Source, turn, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
-        var order = PlayerProgramProtocol.ReadOrder(result, _limits);
-        return order;
+        if (Encoding.UTF8.GetByteCount(result) > _limits.OutputBytes)
+            throw new PlayerProgramException("The program exceeded the output limit.");
+        return _orders.Read(result, _limits);
     }
 
     public bool Dispatch(PlayerIdentity player, ProgramOrder? order)

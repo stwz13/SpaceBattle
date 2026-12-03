@@ -7,6 +7,7 @@ public class RegisterIoCDependencyGameSnapshot : ICommand
 {
     public IGameInputFacade Input { get; init; } = GameInputFacade.Default;
     public IGameSnapshotFormatWriter? Writer { get; init; }
+    public Func<IReadOnlyList<ICommandSerializer>, ICommandSnapshotCodec>? CommandSnapshotCodecFactory { get; init; }
     private readonly IReadOnlyDictionary<string, string[]>? _optionalProperties;
 
     public RegisterIoCDependencyGameSnapshot() { }
@@ -27,7 +28,8 @@ public class RegisterIoCDependencyGameSnapshot : ICommand
         var items = new ItemSerializer(codec, new IoCItemSchema());
         if (_optionalProperties is not null)
             items.Enrich = new OptionalItemSnapshotProperties(codec, _optionalProperties).Apply;
-        var commands = new CommandJsonSerializer(serializers);
+        var commands = CommandSnapshotCodecFactory is { } factory
+            ? factory(serializers) : new CommandJsonSerializer(serializers);
         Register(GameInputDependencies.Facade, args => Checked(args, "The input facade takes no arguments.", Input));
         Register(SerializationDependencies.Codec, args => Checked(args, "The value codec takes no arguments.", codec));
         Register(SerializationDependencies.CodecRegistry, args => Checked(args, "The codec registry takes no arguments.", codec));
