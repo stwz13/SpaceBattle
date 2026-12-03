@@ -2,7 +2,7 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Http;
 
-internal static class GameRuleComposition
+internal static partial class GameRuleComposition
 {
     public static AgreedGameStarter Configure(IEnumerable<RegisterIoCDependencyRuleCommand> extensions,
         IGameRuleInstallation parameters, IEnumerable<FleetContextOrder> orders, BattleSimulationModule simulation,

@@ -1,7 +1,5 @@
 namespace SpaceBattle.Lib;
 
-internal sealed record StartingFleetItem(string Kind, string Id, IReadOnlyDictionary<string, object> Properties);
-
 internal sealed class CreateStartingFleetsCommand(IItemCreator creator, IReadOnlyList<StartingFleetItem> items) : ICommand
 {
     private readonly IItemCreator _creator = creator ?? throw new ArgumentNullException(nameof(creator));

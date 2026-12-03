@@ -306,7 +306,7 @@ Commands.SpaceBattle_Lib_BurnFuelCommand
 `ServerApplication.Start()`: запускает сервер → при `RestoreOnStart` восстанавливает игры из снимка → запускает игры из `Games`. При ошибке мягко останавливает сервер.
 `ServerApplication.Stop()` (однократно): при `SnapshotOnStop` — снимок всех игр и остановка, иначе `SoftStop`.
 
-HTTP (`SpaceBattle.Http`): `Program` собирает хост, `HostComposition` читает секцию `Server` из `appsettings.json`, регистрирует сервер и `ServerLifetime` (запуск/остановка вместе с хостом). Эндпоинты — в [03-modules.md](03-modules.md) §3.18.
+В `SpaceBattle.Http` класс `Program` собирает HTTP-хост и подключает зарегистрированные модули маршрутов. `HostComposition` читает секцию `Server` из `appsettings.json` и делегирует регистрацию базовым компонентам. `ServerHostComposition` создаёт сервер со всеми зарегистрированными расширениями и подключает его жизненный цикл к хосту. [Подключение модулей](11-extension-points.md#добавление-серверного-модуля)
 
 ## 15. Игровые команды
 
