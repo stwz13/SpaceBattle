@@ -11,9 +11,10 @@ public static class HostComposition
         services.TryAddSingleton(_ => ServerConfigurationOptions.Read(configuration.GetSection("Server")));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameInputFormatReader, JsonGameInputReader>());
         services.TryAddSingleton<IGameInputFacade, GameInputFacade>();
+        services.TryAddSingleton<IActiveBattleResultReader>(_ =>
+            new ScopedBattleResultReader(BattleSimulationModule.ReadProgress, BattleSimulationModule.ReadOutcome));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IActionConfigurationSource, DirectoryActionConfigurationSource>());
         PlayerTokenComposition.Configure(services, configuration);
-        services.TryAddSingleton<GameRuleRooms>();
         PlayerProgramComposition.Configure(services, configuration);
         services.TryAddSingleton<IProjectileCollisionDetector, SegmentProjectileCollisionDetector>();
         services.TryAddSingleton<IProjectileHitOrder, SequentialProjectileHitOrder>();
@@ -21,6 +22,8 @@ public static class HostComposition
             new ProjectileLifetimeFactory(provider.GetRequiredService<ServerOptions>().ProjectileMaxTicks));
         services.TryAddSingleton<IBattleShipClassifier>(_ => new BattleShipKindClassifier(
             configuration.GetSection("Server:BattleShipKinds").Get<string[]>() ?? ["Ship", "Tanker"]));
+        services.TryAddSingleton<Func<IBattleProgressTracker, bool, IBattleExecutionProgress>>(
+            _ => BattleSimulationModule.CreateExecutionProgress);
         services.TryAddSingleton(provider => new BattleSimulationModule(
             provider.GetRequiredService<IBattleShipClassifier>(),
             provider.GetRequiredService<IProjectileCollisionDetector>(),
@@ -28,7 +31,8 @@ public static class HostComposition
             provider.GetServices<WorldMovementRule>(),
             provider.GetServices<Func<WorldCollisionFrame, ICommand>>(),
             provider.GetRequiredService<IProjectileHitOrder>(),
-            provider.GetServices<IBattleRuleFactory>(), provider.GetService<TimeProvider>() ?? TimeProvider.System));
+            provider.GetServices<IBattleRuleFactory>(), provider.GetService<TimeProvider>() ?? TimeProvider.System,
+            provider.GetRequiredService<Func<IBattleProgressTracker, bool, IBattleExecutionProgress>>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameRuleParameter, ShipSpeedRule>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameRuleParameter, ProjectileSettingsRule>());
         services.TryAddSingleton(provider => StartingFleetCatalog.Load(configuration["GameRules:FleetCatalog"] ?? StartingFleetCatalog.DefaultPath,
@@ -38,10 +42,20 @@ public static class HostComposition
         services.TryAddSingleton(provider => GameObjectRuleSchema.Load(
             configuration["GameRules:ObjectSchema"] ?? GameObjectRuleSchema.DefaultPath,
             provider.GetServices<IGameObjectRuleValue>(), null, provider.GetRequiredService<IGameInputFacade>()));
+        services.TryAddSingleton<IGameObjectRuleSchema>(provider => provider.GetRequiredService<GameObjectRuleSchema>());
         services.TryAddSingleton(provider => new GameRuleParameterCatalog(
             provider.GetServices<IGameRuleParameter>().Concat(
                 provider.GetServices<RegisterIoCDependencyRuleCommand>().Select(command => command.Parameter).OfType<IGameRuleParameter>()),
-            provider.GetRequiredService<GameObjectRuleSchema>()));
+            provider.GetRequiredService<IGameObjectRuleSchema>()));
+        services.TryAddSingleton<IGameRuleValidation>(provider => provider.GetRequiredService<GameRuleParameterCatalog>());
+        services.TryAddSingleton<IGameRuleInstallation>(provider => provider.GetRequiredService<GameRuleParameterCatalog>());
+        services.TryAddSingleton<Func<string, IEnumerable<string>, IGameRulesRoom>>(provider =>
+        {
+            var validation = provider.GetRequiredService<IGameRuleValidation>();
+            return (id, participants) => new GameRulesLobby(id, participants, validation);
+        });
+        services.TryAddSingleton(provider => new GameRuleRooms(
+            provider.GetRequiredService<Func<string, IEnumerable<string>, IGameRulesRoom>>()));
         services.TryAddSingleton<IGameRuleRooms>(provider => provider.GetRequiredService<GameRuleRooms>());
         services.TryAddSingleton(provider =>
         {
@@ -52,11 +66,11 @@ public static class HostComposition
                 snapshots: provider.GetService<ISnapshotStore>(),
                 configureCommands: () =>
                 {
-                    provider.GetRequiredService<GameRuleRooms>().Bind(
-                        GameRuleComposition.Configure(provider.GetServices<RegisterIoCDependencyRuleCommand>(),
-                            provider.GetRequiredService<GameRuleParameterCatalog>(), provider.GetServices<FleetContextOrder>(),
-                            provider.GetRequiredService<BattleSimulationModule>(),
-                            provider.GetServices<IActionConfigurationSource>().SelectMany(source => source.Read())));
+                    var starter = GameRuleComposition.Configure(provider.GetServices<RegisterIoCDependencyRuleCommand>(),
+                        provider.GetRequiredService<IGameRuleInstallation>(), provider.GetServices<FleetContextOrder>(),
+                        provider.GetRequiredService<BattleSimulationModule>(),
+                        provider.GetServices<IActionConfigurationSource>().SelectMany(source => source.Read()));
+                    provider.GetRequiredService<GameRuleRooms>().Bind((lobby, player, revision) => starter.Start(lobby, player, revision));
                     new RegisterIoCDependencyCommandPlugins(plugins, options.CommandTargets).Execute();
                 },
                 log: new ApplicationLog(provider.GetRequiredService<ILogger<ApplicationLog>>()),

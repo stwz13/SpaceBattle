@@ -1,16 +1,21 @@
 namespace SpaceBattle.Lib;
 
-public sealed class GameRulesLobby : IGameRulesLobby, IConfirmedGameStart, IFleetRoster
+public sealed class GameRulesLobby : IGameRulesRoom
 {
     private readonly object _gate = new();
     private readonly HashSet<string> _participants;
-    private readonly GameRuleParameterCatalog _parameters;
+    private readonly IGameRuleValidation _parameters;
     private readonly HashSet<string> _confirmed = new(StringComparer.Ordinal);
     private GameActionRules? _rules;
     private long _revision;
     private IManagedGameHost? _started;
 
     public GameRulesLobby(string gameId, IEnumerable<string> participants, GameRuleParameterCatalog? parameters = null)
+        : this(gameId, participants, (IGameRuleValidation)(parameters ?? GameRuleParameterCatalog.Standard))
+    {
+    }
+
+    public GameRulesLobby(string gameId, IEnumerable<string> participants, IGameRuleValidation parameters)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(gameId);
         ArgumentNullException.ThrowIfNull(participants);
@@ -20,7 +25,7 @@ public sealed class GameRulesLobby : IGameRulesLobby, IConfirmedGameStart, IFlee
             throw new ArgumentException("A lobby requires a nonempty roster of distinct player IDs.", nameof(participants));
         GameId = gameId;
         Participants = Array.AsReadOnly(roster);
-        _parameters = parameters ?? GameRuleParameterCatalog.Standard;
+        _parameters = parameters ?? throw new ArgumentNullException(nameof(parameters));
     }
 
     public string GameId { get; }

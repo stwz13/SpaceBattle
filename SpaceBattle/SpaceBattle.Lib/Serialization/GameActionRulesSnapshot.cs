@@ -7,7 +7,7 @@ namespace SpaceBattle.Lib;
 internal static class GameActionRulesSnapshot
 {
     public static void Enable(GameActionRules rules, IReadOnlyList<string>? participants,
-        IBattleProgressTracker? progress, BattleMovementHistory? movement)
+        IBattleProgressTracker? progress, IBattleFailureState? failure, BattleMovementHistory? movement)
     {
         var battleRules = progress is null ? null : Ioc.Resolve<Func<JsonObject>>(BattleRuleDependencies.Save);
         var tickRules = progress is null ? null : Ioc.Resolve<Func<JsonObject?>>(RegisterIoCDependencyBattleTickRules.Save);
@@ -19,7 +19,7 @@ internal static class GameActionRulesSnapshot
                 section["fleetParticipants"] = JsonSerializer.SerializeToNode(participants);
             if (progress is not null)
                 section["battleProgress"] = JsonSerializer.SerializeToNode(progress.Current);
-            if (progress is BattleExecutionProgress { Failed: true })
+            if (progress is not null && failure?.Failed == true)
                 section["battleProgress"]!["Failed"] = true;
             if (battleRules?.Invoke() is { Count: > 0 } savedRules)
                 section["battleRules"] = savedRules;
@@ -38,14 +38,14 @@ internal static class GameActionRulesSnapshot
         });
     }
 
-    internal static void RegisterRestore(GameRuleParameterCatalog catalog, IReadOnlyCollection<string> contextOrders,
+    internal static void RegisterRestore(IGameRuleInstallation installation, IReadOnlyCollection<string> contextOrders,
         BattleSimulationModule? simulation) =>
         RegisterIoCDependencyGameSnapshotExtension.RegisterRestore(GameSnapshotExtensions.ActionRules, node =>
             node is JsonObject data ? new CallbackCommand(() =>
-                Restore(data, catalog, contextOrders, simulation))
+                Restore(data, installation, contextOrders, simulation))
                 : throw new FormatException("Expected an action rules object."));
 
-    private static void Restore(JsonObject data, GameRuleParameterCatalog catalog, IReadOnlyCollection<string> contextOrders,
+    private static void Restore(JsonObject data, IGameRuleInstallation installation, IReadOnlyCollection<string> contextOrders,
         BattleSimulationModule? simulation)
     {
         var rules = data.DeepClone().AsObject();
@@ -75,7 +75,7 @@ internal static class GameActionRulesSnapshot
         rules.Remove("projectileAges");
         var motion = new SavedBattleMotion(movements ?? [], activeMovement ?? [], projectileAges ?? []);
         var input = Ioc.Resolve<IGameInputFacade>(GameInputDependencies.Facade);
-        var history = GameRulesComposition.Install(GameInputCompatibility.ToRules(input.ReadRules(rules.ToJsonString())), catalog, participants, contextOrders,
+        var history = GameRulesComposition.Install(GameInputCompatibility.ToRules(input.ReadRules(rules.ToJsonString())), installation, participants, contextOrders,
             simulation, progress, motion, tickRules);
         if (history is not null)
             Ioc.Resolve<ICommandReceiver>(SerializationDependencies.AfterRestoreItems).Receive(new CallbackCommand(history.Restore));

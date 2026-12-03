@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-internal sealed class BattleExecutionProgress(IBattleProgressTracker tracker, bool restoredFailure) : IBattleProgressTracker
+internal sealed class BattleExecutionProgress(IBattleProgressTracker tracker, bool restoredFailure) : IBattleExecutionProgress
 {
     private BattleProgress? _failure;
     public bool Failed => restoredFailure || _failure is not null;

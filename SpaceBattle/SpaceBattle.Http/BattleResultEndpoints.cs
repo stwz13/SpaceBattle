@@ -6,7 +6,8 @@ internal static class BattleResultEndpoints
 {
     public static void Map(WebApplication app)
     {
-        app.MapGet("/games/{id}/result", async (HttpContext context, string id, IServerApplication server) =>
+        app.MapGet("/games/{id}/result", async (HttpContext context, string id, IServerApplication server,
+            IActiveBattleResultReader active) =>
         {
             var player = await ApiEndpoints.AuthenticatePlayer(context, server.Tokens);
             if (player is null) return Results.Unauthorized();
@@ -17,8 +18,7 @@ internal static class BattleResultEndpoints
                 return await extension.Read(server.Runtime, id);
             if (server.Runtime.Games.FirstOrDefault(game => game.Id == id) is not { } host)
                 return Results.NotFound();
-            BattleProgress? result = null;
-            await host.Execute(() => result = BattleSimulationModule.ReadProgress());
+            var result = await active.ReadProgress(host);
             return result is null ? Results.NotFound() : Results.Ok(result);
         });
     }

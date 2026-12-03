@@ -5,7 +5,7 @@ namespace SpaceBattle.Http;
 internal static class GameRuleComposition
 {
     public static AgreedGameStarter Configure(IEnumerable<RegisterIoCDependencyRuleCommand> extensions,
-        GameRuleParameterCatalog parameters, IEnumerable<FleetContextOrder> orders, BattleSimulationModule simulation,
+        IGameRuleInstallation parameters, IEnumerable<FleetContextOrder> orders, BattleSimulationModule simulation,
         IEnumerable<ActionConfiguration> configurations)
     {
         new RegisterIoCDependencyCodeGeneration().Execute();
