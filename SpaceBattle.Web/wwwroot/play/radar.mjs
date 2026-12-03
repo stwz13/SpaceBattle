@@ -1,4 +1,6 @@
 import { RadarCamera, closestItem, displayedPosition } from './radar-model.mjs';
+import { loadRadarIcons } from './radar-icons.mjs';
+import { refuelEndpoints, refuelTrace } from './refuel-trace.mjs';
 import { getBattle, getSelection, observeBattle, observeSelection, publishBattle, selectUnit } from './battle-state.mjs';
 import { byId } from './shell.mjs';
 import { trainingFrame, trainingPilot } from './training-field.mjs';
@@ -8,6 +10,8 @@ const ctx = canvas.getContext('2d');
 const camera = new RadarCamera();
 const roster = byId('fleet-list');
 const tone = { allied: '#56e8c4', rival: '#ffbf76', asteroid: '#91a2ba', shot: '#82b9ff' };
+const refuels = new Map();
+const icons = new Map();
 let width = 0, height = 0;
 let previous = new Map(), frame = null, view = null;
 let animation = 0, sampleAt = 0, capture = null, rosterKey = '';
@@ -92,7 +96,13 @@ function paintItem(item, position, selected) {
     ctx.save();
     ctx.rotate(-(item.direction ?? 0) * Math.PI / 4);
     ctx.beginPath();
-    if (item.kind === 'Projectile') {
+    const icon = icons.get(item.kind);
+    if (icon) {
+        const scale = radius * 2 / Math.max(icon.naturalWidth, icon.naturalHeight);
+        const iconWidth = icon.naturalWidth * scale;
+        const iconHeight = icon.naturalHeight * scale;
+        ctx.drawImage(icon, -iconWidth / 2, -iconHeight / 2, iconWidth, iconHeight);
+    } else if (item.kind === 'Projectile') {
         ctx.moveTo(-11, 0); ctx.lineTo(3, 0);
         ctx.lineWidth = 3;
         ctx.stroke();
@@ -121,6 +131,19 @@ function paint(now) {
     if (!frame) return;
     const fraction = view.blend > 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches
         ? Math.min(1, (now - sampleAt) / view.blend) : 1;
+    for (const trace of refuels.values()) {
+        const ends = refuelEndpoints(trace, frame.items, previous, fraction);
+        if (!ends) continue;
+        ctx.save();
+        ctx.strokeStyle = tone.allied;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(...screen(...ends[0]));
+        ctx.lineTo(...screen(...ends[1]));
+        ctx.stroke();
+        ctx.restore();
+    }
     for (const item of frame.items) {
         paintItem(item, displayedPosition(item, previous.get(item.id), fraction), item.id === getSelection());
     }
@@ -226,6 +249,7 @@ training.addEventListener('click', () => {
 
 observeBattle(next => {
     const usePrevious = next.mode === view?.mode && next.game === view?.game;
+    if (!usePrevious || next.player !== view?.player) refuels.clear();
     previous = new Map((usePrevious ? frame?.items ?? [] : []).map(item => [item.id, item]));
     const initial = !frame?.items.length || !usePrevious;
     frame = next.frame;
@@ -241,3 +265,16 @@ observeBattle(next => {
     redraw();
 });
 observeSelection(() => { renderRoster(); redraw(); });
+loadRadarIcons((kind, icon) => { icons.set(kind, icon); redraw(); });
+window.addEventListener('play:receipt', ({ detail }) => {
+    const trace = refuelTrace(detail, view);
+    if (!trace) return;
+    const key = JSON.stringify([trace.source, trace.target]);
+    refuels.set(key, trace);
+    redraw();
+    setTimeout(() => {
+        if (refuels.get(key) !== trace) return;
+        refuels.delete(key);
+        redraw();
+    }, 1400);
+});

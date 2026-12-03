@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { importReplay, replayTime, ReplayCapture } from '../SpaceBattle.Http/wwwroot/play/replay-model.mjs';
+import { importReplay, replayTime, ReplayCapture } from '../wwwroot/play/replay-model.mjs';
 
 test('capture samples frames and retains the game-over frame', () => {
     const record = new ReplayCapture('match', 'p1', 40);

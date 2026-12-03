@@ -106,7 +106,7 @@ async function send(action, to) {
     const unit = currentUnit();
     if (!unit || !session || busy(unit.id, action) || (action === 'Shooting' && unit.kind !== 'Ship')
         || (action === 'Refuel' && (unit.kind !== 'Tanker' || !to))) return;
-    const order = { game: session.game, unit: unit.id, action, status: 'Sending', next: 0, at: Date.now() };
+    const order = { game: session.game, player: session.player, unit: unit.id, target: to, action, status: 'Sending', next: 0, at: Date.now() };
     while (journal.length >= 60) {
         const removable = journal.findLastIndex(value => terminalReceipt(value.status));
         if (removable < 0) return;

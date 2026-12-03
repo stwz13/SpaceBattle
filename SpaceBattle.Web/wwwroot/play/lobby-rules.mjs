@@ -1,5 +1,5 @@
 export const fleetPresets = Object.freeze({
-    duel: Object.freeze(['fighter']),
+    duel: Object.freeze(['fighter', 'tanker']),
     escort: Object.freeze(['fighter', 'fighter', 'tanker']),
     squadron: Object.freeze(['fighter', 'fighter', 'fighter'])
 });

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TrainingRange } from '../SpaceBattle.Http/wwwroot/play/training-model.mjs';
-import { mayCommand } from '../SpaceBattle.Http/wwwroot/play/order-model.mjs';
-import { trainingPilot } from '../SpaceBattle.Http/wwwroot/play/training-field.mjs';
+import { TrainingRange } from '../wwwroot/play/training-model.mjs';
+import { mayCommand } from '../wwwroot/play/order-model.mjs';
+import { trainingPilot } from '../wwwroot/play/training-field.mjs';
 
 test('training orders move the selected unit and detect projectile intersections', () => {
     const range = new TrainingRange();
@@ -24,4 +24,14 @@ test('continuous movement stops when fuel runs out', () => {
     for (let tick = 0; tick < 18; tick++) range.step();
     assert.equal(range.energy.get('Vega-01').fuel, 0);
     assert.equal(range.step(), false);
+});
+
+test('a training refuel is reported only when fuel is transferred', () => {
+    const transfers = [];
+    const range = new TrainingRange((...link) => transfers.push(link));
+    range.command('Atlas-03', 'Refuel', 'Vega-02');
+    range.command('Vega-02', 'Movement');
+    range.command('Atlas-03', 'Refuel', 'Vega-02');
+    range.command('Atlas-03', 'Refuel', 'Orion-01');
+    assert.deepEqual(transfers, [['Atlas-03', 'Vega-02']]);
 });

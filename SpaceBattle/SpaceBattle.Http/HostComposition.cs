@@ -8,6 +8,7 @@ public static class HostComposition
     public static void Configure(IServiceCollection services, IConfiguration configuration)
     {
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHttpRouteModule, WebClientRoutes>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IHttpRouteModule, PlayerPluginEndpoints>());
         services.TryAddSingleton(_ => configuration.GetSection("Dashboard").Get<DashboardOptions>() ?? new DashboardOptions());
         services.TryAddSingleton<DashboardMetrics>();
         services.TryAddSingleton<DashboardLoadLab>();
@@ -50,11 +51,12 @@ public static class HostComposition
                 provider.GetServices<RegisterIoCDependencyRuleCommand>().Select(command => command.Parameter).OfType<IGameRuleParameter>()),
             provider.GetRequiredService<GameObjectRuleSchema>()));
         services.TryAddSingleton<IGameRuleRooms>(provider => provider.GetRequiredService<GameRuleRooms>());
+        services.TryAddSingleton<IReadOnlyDictionary<string, ICommandPlugin>>(provider => CommandPluginLoader.Load(
+            configuration.GetSection("Server:CommandPlugins").Get<string[]>() ?? [], provider.GetRequiredService<ServerOptions>()));
         services.TryAddSingleton(provider =>
         {
             var options = provider.GetRequiredService<ServerOptions>();
-            var paths = configuration.GetSection("Server:CommandPlugins").Get<string[]>() ?? [];
-            var plugins = CommandPluginLoader.Load(paths, options);
+            var plugins = provider.GetRequiredService<IReadOnlyDictionary<string, ICommandPlugin>>();
             return ServerComposition.Create(options,
                 snapshots: provider.GetService<ISnapshotStore>(),
                 configureCommands: () =>

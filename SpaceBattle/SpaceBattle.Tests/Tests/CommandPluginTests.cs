@@ -1,4 +1,7 @@
 using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
 using App;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -28,11 +31,27 @@ public sealed class CommandPluginTests
                 Assert.Equal(5, await Health(original));
                 using var unavailable = await Repair(client, "owner");
                 Assert.Equal(HttpStatusCode.BadRequest, unavailable.StatusCode);
+                using var empty = await ReadCatalog(client, "owner", "demo");
+                Assert.Empty((await empty.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("commands").EnumerateArray());
             }
 
             await using var restarted = new ConfiguredHost(snapshot, withPlugin: true);
             using var restartedClient = restarted.CreateClient();
             Assert.Equal(5, await Health(restarted));
+
+            using var anonymous = await restartedClient.GetAsync("/games/demo/plugins");
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+            using var wrongGame = await ReadCatalog(restartedClient, "owner", "other");
+            Assert.Equal(HttpStatusCode.Forbidden, wrongGame.StatusCode);
+            using var stranger = await ReadCatalog(restartedClient, "stranger", "demo");
+            Assert.Empty((await stranger.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("commands").EnumerateArray());
+
+            using var available = await ReadCatalog(restartedClient, "owner", "demo");
+            Assert.Equal(HttpStatusCode.OK, available.StatusCode);
+            Assert.True(available.Headers.CacheControl?.NoStore);
+            var command = Assert.Single((await available.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("commands").EnumerateArray());
+            Assert.Equal("Repair", command.GetProperty("name").GetString());
+            Assert.Equal("shipId", command.GetProperty("targetArgument").GetString());
 
             using var allowed = await Repair(restartedClient, "owner");
             Assert.Equal(HttpStatusCode.Accepted, allowed.StatusCode);
@@ -72,6 +91,13 @@ public sealed class CommandPluginTests
     private static Task<HttpResponseMessage> Repair(HttpClient client, string player) => HttpApiTests.Post(client,
         """{"gameId":"demo","command":"Repair","args":{"shipId":"s","amount":3}}""",
         AuthenticationTests.Token(player, "demo"));
+
+    private static async Task<HttpResponseMessage> ReadCatalog(HttpClient client, string player, string room)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/games/{room}/plugins");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", AuthenticationTests.Token(player, "demo"));
+        return await client.SendAsync(request);
+    }
 
     private static async Task<int> Health(WebApplicationFactory<Program> factory)
     {
