@@ -8,7 +8,7 @@ internal sealed class ItemKindDefinitions(IReadOnlyDictionary<string, ItemKindDe
 
     public static IReadOnlyDictionary<string, ItemKindDefinition> LoadCatalog(string? path, IValueCodec codec, IGameInputFacade input)
     {
-        var definitions = Load(DefaultPath, codec, GameInputFacade.Default);
+        var definitions = Load(DefaultPath, codec, input);
         if (path is not null)
         {
             foreach (var (kind, definition) in Load(path, codec, input))

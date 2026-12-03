@@ -16,6 +16,7 @@ public class InterpretMessageCommand : IMessageCommand
     public void Execute() => _interpreter.Interpret(_message).Execute();
 
     public IMessage Message => _message;
+    internal long ReceivedAt { get; set; }
 
     IMessageCommand IMessageCommand.WithMessage(IMessage message) => new InterpretMessageCommand(_interpreter, message);
 }

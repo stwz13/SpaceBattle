@@ -17,14 +17,14 @@ public sealed class RegisterIoCDependencyErrorPolicy(
             throw new ArgumentException("Error rules require exception types and nonnegative retry limits.");
         var policy = new ExceptionErrorPolicy(rules.ToDictionary());
         var output = log ?? new MemoryLog(new ConcurrentQueue<(string, Exception, ErrorAction, int)>());
-        var runtime = Ioc.Resolve<IGameRuntime>(RuntimeDependencies.Games);
+        var server = Ioc.Resolve<IServer>(ServerDependencies.Instance);
         var games = Ioc.Resolve<IManagedGameRegistry>(RuntimeServiceDependencies.Registry);
         var actions = new Dictionary<ErrorAction, IErrorAction>
         {
             [ErrorAction.Retry] = new RetryErrorAction(),
             [ErrorAction.Skip] = new SkipErrorAction(),
             [ErrorAction.StopGame] = new StopGameErrorAction(games),
-            [ErrorAction.StopThread] = new StopThreadErrorAction(games, runtime.Server)
+            [ErrorAction.StopThread] = new StopThreadErrorAction(games, server)
         };
         IoCRegistrar.Register(ErrorDependencies.Policy, _ => policy);
         IoCRegistrar.Register(ErrorDependencies.Log, _ => output);

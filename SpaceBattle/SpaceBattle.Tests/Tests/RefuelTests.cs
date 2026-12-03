@@ -103,6 +103,32 @@ public class RefuelTests
         Assert.Equal(0, tanker.GetProperty("FuelReserve"));
     }
 
+    [Theory]
+    [InlineData(-1, 4)]
+    [InlineData(9, -1)]
+    public void Invalid_Source_Cannot_Reverse_A_Fuel_Transfer(int reserve, int amount)
+    {
+        var ship = Ship(1);
+        var tanker = Tanker(reserve, amount);
+
+        Assert.Throws<InvalidOperationException>(() => Refuel(Context(ship, tanker)).Execute());
+
+        Assert.Equal(1, ship.GetProperty("Fuel"));
+        Assert.Equal(reserve, tanker.GetProperty("FuelReserve"));
+    }
+
+    [Fact]
+    public void Unrepresentable_Target_Balance_Does_Not_Change_Either_Participant()
+    {
+        var ship = Ship(int.MaxValue);
+        var tanker = Tanker(9, 4);
+
+        Assert.Throws<OverflowException>(() => Refuel(Context(ship, tanker)).Execute());
+
+        Assert.Equal(int.MaxValue, ship.GetProperty("Fuel"));
+        Assert.Equal(9, tanker.GetProperty("FuelReserve"));
+    }
+
     [Fact]
     public void Creating_Refuel_Returns_A_Macro_Without_Executing_It()
     {

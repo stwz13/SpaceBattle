@@ -9,7 +9,7 @@ internal sealed class BattleFeedbackEndpoints : IHttpRouteModule
         app.MapGet("/games/{id}/orders/{orderId:guid}", async (HttpContext context, string id, Guid orderId,
             IServerApplication server, OrderFeedbackAccess feedback) =>
         {
-            var player = await ApiEndpoints.AuthenticatePlayer(context, server.Tokens);
+            var player = await PlayerRequestAuthentication.Authenticate(context, server.Tokens);
             if (player is null) return Results.Unauthorized();
             if (player.GameId != id) return Results.StatusCode(StatusCodes.Status403Forbidden);
             return feedback.Book?.Find(player, orderId) is { } receipt
@@ -18,10 +18,10 @@ internal sealed class BattleFeedbackEndpoints : IHttpRouteModule
         app.MapGet("/games/{id}/state", async (HttpContext context, string id, IServerApplication server,
             IBattleObservationReader observation) =>
         {
-            var player = await ApiEndpoints.AuthenticatePlayer(context, server.Tokens);
+            var player = await PlayerRequestAuthentication.Authenticate(context, server.Tokens);
             if (player is null) return Results.Unauthorized();
             if (player.GameId != id) return Results.StatusCode(StatusCodes.Status403Forbidden);
-            return await ApiEndpoints.Dispatch(context, async () =>
+            return await GameRequestDispatch.Run(context, async () =>
                 await observation.Read(id, context.RequestAborted) is { } snapshot ? Results.Ok(snapshot) : Results.NotFound());
         });
     }

@@ -4,10 +4,8 @@ public readonly record struct MovementSegment
 {
     public MovementSegment(Vector start, Vector end)
     {
-        if (start.Dim != 2 || end.Dim != 2)
-        {
-            throw new ArgumentException("A movement segment requires two-dimensional positions.");
-        }
+        RequireTwoDimensions(start);
+        RequireTwoDimensions(end);
 
         StartX = start.Coordinates[0];
         StartY = start.Coordinates[1];
@@ -15,13 +13,28 @@ public readonly record struct MovementSegment
         EndY = end.Coordinates[1];
     }
 
-    private MovementSegment(int x, int y)
+    private MovementSegment(int startX, int startY, int endX, int endY)
     {
-        StartX = EndX = x;
-        StartY = EndY = y;
+        StartX = startX;
+        StartY = startY;
+        EndX = endX;
+        EndY = endY;
     }
 
-    internal MovementSegment AtEnd() => new(EndX, EndY);
+    internal MovementSegment WithEnd(Vector end)
+    {
+        RequireTwoDimensions(end);
+        return new MovementSegment(StartX, StartY, end.Coordinates[0], end.Coordinates[1]);
+    }
+
+    internal MovementSegment AtEnd() => new(EndX, EndY, EndX, EndY);
+
+    private static void RequireTwoDimensions(Vector position)
+    {
+        ArgumentNullException.ThrowIfNull(position);
+        if (position.Dim != 2)
+            throw new ArgumentException("A movement segment requires two-dimensional positions.");
+    }
 
     public int StartX { get; }
     public int StartY { get; }

@@ -1,17 +1,78 @@
 using System.Collections.Concurrent;
+
 namespace SpaceBattle.Lib;
 
-public sealed class ManagedGameRegistry(ConcurrentDictionary<string, IGameHost> hosts) : IManagedGameRegistry
+public sealed class ManagedGameRegistry : IManagedGameRegistry
 {
-    public IReadOnlyCollection<IManagedGameHost> Games => hosts.Values.OfType<IManagedGameHost>().ToArray();
-    public IGameHost Find(string id) => hosts.TryGetValue(id, out var host)
-        ? host : throw new KeyNotFoundException($"Game '{id}' was not found.");
-    public IManagedGameHost FindManaged(string id) => Find(id) is IManagedGameHost host
+    private readonly ConcurrentDictionary<string, IGameHost> _hosts;
+    private readonly HashSet<string> _activating;
+
+    public ManagedGameRegistry(ConcurrentDictionary<string, IGameHost> hosts)
+    {
+        _hosts = hosts ?? throw new ArgumentNullException(nameof(hosts));
+        _activating = new HashSet<string>(hosts.Comparer);
+    }
+
+    public IReadOnlyCollection<IManagedGameHost> Games
+    {
+        get
+        {
+            lock (_activating)
+                return _hosts.Where(game => !_activating.Contains(game.Key)).Select(game => game.Value)
+                    .OfType<IManagedGameHost>().ToArray();
+        }
+    }
+
+    public IGameHost Find(string id)
+    {
+        lock (_activating)
+        {
+            if (_activating.Contains(id)) throw Missing(id);
+            return FindRegistered(id);
+        }
+    }
+
+    // Error recovery can address a host while activation still owns its reservation.
+    public IManagedGameHost FindManaged(string id) => FindRegistered(id) is IManagedGameHost host
         ? host : throw new InvalidOperationException($"Game '{id}' is not managed.");
-    public bool Contains(string id) => hosts.ContainsKey(id);
+
+    private IGameHost FindRegistered(string id) => _hosts.TryGetValue(id, out var host) ? host : throw Missing(id);
+    private static KeyNotFoundException Missing(string id) => new($"Game '{id}' was not found.");
+
+    public bool Contains(string id) => _hosts.ContainsKey(id);
+
     public void Add(string id, IGameHost host)
     {
-        if (!hosts.TryAdd(id, host)) throw new ArgumentException($"Game '{id}' already exists.");
+        if (!_hosts.TryAdd(id, host)) throw new ArgumentException($"Game '{id}' already exists.");
     }
-    public bool Remove(string id) => hosts.TryRemove(id, out _);
+
+    public bool Remove(string id)
+    {
+        lock (_activating) return !_activating.Contains(id) && _hosts.TryRemove(id, out _);
+    }
+
+    public async Task RegisterAfterActivation(string id, IManagedGameHost host, Func<Task> activate)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        ArgumentNullException.ThrowIfNull(activate);
+        lock (_activating)
+        {
+            Add(id, host);
+            _activating.Add(id);
+        }
+        var activated = false;
+        try
+        {
+            await activate().ConfigureAwait(false);
+            activated = true;
+        }
+        finally
+        {
+            lock (_activating)
+            {
+                if (!activated) _hosts.TryRemove(id, out _);
+                _activating.Remove(id);
+            }
+        }
+    }
 }

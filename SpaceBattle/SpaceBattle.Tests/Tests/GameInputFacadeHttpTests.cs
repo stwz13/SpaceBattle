@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Moq;
 using SpaceBattle.Http;
 using SpaceBattle.Lib;
 
@@ -18,6 +19,41 @@ public sealed class GameInputFacadeHttpTests
     private const string Match = "format-match";
     private const string Rules = "/games/" + Match + "/rules";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Built_In_Item_Definitions_Use_The_Active_Input_Facade(bool alternate)
+    {
+        var standard = new JsonGameInputReader();
+        var reader = new Mock<IGameInputFormatReader>();
+        reader.SetupGet(value => value.Format).Returns(standard.Format);
+        reader.Setup(value => value.Read(It.IsAny<string>())).Returns((string document) =>
+            standard.Read(document.Contains("\"Destroyed\"", StringComparison.Ordinal)
+                ? document.Replace("\"value\": false", "\"value\": true", StringComparison.Ordinal)
+                : document));
+        await using var model = new ItemKindDefinitionTestHost(null, Match);
+        await using var host = model.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            if (alternate) services.AddSingleton<IGameInputFacade>(new GameInputFacade([reader.Object]));
+        }));
+        using var player = Player(host, "p1");
+
+        using var created = await player.PostAsJsonAsync("/messages", new
+        {
+            gameId = Match, command = "CreateItem", args = new
+            {
+                id = "s1", kind = "Ship",
+                properties = new Dictionary<string, object> { ["Owner"] = new { type = "string", value = "p1" } }
+            }
+        });
+
+        Assert.Equal(HttpStatusCode.Accepted, created.StatusCode);
+        var game = Game(host.Services.GetRequiredService<IServerApplication>());
+        await game.Enqueue(() => Assert.Equal(alternate,
+            Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage).Get("s1").GetProperty("Destroyed")))
+            .WaitAsync(Timeout);
+    }
 
     [Theory]
     [InlineData("json")]
@@ -154,6 +190,26 @@ public sealed class GameInputFacadeHttpTests
         Assert.Throws<FormatException>(() => GameInputFacade.Default.ReadItemKind("{\"A\":{\"minimum\":1.2}}"));
         Assert.Throws<ArgumentNullException>(() => ServerComposition.Create(new ServerOptions(), null, null, null, null!));
         Assert.Equal("step", Assert.Single(GameInputFacade.Default.ReadRules("{\"Rotation\":[\"step\"]}").Actions["Rotation"]));
+    }
+
+    [Theory]
+    [InlineData("json")]
+    [InlineData("testxml")]
+    public async Task Restore_Rejects_A_Non_Object_Extension_Section_In_Either_Format(string format)
+    {
+        const string snapshot = """
+            {"gameId":"format-match","items":[],"commands":[],"extensions":[{"counter":3}]}
+            """;
+        await using var model = new ItemKindDefinitionTestHost(null);
+        await using var host = WithFormats(model);
+        var runtime = host.Services.GetRequiredService<IServerApplication>().Runtime;
+        var store = new MemorySnapshotStore(new());
+        store.Save(Match, format == "json" ? snapshot : "#!spacebattle-format " + format + "\n" + Encode(format, snapshot));
+
+        var error = await Assert.ThrowsAsync<FormatException>(() => runtime.Restore(store).WaitAsync(Timeout));
+
+        Assert.Contains("extensions", error.Message);
+        Assert.Empty(runtime.Games);
     }
 
     private static IManagedGameHost Game(IServerApplication app) => Assert.IsAssignableFrom<IManagedGameHost>(app.Runtime.Find(Match));

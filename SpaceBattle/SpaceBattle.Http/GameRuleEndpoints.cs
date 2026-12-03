@@ -50,7 +50,7 @@ public static class GameRuleEndpoints
     private static async Task<IResult> Handle(HttpContext context, string id, IServerApplication server,
         Func<string, Task<IResult>> action)
     {
-        var identity = await ApiEndpoints.AuthenticatePlayer(context, server.Tokens);
+        var identity = await PlayerRequestAuthentication.Authenticate(context, server.Tokens);
         if (identity is null) return Results.Unauthorized();
         if (identity.GameId != id) return Results.StatusCode(StatusCodes.Status403Forbidden);
         try { return await action(identity.PlayerId); }

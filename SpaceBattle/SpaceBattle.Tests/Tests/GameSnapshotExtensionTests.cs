@@ -50,4 +50,43 @@ public sealed class GameSnapshotExtensionTests
         await target.Runtime.SnapshotAndStop(savedAgain).WaitAsync(Timeout);
         Assert.Equal(7, JsonNode.Parse(savedAgain.Load("second"))!["extensions"]![Section]!.GetValue<int>());
     }
+
+    [Fact]
+    public async Task Resuming_After_A_Snapshot_Restore_Step_Fails_Does_Not_Repeat_Successful_Steps()
+    {
+        await using var fixture = new RuntimeFixture(1);
+        var restoreError = new InvalidOperationException("The section is temporarily unavailable.");
+        var attempts = 0;
+        using (fixture.Scope.Enter())
+        {
+            void AfterItems(string name, Action apply) =>
+                RegisterIoCDependencyGameSnapshotExtension.RegisterRestore(name, _ => new CallbackCommand(() =>
+                    Ioc.Resolve<ICommandReceiver>(SerializationDependencies.AfterRestoreItems).Receive(new CallbackCommand(apply))));
+
+            AfterItems("first", () => fixture.Seen.Enqueue(("game", 1)));
+            AfterItems("retry", () =>
+            {
+                if (++attempts == 1) throw restoreError;
+                fixture.Seen.Enqueue(("game", 2));
+            });
+        }
+        const string snapshot = """
+            {"gameId":"game","items":[{"id":"s","kind":"Ship","properties":{"Fuel":{"type":"int","value":12}}}],
+            "commands":[],"extensions":{"first":true,"retry":true}}
+            """;
+        var game = fixture.Resolve<Func<string, IManagedGame>>(RuntimeServiceDependencies.Restore)(snapshot);
+        game.Paused = true;
+        var host = fixture.Resolve<Func<IManagedGame, IServerThread?, IManagedGameHost>>(
+            RuntimeServiceDependencies.HostFactory)(game, null);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => host.PauseAndSnapshot().WaitAsync(Timeout));
+        Assert.Same(restoreError, error);
+        await host.Resume().WaitAsync(Timeout);
+        await host.Enqueue(() => Assert.Equal(12, Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context)
+            .Storage.Get("s").GetProperty("Fuel"))).WaitAsync(Timeout);
+
+        Assert.Equal(2, attempts);
+        Assert.Equal(new[] { ("game", 1), ("game", 2) }, fixture.Seen);
+        Assert.Empty(fixture.Errors.Handled);
+    }
 }

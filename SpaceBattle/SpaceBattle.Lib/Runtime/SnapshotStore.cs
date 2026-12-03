@@ -12,15 +12,20 @@ public interface ISnapshotStore
 
 public sealed class MemorySnapshotStore(ConcurrentDictionary<string, string> snapshots) : ISnapshotReplacementStore
 {
-    public IReadOnlyCollection<string> GameIds { get { lock (snapshots) return snapshots.Keys.ToArray(); } }
-    public void Save(string gameId, string json) { lock (snapshots) snapshots[gameId] = json; }
-    public string Load(string gameId) { lock (snapshots) return snapshots[gameId]; }
+    private readonly ConcurrentDictionary<string, string> _snapshots = snapshots ?? throw new ArgumentNullException(nameof(snapshots));
+
+    public IReadOnlyCollection<string> GameIds { get { lock (_snapshots) return _snapshots.Keys.ToArray(); } }
+    public void Save(string gameId, string json) { lock (_snapshots) _snapshots[gameId] = json; }
+    public string Load(string gameId) { lock (_snapshots) return _snapshots[gameId]; }
+
     public void ReplaceAll(IReadOnlyDictionary<string, string> values)
     {
-        lock (snapshots)
+        ArgumentNullException.ThrowIfNull(values);
+        lock (_snapshots)
         {
-            snapshots.Clear();
-            values.ToList().ForEach(pair => snapshots[pair.Key] = pair.Value);
+            var replacement = values.ToArray();
+            _snapshots.Clear();
+            foreach (var (id, snapshot) in replacement) _snapshots[id] = snapshot;
         }
     }
 }

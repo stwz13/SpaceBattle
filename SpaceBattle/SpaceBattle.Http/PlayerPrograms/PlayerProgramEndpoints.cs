@@ -14,7 +14,7 @@ internal static class PlayerProgramEndpoints
     private static async Task<IResult> Upload(HttpContext context, string language, IServerApplication server,
         PlayerProgramService programs, IPlayerProgramLimits limits)
     {
-        var player = await ApiEndpoints.AuthenticatePlayer(context, server.Tokens);
+        var player = await PlayerRequestAuthentication.Authenticate(context, server.Tokens);
         if (player is null) return Results.Unauthorized();
         try
         {
@@ -29,7 +29,7 @@ internal static class PlayerProgramEndpoints
     private static async Task<IResult> Run(HttpContext context, string id, IServerApplication server,
         IProgramOrderFlow programs)
     {
-        var player = await ApiEndpoints.AuthenticatePlayer(context, server.Tokens);
+        var player = await PlayerRequestAuthentication.Authenticate(context, server.Tokens);
         if (player is null) return Results.Unauthorized();
         if (player.GameId != id) return Results.StatusCode(StatusCodes.Status403Forbidden);
         try

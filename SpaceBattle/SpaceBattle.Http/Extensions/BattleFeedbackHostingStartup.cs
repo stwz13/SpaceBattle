@@ -17,7 +17,10 @@ public sealed class BattleFeedbackHostingStartup : IHostingStartup
                 provider.GetServices<IOrderFailureClassifier>());
             return new OrderFeedbackAccess(book);
         });
-        services.AddSingleton<IServerExtension>(provider => new RegisterIoCDependencyOrderReceipts(provider.GetRequiredService<OrderFeedbackAccess>().Book));
+        services.TryAddSingleton<IOrderReceiptSelection, FleetOrderReceiptSelection>();
+        services.AddSingleton<IServerExtension>(provider => new RegisterIoCDependencyOrderReceipts(
+            provider.GetRequiredService<OrderFeedbackAccess>().Book, provider.GetRequiredService<IOrderReceiptSelection>().Tracks));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IServerExtension, RegisterIoCDependencyBattleObservation>());
         services.TryAddSingleton<IBattleObservationReader>(provider => new BattleObservationReader(
             provider.GetRequiredService<IServerApplication>().Runtime, provider.GetRequiredService<BattleArchiveAccess>().Store,
             RegisterIoCDependencyBattleObservation.ProjectWith(provider.GetServices<IStateSectionProvider<BattleObservation>>())));

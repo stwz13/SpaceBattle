@@ -7,6 +7,14 @@ public static class HostComposition
 {
     public static void Configure(IServiceCollection services, IConfiguration configuration)
     {
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IHttpRouteModule, WebClientRoutes>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IHttpRouteModule, PlayerPluginEndpoints>());
+        services.TryAddSingleton(_ => configuration.GetSection("Dashboard").Get<DashboardOptions>() ?? new DashboardOptions());
+        services.TryAddSingleton<DashboardMetrics>();
+        services.TryAddSingleton<DashboardLoadLab>();
+        services.AddHostedService(provider => provider.GetRequiredService<DashboardLoadLab>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IServerExtension, DashboardRuntimeExtension>());
+        services.AddHostedService<DashboardSampler>();
         PeerTransferComposition.Configure(services, configuration);
         services.TryAddSingleton(_ => ServerConfigurationOptions.Read(configuration.GetSection("Server")));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameInputFormatReader, JsonGameInputReader>());
@@ -57,11 +65,12 @@ public static class HostComposition
         services.TryAddSingleton(provider => new GameRuleRooms(
             provider.GetRequiredService<Func<string, IEnumerable<string>, IGameRulesRoom>>()));
         services.TryAddSingleton<IGameRuleRooms>(provider => provider.GetRequiredService<GameRuleRooms>());
+        services.TryAddSingleton<IReadOnlyDictionary<string, ICommandPlugin>>(provider => CommandPluginLoader.Load(
+            configuration.GetSection("Server:CommandPlugins").Get<string[]>() ?? [], provider.GetRequiredService<ServerOptions>()));
         services.TryAddSingleton(provider =>
         {
             var options = provider.GetRequiredService<ServerOptions>();
-            var paths = configuration.GetSection("Server:CommandPlugins").Get<string[]>() ?? [];
-            var plugins = CommandPluginLoader.Load(paths, options);
+            var plugins = provider.GetRequiredService<IReadOnlyDictionary<string, ICommandPlugin>>();
             return ServerComposition.Create(options,
                 snapshots: provider.GetService<ISnapshotStore>(),
                 configureCommands: () =>
