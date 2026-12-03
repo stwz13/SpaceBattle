@@ -7,11 +7,17 @@ public class SnapshotGameCommand : ICommand
     private readonly IGame _game;
     private readonly Func<IGameItemStorage> _storage;
     private readonly IItemSerializer _items;
-    private readonly CommandJsonSerializer _commands;
+    private readonly ICommandSnapshotWriter _commands;
     private readonly Action<string> _sink;
 
     public SnapshotGameCommand(IGame game, Func<IGameItemStorage> storage, IItemSerializer items,
         CommandJsonSerializer commands, Action<string> sink)
+        : this(game, storage, items, (ICommandSnapshotWriter)commands, sink)
+    {
+    }
+
+    public SnapshotGameCommand(IGame game, Func<IGameItemStorage> storage, IItemSerializer items,
+        ICommandSnapshotWriter commands, Action<string> sink)
     {
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(storage);

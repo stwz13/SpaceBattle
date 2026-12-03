@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 
 namespace SpaceBattle.Lib;
 
-public class CommandJsonSerializer
+public class CommandJsonSerializer : ICommandSnapshotCodec
 {
     private readonly IEnumerable<ICommandSerializer> _serializers;
 

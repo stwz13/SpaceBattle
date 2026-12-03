@@ -19,6 +19,7 @@ public sealed class ExtensionDependencyBranchTests
         Assert.Throws<ArgumentNullException>("decorate", () => extensions.DecorateReceiver(null!));
         Assert.Throws<ArgumentNullException>("decorate", () => extensions.DecorateRecovery(null!));
         Assert.Throws<ArgumentNullException>("policy", () => extensions.UseBattleExecution(null!));
+        Assert.Throws<ArgumentNullException>("factory", () => extensions.UseCommandSnapshotCodecFactory(null!));
         Assert.Throws<ArgumentNullException>("decorate", () => extensions.DecorateBattleExecution(null!));
     }
 

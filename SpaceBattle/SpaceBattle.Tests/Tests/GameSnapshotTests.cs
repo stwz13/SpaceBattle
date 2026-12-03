@@ -97,6 +97,22 @@ public class GameSnapshotTests
     }
 
     [Fact]
+    public void Snapshot_Can_Still_Be_Constructed_With_The_Original_Serializer()
+    {
+        var game = Create("Battle");
+        var serializer = new CommandJsonSerializer([new MessageCommandSerializer(new IoCMessageInterpreter())]);
+        var json = string.Empty;
+        game.Post(new SnapshotGameCommand(game, () => Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage,
+            Mock.Of<IItemSerializer>(), serializer, text => json = text));
+        game.Post(new InterpretMessageCommand(new IoCMessageInterpreter(), Echo("Battle", "pending")));
+        game.Execute();
+
+        var record = Assert.Single(JsonNode.Parse(json)!["commands"]!.AsArray());
+        var restored = Assert.IsAssignableFrom<IMessageCommand>(serializer.Read(record!.AsObject()));
+        Assert.Equal("Echo", restored.Message.Command);
+    }
+
+    [Fact]
     public void Pending_Messages_Are_Saved_In_Order_And_Run_After_Restore()
     {
         var game = Create("Battle");
