@@ -5,9 +5,9 @@ namespace SpaceBattle.Http;
 
 internal static class ServerHostComposition
 {
-    public static void Configure(IServiceCollection services)
+    public static void Configure(IServiceCollection services, IConfiguration configuration)
     {
-        services.TryAddSingleton(CreateApplication);
+        services.TryAddSingleton(provider => CreateApplication(provider, configuration));
         services.TryAddSingleton<IServerApplication>(provider => provider.GetRequiredService<ServerApplication>());
         services.TryAddSingleton<IReadOnlyDictionary<string, IRemoteServer>>(_ => new Dictionary<string, IRemoteServer>());
         services.TryAddSingleton(provider =>
@@ -21,10 +21,11 @@ internal static class ServerHostComposition
         services.AddHostedService<ServerLifetime>();
     }
 
-    private static ServerApplication CreateApplication(IServiceProvider services)
+    private static ServerApplication CreateApplication(IServiceProvider services, IConfiguration configuration)
     {
         var options = services.GetRequiredService<ServerOptions>();
-        var plugins = services.GetRequiredService<IReadOnlyDictionary<string, ICommandPlugin>>();
+        var pluginPaths = configuration.GetSection("Server:CommandPlugins").Get<string[]>() ?? [];
+        var plugins = CommandPluginLoader.Load(pluginPaths, options);
         return ServerComposition.Create(options,
             snapshots: services.GetService<ISnapshotStore>(),
             configureCommands: () =>

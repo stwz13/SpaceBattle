@@ -32,7 +32,6 @@ public static class ServerComposition
         foreach (var module in modules) module.Configure(extensions);
         options = options.Copy();
         extensions.ApplyOptions(options);
-        extensions.ApplyDiagnostics(options);
         var admission = extensions.Admission;
         new InitCommand().Execute();
         var previous = Ioc.Resolve<object>("IoC.Scope.Current");
@@ -40,7 +39,6 @@ public static class ServerComposition
         try
         {
             var output = log ?? new MemoryLog(new System.Collections.Concurrent.ConcurrentQueue<(string, Exception, ErrorAction, int)>());
-            output = extensions.WrapLog(output);
             new RegisterIoCDependencyServerFoundation(options) { Extensions = extensions }.Execute();
             new RegisterIoCDependencyServerRuntime(options, admission)
             {
@@ -57,7 +55,6 @@ public static class ServerComposition
             new RegisterIoCDependencyServerPolicies(options, output, extensions.Recovery).Execute();
             var scope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Current"));
             var runtime = Ioc.Resolve<GameRuntime>(RuntimeDependencies.Games);
-            extensions.NotifyRuntimeCreated(runtime);
             var validator = Ioc.Resolve<IPlayerTokenValidator>(AuthenticationDependencies.Validator);
             var parser = Ioc.Resolve<IMessageParser>(MessageDependencies.Parser);
             var whitelist = Ioc.Resolve<ICommandWhitelist>(MessagePipelineDependencies.Whitelist);

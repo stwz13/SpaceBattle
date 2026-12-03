@@ -21,7 +21,6 @@ public class Game : IGame
     }
 
     public string Id { get; }
-    internal GameMeasurements? Measurements => (_queue as ObservedGameQueue)?.Measurements;
 
     public bool HasCommands => _queue.HasCommands;
 
@@ -37,11 +36,6 @@ public class Game : IGame
     {
         using var scope = _scope.Enter();
         _quantum.Start();
-        if (Measurements is { } measurements)
-        {
-            measurements.Execute(Slice());
-            return;
-        }
         foreach (var command in Slice())
         {
             command.Execute();

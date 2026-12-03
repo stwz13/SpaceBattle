@@ -7,8 +7,6 @@ public sealed class ServerThreadLoop : IServerThreadLoop
     private readonly ICommandReceiver _executor;
     private Action _behaviour;
     private bool _running = true;
-    internal WorkerMeasurements? Measurements { get; init; }
-    internal Action? BeforeScheduledCommand { get; init; }
 
     public ServerThreadLoop(ICommandConsumer inbox, IScheduler scheduler, ICommandReceiver executor)
     {
@@ -63,9 +61,6 @@ public sealed class ServerThreadLoop : IServerThreadLoop
     private void RunScheduled()
     {
         if (IsRunning && _scheduler.HasCommand())
-        {
-            BeforeScheduledCommand?.Invoke();
             _executor.Receive(_scheduler.Select());
-        }
     }
 }
