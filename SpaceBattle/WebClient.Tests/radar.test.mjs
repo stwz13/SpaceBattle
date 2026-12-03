@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RadarCamera, closestItem, displayedPosition, normalizeFrame } from '../wwwroot/play/radar-model.mjs';
+import { RadarCamera, closestItem, displayedPosition, normalizeFrame } from '../SpaceBattle.Http/wwwroot/play/radar-model.mjs';
 
 test('zoom keeps the cursor over the same world coordinates', () => {
     const camera = new RadarCamera();

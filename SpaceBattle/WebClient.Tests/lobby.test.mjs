@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { startingRules, proposalFleets } from '../wwwroot/play/lobby-rules.mjs';
+import { startingRules, proposalFleets } from '../SpaceBattle.Http/wwwroot/play/lobby-rules.mjs';
 
 test('the same fleet template is expanded separately for each roster seat', () => {
     const rules = startingRules('p1', 'p2', 'escort');
@@ -16,10 +16,4 @@ test('lobby validation rejects duplicate seats and unsupported templates', () =>
     assert.throws(() => startingRules('p1', 'p1', 'duel'));
     assert.throws(() => startingRules('p1', 'p2', 'constructor'));
     assert.equal(Object.hasOwn(startingRules('p1', '__proto__', 'duel').parameters['Fleet.Starting'].fleets, '__proto__'), true);
-});
-
-test('the default duel gives each pilot a fighter and a tanker', () => {
-    assert.deepEqual(proposalFleets({ rules: startingRules('p1', 'p2', 'duel') }), [
-        ['p1', ['fighter', 'tanker']], ['p2', ['fighter', 'tanker']]
-    ]);
 });

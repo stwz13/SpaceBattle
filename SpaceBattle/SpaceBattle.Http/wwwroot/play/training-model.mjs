@@ -10,8 +10,7 @@ function hitSegment(start, end, point) {
 }
 
 export class TrainingRange {
-    constructor(onRefuel = () => {}) {
-        this.onRefuel = onRefuel;
+    constructor() {
         this.items = trainingFrame().items.filter(item => item.kind !== 'Projectile');
         this.energy = new Map(this.items.filter(item => item.owner === trainingPilot)
             .map(item => [item.id, { fuel: 15, ammo: item.kind === 'Ship' ? 4 : 0, reserve: item.kind === 'Tanker' ? 20 : 0 }]));
@@ -60,7 +59,6 @@ export class TrainingRange {
             if (!fuel) return 'Бак полон или резерв заправщика пуст.';
             receiving.fuel += fuel;
             supplies.reserve -= fuel;
-            this.onRefuel(unitId, targetId);
             return `Передано топлива · ${fuel}`;
         }
         return 'Приказ недоступен для этого корабля.';

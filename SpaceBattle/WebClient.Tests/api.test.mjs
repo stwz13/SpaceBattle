@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ApiError, createApi, gamePath, tokenClaims } from '../wwwroot/play/api.mjs';
+import { ApiError, createApi, gamePath, tokenClaims } from '../SpaceBattle.Http/wwwroot/play/api.mjs';
 
 test('requests use the deployment root, JSON and the game-scoped token', async () => {
     const api = createApi('https://local.test/base/', async (url, options) => {

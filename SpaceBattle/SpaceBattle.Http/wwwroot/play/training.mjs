@@ -20,9 +20,7 @@ function update(blend = 0) {
 }
 
 function start() {
-    exercise = new TrainingRange((unit, target) => window.dispatchEvent(new CustomEvent('play:receipt', {
-        detail: { game: null, player: trainingPilot, unit, target, action: 'Refuel', status: 'Executed' }
-    })));
+    exercise = new TrainingRange();
     feedback.textContent = 'Выберите Vega-02 и стреляйте по цели справа.';
     update();
 }

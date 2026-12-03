@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { battleOutcome, observationDelay } from '../wwwroot/play/observation.mjs';
+import { battleOutcome, observationDelay } from '../SpaceBattle.Http/wwwroot/play/observation.mjs';
 
 test('observation respects server retry delays and limits backoff', () => {
     assert.equal(observationDelay({ failures: 0 }), 420);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { loadComparison, loadDiagnostics, loadSamples } from '../wwwroot/dashboard/lab-charts.mjs';
+import { loadComparison, loadDiagnostics, loadSamples } from '../SpaceBattle.Http/wwwroot/dashboard/lab-charts.mjs';
 
 const scenario = { workers: 2, capacity: 20, waitBudgetMs: 10, rejectionBudgetPct: 2 };
 const emptyLatency = { p50: null, p95: null, p99: null };

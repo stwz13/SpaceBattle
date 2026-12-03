@@ -3,19 +3,9 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <SpaceBattleWebRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '../../SpaceBattle.Web/wwwroot'))</SpaceBattleWebRoot>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../SpaceBattle.Lib/SpaceBattle.Lib.csproj" />
     <None Update="PlayerPrograms/Bootstraps/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="$(SpaceBattleWebRoot)**/*"
-          Link="wwwroot/%(RecursiveDir)%(Filename)%(Extension)"
-          CopyToOutputDirectory="PreserveNewest"
-          CopyToPublishDirectory="PreserveNewest" />
-    <StaticWebAssetDiscoveryPattern Include="$(SpaceBattleWebRoot)"
-                                    Source="$(MSBuildProjectName)"
-                                    BasePath="/"
-                                    ContentRoot="$(SpaceBattleWebRoot)"
-                                    Pattern="**" />
   </ItemGroup>
 </Project>

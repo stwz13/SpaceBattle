@@ -4,7 +4,7 @@ using System.Text;
 
 namespace SpaceBattle.Http;
 
-internal sealed partial class DashboardOptions
+internal sealed class DashboardOptions
 {
     public bool Enabled { get; set; } = true;
     public string? AccessKey { get; set; }
@@ -58,8 +58,6 @@ internal static class DashboardEndpoints
         dashboard.MapGet("/app.js", () => Asset(app, "app.js", "text/javascript; charset=utf-8"));
         dashboard.MapGet("/lab.js", () => Asset(app, "lab.js", "text/javascript; charset=utf-8"));
         dashboard.MapGet("/lab-charts.mjs", () => Asset(app, "lab-charts.mjs", "text/javascript; charset=utf-8"));
-        dashboard.MapGet("/plugin-upload.js", () => Asset(app, "plugin-upload.js", "text/javascript; charset=utf-8"));
-        DashboardPluginUploadEndpoints.Map(dashboard, options);
         LoadLabEndpoints.Map(dashboard);
         dashboard.MapGet("/api", (int? minutes, string? epoch, long? after, long? until) =>
             Results.Json(metrics.Read(Math.Clamp(minutes ?? 5, 1, 60), epoch, Math.Max(0, after ?? 0), until)));

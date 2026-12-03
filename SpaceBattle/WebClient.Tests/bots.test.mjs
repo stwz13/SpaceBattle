@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { botResult, sourceBytes, starterPrograms } from '../wwwroot/play/bot-model.mjs';
+import { botResult, sourceBytes, starterPrograms } from '../SpaceBattle.Http/wwwroot/play/bot-model.mjs';
 import { spawnSync } from 'node:child_process';
 
 test('the JS starter emits a single server-compatible order or skips the turn', () => {

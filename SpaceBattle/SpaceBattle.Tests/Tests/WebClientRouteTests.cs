@@ -30,14 +30,6 @@ public class WebClientRouteTests
             using var style = await client.GetAsync("/play/theme.css");
             Assert.Equal("text/css", style.Content.Headers.ContentType?.MediaType);
 
-            using var icons = await client.GetAsync("/play/radar-icons.json");
-            Assert.Equal(HttpStatusCode.OK, icons.StatusCode);
-            Assert.Equal("application/json", icons.Content.Headers.ContentType?.MediaType);
-            using var png = await client.GetAsync("/play/missing.png");
-            Assert.Equal(HttpStatusCode.NotFound, png.StatusCode);
-            using var webp = await client.GetAsync("/play/missing.webp");
-            Assert.Equal(HttpStatusCode.NotFound, webp.StatusCode);
-
             using var missing = await client.GetAsync("/play/missing.mjs");
             Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
             using var forbidden = await client.GetAsync("/play/index.html");

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mayCommand, orderPayload, terminalReceipt } from '../wwwroot/play/order-model.mjs';
+import { mayCommand, orderPayload, terminalReceipt } from '../SpaceBattle.Http/wwwroot/play/order-model.mjs';
 
 test('only the live, own and surviving unit can be commanded', () => {
     const ship = { id: 'a', owner: 'a', kind: 'Ship', destroyed: false };

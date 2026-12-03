@@ -9,7 +9,7 @@ test('the battle is the landing page after adding other sections', async () => {
         querySelectorAll: selector => selector === '[data-page]' ? pages : [],
         dispatchEvent: () => true
     };
-    await import('../wwwroot/play/shell.mjs');
+    await import('../SpaceBattle.Http/wwwroot/play/shell.mjs');
     assert.equal(pages.find(page => !page.hidden).id, 'battle');
     for (const hash of ['#lobby', '#main', '#bots']) {
         location.hash = hash;

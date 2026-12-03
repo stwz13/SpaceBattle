@@ -16,7 +16,6 @@
     <script type="module" src="./replays.mjs"></script>
     <script type="module" src="./training.mjs"></script>
     <script type="module" src="./pilot-panel.mjs"></script>
-    <script type="module" src="./plugins.mjs"></script>
 </head>
 <body>
     <a class="skip-link" href="#main">Перейти к игре</a>
@@ -86,7 +85,7 @@
                             <label>ID второго пилота <input name="opponent" maxlength="150" required></label>
                             <label>Режим
                                 <select name="preset">
-                                    <option value="duel">Дуэль · истребитель и заправщик</option>
+                                    <option value="duel">Дуэль · по одному истребителю</option>
                                     <option value="escort">Эскорт · два истребителя и заправщик</option>
                                     <option value="squadron">Эскадрилья · три истребителя</option>
                                 </select>
@@ -203,17 +202,6 @@
                                 <button id="refuel" type="button" disabled>Заправить</button>
                             </div>
                             <ol class="order-log" id="order-log" aria-label="Журнал приказов"></ol>
-                        </div>
-                    </section>
-                    <section class="surface" id="plugin-orders" hidden>
-                        <header class="surface-head"><h2>Команды плагинов</h2></header>
-                        <div class="panel-body form-layout">
-                            <form class="form-layout" id="plugin-command-form" hidden>
-                                <label>Команда <select id="plugin-command" name="command"></select></label>
-                                <label>Аргументы (JSON) <textarea name="args" rows="3" maxlength="8192">{}</textarea></label>
-                                <button type="submit" disabled>Отправить кораблю</button>
-                            </form>
-                            <p id="plugin-command-status" class="feedback" role="status"></p>
                         </div>
                     </section>
                     <section class="surface" id="training-panel" hidden>

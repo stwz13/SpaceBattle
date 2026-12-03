@@ -14,9 +14,6 @@ internal sealed class WebClientRoutes : IHttpRouteModule
             {
                 ".mjs" => "text/javascript; charset=utf-8",
                 ".css" => "text/css; charset=utf-8",
-                ".json" when asset == "radar-icons.json" => "application/json; charset=utf-8",
-                ".png" => "image/png",
-                ".webp" => "image/webp",
                 _ => null
             };
             if (contentType is null || asset.Any(value => !char.IsAsciiLetterOrDigit(value) && value is not ('.' or '-')))
