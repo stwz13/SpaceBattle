@@ -1,5 +1,6 @@
 using App;
 using App.Scopes;
+using Moq;
 using SpaceBattle.Lib;
 
 namespace SpaceBattle.Tests;
@@ -42,6 +43,24 @@ public class CollisionRegistrationTests : IDisposable
 
     private static Lib.ICommand Collision(string tree, IGameItem first, IGameItem second, Lib.ICommand onCollision) =>
         Ioc.Resolve<Lib.ICommand>("Commands.Collision", tree, first, second, onCollision);
+
+    [Fact]
+    public void The_Registered_Collision_Command_Accepts_Another_Index()
+    {
+        Register();
+        var index = new Mock<ICollisionIndex>();
+        index.Setup(value => value.Contains(It.Is<IEnumerable<int>>(path => path.SequenceEqual(new[] { 5, 0, -1, 0 }))))
+            .Returns(true);
+        const string key = "Collisions.Alternative";
+        Ioc.Resolve<App.ICommand>("IoC.Register", key, (Func<object[], object>)(_ => index.Object)).Execute();
+        var hit = new CountingCommand();
+        var ship = Ship(10, 3, 0, 0);
+
+        Collision(key, ship, Ship(15, 3, -1, 0), hit).Execute();
+        Collision(key, ship, Ship(17, 3, -1, 0), hit).Execute();
+
+        Assert.Equal(1, hit.Count);
+    }
 
     [Fact]
     public void Every_File_Is_Registered_Under_Its_Name_Without_Extension()

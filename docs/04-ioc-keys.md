@@ -67,7 +67,7 @@
 
 | Ключ | Аргументы | Результат |
 |---|---|---|
-| `Collisions.<путь>` | – | `CollisionTree` (лениво); путь — к `*.collisions` без расширения, разделители → `.` (например `Collisions.Ship-Ship.0-0`) |
+| `Collisions.<путь>` | – | `ICollisionIndex`; файловая регистрация лениво создаёт `CollisionTree`. Путь — к `*.collisions` без расширения, разделители → `.` (например `Collisions.Ship-Ship.0-0`) |
 | `Commands.Collision` | `string treeKey, IGameItem a, IGameItem b, Lib.ICommand onCollision` | `CollisionCommand` |
 
 Кто: `…Collisions(directory)`.

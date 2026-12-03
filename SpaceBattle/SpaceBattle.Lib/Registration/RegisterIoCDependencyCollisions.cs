@@ -18,7 +18,7 @@ public class RegisterIoCDependencyCollisions(string directory) : ICommand
         }
 
         Register(CommandKey, args => new CollisionCommand(
-            Ioc.Resolve<CollisionTree>((string)args[0]),
+            Ioc.Resolve<ICollisionIndex>((string)args[0]),
             () => CollisionOffset.Between((IGameItem)args[1], (IGameItem)args[2]),
             (ICommand)args[3]));
     }

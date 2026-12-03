@@ -40,7 +40,7 @@ public class RegisterIoCDependencyCollisionContextCommand : ICommand
             var first = context.GetItem(_firstRole);
             var second = context.GetItem(_secondRole);
             return new CollisionCommand(
-                Ioc.Resolve<CollisionTree>(_treeKey),
+                Ioc.Resolve<ICollisionIndex>(_treeKey),
                 () => CollisionOffset.Between(first, second),
                 Ioc.Resolve<ICommand>(CommandContextDependencies.Action, _consequenceAction, context));
         }).Execute();
