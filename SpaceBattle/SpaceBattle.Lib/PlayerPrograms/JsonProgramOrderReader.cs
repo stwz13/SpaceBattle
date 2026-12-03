@@ -1,19 +1,15 @@
 using System.Collections.ObjectModel;
-using System.Text;
 using System.Text.Json;
 
 namespace SpaceBattle.Lib;
 
-internal static class PlayerProgramProtocol
+public sealed class JsonProgramOrderReader : IProgramOrderReader
 {
-    public static ProgramOrder? ReadOrder(string json, IPlayerProgramLimits limits)
+    public ProgramOrder? Read(string output, IPlayerProgramLimits limits)
     {
-        if (Encoding.UTF8.GetByteCount(json) > limits.OutputBytes)
-            throw new PlayerProgramException("The program exceeded the output limit.");
-
         try
         {
-            using var document = JsonDocument.Parse(json, new JsonDocumentOptions
+            using var document = JsonDocument.Parse(output, new JsonDocumentOptions
             {
                 MaxDepth = limits.JsonDepth,
                 AllowDuplicateProperties = false
