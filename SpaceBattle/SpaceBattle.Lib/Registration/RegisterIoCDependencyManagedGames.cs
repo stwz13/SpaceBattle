@@ -85,6 +85,7 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         var context = Ioc.Resolve<IBattleContextFactory>(BattleContextDependencies.Factory).Create(id);
         var scope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Create"));
+        IGameScope executionScope;
         using (scope.Enter())
         {
             var insertions = new ItemInsertionUndoBinding();
@@ -93,10 +94,11 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
             IoCRegistrar.Register(TransactionScopeBindings.ItemInsertionUndo, _ => insertions);
             RegisterIoCDependencyKindAdapters.InstallInGame();
             RegisterIoCDependencyGameSnapshotExtension.InitializeWriters();
+            executionScope = RegisterIoCDependencyGamePlugins.Enable(scope);
         }
         var state = new GameExecutionState();
-        return new ManagedGame(new Game(id, Ioc.Resolve<IGameQueue>(GameDependencies.Queue), scope,
-            Ioc.Resolve<IQuantum>(GameDependencies.Quantum), () => !state.Paused), scope, state);
+        return new ManagedGame(new Game(id, Ioc.Resolve<IGameQueue>(GameDependencies.Queue), executionScope,
+            Ioc.Resolve<IQuantum>(GameDependencies.Quantum), () => !state.Paused), executionScope, state);
     }
 
     internal static Task Invoke(IServerThread thread, Action action)
