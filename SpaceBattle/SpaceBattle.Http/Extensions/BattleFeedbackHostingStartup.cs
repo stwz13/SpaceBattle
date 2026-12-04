@@ -9,7 +9,7 @@ public sealed class BattleFeedbackHostingStartup : IHostingStartup
 {
     public void Configure(IWebHostBuilder builder) => builder.ConfigureServices(services =>
     {
-        services.TryAddSingleton(provider =>
+        services.TryAddShared(provider =>
         {
             var options = provider.GetService<OrderReceiptOptions>() ?? provider.GetRequiredService<ServerOptions>()
                 .ModuleSettings?.Read<OrderReceiptOptions>("OrderReceipts");
@@ -17,15 +17,15 @@ public sealed class BattleFeedbackHostingStartup : IHostingStartup
                 provider.GetServices<IOrderFailureClassifier>());
             return new OrderFeedbackAccess(book);
         });
-        services.TryAddSingleton<IOrderReceiptSelection, FleetOrderReceiptSelection>();
-        services.AddSingleton<IServerExtension>(provider => new RegisterIoCDependencyOrderReceipts(
+        services.TryAddShared<IOrderReceiptSelection, FleetOrderReceiptSelection>();
+        services.AddShared<IServerExtension>(provider => new RegisterIoCDependencyOrderReceipts(
             provider.GetRequiredService<OrderFeedbackAccess>().Book, provider.GetRequiredService<IOrderReceiptSelection>().Tracks));
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IServerExtension, RegisterIoCDependencyBattleObservation>());
-        services.TryAddSingleton<IBattleObservationReader>(provider => new BattleObservationReader(
+        services.TryAddEnumerable(SharedServices.Describe<IServerExtension, RegisterIoCDependencyBattleObservation>());
+        services.TryAddShared<IBattleObservationReader>(provider => new BattleObservationReader(
             provider.GetRequiredService<IServerApplication>().Runtime, provider.GetRequiredService<BattleArchiveAccess>().Store,
             RegisterIoCDependencyBattleObservation.ProjectWith(provider.GetServices<IStateSectionProvider<BattleObservation>>())));
-        services.TryAddSingleton<IHttpMessageSubmission, ReceiptMessageSubmission>();
-        services.TryAddSingleton<IHttpProgramOrderSubmission, ReceiptProgramSubmission>();
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IHttpRouteModule, BattleFeedbackEndpoints>());
+        services.TryAddShared<IHttpMessageSubmission, ReceiptMessageSubmission>();
+        services.TryAddShared<IHttpProgramOrderSubmission, ReceiptProgramSubmission>();
+        services.TryAddEnumerable(SharedServices.Describe<IHttpRouteModule, BattleFeedbackEndpoints>());
     });
 }

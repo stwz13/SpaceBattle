@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
+using SpaceBattle.Http;
 using Moq;
 using SpaceBattle.Lib;
 
@@ -20,8 +21,8 @@ public sealed partial class BattleFeedbackHttpTests
         {
             RegisterProjections = services =>
             {
-                services.AddSingleton(turns.Object);
-                services.AddSingleton(orders.Object);
+                services.AddShared(turns.Object);
+                services.AddShared(orders.Object);
             }
         };
         using var player = Player(factory, "p1");

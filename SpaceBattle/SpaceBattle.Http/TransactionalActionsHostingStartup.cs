@@ -10,7 +10,7 @@ public sealed class TransactionalActionsHostingStartup : IHostingStartup
         builder.ConfigureServices((context, services) =>
         {
             var enabled = context.Configuration.GetValue<bool>("Transactions:Enabled");
-            services.AddSingleton<IGameRuleParameter>(provider =>
+            services.AddShared<IGameRuleParameter>(provider =>
                 new ActionTransactionsRule(enabled, provider.GetServices<ITransactionCommandEffect>()));
         });
 }

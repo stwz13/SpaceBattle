@@ -230,10 +230,10 @@ public sealed class GameRuleHttpTests
                     new Dictionary<string, string?> { ["GameRules:ObjectSchema"] = schemaPath }));
             builder.ConfigureServices(services =>
             {
-                services.AddSingleton(new ServerOptions { JwtSecret = AuthenticationTests.Secret });
-                services.AddSingleton(PushRegistration("Mods.Push", 1));
-                services.AddSingleton(PushRegistration("Mods.DefaultPush", 2));
-                services.AddSingleton<IGameRuleParameter>(new GameClassParameter<IHullSettings>("Hull.Settings",
+                services.AddShared(new ServerOptions { JwtSecret = AuthenticationTests.Secret });
+                services.AddShared(PushRegistration("Mods.Push", 1));
+                services.AddShared(PushRegistration("Mods.DefaultPush", 2));
+                services.AddShared<IGameRuleParameter>(new GameClassParameter<IHullSettings>("Hull.Settings",
                     value => new HullSettings(value.GetProperty("strength").GetInt32()),
                     settings => Ioc.Resolve<App.ICommand>("IoC.Register", "Tests.HullSettings",
                         (Func<object[], object>)(_ => settings)).Execute()));

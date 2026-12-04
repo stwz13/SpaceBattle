@@ -8,7 +8,7 @@ internal static class PlayerProgramComposition
     public static void Configure(IServiceCollection services, IConfiguration configuration)
     {
         var settings = configuration.GetSection("PlayerPrograms");
-        services.TryAddSingleton<IPlayerProgramLimits>(_ =>
+        services.TryAddShared<IPlayerProgramLimits>(_ =>
         {
             var limits = Required<PlayerProgramLimits>(settings, "Limits");
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limits.SourceBytes);
@@ -18,29 +18,29 @@ internal static class PlayerProgramComposition
             ArgumentOutOfRangeException.ThrowIfEqual(limits.OutputBytes, int.MaxValue);
             return limits;
         });
-        services.TryAddSingleton(_ => Required<DockerProgramSettings>(settings, "Docker"));
+        services.TryAddShared(_ => Required<DockerProgramSettings>(settings, "Docker"));
         foreach (var key in settings.GetSection("Languages").Get<string[]>() ?? [])
         {
-            services.AddSingleton<IPlayerProgramLanguage>(provider => ContainerProgramLanguage.Create(
+            services.AddShared<IPlayerProgramLanguage>(provider => ContainerProgramLanguage.Create(
                 Required<ContainerLanguageSettings>(settings, key),
                 provider.GetRequiredService<IPlayerProgramSandbox>()));
         }
-        services.TryAddSingleton<IPlayerProgramStore, MemoryPlayerProgramStore>();
-        services.TryAddSingleton<IProgramTurnReader>(provider => ProgramGameComposition.Reader(
+        services.TryAddShared<IPlayerProgramStore, MemoryPlayerProgramStore>();
+        services.TryAddShared<IProgramTurnReader>(provider => ProgramGameComposition.Reader(
             provider.GetRequiredService<IServerApplication>().Runtime.Find,
             provider.GetRequiredService<IBattleShipClassifier>(),
             provider.GetServices<IStateSectionProvider<IReadableGameItem>>()));
-        services.TryAddSingleton<IProgramOrderSender>(provider =>
+        services.TryAddShared<IProgramOrderSender>(provider =>
             new ProgramOrderSender(provider.GetRequiredService<IServerApplication>().Receiver));
-        services.TryAddSingleton(provider => new PlayerProgramGame(provider.GetRequiredService<IProgramTurnReader>(),
+        services.TryAddShared(provider => new PlayerProgramGame(provider.GetRequiredService<IProgramTurnReader>(),
             provider.GetRequiredService<IProgramOrderSender>()));
-        services.TryAddSingleton<IPlayerProgramGame>(provider => provider.GetRequiredService<PlayerProgramGame>());
-        services.TryAddSingleton<IProgramProcess>(provider =>
+        services.TryAddShared<IPlayerProgramGame>(provider => provider.GetRequiredService<PlayerProgramGame>());
+        services.TryAddShared<IProgramProcess>(provider =>
             new ProgramProcess(provider.GetRequiredService<DockerProgramSettings>().StreamDrainTimeout));
-        services.TryAddSingleton<IPlayerProgramSandbox, DockerPlayerProgramSandbox>();
-        services.TryAddSingleton<IProgramOrderReader, JsonProgramOrderReader>();
-        services.TryAddSingleton<PlayerProgramService>();
-        services.TryAddSingleton<IProgramOrderFlow>(provider => provider.GetRequiredService<PlayerProgramService>());
+        services.TryAddShared<IPlayerProgramSandbox, DockerPlayerProgramSandbox>();
+        services.TryAddShared<IProgramOrderReader, JsonProgramOrderReader>();
+        services.TryAddShared<PlayerProgramService>();
+        services.TryAddShared<IProgramOrderFlow>(provider => provider.GetRequiredService<PlayerProgramService>());
     }
 
     private static T Required<T>(IConfiguration configuration, string key) where T : class =>

@@ -558,29 +558,29 @@ public sealed partial class BattleResultHttpTests
         protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureServices(services =>
         {
             if (automaticMovement is not null)
-                services.AddSingleton(automaticMovement);
+                services.AddShared(automaticMovement);
             if (collisionRule is not null)
-                services.AddSingleton(collisionRule);
+                services.AddShared(collisionRule);
             if (hitOrder is not null)
-                services.AddSingleton(hitOrder);
+                services.AddShared(hitOrder);
             if (flights is not null)
-                services.AddSingleton(flights);
+                services.AddShared(flights);
             if (itemFactory is not null)
-                services.AddSingleton<IServerExtension>(new ItemFactoryExtension(itemFactory));
+                services.AddShared<IServerExtension>(new ItemFactoryExtension(itemFactory));
             if (registerDerivedMovement)
             {
-                services.AddSingleton<IGameRuleParameter>(new GameClassParameter<bool>("Test.DerivedMovement",
+                services.AddShared<IGameRuleParameter>(new GameClassParameter<bool>("Test.DerivedMovement",
                     value => value.GetBoolean(), enabled =>
                     {
                         if (enabled)
                             new RegisterIoCDependencyGeneratedAdapters([typeof(IDerivedMoving)],
                                 [MovementDependencies.ComputedVelocity]).Execute();
                     }));
-                services.AddSingleton(new RegisterIoCDependencyRuleCommand("Test.DerivedMove",
+                services.AddShared(new RegisterIoCDependencyRuleCommand("Test.DerivedMove",
                     args => new MoveCommand(Ioc.Resolve<IDerivedMoving>(
                         GeneratedNames.AdapterDependency(typeof(IDerivedMoving)), args))));
             }
-            services.AddSingleton(new ServerOptions
+            services.AddShared(new ServerOptions
             {
                 JwtSecret = AuthenticationTests.Secret,
                 ProjectileMaxTicks = projectileMaxTicks,

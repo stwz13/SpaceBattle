@@ -52,15 +52,15 @@ internal static class PeerTransferComposition
             .Validate(options => options.RequestTimeout > TimeSpan.Zero && options.RetryDelay > TimeSpan.Zero
                 && options.PreparedLifetime > options.RequestTimeout, "Invalid server transfer timeouts.")
             .ValidateOnStart();
-        services.TryAddSingleton(provider => provider.GetRequiredService<IOptions<PeerTransferOptions>>().Value);
-        services.TryAddSingleton(TimeProvider.System);
-        services.TryAddSingleton<IPeerTransferKey, PeerTransferKey>();
-        services.TryAddSingleton(provider => new IncomingTransfers(
+        services.TryAddShared(provider => provider.GetRequiredService<IOptions<PeerTransferOptions>>().Value);
+        services.TryAddShared(TimeProvider.System);
+        services.TryAddShared<IPeerTransferKey, PeerTransferKey>();
+        services.TryAddShared(provider => new IncomingTransfers(
             () => provider.GetRequiredService<IServerApplication>().Runtime,
             provider.GetRequiredService<PeerTransferOptions>(), provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<ILogger<IncomingTransfers>>(), provider.GetRequiredService<IGameInputFacade>()));
-        services.TryAddSingleton<IIncomingTransfers>(provider => provider.GetRequiredService<IncomingTransfers>());
-        services.TryAddSingleton<ITransferExpiry>(provider => provider.GetRequiredService<IncomingTransfers>());
+        services.TryAddShared<IIncomingTransfers>(provider => provider.GetRequiredService<IncomingTransfers>());
+        services.TryAddShared<ITransferExpiry>(provider => provider.GetRequiredService<IncomingTransfers>());
         services.AddHttpClient(PeerTransferConnection.ClientName, (provider, client) =>
             client.Timeout = provider.GetRequiredService<PeerTransferOptions>().RequestTimeout)
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
@@ -68,7 +68,7 @@ internal static class PeerTransferComposition
                 AllowAutoRedirect = false,
                 UseCookies = false,
             });
-        services.TryAddSingleton<IReadOnlyDictionary<string, IRemoteServer>>(provider =>
+        services.TryAddShared<IReadOnlyDictionary<string, IRemoteServer>>(provider =>
         {
             var options = provider.GetRequiredService<PeerTransferOptions>();
             var clients = provider.GetRequiredService<IHttpClientFactory>();

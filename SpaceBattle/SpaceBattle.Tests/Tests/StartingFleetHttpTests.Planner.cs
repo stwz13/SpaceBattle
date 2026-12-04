@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using SpaceBattle.Http;
 using Moq;
 using SpaceBattle.Lib;
 
@@ -24,7 +25,7 @@ public sealed partial class StartingFleetHttpTests
                 new StartingFleetItem("Ship", "second", new Dictionary<string, object> { ["Owner"] = "p2", ["Fuel"] = 29 })
             });
         await using var host = new Factory(catalog: Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.json"),
-            compose: services => services.AddSingleton(planner.Object));
+            compose: services => services.AddShared(planner.Object));
         using var first = Player(host, "p1");
         using var second = Player(host, "p2");
 

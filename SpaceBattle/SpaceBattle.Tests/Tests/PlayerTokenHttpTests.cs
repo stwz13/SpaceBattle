@@ -119,7 +119,7 @@ public sealed class PlayerTokenHttpTests
     {
         await using var original = new Factory();
         await using var host = original.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
-            services.AddSingleton<IPlayerCredentialVerifier, ExternalCredentials>()));
+            services.AddShared<IPlayerCredentialVerifier, ExternalCredentials>()));
         using var client = host.CreateClient();
         using var configuredAccount = await client.PostAsJsonAsync(IssuePath,
             new { login = "alice", password = FirstPassword, game = Game });

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
+using SpaceBattle.Http;
 using Moq;
 using SpaceBattle.Lib;
 
@@ -22,7 +23,7 @@ public partial class PeerTransferHttpTests
             _ => new IOException("forwarding failed")
         });
         var server = Mock.Of<IServerApplication>(value => value.Runtime == runtime.Object);
-        await using var target = new Host("other", configure: services => services.AddSingleton(server));
+        await using var target = new Host("other", configure: services => services.AddShared(server));
         using var client = PeerClient(target);
 
         using var response = await client.PostAsJsonAsync(Internal + "/messages", new
@@ -42,7 +43,7 @@ public partial class PeerTransferHttpTests
     {
         var runtime = new Mock<IGameRuntime>(MockBehavior.Strict);
         var server = Mock.Of<IServerApplication>(value => value.Runtime == runtime.Object);
-        await using var target = new Host("other", configure: services => services.AddSingleton(server));
+        await using var target = new Host("other", configure: services => services.AddShared(server));
         using var client = PeerClient(target);
         var id = emptySession ? Guid.Empty : Guid.NewGuid();
 
@@ -69,7 +70,7 @@ public partial class PeerTransferHttpTests
             return secondArrival.Task;
         });
         var server = Mock.Of<IServerApplication>(value => value.Runtime == runtime.Object);
-        await using var target = new Host("other", configure: services => services.AddSingleton(server));
+        await using var target = new Host("other", configure: services => services.AddShared(server));
         using var client = PeerClient(target);
         const string snapshot = """{"gameId":"demo","items":[],"commands":[]}""";
         var route = $"{Internal}/{Guid.NewGuid():D}";
@@ -113,7 +114,7 @@ public partial class PeerTransferHttpTests
         var server = new Mock<IServerApplication>();
         server.SetupGet(value => value.Runtime).Returns(runtime.Object);
 
-        await using var target = new Host("other", configure: services => services.AddSingleton(server.Object));
+        await using var target = new Host("other", configure: services => services.AddShared(server.Object));
         using var client = PeerClient(target);
         const string snapshot = """{"gameId":"demo","items":[],"commands":[]}""";
         var route = $"{Internal}/{Guid.NewGuid():D}";

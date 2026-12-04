@@ -9,12 +9,12 @@ public sealed class MeteorsHostingStartup : IHostingStartup
 {
     public void Configure(IWebHostBuilder builder) => builder.ConfigureServices((context, services) =>
     {
-        services.TryAddSingleton<Func<MeteorFieldOptions?>>(_ =>
+        services.TryAddShared<Func<MeteorFieldOptions?>>(_ =>
         {
             var options = context.Configuration.GetSection("Server:BattleMeteors").Get<MeteorFieldOptions>();
             return () => options;
         });
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IGameRuleParameter, MeteorRule>());
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IServerExtension, MeteorAccessExtension>());
+        services.TryAddEnumerable(SharedServices.Describe<IGameRuleParameter, MeteorRule>());
+        services.TryAddEnumerable(SharedServices.Describe<IServerExtension, MeteorAccessExtension>());
     });
 }

@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
+using SpaceBattle.Http;
 using SpaceBattle.Lib;
 
 namespace SpaceBattle.Tests;
@@ -10,11 +11,11 @@ public partial class PeerTransferHttpTests
     public async Task A_Registered_Snapshot_Format_Survives_Transfer_Between_Http_Hosts()
     {
         var format = new AlternateSnapshotFormat();
-        await using var target = new Host("other", configure: services => services.AddSingleton<IGameInputFormatReader>(format));
+        await using var target = new Host("other", configure: services => services.AddShared<IGameInputFormatReader>(format));
         await using var source = new Host("demo", () => target.Server.CreateHandler(), configure: services =>
         {
-            services.AddSingleton<IGameInputFormatReader>(format);
-            services.AddSingleton<IGameSnapshotFormatWriter>(format);
+            services.AddShared<IGameInputFormatReader>(format);
+            services.AddShared<IGameSnapshotFormatWriter>(format);
         });
         using var client = source.CreateClient();
         await CreateShip(client, "before", 19);

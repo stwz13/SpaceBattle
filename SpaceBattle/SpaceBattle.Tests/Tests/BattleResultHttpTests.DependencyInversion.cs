@@ -25,7 +25,7 @@ public sealed partial class BattleResultHttpTests
         await using var standard = new Factory();
         await using var host = standard.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
-            services.AddSingleton(reader.Object);
+            services.AddShared(reader.Object);
             if (!useArchiveQuery)
                 services.RemoveAll<IHttpBattleResultQuery>();
         }));
@@ -48,9 +48,9 @@ public sealed partial class BattleResultHttpTests
         await using var standard = new Factory();
         await using var host = standard.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
-            services.AddSingleton(validation.Object);
-            services.AddSingleton(installation.Object);
-            services.AddSingleton<Func<string, IEnumerable<string>, IGameRulesRoom>>(provider => (id, participants) =>
+            services.AddShared(validation.Object);
+            services.AddShared(installation.Object);
+            services.AddShared<Func<string, IEnumerable<string>, IGameRulesRoom>>(provider => (id, participants) =>
             {
                 roomIds.Add(id);
                 return new GameRulesLobby(id, participants, provider.GetRequiredService<IGameRuleValidation>());
@@ -76,7 +76,7 @@ public sealed partial class BattleResultHttpTests
         var restoredFailure = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var standard = new Factory();
         await using var source = standard.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.AddSingleton<Func<IBattleProgressTracker, bool, IBattleExecutionProgress>>(_ => (_, _) =>
+            services.AddShared<Func<IBattleProgressTracker, bool, IBattleExecutionProgress>>(_ => (_, _) =>
             {
                 var progress = new Mock<IBattleExecutionProgress>();
                 progress.SetupGet(value => value.Current).Returns(failedProgress);
@@ -94,7 +94,7 @@ public sealed partial class BattleResultHttpTests
         Assert.True(node?["extensions"]?["actionRules"]?["battleProgress"]?["Failed"]?.GetValue<bool>());
 
         await using var destination = standard.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.AddSingleton<Func<IBattleProgressTracker, bool, IBattleExecutionProgress>>(_ => (tracker, failed) =>
+            services.AddShared<Func<IBattleProgressTracker, bool, IBattleExecutionProgress>>(_ => (tracker, failed) =>
             {
                 restoredFailure.SetResult(failed);
                 return BattleSimulationModule.CreateExecutionProgress(tracker, failed);

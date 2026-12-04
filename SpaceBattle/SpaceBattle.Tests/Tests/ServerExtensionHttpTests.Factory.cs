@@ -24,19 +24,19 @@ public sealed partial class ServerExtensionHttpTests
         protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureServices(services =>
         {
             if (withoutLimits)
-                services.AddSingleton<Func<BattleLimits?>>(() => null);
-            services.AddSingleton<IServerExtension>(Extension);
-            services.AddSingleton<IHttpRouteModule, ProbeHttp>();
-            services.AddSingleton<IHttpMessageSubmission, ProbeHttp>();
-            services.AddSingleton<IHttpProgramSubmission, ProbeHttp>();
-            services.AddSingleton<IHttpBattleResultReader, ProbeHttp>();
-            services.AddSingleton<IGameRuleParameter>(new GameClassParameter<int>("Tests.TickProbe", value => value.GetInt32(), marker =>
+                services.AddShared<Func<BattleLimits?>>(() => null);
+            services.AddShared<IServerExtension>(Extension);
+            services.AddShared<IHttpRouteModule, ProbeHttp>();
+            services.AddShared<IHttpMessageSubmission, ProbeHttp>();
+            services.AddShared<IHttpProgramSubmission, ProbeHttp>();
+            services.AddShared<IHttpBattleResultReader, ProbeHttp>();
+            services.AddShared<IGameRuleParameter>(new GameClassParameter<int>("Tests.TickProbe", value => value.GetInt32(), marker =>
                 RegisterIoCDependencyBattleTickRules.Add<ProbeTick, ProbeState>("Tests.TickProbe", (_, restored) =>
                 {
                     Extension.RestoredMarker = restored?.Marker;
                     return new ProbeTick(restored?.Marker ?? marker, Extension.ObservePhase);
                 }, rule => new ProbeState(rule.Marker))));
-            services.AddSingleton(new ServerOptions
+            services.AddShared(new ServerOptions
             {
                 JwtSecret = AuthenticationTests.Secret,
                 AllowedCommands = ["CreateItem"],

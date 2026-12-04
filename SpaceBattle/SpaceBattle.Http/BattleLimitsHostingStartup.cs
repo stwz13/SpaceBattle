@@ -12,13 +12,13 @@ public sealed class BattleLimitsHostingStartup : IHostingStartup
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddJsonFile("BattleLimits.defaults.json", optional: false));
         builder.ConfigureServices((context, services) =>
         {
-            services.TryAddSingleton(TimeProvider.System);
-            services.TryAddSingleton<Func<BattleLimits?>>(_ => () =>
+            services.TryAddShared(TimeProvider.System);
+            services.TryAddShared<Func<BattleLimits?>>(_ => () =>
                 context.Configuration.GetSection("Server:BattleLimits").Get<BattleLimits>() ??
                 context.Configuration.GetSection("BattleLimitsDefaults").Get<BattleLimits>());
-            services.AddSingleton<BattleLimitsRule>();
-            services.AddSingleton<IGameRuleParameter>(provider => provider.GetRequiredService<BattleLimitsRule>());
-            services.AddSingleton<IBattleRuleFactory, BattleLimitsFactory>();
+            services.AddShared<BattleLimitsRule>();
+            services.AddShared<IGameRuleParameter>(provider => provider.GetRequiredService<BattleLimitsRule>());
+            services.AddShared<IBattleRuleFactory, BattleLimitsFactory>();
         });
     }
 }

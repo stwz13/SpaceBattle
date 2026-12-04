@@ -14,14 +14,14 @@ internal sealed class BattleLimitsTestHost(TimeProvider clock, bool withoutLimit
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureServices((context, services) =>
     {
-        services.AddSingleton(clock);
+        services.AddShared(clock);
         if (withoutLimits)
-            services.AddSingleton<Func<BattleLimits?>>(() => null);
+            services.AddShared<Func<BattleLimits?>>(() => null);
         var options = context.Configuration.GetSection("Server").Get<ServerOptions>()!;
         options.Games = [];
         options.JwtSecret = AuthenticationTests.Secret;
         options.SnapshotOnStop = false;
         options.RestoreOnStart = false;
-        services.AddSingleton(options);
+        services.AddShared(options);
     });
 }

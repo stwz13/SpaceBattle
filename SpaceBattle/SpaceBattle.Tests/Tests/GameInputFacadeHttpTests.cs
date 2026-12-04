@@ -57,7 +57,7 @@ public sealed class GameInputFacadeHttpTests
         await using var model = new ItemKindDefinitionTestHost(null, Match);
         await using var host = model.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
         {
-            if (alternate) services.AddSingleton<IGameInputFacade>(new GameInputFacade([reader.Object]));
+            if (alternate) services.AddShared<IGameInputFacade>(new GameInputFacade([reader.Object]));
         }));
         using var player = Player(host, "p1");
 
@@ -181,7 +181,7 @@ public sealed class GameInputFacadeHttpTests
                     new Dictionary<string, string?> { ["GameRules:ObjectSchema"] = schema }))
                 .ConfigureServices(services =>
                 {
-                    services.AddSingleton<IGameInputFormatReader, TestXmlGameInputReader>();
+                    services.AddShared<IGameInputFormatReader, TestXmlGameInputReader>();
                     services.AddGameRuleAdapter(RegisterIoCDependencyGameRuleAdapter.Generate<IExternalCharge>());
                 }));
             using var first = Player(host, "p1");
@@ -265,7 +265,7 @@ public sealed class GameInputFacadeHttpTests
     }
 
     private static WebApplicationFactory<Program> WithFormats(ItemKindDefinitionTestHost host) => host.WithWebHostBuilder(builder =>
-        builder.ConfigureServices(services => services.AddSingleton<IGameInputFormatReader, TestXmlGameInputReader>()));
+        builder.ConfigureServices(services => services.AddShared<IGameInputFormatReader, TestXmlGameInputReader>()));
 
     private static HttpClient Player(WebApplicationFactory<Program> host, string player)
     {

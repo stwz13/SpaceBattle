@@ -29,7 +29,7 @@ public sealed partial class ServerExtensionHttpTests
         await using var rules = LifecycleHost(factory,
             new LifecycleProbeRule(() => Record("start tick"), () => Record("stop tick")));
         await using var host = rules.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
-            services.AddSingleton<IBattleRuleFactory>(new TestBattleRuleFactory("Tests.BattleHook", _ => new BattleRuleHooks(
+            services.AddShared<IBattleRuleFactory>(new TestBattleRuleFactory("Tests.BattleHook", _ => new BattleRuleHooks(
                 Activate: _ =>
                 {
                     Record("start hook");
@@ -111,7 +111,7 @@ public sealed partial class ServerExtensionHttpTests
 
     private static WebApplicationFactory<Program> LifecycleHost(Factory host, params LifecycleProbeRule[] rules) =>
         host.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
-            services.AddSingleton<IGameRuleParameter>(new GameClassParameter<int>(LifecycleRule, value => value.GetInt32(), marker =>
+            services.AddShared<IGameRuleParameter>(new GameClassParameter<int>(LifecycleRule, value => value.GetInt32(), marker =>
             {
                 foreach (var (rule, index) in rules.Select((rule, index) => (rule, index)))
                     RegisterIoCDependencyBattleTickRules.Add<LifecycleProbeRule, ProbeState>($"{LifecycleRule}.{index}",

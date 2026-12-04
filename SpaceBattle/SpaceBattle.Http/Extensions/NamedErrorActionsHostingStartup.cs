@@ -9,8 +9,8 @@ public sealed class NamedErrorActionsHostingStartup : IHostingStartup
 {
     public void Configure(IWebHostBuilder builder) => builder.ConfigureServices(services =>
     {
-        services.TryAddSingleton(provider => provider.GetRequiredService<ServerOptions>().ModuleSettings
+        services.TryAddShared(provider => provider.GetRequiredService<ServerOptions>().ModuleSettings
             ?.Read<NamedErrorOptions>("ErrorActions") ?? new NamedErrorOptions());
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IServerExtension, NamedErrorActionModule>());
+        services.TryAddEnumerable(SharedServices.Describe<IServerExtension, NamedErrorActionModule>());
     });
 }

@@ -17,7 +17,9 @@
 3. Проверьте одинаковые правила, права, состояния предметов и результат восстановления для обоих читателей. Например, одну и ту же партию можно открыть с двумя форматами и сделать одинаковый ход после восстановления.
 
 ```csharp
-services.AddSingleton<IGameInputFormatReader, MyFormatReader>();
+using SpaceBattle.Http;
+
+services.AddShared<IGameInputFormatReader, MyFormatReader>();
 ```
 
 Существующие контракты модулей (`IMessage`, `IGameRuleParameter`, `IValueCodec` и сериализаторы команд) используют представления из `System.Text.Json`. `GameInputCompatibility` адаптирует для них нормализованные данные. Фасад и читатели обмениваются общими моделями. JSON-документы с дублирующимися полями отклоняются при чтении.

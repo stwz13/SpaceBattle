@@ -24,14 +24,14 @@ public sealed partial class BattleFeedbackHttpTests
             Archive = archive,
             RegisterErrorActions = services =>
             {
-                services.AddSingleton<INamedErrorAction>(reaction);
-                services.AddSingleton(new NamedErrorOptions
+                services.AddShared<INamedErrorAction>(reaction);
+                services.AddShared(new NamedErrorOptions
                 {
                     Rules = [new(FailureSite.Order, typeof(InvalidCastException).FullName!, reaction.Name),
                         new(FailureSite.Movement, typeof(InvalidCastException).FullName!, reaction.Name),
                         new(FailureSite.Tick, typeof(InvalidOperationException).FullName!, reaction.Name)]
                 });
-                services.AddSingleton<IGameRuleParameter>(new GameClassParameter<bool>(FaultingTick, value => value.GetBoolean(), enabled =>
+                services.AddShared<IGameRuleParameter>(new GameClassParameter<bool>(FaultingTick, value => value.GetBoolean(), enabled =>
                 {
                     if (!enabled) return;
                     RegisterIoCDependencyBattleTickRules.Add<FailingNamedTick, string>(FaultingTick,
@@ -108,7 +108,7 @@ public sealed partial class BattleFeedbackHttpTests
                 ["Server:ErrorActions:Rules:0:ExceptionType"] = "System.InvalidOperationException",
                 ["Server:ErrorActions:Rules:0:Action"] = action.Name
             }))
-            .ConfigureServices(services => services.AddSingleton<INamedErrorAction>(action)));
+            .ConfigureServices(services => services.AddShared<INamedErrorAction>(action)));
         using var client = host.CreateClient();
         var rule = Assert.Single(host.Services.GetRequiredService<NamedErrorOptions>().Rules);
         Assert.Equal(new NamedErrorRule(FailureSite.Tick, "System.InvalidOperationException", action.Name), rule);

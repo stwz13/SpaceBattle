@@ -20,7 +20,7 @@ public sealed partial class BattleFeedbackHttpTests
         {
             RegisterErrorActions = services =>
             {
-                if (alternate) services.AddSingleton(policy.Object);
+                if (alternate) services.AddShared(policy.Object);
             }
         };
         using var player = Player(factory, "p1");

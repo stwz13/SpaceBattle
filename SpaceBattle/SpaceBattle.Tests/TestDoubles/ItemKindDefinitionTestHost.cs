@@ -13,7 +13,7 @@ internal sealed class ItemKindDefinitionTestHost(string? definitionsPath, params
     public IManagedGameHost Game(string id) => Assert.IsAssignableFrom<IManagedGameHost>(Runtime.Find(id));
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureServices(services =>
-        services.AddSingleton(new ServerOptions
+        services.AddShared(new ServerOptions
         {
             JwtSecret = AuthenticationTests.Secret,
             Games = games,

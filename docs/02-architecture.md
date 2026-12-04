@@ -174,7 +174,7 @@ Commands.SpaceBattle_Lib_BurnFuelCommand
 
 Создан и работает наследуют `OpenServerState`: остановка у них общая — перейти в `Closed` и закрыть потоки (`Shutdown`).
 
-`ServerStateBase.EnsureRunning()` бросает «The server is not running.», если сервер не работает. Состояния — одиночки (`Instance`). Переход делает сам сервер через `IServerContext.Become(...)`.
+`ServerStateBase.EnsureRunning()` бросает «The server is not running.», если сервер не работает. Серверы переиспользуют общие экземпляры объектов состояний (`Instance`). Переход делает сам сервер через `IServerContext.Become(...)`.
 
 Интерфейс сервера разделён по назначению (разделение интерфейсов, SOLID):
 

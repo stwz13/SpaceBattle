@@ -20,16 +20,16 @@ public sealed partial class MeteorFieldHttpTests
 
         protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureServices(services =>
         {
-            services.AddSingleton(clock);
+            services.AddShared(clock);
             if (ObservePhase is { } observe)
-                services.AddSingleton<IGameRuleParameter>(new GameClassParameter<int>("Tests.TickRule", value => value.GetInt32(), marker =>
+                services.AddShared<IGameRuleParameter>(new GameClassParameter<int>("Tests.TickRule", value => value.GetInt32(), marker =>
                     RegisterIoCDependencyBattleTickRules.Add<ProbeRule, ProbeState>("Tests.TickRule",
                         (_, restored) => new ProbeRule(restored ?? new ProbeState(marker), observe), rule => rule.State)));
-            services.AddSingleton<Func<MeteorFieldOptions?>>(() => new MeteorFieldOptions
+            services.AddShared<Func<MeteorFieldOptions?>>(() => new MeteorFieldOptions
             {
                 LeftX = -4, RightX = 4, MinY = 0, MaxY = 1, MaxActive = 2,
             });
-            services.AddSingleton(new ServerOptions
+            services.AddShared(new ServerOptions
             {
                 JwtSecret = AuthenticationTests.Secret,
                 AllowedCommands = ["CreateItem"],

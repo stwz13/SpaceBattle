@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
+using SpaceBattle.Http;
 using Moq;
 using SpaceBattle.Lib;
 
@@ -45,6 +46,6 @@ public partial class PeerTransferHttpTests
                         .Returns((JsonObject node) => inner.Read(Assert.IsType<JsonObject>(node["record"])));
                     return codec.Object;
                 }));
-        services.AddSingleton(extension.Object);
+        services.AddShared(extension.Object);
     }
 }

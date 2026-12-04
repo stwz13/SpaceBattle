@@ -224,9 +224,9 @@ public sealed class AdditiveTransactionHttpTests
             builder.UseSetting("Transactions:Enabled", enabled.ToString());
             builder.ConfigureServices(services =>
             {
-                services.AddSingleton(new RegisterIoCDependencyRuleCommand("Test.Advance", args =>
+                services.AddShared(new RegisterIoCDependencyRuleCommand("Test.Advance", args =>
                     new AdvanceCommand(Ioc.Resolve<IMoving>(GeneratedNames.AdapterDependency(typeof(IMoving)), args))));
-                services.AddSingleton(new ServerOptions
+                services.AddShared(new ServerOptions
                 {
                     JwtSecret = AuthenticationTests.Secret,
                     AllowedCommands = ["CreateItem", FleetOrderCommand.Name],

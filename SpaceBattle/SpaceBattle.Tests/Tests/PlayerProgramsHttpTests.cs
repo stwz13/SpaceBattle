@@ -28,7 +28,7 @@ public sealed class PlayerProgramsHttpTests
             .Returns(new ProgramOrder("s1", "Rotation", null));
         await using var standard = new Factory();
         await using var host = standard.WithWebHostBuilder(builder => builder.ConfigureTestServices(
-            services => services.AddSingleton(reader.Object)));
+            services => services.AddShared(reader.Object)));
         using var first = Player(host, "p1");
         using var second = Player(host, "p2");
         await Start(first, second);
@@ -248,8 +248,8 @@ public sealed class PlayerProgramsHttpTests
 
         protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureServices(services =>
         {
-            services.AddSingleton<IProgramProcess>(Engine);
-            services.AddSingleton(new ServerOptions
+            services.AddShared<IProgramProcess>(Engine);
+            services.AddShared(new ServerOptions
             {
                 JwtSecret = AuthenticationTests.Secret,
                 AllowedCommands = ["CreateItem", FleetOrderCommand.Name],

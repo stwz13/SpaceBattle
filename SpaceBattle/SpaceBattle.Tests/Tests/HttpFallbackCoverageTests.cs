@@ -26,7 +26,7 @@ public sealed class HttpFallbackCoverageTests
         {
             await using var stock = new ServerHostTests.ConfiguredFactory(path);
             await using var factory = stock.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-                services.AddSingleton(rooms.Object)));
+                services.AddShared(rooms.Object)));
             using var client = factory.CreateClient();
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AuthenticationTests.Token("p", "pending"));
             using var body = new StringContent(roster, Encoding.UTF8, "application/json");
@@ -124,7 +124,7 @@ public sealed class HttpFallbackCoverageTests
             {
                 services.RemoveAll<IHttpProgramOrderSubmission>();
                 services.RemoveAll<IHttpProgramSubmission>();
-                services.AddSingleton(flow.Object);
+                services.AddShared(flow.Object);
             }));
             using var client = factory.CreateClient();
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AuthenticationTests.Token("p", "demo"));

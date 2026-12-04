@@ -76,12 +76,12 @@ public sealed class GameRuleAdapterHttpTests
     {
         services.AddGameRuleAdapter(RegisterIoCDependencyGameRuleAdapter.Generate<IExternalCharge>());
         services.AddGameRuleAdapter(RegisterIoCDependencyGameRuleAdapter.Explicit<IExternalChargeReceiver>(item => new ExternalChargeReceiver(item)));
-        services.AddSingleton<IGameObjectRuleValue>(GameObjectRuleValue<int>.Constant("testCharge", value => value.GetInt32()));
-        services.AddSingleton(new FleetContextOrder(Order, "Source", ["Target"]));
-        services.AddSingleton(new RegisterIoCDependencyRuleCommand(Step, args => args is [ICommandContext context]
+        services.AddShared<IGameObjectRuleValue>(GameObjectRuleValue<int>.Constant("testCharge", value => value.GetInt32()));
+        services.AddShared(new FleetContextOrder(Order, "Source", ["Target"]));
+        services.AddShared(new RegisterIoCDependencyRuleCommand(Step, args => args is [ICommandContext context]
             ? new ShareChargeCommand(Adapt<IExternalCharge>(context.GetItem("Source")), Adapt<IExternalChargeReceiver>(context.GetItem("Target")))
             : throw new ArgumentException("A context is required.")));
-        services.AddSingleton(new ServerOptions
+        services.AddShared(new ServerOptions
         {
             JwtSecret = AuthenticationTests.Secret,
             AllowedCommands = ["CreateItem", FleetOrderCommand.Name],

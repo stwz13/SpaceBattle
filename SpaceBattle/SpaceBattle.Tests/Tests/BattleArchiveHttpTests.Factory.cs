@@ -38,13 +38,13 @@ public sealed partial class BattleArchiveHttpTests
 
         protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureServices(services =>
         {
-            if (_clock is not null) services.AddSingleton(_clock);
-            if (ResultStore is not null) services.AddSingleton(ResultStore);
+            if (_clock is not null) services.AddShared(_clock);
+            if (ResultStore is not null) services.AddShared(ResultStore);
             if (ArchivePath is not null)
-                services.AddSingleton<IBattleResultStore>(new SnapshotBattleResultStore(new FileSnapshotStore(ArchivePath, new object())));
-            if (Detector is not null) services.AddSingleton(Detector);
-            if (_limits is not null || _withoutLimits) services.AddSingleton<Func<BattleLimits?>>(() => _limits);
-            services.AddSingleton(new ServerOptions
+                services.AddShared<IBattleResultStore>(new SnapshotBattleResultStore(new FileSnapshotStore(ArchivePath, new object())));
+            if (Detector is not null) services.AddShared(Detector);
+            if (_limits is not null || _withoutLimits) services.AddShared<Func<BattleLimits?>>(() => _limits);
+            services.AddShared(new ServerOptions
             {
                 JwtSecret = AuthenticationTests.Secret,
                 AllowedCommands = ["CreateItem", FleetOrderCommand.Name],
@@ -62,7 +62,7 @@ public sealed partial class BattleArchiveHttpTests
             defaults.Games = StartupGames;
             if (Detector is not null) defaults.ThreadCount = 1;
             if (UseStockSchema)
-                services.AddSingleton(provider =>
+                services.AddShared(provider =>
                 {
                     var configuration = provider.GetRequiredService<IConfiguration>();
                     defaults.ItemKinds = configuration.GetSection("Server:ItemKinds").Get<Dictionary<string, string[]>>()!;

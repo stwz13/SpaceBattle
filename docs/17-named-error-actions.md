@@ -3,7 +3,9 @@
 Расширение регистрирует `INamedErrorAction` через сервисы хоста. `Name` связывает обработчик с настройкой `Server:ErrorActions:Rules`. Правило выбирается по месту сбоя и полному имени точного CLR-типа исключения. Одной паре соответствует одна реакция.
 
 ```csharp
-services.AddSingleton<INamedErrorAction, ReportWorldError>();
+using SpaceBattle.Http;
+
+services.AddShared<INamedErrorAction, ReportWorldError>();
 ```
 
 ```json

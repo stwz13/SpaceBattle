@@ -7,26 +7,26 @@ internal static partial class GameRuleComposition
 {
     public static void RegisterServices(IServiceCollection services, IConfiguration configuration)
     {
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IActionConfigurationSource, DirectoryActionConfigurationSource>());
+        services.TryAddEnumerable(SharedServices.Describe<IActionConfigurationSource, DirectoryActionConfigurationSource>());
         StartingFleetComposition.Configure(services, configuration);
-        services.TryAddSingleton(provider => GameObjectRuleSchema.Load(
+        services.TryAddShared(provider => GameObjectRuleSchema.Load(
             configuration["GameRules:ObjectSchema"] ?? GameObjectRuleSchema.DefaultPath,
             provider.GetServices<IGameObjectRuleValue>(), null, provider.GetRequiredService<IGameInputFacade>()));
-        services.TryAddSingleton<IGameObjectRuleSchema>(provider => provider.GetRequiredService<GameObjectRuleSchema>());
-        services.TryAddSingleton(provider => new GameRuleParameterCatalog(
+        services.TryAddShared<IGameObjectRuleSchema>(provider => provider.GetRequiredService<GameObjectRuleSchema>());
+        services.TryAddShared(provider => new GameRuleParameterCatalog(
             provider.GetServices<IGameRuleParameter>().Concat(
                 provider.GetServices<RegisterIoCDependencyRuleCommand>().Select(command => command.Parameter).OfType<IGameRuleParameter>()),
             provider.GetRequiredService<IGameObjectRuleSchema>()));
-        services.TryAddSingleton<IGameRuleValidation>(provider => provider.GetRequiredService<GameRuleParameterCatalog>());
-        services.TryAddSingleton<IGameRuleInstallation>(provider => provider.GetRequiredService<GameRuleParameterCatalog>());
-        services.TryAddSingleton<Func<string, IEnumerable<string>, IGameRulesRoom>>(provider =>
+        services.TryAddShared<IGameRuleValidation>(provider => provider.GetRequiredService<GameRuleParameterCatalog>());
+        services.TryAddShared<IGameRuleInstallation>(provider => provider.GetRequiredService<GameRuleParameterCatalog>());
+        services.TryAddShared<Func<string, IEnumerable<string>, IGameRulesRoom>>(provider =>
         {
             var validation = provider.GetRequiredService<IGameRuleValidation>();
             return (id, participants) => new GameRulesLobby(id, participants, validation);
         });
-        services.TryAddSingleton(provider => new GameRuleRooms(
+        services.TryAddShared(provider => new GameRuleRooms(
             provider.GetRequiredService<Func<string, IEnumerable<string>, IGameRulesRoom>>()));
-        services.TryAddSingleton<IGameRuleRooms>(provider => provider.GetRequiredService<GameRuleRooms>());
+        services.TryAddShared<IGameRuleRooms>(provider => provider.GetRequiredService<GameRuleRooms>());
     }
 
     public static void Install(IServiceProvider services)

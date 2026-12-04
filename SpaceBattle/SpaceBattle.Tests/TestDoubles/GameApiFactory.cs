@@ -17,7 +17,7 @@ public sealed class GameApiFactory(RuntimeFixture fixture, IReadOnlyDictionary<s
             var lifetime = services.SingleOrDefault(service => service.ImplementationType == typeof(ServerLifetime));
             if (lifetime is not null) services.Remove(lifetime);
         });
-        builder.ConfigureServices(services => services.AddSingleton(new HttpGameServices(
+        builder.ConfigureServices(services => services.AddShared(new HttpGameServices(
             fixture.Resolve<IPlayerTokenValidator>("Auth.Validator"),
             player => new AuthenticatedMessageReceiver(fixture.Resolve<IMessageParser>(MessageDependencies.Parser), fixture.Runtime,
                 fixture.Resolve<ICommandWhitelist>("Messages.Whitelist"), player,

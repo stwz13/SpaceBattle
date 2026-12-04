@@ -11,9 +11,9 @@
 ```csharp
 services.AddGameRuleAdapter(RegisterIoCDependencyGameRuleAdapter.Generate<IMyReadableView>());
 services.AddGameRuleAdapter(RegisterIoCDependencyGameRuleAdapter.Explicit<IMyActionView>(item => new MyActionAdapter(item)));
-services.AddSingleton<IGameObjectRuleValue>(myConverter);
-services.AddSingleton(new FleetContextOrder("MyAction", "Source", ["Target"]));
-services.AddSingleton(myRuleCommandRegistration);
+services.AddShared<IGameObjectRuleValue>(myConverter);
+services.AddShared(new FleetContextOrder("MyAction", "Source", ["Target"]));
+services.AddShared(myRuleCommandRegistration);
 ```
 
 Для сгенерированного адаптера объявите публичный интерфейс со свойствами. Композиция передаст его в генератор и в схему `GameRules:ObjectSchema`. Чтобы привязать значение правила, добавьте в схему имя поля, полное имя интерфейса, имя свойства и имя преобразователя. Значение для `objects.<Вид>` применяется в IoC-скоупе согласованной игры. Для интерфейса с методами используется явный адаптер. Его стратегия создаётся из `IGameItem` и предоставляется фабрике команды через тот же ключ.

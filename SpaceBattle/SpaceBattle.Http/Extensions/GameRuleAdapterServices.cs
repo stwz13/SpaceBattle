@@ -10,9 +10,9 @@ public static class GameRuleAdapterServices
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(registration);
-        services.AddSingleton(registration);
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IServerExtension, GameRuleAdapterModule>());
-        services.Replace(ServiceDescriptor.Singleton(provider =>
+        services.AddShared(registration);
+        services.TryAddEnumerable(SharedServices.Describe<IServerExtension, GameRuleAdapterModule>());
+        services.Replace(SharedServices.Describe(provider =>
         {
             var configuration = provider.GetRequiredService<IConfiguration>();
             return GameObjectRuleSchema.Load(configuration["GameRules:ObjectSchema"] ?? GameObjectRuleSchema.DefaultPath,

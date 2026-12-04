@@ -32,8 +32,8 @@ public sealed partial class BattleFeedbackHttpTests
         await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             if (!extensionEnabled) services.RemoveAll<IHttpProgramOrderSubmission>();
-            services.AddSingleton(game.Object);
-            services.AddSingleton(language.Object);
+            services.AddShared(game.Object);
+            services.AddShared(language.Object);
         }));
         using var client = host.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AuthenticationTests.Token("p1", GameId));

@@ -35,8 +35,8 @@ public sealed class HostModuleCompositionTests
             await using var standard = new ServerHostTests.ConfiguredFactory(snapshots);
             await using var host = standard.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
             {
-                services.AddSingleton(serverModule.Object);
-                services.AddSingleton(routes.Object);
+                services.AddShared(serverModule.Object);
+                services.AddShared(routes.Object);
             }));
             using var client = host.CreateClient();
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));

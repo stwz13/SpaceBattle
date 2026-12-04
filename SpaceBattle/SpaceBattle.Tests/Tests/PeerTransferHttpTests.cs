@@ -283,7 +283,7 @@ public partial class PeerTransferHttpTests
             builder.ConfigureServices(services =>
             {
                 if (handler is not null) services.AddHttpClient("PeerTransfer").ConfigurePrimaryHttpMessageHandler(handler);
-                if (clock is not null) services.AddSingleton(clock);
+                if (clock is not null) services.AddShared(clock);
                 configure?.Invoke(services);
             });
         }

@@ -3,8 +3,10 @@
 Поставщик `IStateSectionProvider<T>` возвращает именованное JSON-значение. Зарегистрируйте поставщика в `IServiceCollection` той сборки, которая добавляет игровую механику.
 
 ```csharp
-services.AddSingleton<IStateSectionProvider<BattleObservation>, PublicBattleSummary>();
-services.AddSingleton<IStateSectionProvider<IReadableGameItem>, PrivateShipResource>();
+using SpaceBattle.Http;
+
+services.AddShared<IStateSectionProvider<BattleObservation>, PublicBattleSummary>();
+services.AddShared<IStateSectionProvider<IReadableGameItem>, PrivateShipResource>();
 ```
 
 | Поставщик | Какие данные получает | Где появляется результат |

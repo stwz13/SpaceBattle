@@ -2,6 +2,7 @@ using System.Net;
 using App;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using SpaceBattle.Http;
 using Moq;
 using SpaceBattle.Lib;
 
@@ -36,8 +37,8 @@ public sealed partial class ExtensibleServerHostTests
         await using var settings = new ServerHostTests.ConfiguredFactory(path);
         void Compose(IServiceCollection services)
         {
-            services.AddSingleton(snapshots);
-            services.AddSingleton<IServerExtension>(new ConfigureServerExtension(registration =>
+            services.AddShared(snapshots);
+            services.AddShared<IServerExtension>(new ConfigureServerExtension(registration =>
             {
                 registration.UseBattleContextFactory(contexts.Object);
                 registration.UseGameItemFactory(items.Object);

@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using App;
 using Microsoft.Extensions.DependencyInjection;
+using SpaceBattle.Http;
 using SpaceBattle.Lib;
 
 namespace SpaceBattle.Tests;
@@ -20,13 +21,13 @@ public sealed partial class BattleFeedbackHttpTests
             Archive = archive,
             RegisterProjections = services =>
             {
-                services.AddSingleton<IStateSectionProvider<BattleObservation>>(new StateSectionProbe<BattleObservation>(
+                services.AddShared<IStateSectionProvider<BattleObservation>>(new StateSectionProbe<BattleObservation>(
                     "summary", state => JsonSerializer.SerializeToElement(new { count = state.Items.Count })));
-                services.AddSingleton<IStateSectionProvider<BattleObservation>>(new StateSectionProbe<BattleObservation>("ignored", _ => null));
-                services.AddSingleton<IStateSectionProvider<BattleObservation>>(new StateSectionProbe<BattleObservation>("undefined", _ => default(JsonElement)));
-                services.AddSingleton<IStateSectionProvider<IReadableGameItem>>(new StateSectionProbe<IReadableGameItem>(
+                services.AddShared<IStateSectionProvider<BattleObservation>>(new StateSectionProbe<BattleObservation>("ignored", _ => null));
+                services.AddShared<IStateSectionProvider<BattleObservation>>(new StateSectionProbe<BattleObservation>("undefined", _ => default(JsonElement)));
+                services.AddShared<IStateSectionProvider<IReadableGameItem>>(new StateSectionProbe<IReadableGameItem>(
                     "reserve", item => JsonSerializer.SerializeToElement(item.GetProperty("PrivateReserve"))));
-                services.AddSingleton<IPlayerProgramLanguage>(new ProjectionProbeLanguage(turns));
+                services.AddShared<IPlayerProgramLanguage>(new ProjectionProbeLanguage(turns));
             }
         };
         using var first = Player(factory, "p1");

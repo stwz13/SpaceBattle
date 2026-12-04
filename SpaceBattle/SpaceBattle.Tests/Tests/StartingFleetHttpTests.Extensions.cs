@@ -32,7 +32,7 @@ public sealed partial class StartingFleetHttpTests
                     ? value.GetDouble() : throw new ArgumentException("Efficiency exceeds the configured limit."));
             void Register(IServiceCollection services)
             {
-                services.AddSingleton(decimalInput.Object);
+                services.AddShared(decimalInput.Object);
                 if (alternate)
                     services.AddGameRuleAdapter(RegisterIoCDependencyGameRuleAdapter.ForKind<IRefuelSource>(
                         "Tanker", item => new CappedRefuelSource(item)));

@@ -24,14 +24,14 @@ public sealed partial class BattleFeedbackHttpTests
 
         protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureServices(services =>
         {
-            services.AddSingleton(new OrderReceiptOptions { Capacity = 32, Retention = TimeSpan.FromMinutes(1) });
-            if (Archive is not null) services.AddSingleton(Archive);
-            services.AddSingleton<IPlayerProgramLanguage, TestLanguage>();
+            services.AddShared(new OrderReceiptOptions { Capacity = 32, Retention = TimeSpan.FromMinutes(1) });
+            if (Archive is not null) services.AddShared(Archive);
+            services.AddShared<IPlayerProgramLanguage, TestLanguage>();
             RegisterProjections?.Invoke(services);
-            foreach (var classifier in Classifiers) services.AddSingleton(classifier);
+            foreach (var classifier in Classifiers) services.AddShared(classifier);
             if (ReplaceActionSources) services.RemoveAll<IActionConfigurationSource>();
-            foreach (var source in ActionSources) services.AddSingleton(source);
-            services.AddSingleton(new ServerOptions
+            foreach (var source in ActionSources) services.AddShared(source);
+            services.AddShared(new ServerOptions
             {
                 JwtSecret = AuthenticationTests.Secret,
                 AllowedCommands = ["CreateItem", FleetOrderCommand.Name],

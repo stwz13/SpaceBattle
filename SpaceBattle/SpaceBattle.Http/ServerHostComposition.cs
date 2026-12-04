@@ -7,10 +7,10 @@ internal static class ServerHostComposition
 {
     public static void Configure(IServiceCollection services, IConfiguration configuration)
     {
-        services.TryAddSingleton(provider => CreateApplication(provider, configuration));
-        services.TryAddSingleton<IServerApplication>(provider => provider.GetRequiredService<ServerApplication>());
-        services.TryAddSingleton<IReadOnlyDictionary<string, IRemoteServer>>(_ => new Dictionary<string, IRemoteServer>());
-        services.TryAddSingleton(provider =>
+        services.TryAddShared(provider => CreateApplication(provider, configuration));
+        services.TryAddShared<IServerApplication>(provider => provider.GetRequiredService<ServerApplication>());
+        services.TryAddShared<IReadOnlyDictionary<string, IRemoteServer>>(_ => new Dictionary<string, IRemoteServer>());
+        services.TryAddShared(provider =>
         {
             var application = provider.GetRequiredService<IServerApplication>();
             var targets = provider.GetRequiredService<IReadOnlyDictionary<string, IRemoteServer>>();

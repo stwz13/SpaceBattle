@@ -34,7 +34,7 @@ public class HostCompositionCoverageTests
             GameTransferTests.Configure(target);
             await using var configured = new ServerHostTests.ConfiguredFactory(path);
             await using var factory = configured.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
-                services.AddSingleton<IReadOnlyDictionary<string, IRemoteServer>>(
+                services.AddShared<IReadOnlyDictionary<string, IRemoteServer>>(
                     new Dictionary<string, IRemoteServer> { ["target"] = target.Runtime })));
             using var client = factory.CreateClient();
             var application = factory.Services.GetRequiredService<ServerApplication>();

@@ -148,8 +148,8 @@ public sealed class FleetOrderHttpTests
 
         protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureServices(services =>
         {
-            services.AddSingleton(new FleetContextOrder("SupportRefuel", "Source", ["Target"]));
-            services.AddSingleton(new ServerOptions
+            services.AddShared(new FleetContextOrder("SupportRefuel", "Source", ["Target"]));
+            services.AddShared(new ServerOptions
             {
                 JwtSecret = AuthenticationTests.Secret,
                 AllowedCommands = ["CreateItem", FleetOrderCommand.Name],

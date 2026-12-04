@@ -128,15 +128,15 @@ public class ServerEndToEndTests
                     ["p2"] = new() { Commands = ["CreateItem", "AddFuel"], Items = ["ship"] }
                 }
             };
-            services.AddSingleton(options);
-            services.AddSingleton(_ => ServerComposition.Create(options, store, () =>
+            services.AddShared(options);
+            services.AddShared(_ => ServerComposition.Create(options, store, () =>
                 RuntimeFixture.Register("Messages.Command.AddFuel", args => new CallbackCommand(() =>
                 {
                     var payload = ((IMessage)args[0]).Args;
                     var item = Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage.Get(payload.GetProperty("id").GetString()!);
                     item.SetProperty("Fuel", (int)item.GetProperty("Fuel") + payload.GetProperty("amount").GetInt32());
                 })), Log));
-            services.AddSingleton(targets ?? new Dictionary<string, IRemoteServer>());
+            services.AddShared(targets ?? new Dictionary<string, IRemoteServer>());
         });
     }
 }

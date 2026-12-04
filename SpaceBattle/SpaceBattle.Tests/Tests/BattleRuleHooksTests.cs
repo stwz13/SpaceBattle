@@ -88,7 +88,7 @@ public sealed class BattleRuleHooksTests
         new ItemKindDefinitionTestHost(null).WithWebHostBuilder(builder => builder.ConfigureServices(services =>
         {
             foreach (var rule in rules)
-                services.AddSingleton(rule);
+                services.AddShared(rule);
         }));
 
     private static IGameRuntime Runtime(WebApplicationFactory<Program> host) =>
