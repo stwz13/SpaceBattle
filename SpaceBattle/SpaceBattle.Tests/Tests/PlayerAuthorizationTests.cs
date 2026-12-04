@@ -1,11 +1,59 @@
 using System.Text.Json;
 using App;
+using Moq;
 using SpaceBattle.Lib;
 
 namespace SpaceBattle.Tests;
 
 public class PlayerAuthorizationTests
 {
+    [Fact]
+    public void An_Authorized_Action_Requires_A_Denial_Behavior()
+    {
+        Assert.Throws<ArgumentNullException>("onDenied", () => new AuthorizedActionCommand(() => true,
+            () => new CallbackCommand(() => { }), null!));
+    }
+
+    [Fact]
+    public void An_Unauthenticated_Order_Is_Rejected_Before_Validation_Or_Execution()
+    {
+        var interpreter = new Mock<IMessageInterpreter>(MockBehavior.Strict);
+        var rules = new Mock<IPlayerCommandRules>(MockBehavior.Strict);
+        var owners = new Mock<IItemOwners>(MockBehavior.Strict);
+        var command = new PlayerAuthorizationCommand(RuntimeFixture.Message("demo", 1), interpreter.Object, rules.Object, owners.Object);
+
+        Assert.Throws<UnauthorizedAccessException>(command.Execute);
+
+        interpreter.VerifyNoOtherCalls();
+        rules.VerifyNoOtherCalls();
+        owners.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public void A_Permitted_Order_Without_Access_Rules_Is_Rejected_Before_Targeting()
+    {
+        var message = new AuthenticatedMessage(RuntimeFixture.Message("demo", 1), "p");
+        var permissions = new Mock<IPlayerCommandPermissions>(MockBehavior.Strict);
+        permissions.Setup(value => value.Check(message));
+        var targets = new Mock<ITargetItemResolver>(MockBehavior.Strict);
+        var items = new Mock<IPlayerItemPermissions>(MockBehavior.Strict);
+        var rules = new PlayerCommandRules(permissions.Object, targets.Object, items.Object,
+            new Dictionary<string, IReadOnlyList<IAccessRule>>());
+
+        Assert.Throws<UnauthorizedAccessException>(() => rules.Validate(message, new ScopedItemOwners(() => new GameItemStorage())));
+
+        permissions.Verify(value => value.Check(message), Times.Once());
+        targets.VerifyNoOtherCalls();
+        items.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public void Looking_Up_The_Owner_Of_An_Unknown_Item_Returns_No_Owner()
+    {
+        IItemOwners owners = new ScopedItemOwners(() => new GameItemStorage());
+
+        Assert.Null(owners.OwnerOf("missing"));
+    }
     [Theory]
     [InlineData("null")]
     [InlineData("{}")]

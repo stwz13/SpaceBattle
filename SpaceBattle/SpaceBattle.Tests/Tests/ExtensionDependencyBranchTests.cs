@@ -20,6 +20,15 @@ public sealed class ExtensionDependencyBranchTests
         Assert.Throws<ArgumentNullException>("decorate", () => extensions.DecorateRecovery(null!));
         Assert.Throws<ArgumentNullException>("policy", () => extensions.UseBattleExecution(null!));
         Assert.Throws<ArgumentNullException>("factory", () => extensions.UseCommandSnapshotCodecFactory(null!));
+        Assert.Throws<ArgumentNullException>("factory", () => extensions.UseBattleContextFactory(null!));
+        Assert.Throws<ArgumentNullException>("factory", () => extensions.UseGameItemFactory(null!));
+        Assert.Throws<ArgumentNullException>("factory", () => extensions.UseGameQueueFactory(null!));
+        Assert.Throws<ArgumentNullException>("factory", () => extensions.UseGameRunnerFactory(null!));
+        Assert.Throws<ArgumentNullException>("factory", () => extensions.UseThreadSchedulerFactory(null!));
+        Assert.Throws<ArgumentNullException>("factory", () => extensions.UseThreadInboxFactory(null!));
+        Assert.Throws<ArgumentNullException>("factory", () => extensions.UseThreadTopologyFactory(null!));
+        Assert.Throws<ArgumentNullException>("factory", () => extensions.UseThreadLoopFactory(null!));
+        Assert.Throws<ArgumentNullException>("executor", () => extensions.UseThreadRemovalExecutor(null!));
         Assert.Throws<ArgumentNullException>("decorate", () => extensions.DecorateBattleExecution(null!));
     }
 
@@ -75,6 +84,8 @@ public sealed class ExtensionDependencyBranchTests
     {
         var http = typeof(Program).Assembly;
         VerifyGuards(http, "ReceiptProgramSubmission", [Mock.Of<IPlayerProgramGame>()], "game");
+        VerifyGuards(http, "ScopedBattleResultReader",
+            [(Func<BattleProgress?>)(() => null), (Func<BattleOutcome?>)(() => null)], "progress", "outcome");
         VerifyGuards(http, "ServerConfigurationOptions", [null], "section");
         Assert.Throws<ArgumentNullException>("registration", () => new RegisterIoCDependencyBattleCompletion(null, _ => { }).Configure(null!));
         Assert.Throws<ArgumentNullException>("releaseLobby", () => new RegisterIoCDependencyBattleCompletion(null, null!));

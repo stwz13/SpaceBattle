@@ -6,6 +6,60 @@ namespace SpaceBattle.Tests;
 
 public class ErrorPolicyTests
 {
+    [Fact]
+    public void A_Base_Exception_Policy_Covers_Subtypes_And_Unlisted_Errors_Are_Skipped()
+    {
+        IErrorPolicy policy = new ExceptionErrorPolicy(new Dictionary<Type, (ErrorAction, int)>
+        {
+            [typeof(IOException)] = (ErrorAction.Retry, 1)
+        });
+
+        Assert.Equal(ErrorAction.Retry, policy.Decide(new FileNotFoundException(), 0));
+        Assert.Equal(ErrorAction.Skip, policy.Decide(new FileNotFoundException(), 1));
+        Assert.Equal(ErrorAction.Skip, policy.Decide(new InvalidOperationException(), 0));
+    }
+
+    [Fact]
+    public void Deferred_Handler_Delegates_The_Original_Command_And_Exception_After_Binding()
+    {
+        var handler = new DeferredExceptionHandler();
+        var target = new RecordingExceptionHandler();
+        var command = new CallbackCommand(() => { });
+        var error = new IOException("failed");
+
+        handler.Bind(target);
+        handler.Handle(command, error);
+
+        var observed = Assert.Single(target.Handled);
+        Assert.Same(error, observed.Exception);
+        Assert.Same(command, observed.Command);
+    }
+
+    [Theory]
+    [InlineData(typeof(string), 0)]
+    [InlineData(typeof(IOException), -1)]
+    public void Invalid_Rules_Are_Rejected_Before_Registration(Type exception, int retries)
+    {
+        var registration = new RegisterIoCDependencyErrorPolicy(new Dictionary<Type, (ErrorAction, int)>
+        {
+            [exception] = (ErrorAction.Retry, retries)
+        });
+
+        Assert.Throws<ArgumentException>(registration.Execute);
+    }
+
+    [Fact]
+    public async Task Ioc_Recovery_Requires_Exactly_One_String_Game_Id()
+    {
+        await using var fixture = new RuntimeFixture(1);
+        using (fixture.Scope.Enter())
+            new RegisterIoCDependencyErrorPolicy(new Dictionary<Type, (ErrorAction, int)>()).Execute();
+
+        Assert.NotNull(fixture.Resolve<IErrorRecovery>(ErrorDependencies.Recovery, "demo"));
+        Assert.Throws<ArgumentException>(() => fixture.Resolve<IErrorRecovery>(ErrorDependencies.Recovery));
+        Assert.Throws<ArgumentException>(() => fixture.Resolve<IErrorRecovery>(ErrorDependencies.Recovery, "demo", "extra"));
+        Assert.Throws<ArgumentException>(() => fixture.Resolve<IErrorRecovery>(ErrorDependencies.Recovery, 1));
+    }
     [Theory]
     [InlineData(ErrorAction.Retry, 2, 3)]
     [InlineData(ErrorAction.Skip, 0, 1)]
