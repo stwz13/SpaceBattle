@@ -154,6 +154,8 @@
 
 `RegisterIoCDependencyWorldTicks` можно вызвать в скоупе игры или в его родителе. Разрешайте `GameTicks.Step` и `GameTicks.Create` в скоупе игры, где зарегистрирован её `IBattleContext`. Для `GameTicks.Create` зарегистрируйте также `LongOperations.Create` до разрешения ключа.
 
+`GamePlugins.TickPhases` разрешается без аргументов при каждом выполнении штатного тика. Стратегия `RegisterIoCDependencyWorldTicks` возвращает упорядоченные ключи из `Tick.Config` с дополнительными фазами. Горячая активация в игре может установить полный порядок вместо этой стратегии. Фабрика каждой фазы получает одно значение `IReadOnlyCollection<IGameItem>` и возвращает `ICommand`. Системные ключи `GameTicks.Step` и `GameTicks.Create` сохраняют штатные стратегии.
+
 Перед выполнением тика зарегистрируйте `Commands.Macro`, загрузите каталог с `Tick.config` через `RegisterIoCDependencyActionConfigurations` и подключите ключи перечисленных фаз.
 
 Вызовите `RegisterIoCDependencyWorldCollisions` в скоупе каждой игры, использующей фазу `World.CheckCollisions`. Передайте предикаты цели и источника, ключ `CollisionTree` и имя контекстного действия с ролями `Target` и `Source`.

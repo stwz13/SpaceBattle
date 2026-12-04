@@ -1,0 +1,53 @@
+namespace SpaceBattle.Lib;
+
+/// <summary>A package whose declarations have been prepared without entering a game scope.</summary>
+public sealed class GamePluginPackage
+{
+    private GamePluginPackage(string name, Registration registration)
+    {
+        Name = name;
+        Commands = new Dictionary<string, Func<IGamePluginServices, object[], ICommand>>(registration.Commands, StringComparer.Ordinal);
+        TickPhases = registration.TickPhases;
+    }
+
+    public string Name { get; }
+    internal IReadOnlyDictionary<string, Func<IGamePluginServices, object[], ICommand>> Commands { get; }
+    internal IReadOnlyList<string>? TickPhases { get; }
+
+    public static GamePluginPackage Prepare(string name, IEnumerable<IGamePlugin> plugins)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(plugins);
+        var registration = new Registration();
+        foreach (var plugin in plugins) plugin.Configure(registration);
+        if (registration.Commands.Count == 0 && registration.TickPhases is null)
+            throw new InvalidOperationException($"Game plugin '{name}' declares no changes.");
+        return new GamePluginPackage(name, registration);
+    }
+
+    private sealed class Registration : IGamePluginRegistration
+    {
+        public Dictionary<string, Func<IGamePluginServices, object[], ICommand>> Commands { get; } = new(StringComparer.Ordinal);
+        public IReadOnlyList<string>? TickPhases { get; private set; }
+
+        public void RegisterCommand(string key, Func<IGamePluginServices, object[], ICommand> create)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(key);
+            ArgumentNullException.ThrowIfNull(create);
+            if (!GamePluginCommandKeys.Allows(key))
+                throw new ArgumentException($"'{key}' is not an extensible game command key.", nameof(key));
+            if (!Commands.TryAdd(key, create))
+                throw new InvalidOperationException($"The plugin registers command '{key}' more than once.");
+        }
+
+        public void SetTickPhases(params string[] phases)
+        {
+            ArgumentNullException.ThrowIfNull(phases);
+            if (TickPhases is not null)
+                throw new InvalidOperationException("The plugin defines the tick phase order more than once.");
+            if (phases.Any(phase => string.IsNullOrWhiteSpace(phase) || !GamePluginCommandKeys.Allows(phase)))
+                throw new ArgumentException("Tick phases must use extensible game command keys.", nameof(phases));
+            TickPhases = Array.AsReadOnly(phases.ToArray());
+        }
+    }
+}

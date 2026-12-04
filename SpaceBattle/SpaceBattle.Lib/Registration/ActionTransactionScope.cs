@@ -2,8 +2,7 @@ using App;
 
 namespace SpaceBattle.Lib;
 
-internal sealed class ActionTransactionScope(IGameScope game,
-    IReadOnlyDictionary<string, ITransactionCommandEffect> effects, Action stopGame)
+internal sealed class ActionTransactionScope(IReadOnlyDictionary<string, ITransactionCommandEffect> effects, Action stopGame)
 {
     private readonly TransactionJournal _journal = new();
     private object? _activeScope;
@@ -20,7 +19,7 @@ internal sealed class ActionTransactionScope(IGameScope game,
             return;
         }
 
-        using var enteredGame = game.Enter();
+        var game = new GameScope(Ioc.Resolve<object>(TransactionScopeBindings.CurrentScope));
         var bindings = TransactionScopeBindings.Inherited();
         var previous = _activeScope;
         var scope = Ioc.Resolve<object>("IoC.Scope.Create");

@@ -19,9 +19,10 @@ public sealed class RegisterIoCDependencyWorldTicks : ICommand
         IoCRegistrar.Register(WorldCollisionDependencies.Before, _ => new EmptyCommand());
         IoCRegistrar.Register(MovementDependencies.Advance, _ => new EmptyCommand());
         IoCRegistrar.Register(WorldCollisionDependencies.After, _ => new EmptyCommand());
+        IoCRegistrar.Register(RegisterIoCDependencyGamePlugins.TickPhases, _ => _phases());
         IoCRegistrar.Register(GameTickDependencies.Step, args => args.Length == 0
             ? new WorldTickCommand(Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage,
-                items => ActionCompositionStrategy.Compose(_phases(), items))
+                items => ActionCompositionStrategy.Compose(Ioc.Resolve<IEnumerable<string>>(RegisterIoCDependencyGamePlugins.TickPhases), items))
             : throw new ArgumentException("A world tick step takes no arguments."));
         IoCRegistrar.Register(GameTickDependencies.Create, args => args is [ICommandReceiver receiver]
             ? Ioc.Resolve<LongOperationCommands>(LongOperationDependencies.Create,
