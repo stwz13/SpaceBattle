@@ -131,12 +131,13 @@ public sealed partial class BattleResultHttpTests
     [Fact]
     public async Task Two_Fleet_Moves_Record_The_Actual_Path_Even_When_The_Ship_Returns_To_Its_Start()
     {
-        await using var host = new Factory();
+        await using var host = MultiStepMovementHost();
         using var first = Player(host, "p1");
         using var second = Player(host, "p2");
         await Start(first, second);
         await Ship(first, "s1", "p1", 100);
         await Ship(second, "s2", "p2", 5);
+        await MultiStepMovementFixture.Activate(host, GameId, Timeout);
         await Game(host).Enqueue(() =>
         {
             var shooter = Items().Get("s1");

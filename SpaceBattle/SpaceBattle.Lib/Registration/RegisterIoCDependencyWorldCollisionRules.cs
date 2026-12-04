@@ -1,3 +1,5 @@
+using App;
+
 namespace SpaceBattle.Lib;
 
 public sealed class RegisterIoCDependencyWorldCollisionRules : ICommand
@@ -14,7 +16,8 @@ public sealed class RegisterIoCDependencyWorldCollisionRules : ICommand
 
     internal static WorldMovementSegments RegisterSegments()
     {
-        var segments = new WorldMovementSegments();
+        IoCRegistrar.Register(MovementDependencies.Batch.Key, _ => new SingleStepMovementBatch());
+        var segments = new WorldMovementSegments(() => Ioc.Resolve<IMovementBatch>(MovementDependencies.Batch.Key));
         IoCRegistrar.Register(WorldCollisionDependencies.MovementSegments, args => args.Length == 0
             ? segments
             : throw new ArgumentException("World movement segments take no arguments."));

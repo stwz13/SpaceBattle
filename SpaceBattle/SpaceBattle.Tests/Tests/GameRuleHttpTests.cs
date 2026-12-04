@@ -94,9 +94,12 @@ public sealed class GameRuleHttpTests
         using var late = await client.PutAsJsonAsync(Path, rules);
         Assert.Equal(HttpStatusCode.Conflict, late.StatusCode);
 
+        MultiStepMovementFixture.Configure(host);
+        await MultiStepMovementFixture.Activate(host, "match", TimeSpan.FromSeconds(10));
         var snapshots = new MemorySnapshotStore(new());
         await host.Application.Runtime.SnapshotAndStop(snapshots).WaitAsync(TimeSpan.FromSeconds(10));
         await using var destination = new Factory();
+        MultiStepMovementFixture.Configure(destination);
         using var destinationClient = destination.CreateClient();
         await destination.Application.Runtime.Restore(snapshots).WaitAsync(TimeSpan.FromSeconds(10));
         var restored = Assert.IsAssignableFrom<IManagedGameHost>(destination.Application.Runtime.Find("match"));

@@ -150,7 +150,8 @@
 | `GameTicks.Create` | `ICommandReceiver receiver` | `LongOperationCommands` с командами `Start` и `Stop` |
 | `Tick.Config` | – | Список ключей фаз из `Tick.config` в порядке выполнения |
 | `World.CheckCollisions` | `IReadOnlyCollection<IGameItem> items` | `ICommand` проверки столкновений для текущего тика |
-| `World.Collisions.MovementSegments` | – | Экземпляр `WorldMovementSegments` для текущей игры |
+| `World.Collisions.MovementSegments` | – | `WorldMovementSegments`, доступ к текущему интервалу движения игры |
+| `Movement.Batch` (`MovementDependencies.Batch`) | – | Новый экземпляр `IMovementBatch`; DLL может зарегистрировать фабрику через `RegisterService` |
 
 `RegisterIoCDependencyWorldTicks` можно вызвать в скоупе игры или в его родителе. Разрешайте `GameTicks.Step` и `GameTicks.Create` в скоупе игры, где зарегистрирован её `IBattleContext`. Для `GameTicks.Create` зарегистрируйте также `LongOperations.Create` до разрешения ключа.
 

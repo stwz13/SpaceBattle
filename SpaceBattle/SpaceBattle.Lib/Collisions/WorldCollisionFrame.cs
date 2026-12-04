@@ -4,11 +4,11 @@ public sealed class WorldCollisionFrame
 {
     private readonly IReadOnlyDictionary<IGameItem, MovementSegment> _segments;
 
-    internal WorldCollisionFrame(IReadOnlyCollection<IGameItem> items,
+    public WorldCollisionFrame(IReadOnlyCollection<IGameItem> items,
         IReadOnlyDictionary<IGameItem, MovementSegment> segments)
     {
-        Items = items;
-        _segments = segments;
+        Items = items ?? throw new ArgumentNullException(nameof(items));
+        _segments = segments ?? throw new ArgumentNullException(nameof(segments));
     }
 
     public IReadOnlyCollection<IGameItem> Items { get; }

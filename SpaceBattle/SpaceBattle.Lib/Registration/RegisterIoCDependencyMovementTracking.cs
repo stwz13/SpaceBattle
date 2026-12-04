@@ -21,6 +21,7 @@ internal sealed class RegisterIoCDependencyMovementTracking(WorldMovementSegment
 
             return new TrackMovementWriteCommand(write,
                 () => (Vector)item.GetProperty(nameof(IMoving.Position)), (Vector)value,
+                () => _segments.EnsureCanRecord(item),
                 path => _segments.Record(item, path, Ioc.Resolve<Func<ITransactionUndo?>>(TransactionScopeBindings.Undo)()));
         }
     }

@@ -1,3 +1,4 @@
+using Moq;
 using SpaceBattle.Lib;
 
 namespace SpaceBattle.Tests;
@@ -28,6 +29,19 @@ public sealed class GamePluginPackageTests
 
         var phases = new Plugin(registration => registration.SetTickPhases(WorldCollisionDependencies.Check));
         Assert.Throws<InvalidOperationException>(() => GamePluginPackage.Prepare("phases", [phases, phases]));
+    }
+
+    [Fact]
+    public void A_Service_Declaration_Can_Stand_Alone_And_Rejects_Duplicate_Or_Null_Inputs()
+    {
+        var service = new Plugin(registration => registration.RegisterService(MovementDependencies.Batch,
+            _ => Mock.Of<IMovementBatch>()));
+        Assert.Equal("movement", GamePluginPackage.Prepare("movement", [service]).Name);
+        Assert.Throws<InvalidOperationException>(() => GamePluginPackage.Prepare("duplicate", [service, service]));
+        Assert.Throws<ArgumentNullException>(() => GamePluginPackage.Prepare("no-contract",
+            [new Plugin(registration => registration.RegisterService<IMovementBatch>(null!, _ => Mock.Of<IMovementBatch>()))]));
+        Assert.Throws<ArgumentNullException>(() => GamePluginPackage.Prepare("no-factory",
+            [new Plugin(registration => registration.RegisterService(MovementDependencies.Batch, null!))]));
     }
 
     private static ICommand Empty(IGamePluginServices services, object[] arguments) => new EmptyCommand();

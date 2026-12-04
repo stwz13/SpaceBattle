@@ -77,13 +77,13 @@ public sealed class BattleBoundaryCoverageTests
             [Array.Empty<WorldMovementRule>(), (Func<string, IGameItem, Command>)((_, _) => new CallbackCommand(() => { })),
                 (Action<Action>)(run => run())]);
         ExtensionDependencyBranchTests.VerifyGuards("BattleTickPhases",
-            [Mock.Of<IBattleExecutionProgress>(), Mock.Of<IBattleShipClassifier>(), rules, ticks, movement, new WorldMovementSegments(),
+            [Mock.Of<IBattleExecutionProgress>(), Mock.Of<IBattleShipClassifier>(), rules, ticks, movement, (Func<IGameItem, bool>)(_ => false),
                 Mock.Of<IProjectileLifecycle>(), (Action)(() => { }), (Action)(() => { })],
-            "progress", "ships", "rules", "tickRules", "movement", "segments", "projectiles", "draw", "finish");
+            "progress", "ships", "rules", "tickRules", "movement", "hasRecordedMovement", "projectiles", "draw", "finish");
         var position = new Vector(7, 9);
         ExtensionDependencyBranchTests.VerifyGuards("TrackMovementWriteCommand",
-            [new CallbackCommand(() => { }), (Func<Vector>)(() => position), position, (Action<MovementSegment>)(_ => { })],
-            "write", "readPosition", "requested", "record");
+            [new CallbackCommand(() => { }), (Func<Vector>)(() => position), position, (Action)(() => { }), (Action<MovementSegment>)(_ => { })],
+            "write", "readPosition", "requested", "ensureCanMove", "record");
     }
 
     [Fact]

@@ -129,7 +129,7 @@ public sealed class BattleSimulationModule
         new RegisterIoCDependencyMovementTracking(segments).Execute();
         var history = new BattleMovementHistory(storage, segments, movement, projectiles, restoredMotion);
 
-        var phases = new BattleTickPhases(progress, _ships, battleRules, tickRules, movement, segments,
+        var phases = new BattleTickPhases(progress, _ships, battleRules, tickRules, movement, segments.HasPath,
             projectiles, rulesProgress.Draw, activation.StopAndReport);
         RegisterPhase(WorldCollisionDependencies.Before, phases.Prepare);
         RegisterPhase(MovementDependencies.Advance, phases.Advance);

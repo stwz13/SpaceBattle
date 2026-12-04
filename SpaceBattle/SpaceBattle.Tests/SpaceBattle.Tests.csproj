@@ -36,6 +36,7 @@
 
     <ItemGroup>
         <ProjectReference Include="../Examples/RepairPlugin/RepairPlugin.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
+        <ProjectReference Include="../Examples/MultiStepMovementPlugin/MultiStepMovementPlugin.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
     </ItemGroup>
 
     <Target Name="CopyCommandPluginFixture" AfterTargets="Build">

@@ -1,5 +1,6 @@
 using App;
 using App.Scopes;
+using Moq;
 using SpaceBattle.Lib;
 using LibCommand = SpaceBattle.Lib.ICommand;
 
@@ -134,14 +135,14 @@ public sealed class WorldCollisionTests
     }
 
     [Fact]
-    public void Segments_Reject_Invalid_Positions_And_Accept_A_Second_Step_Before_The_Tick()
+    public void Stock_Segments_Reject_Invalid_Positions_And_A_Second_Step_Before_The_Tick()
     {
         var segments = new WorldMovementSegments();
         var item = new TestGameItem();
         var position = new Vector(0, 0);
         Assert.Throws<ArgumentException>(() => segments.Record(item, position, new Vector(1)));
         segments.Record(item, position, position);
-        segments.Record(item, position, position);
+        Assert.Throws<InvalidOperationException>(() => segments.Record(item, position, position));
     }
 
     [Fact]
@@ -175,6 +176,34 @@ public sealed class WorldCollisionTests
         Assert.Equal(8, frames[0].PathFor(item).DeltaX);
         Assert.Same(frames[2], frames[3]);
         Assert.Equal(0, frames[2].PathFor(item).DeltaX);
+    }
+
+    [Fact]
+    public void A_Replacement_Batch_Starts_After_The_Pending_Path_Has_Been_Checked()
+    {
+        using var scope = _scope.Enter();
+        Configure();
+        var item = AddItem("item", "source", 8, 0);
+        var start = new Vector(0, 0);
+        var end = new Vector(8, 0);
+        var segments = Segments();
+        segments.Record(item, start, end);
+
+        var replacement = new Mock<IMovementBatch>();
+        replacement.Setup(batch => batch.CanRecord(item)).Returns(true);
+        var paths = new List<MovementSegment>();
+        replacement.Setup(batch => batch.Record(item, It.IsAny<MovementSegment>(), null))
+            .Callback<IGameItem, MovementSegment, ITransactionUndo?>((_, path, _) => paths.Add(path));
+
+        using var overlay = new GameScope(Ioc.Resolve<object>("IoC.Scope.Create")).Enter();
+        Register(MovementDependencies.Batch.Key, _ => replacement.Object);
+        Assert.Throws<InvalidOperationException>(() => segments.Record(item, end, start));
+        replacement.VerifyNoOtherCalls();
+
+        Tick().Execute();
+        segments.Record(item, start, end);
+        segments.Record(item, end, start);
+        Assert.Equal([new MovementSegment(start, end), new MovementSegment(end, start)], paths);
     }
 
     private void Configure(params int[][] vectors)

@@ -10,7 +10,7 @@ internal sealed class BattleMovementHistory(
     {
         var items = storage.GetSnapshot();
         var paths = _restored.Segments.Concat(segments.Pending
-            .SelectMany(entry => entry.Value.Select(path => SavedMovement.From(entry.Key, path)))).ToArray();
+            .Select(entry => SavedMovement.From(entry.Item, entry.Segment))).ToArray();
         var active = _restored.Active.Concat(items.Where(movement.IsActive).Select(ItemId))
             .Distinct(StringComparer.Ordinal).ToArray();
         var ages = _restored.ProjectileAges.ToDictionary(StringComparer.Ordinal);
@@ -29,11 +29,9 @@ internal sealed class BattleMovementHistory(
             return;
 
         var items = storage.GetSnapshot().ToDictionary(ItemId, StringComparer.Ordinal);
-        foreach (var path in _restored.Segments)
-        {
-            if (items.TryGetValue(path.ItemId, out var item))
-                segments.Record(item, new Vector(path.StartX, path.StartY), new Vector(path.EndX, path.EndY));
-        }
+        segments.Restore(_restored.Segments.Where(path => items.ContainsKey(path.ItemId))
+            .Select(path => (items[path.ItemId],
+                new MovementSegment(new Vector(path.StartX, path.StartY), new Vector(path.EndX, path.EndY)))).ToArray());
 
         foreach (var id in _restored.Active)
         {

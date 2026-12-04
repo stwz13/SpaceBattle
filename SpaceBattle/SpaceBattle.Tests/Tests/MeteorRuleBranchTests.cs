@@ -12,12 +12,11 @@ public sealed class MeteorRuleBranchTests
         var policy = ExtensionDependencyBranchTests.CreateLib("MeteorSpawnPolicy", [TimeSpan.FromSeconds(2), 2, 2, region]);
         var storage = new Mock<IGameItemStorage>(MockBehavior.Strict);
         Action<string, IReadOnlyDictionary<string, object>> create = (_, _) => throw new InvalidOperationException("Unexpected spawn");
-        Action<IGameItem, Vector, Vector> record = (_, _, _) => throw new InvalidOperationException("Unexpected movement");
+        Action<IGameItem, Vector> writePosition = (_, _) => throw new InvalidOperationException("Unexpected movement");
         ExtensionDependencyBranchTests.VerifyGuards("MeteorObjects", [policy, storage.Object, create], "policy", "storage", "create");
-        ExtensionDependencyBranchTests.VerifyGuards("MeteorMotion", [region, record], "region", "record");
-        ExtensionDependencyBranchTests.VerifyGuards("MeteorMovementAdapter", [new TestGameItem(), new Vector(1, 0)], "item");
+        ExtensionDependencyBranchTests.VerifyGuards("MeteorMotion", [region, writePosition], "region", "writePosition");
         var objects = ExtensionDependencyBranchTests.CreateLib("MeteorObjects", [policy, storage.Object, create]);
-        var motion = ExtensionDependencyBranchTests.CreateLib("MeteorMotion", [region, record]);
+        var motion = ExtensionDependencyBranchTests.CreateLib("MeteorMotion", [region, writePosition]);
         ExtensionDependencyBranchTests.VerifyGuards("MeteorField", [policy, objects, motion,
             Mock.Of<IBattleShipClassifier>(), Mock.Of<IProjectileCollisionDetector>(), null], "policy", "objects", "motion", "ships", "detector");
         storage.VerifyNoOtherCalls();
@@ -31,7 +30,7 @@ public sealed class MeteorRuleBranchTests
         var storage = new Mock<IGameItemStorage>(MockBehavior.Strict);
         var objects = ExtensionDependencyBranchTests.CreateLib("MeteorObjects",
             [policy, storage.Object, (Action<string, IReadOnlyDictionary<string, object>>)((_, _) => { })]);
-        var motion = ExtensionDependencyBranchTests.CreateLib("MeteorMotion", [region, (Action<IGameItem, Vector, Vector>)((_, _, _) => { })]);
+        var motion = ExtensionDependencyBranchTests.CreateLib("MeteorMotion", [region, (Action<IGameItem, Vector>)((_, _) => { })]);
         var mine = Item("Meteor", new Vector(0, 0));
         var swept = Item("Ship", null);
         var stationary = Item("Ship", new Vector(2, 0));

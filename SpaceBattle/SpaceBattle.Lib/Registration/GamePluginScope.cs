@@ -22,16 +22,20 @@ internal sealed class GamePluginScope(GameScope game) : IGameScope
         using (candidate.Enter())
         {
             var commands = new Dictionary<string, Func<IGamePluginServices, object[], ICommand>>(StringComparer.Ordinal);
+            var factories = new Dictionary<string, Func<IGamePluginServices, object>>(StringComparer.Ordinal);
             IReadOnlyList<string>? phases = null;
             foreach (var package in packages)
             {
                 foreach (var (key, factory) in package.Commands) commands[key] = factory;
+                foreach (var (key, factory) in package.Services) factories[key] = factory;
                 phases = package.TickPhases ?? phases;
             }
 
             var services = new Services();
             foreach (var (key, factory) in commands)
                 IoCRegistrar.Register(key, args => factory(services, args));
+            foreach (var (key, factory) in factories)
+                IoCRegistrar.Register(key, _ => factory(services));
             if (phases is not null)
             {
                 var registered = TransactionScopeBindings.Inherited().SelectMany(bindings => bindings.Keys).ToHashSet(StringComparer.Ordinal);

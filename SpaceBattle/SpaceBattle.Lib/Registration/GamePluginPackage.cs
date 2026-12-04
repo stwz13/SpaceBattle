@@ -7,11 +7,13 @@ public sealed class GamePluginPackage
     {
         Name = name;
         Commands = new Dictionary<string, Func<IGamePluginServices, object[], ICommand>>(registration.Commands, StringComparer.Ordinal);
+        Services = new Dictionary<string, Func<IGamePluginServices, object>>(registration.Services, StringComparer.Ordinal);
         TickPhases = registration.TickPhases;
     }
 
     public string Name { get; }
     internal IReadOnlyDictionary<string, Func<IGamePluginServices, object[], ICommand>> Commands { get; }
+    internal IReadOnlyDictionary<string, Func<IGamePluginServices, object>> Services { get; }
     internal IReadOnlyList<string>? TickPhases { get; }
 
     public static GamePluginPackage Prepare(string name, IEnumerable<IGamePlugin> plugins)
@@ -20,7 +22,7 @@ public sealed class GamePluginPackage
         ArgumentNullException.ThrowIfNull(plugins);
         var registration = new Registration();
         foreach (var plugin in plugins) plugin.Configure(registration);
-        if (registration.Commands.Count == 0 && registration.TickPhases is null)
+        if (registration.Commands.Count == 0 && registration.Services.Count == 0 && registration.TickPhases is null)
             throw new InvalidOperationException($"Game plugin '{name}' declares no changes.");
         return new GamePluginPackage(name, registration);
     }
@@ -28,6 +30,7 @@ public sealed class GamePluginPackage
     private sealed class Registration : IGamePluginRegistration
     {
         public Dictionary<string, Func<IGamePluginServices, object[], ICommand>> Commands { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, Func<IGamePluginServices, object>> Services { get; } = new(StringComparer.Ordinal);
         public IReadOnlyList<string>? TickPhases { get; private set; }
 
         public void RegisterCommand(string key, Func<IGamePluginServices, object[], ICommand> create)
@@ -38,6 +41,15 @@ public sealed class GamePluginPackage
                 throw new ArgumentException($"'{key}' is not an extensible game command key.", nameof(key));
             if (!Commands.TryAdd(key, create))
                 throw new InvalidOperationException($"The plugin registers command '{key}' more than once.");
+        }
+
+        public void RegisterService<T>(GamePluginService<T> service, Func<IGamePluginServices, T> create) where T : class
+        {
+            ArgumentNullException.ThrowIfNull(service);
+            ArgumentNullException.ThrowIfNull(create);
+            if (!Services.TryAdd(service.Key, services => create(services)
+                ?? throw new InvalidOperationException($"The plugin returned no service for '{service.Key}'.")))
+                throw new InvalidOperationException($"The plugin registers service '{service.Key}' more than once.");
         }
 
         public void SetTickPhases(params string[] phases)

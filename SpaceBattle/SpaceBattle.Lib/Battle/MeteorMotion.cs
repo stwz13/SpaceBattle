@@ -1,9 +1,9 @@
 namespace SpaceBattle.Lib;
 
-internal sealed class MeteorMotion(MeteorRegion region, Action<IGameItem, Vector, Vector> record) : IMeteorMotion
+internal sealed class MeteorMotion(MeteorRegion region, Action<IGameItem, Vector> writePosition) : IMeteorMotion
 {
     private readonly MeteorRegion _region = region ?? throw new ArgumentNullException(nameof(region));
-    private readonly Action<IGameItem, Vector, Vector> _record = record ?? throw new ArgumentNullException(nameof(record));
+    private readonly Action<IGameItem, Vector> _writePosition = writePosition ?? throw new ArgumentNullException(nameof(writePosition));
 
     public void Move(IGameItem item, TimeSpan elapsed)
     {
@@ -15,9 +15,7 @@ internal sealed class MeteorMotion(MeteorRegion region, Action<IGameItem, Vector
         var distance = (int)Math.Min(_region.Width, Math.Floor(Math.Abs(velocity.Coordinates[0]) * seconds));
         var endX = spawnX + Math.Sign(velocity.Coordinates[0]) * distance;
         if (endX == position.Coordinates[0]) return;
-        var moving = new MeteorMovementAdapter(item, new Vector(endX - position.Coordinates[0], 0));
-        new MoveCommand(moving).Execute();
-        _record(item, position, moving.Position);
+        _writePosition(item, new Vector(endX, position.Coordinates[1]));
     }
 
     public bool HasExited(IGameItem item)
