@@ -556,7 +556,7 @@ public sealed partial class BattleResultHttpTests
     {
         public IServerApplication Application => Services.GetRequiredService<IServerApplication>();
 
-        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureServices(services =>
+        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.AllowLegacyRules().ConfigureServices(services =>
         {
             if (automaticMovement is not null)
                 services.AddShared(automaticMovement);

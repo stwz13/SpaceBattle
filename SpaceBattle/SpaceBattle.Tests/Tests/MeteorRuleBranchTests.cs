@@ -1,4 +1,6 @@
+using System.Reflection;
 using Moq;
+using SpaceBattle.Meteors;
 using SpaceBattle.Lib;
 
 namespace SpaceBattle.Tests;
@@ -8,29 +10,29 @@ public sealed class MeteorRuleBranchTests
     [Fact]
     public void Meteor_Components_Reject_A_Missing_Dependency_Without_Publishing_An_Object()
     {
-        var region = ExtensionDependencyBranchTests.CreateLib("MeteorRegion", [-4, 4, 0, 1, 2]);
-        var policy = ExtensionDependencyBranchTests.CreateLib("MeteorSpawnPolicy", [TimeSpan.FromSeconds(2), 2, 2, region]);
+        var region = CreatePlugin("MeteorRegion", [-4, 4, 0, 1, 2]);
+        var policy = CreatePlugin("MeteorSpawnPolicy", [TimeSpan.FromSeconds(2), 2, 2, region]);
         var storage = new Mock<IGameItemStorage>(MockBehavior.Strict);
         Action<string, IReadOnlyDictionary<string, object>> create = (_, _) => throw new InvalidOperationException("Unexpected spawn");
         Action<IGameItem, Vector> writePosition = (_, _) => throw new InvalidOperationException("Unexpected movement");
-        ExtensionDependencyBranchTests.VerifyGuards("MeteorObjects", [policy, storage.Object, create], "policy", "storage", "create");
-        ExtensionDependencyBranchTests.VerifyGuards("MeteorMotion", [region, writePosition], "region", "writePosition");
-        var objects = ExtensionDependencyBranchTests.CreateLib("MeteorObjects", [policy, storage.Object, create]);
-        var motion = ExtensionDependencyBranchTests.CreateLib("MeteorMotion", [region, writePosition]);
-        ExtensionDependencyBranchTests.VerifyGuards("MeteorField", [policy, objects, motion,
-            Mock.Of<IBattleShipClassifier>(), Mock.Of<IProjectileCollisionDetector>(), null], "policy", "objects", "motion", "ships", "detector");
+        VerifyPluginGuards("MeteorObjects", [policy, storage.Object, create], "policy", "storage", "create");
+        VerifyPluginGuards("MeteorMotion", [region, writePosition], "region", "writePosition");
+        var objects = CreatePlugin("MeteorObjects", [policy, storage.Object, create]);
+        var motion = CreatePlugin("MeteorMotion", [region, writePosition]);
+        VerifyPluginGuards("MeteorField", [policy, objects, motion,
+            Mock.Of<IBattleShipClassifier>(), Mock.Of<IProjectileCollisionDetector>(), null, TimeSpan.Zero], "policy", "objects", "motion", "ships", "detector");
         storage.VerifyNoOtherCalls();
     }
 
     [Fact]
     public void A_Meteor_Collides_Only_With_Operational_Ships_That_Have_A_Valid_Path()
     {
-        var region = ExtensionDependencyBranchTests.CreateLib("MeteorRegion", [-4, 4, 0, 1, 2]);
-        var policy = ExtensionDependencyBranchTests.CreateLib("MeteorSpawnPolicy", [TimeSpan.FromSeconds(2), 2, 2, region]);
+        var region = CreatePlugin("MeteorRegion", [-4, 4, 0, 1, 2]);
+        var policy = CreatePlugin("MeteorSpawnPolicy", [TimeSpan.FromSeconds(2), 2, 2, region]);
         var storage = new Mock<IGameItemStorage>(MockBehavior.Strict);
-        var objects = ExtensionDependencyBranchTests.CreateLib("MeteorObjects",
+        var objects = CreatePlugin("MeteorObjects",
             [policy, storage.Object, (Action<string, IReadOnlyDictionary<string, object>>)((_, _) => { })]);
-        var motion = ExtensionDependencyBranchTests.CreateLib("MeteorMotion", [region, (Action<IGameItem, Vector>)((_, _) => { })]);
+        var motion = CreatePlugin("MeteorMotion", [region, (Action<IGameItem, Vector>)((_, _) => { })]);
         var mine = Item("Meteor", new Vector(0, 0));
         var swept = Item("Ship", null);
         var stationary = Item("Ship", new Vector(2, 0));
@@ -52,12 +54,28 @@ public sealed class MeteorRuleBranchTests
                 return null;
             });
         var classifier = Mock.Of<IBattleShipClassifier>(value => value.IsShip(It.IsAny<IGameItem>()) == true);
-        var rule = ExtensionDependencyBranchTests.CreateLib("MeteorField",
-            [policy, objects, motion, classifier, detector.Object, null]);
+        var rule = CreatePlugin("MeteorField",
+            [policy, objects, motion, classifier, detector.Object, null, TimeSpan.Zero]);
 
         rule.GetType().GetMethod("Collide")!.Invoke(rule, [frame]);
         detector.Verify(value => value.FirstHit(It.IsAny<MovementSegment>(), It.IsAny<IEnumerable<(IGameItem, MovementSegment)>>()), Times.Once);
         storage.VerifyNoOtherCalls();
+    }
+
+    private static object CreatePlugin(string name, object?[] arguments) =>
+        typeof(MeteorsPlugin).Assembly.GetType("SpaceBattle.Meteors." + name, throwOnError: true)!
+            .GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+            .Single(constructor => constructor.GetParameters().Length == arguments.Length).Invoke(arguments);
+
+    private static void VerifyPluginGuards(string name, object?[] arguments, params string[] parameters)
+    {
+        foreach (var (parameter, index) in parameters.Select((name, index) => (name, index)))
+        {
+            var values = (object?[])arguments.Clone();
+            values[index] = null;
+            var failure = Assert.Throws<TargetInvocationException>(() => CreatePlugin(name, values));
+            Assert.Equal(parameter, Assert.IsType<ArgumentNullException>(failure.InnerException).ParamName);
+        }
     }
 
     private static TestGameItem Item(string kind, Vector? position, bool destroyed = false)

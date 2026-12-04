@@ -25,12 +25,17 @@ public sealed class GameInputFacade : IGameInputFacade
     public GameRulesInput ReadRules(string content, string? format = null)
     {
         var root = ReadDocument(content, format);
-        var actions = root.GetValueOrDefault("actions");
-        var parameters = root.GetValueOrDefault("parameters");
-        if (actions is not IReadOnlyDictionary<string, object?> && parameters is not IReadOnlyDictionary<string, object?>)
+        if (!root.ContainsKey("plugins") && !root.ContainsKey("availableActions")
+            && root.GetValueOrDefault("actions") is not IReadOnlyDictionary<string, object?>
+            && root.GetValueOrDefault("parameters") is not IReadOnlyDictionary<string, object?>)
             return new GameRulesInput(Actions(root), Empty);
-        if (root.Keys.Any(key => key is not ("actions" or "parameters"))) throw new FormatException("Unknown field in game rules.");
-        return new GameRulesInput(Actions(OptionalObject(root, "actions")), OptionalObject(root, "parameters"));
+        if (root.Keys.Any(key => key is not ("actions" or "parameters" or "plugins" or "availableActions")))
+            throw new FormatException("Unknown field in game rules.");
+        return new GameRulesInput(Actions(OptionalObject(root, "actions")), OptionalObject(root, "parameters"))
+        {
+            Plugins = root.TryGetValue("plugins", out var plugins) ? Names(plugins) : [],
+            AvailableActions = root.TryGetValue("availableActions", out var actions) ? Names(actions) : null,
+        };
     }
 
     public GameItemInput ReadItem(string content, string? format = null) => Item(ReadDocument(content, format));
@@ -74,6 +79,9 @@ public sealed class GameInputFacade : IGameInputFacade
         GameInputNumber number when int.TryParse(number.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) => parsed,
         _ => throw new FormatException("'minimum' must be an integer.")
     };
+
+    private static string[] Names(object? value) => Array(value).Select(entry =>
+        entry as string ?? throw new FormatException("Expected a list of names.")).ToArray();
 
     private static Dictionary<string, string[]> Actions(IReadOnlyDictionary<string, object?> fields) =>
         fields.ToDictionary(field => field.Key, field => Array(field.Value).Select(step => step as string

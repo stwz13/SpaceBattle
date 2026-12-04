@@ -28,7 +28,7 @@ public sealed class GameRuleAdapterHttpTests
                 {"charge":{"view":"SpaceBattle.Tests.IExternalCharge","property":"Charge","type":"testCharge"}}
                 """);
             await using var root = new WebApplicationFactory<Program>();
-            await using var host = root.WithWebHostBuilder(builder => builder
+            await using var host = root.WithWebHostBuilder(builder => builder.AllowLegacyRules()
                 .ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
                     new Dictionary<string, string?> { ["GameRules:ObjectSchema"] = schema }))
                 .ConfigureServices(services => Configure(services)));

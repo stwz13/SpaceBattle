@@ -13,7 +13,11 @@ internal static class GameActionRulesSnapshot
     {
         RegisterIoCDependencyGameSnapshotExtension.RegisterSave(Section, () =>
         {
-            var section = JsonSerializer.SerializeToNode(new { actions = rules.Actions, parameters = rules.Parameters })!.AsObject();
+            var current = RegisterIoCDependencyGamePlugins.CurrentRules() ?? rules;
+            var section = JsonSerializer.SerializeToNode(new { actions = current.Actions, parameters = current.Parameters })!.AsObject();
+            if (current.Plugins.Count > 0) section["plugins"] = JsonSerializer.SerializeToNode(current.Plugins);
+            if (current.AvailableActions is not null)
+                section["availableActions"] = JsonSerializer.SerializeToNode(current.AvailableActions);
             if (participants is not null)
                 section["fleetParticipants"] = JsonSerializer.SerializeToNode(participants);
             if (progress is not null)

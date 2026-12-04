@@ -9,16 +9,23 @@ public sealed class GamePluginHostingStartup : IHostingStartup
 {
     public void Configure(IWebHostBuilder builder) => builder.ConfigureServices(services =>
     {
-        services.TryAddSingleton<GamePluginLoader>();
-        services.TryAddSingleton(provider => new GamePluginActivation(
+        services.TryAddShared<PublishedPluginFiles>();
+        services.TryAddShared(provider => new LiveRuleChanges(provider.GetRequiredService<IServerApplication>().Runtime,
+            provider.GetRequiredService<GameRuleLibrary>().Prepare, provider.GetRequiredService<IGameRuleValidation>(),
+            RegisterIoCDependencyGamePlugins.ReadConfiguration, RegisterIoCDependencyGamePlugins.Apply));
+        services.TryAddEnumerable(SharedServices.Describe<IHttpRouteModule, LiveRuleEndpoints>());
+        services.TryAddShared<GamePluginLoader>();
+        services.TryAddShared<IGamePluginCatalog>(provider => provider.GetRequiredService<GamePluginLoader>());
+        services.TryAddEnumerable(SharedServices.Describe<IHttpRouteModule, RuleLibraryEndpoints>());
+        services.TryAddShared(provider => new GamePluginActivation(
             provider.GetRequiredService<IServerApplication>().Runtime, provider.GetRequiredService<GamePluginLoader>().Load));
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IServerExtension, SnapshotExtension>());
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IHttpRouteModule, GamePluginEndpoints>());
+        services.TryAddEnumerable(SharedServices.Describe<IServerExtension, SnapshotExtension>());
+        services.TryAddEnumerable(SharedServices.Describe<IHttpRouteModule, GamePluginEndpoints>());
     });
 
-    private sealed class SnapshotExtension(GamePluginLoader loader) : IServerExtension
+    private sealed class SnapshotExtension(IGamePluginCatalog catalog, GameRuleLibrary library) : IServerExtension
     {
         public void Configure(ServerExtensionRegistration registration) => registration.AfterCommands(_ =>
-            RegisterIoCDependencyGamePlugins.RegisterRestore(loader.Load));
+            RegisterIoCDependencyGamePlugins.RegisterRestore(catalog.Load, library.Prepare));
     }
 }

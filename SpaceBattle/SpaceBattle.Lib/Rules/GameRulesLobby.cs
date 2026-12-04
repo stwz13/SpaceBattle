@@ -5,6 +5,7 @@ public sealed class GameRulesLobby : IGameRulesRoom
     private readonly object _gate = new();
     private readonly HashSet<string> _participants;
     private readonly IGameRuleValidation _parameters;
+    public Action<GameActionRules>? ValidateConfiguration { get; init; }
     private readonly HashSet<string> _confirmed = new(StringComparer.Ordinal);
     private GameActionRules? _rules;
     private long _revision;
@@ -54,6 +55,7 @@ public sealed class GameRulesLobby : IGameRulesRoom
         lock (_gate)
         {
             EnsureOpen();
+            ValidateConfiguration?.Invoke(rules);
             _parameters.Validate(rules.Parameters);
             _parameters.ValidateRoster(rules.Parameters, Participants);
             _revision = checked(_revision + 1);

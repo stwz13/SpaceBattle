@@ -1,14 +1,16 @@
-namespace SpaceBattle.Lib;
+using SpaceBattle.Lib;
+
+namespace SpaceBattle.Meteors;
 
 internal sealed class MeteorField(MeteorSpawnPolicy policy, IMeteorObjects objects, IMeteorMotion motion,
-    IBattleShipClassifier ships, IProjectileCollisionDetector detector, MeteorFieldSnapshot? restored)
+    IBattleShipClassifier ships, IProjectileCollisionDetector detector, MeteorFieldSnapshot? restored, TimeSpan elapsedAtActivation)
 {
     private readonly MeteorSpawnPolicy _policy = policy ?? throw new ArgumentNullException(nameof(policy));
     private readonly IMeteorObjects _objects = objects ?? throw new ArgumentNullException(nameof(objects));
     private readonly IMeteorMotion _motion = motion ?? throw new ArgumentNullException(nameof(motion));
     private readonly IBattleShipClassifier _ships = ships ?? throw new ArgumentNullException(nameof(ships));
     private readonly IProjectileCollisionDetector _detector = detector ?? throw new ArgumentNullException(nameof(detector));
-    private TimeSpan _nextSpawn = restored?.NextSpawn ?? policy.Interval;
+    private TimeSpan _nextSpawn = restored?.NextSpawn ?? elapsedAtActivation + policy.Interval;
     private long _spawnIndex = restored?.SpawnIndex ?? 0;
 
     public void Prepare(IReadOnlyCollection<IGameItem> items, TimeSpan elapsed)

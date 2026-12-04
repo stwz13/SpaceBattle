@@ -4,7 +4,7 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Http;
 
-internal sealed class CommandPluginLoadContext(string path) : AssemblyLoadContext
+internal sealed class CommandPluginLoadContext(string path, bool collectible = false) : AssemblyLoadContext(isCollectible: collectible)
 {
     private static readonly Assembly Contract = typeof(ICommandPlugin).Assembly;
     private readonly AssemblyDependencyResolver _resolver = new(path);

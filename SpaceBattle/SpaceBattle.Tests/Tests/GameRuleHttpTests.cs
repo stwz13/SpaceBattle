@@ -228,6 +228,7 @@ public sealed class GameRuleHttpTests
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
+            builder.AllowLegacyRules();
             if (schemaPath is not null)
                 builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
                     new Dictionary<string, string?> { ["GameRules:ObjectSchema"] = schemaPath }));

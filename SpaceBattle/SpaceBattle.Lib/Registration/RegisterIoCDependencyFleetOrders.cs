@@ -14,6 +14,7 @@ public sealed class RegisterIoCDependencyFleetOrders : ICommand
 
     public void Execute()
     {
+        IoCRegistrar.Register(RegisterIoCDependencyGamePlugins.ActionPolicy, _ => (Func<string, bool>)(_ => true));
         new RegisterIoCDependencyAuthorizedActions(new AuthorizationPolicy([])).Execute();
         IoCRegistrar.Register(MessageDependencies.CommandKey(FleetOrderCommand.Name), args =>
             args is [IAuthenticatedMessage message]
@@ -22,7 +23,8 @@ public sealed class RegisterIoCDependencyFleetOrders : ICommand
                     Ioc.Resolve<IAuthorizedActionFactory>(AuthorizationDependencies.Factory),
                     Ioc.Resolve<IAuthorizationPolicy>(AuthorizationDependencies.Policy),
                     Ioc.Resolve<IPlayerItemPermissions>(AuthenticationDependencies.ItemPermissions),
-                    (action, context) => Ioc.Resolve<ICommand>(CommandContextDependencies.Action, action, context)))
+                    (action, context) => Ioc.Resolve<ICommand>(CommandContextDependencies.Action, action, context))
+                    { AllowsAction = Ioc.Resolve<Func<string, bool>>(RegisterIoCDependencyGamePlugins.ActionPolicy) })
                 : throw new UnauthorizedAccessException("A fleet order requires an authenticated player."));
     }
 }

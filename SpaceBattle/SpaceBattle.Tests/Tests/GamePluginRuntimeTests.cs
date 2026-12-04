@@ -11,21 +11,30 @@ public sealed class GamePluginRuntimeTests
     private const string Phase = "Plugins.Counter.Increment";
     private static readonly GamePluginService<Counter> State = GamePluginService<Counter>.Declare("Plugins.Counter.State");
 
-    [Fact]
-    public async Task Mechanics_Without_Battle_Modules_Restore_A_Staged_Replacement_And_Keep_Their_State()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Mechanics_Without_Battle_Modules_Restore_A_Staged_Replacement_And_Keep_Their_State(bool useLibrary)
     {
-        var counter = GamePluginPackage.Prepare("counter", [new CounterPlugin()]);
-        var replacement = GamePluginPackage.Prepare("replacement", [new ReplacementPlugin()]);
+        var counter = GamePluginPackage.Prepare("counter", [new CounterPlugin(useLibrary)]);
+        var replacement = GamePluginPackage.Prepare("replacement", [new ReplacementPlugin(useLibrary)]);
         var store = new MemorySnapshotStore(new());
         await using var source = new RuntimeFixture(1);
-        Configure(source, counter, replacement);
+        var library = Configure(source, counter, replacement);
         var game = source.Runtime.Start("game");
         var other = source.Runtime.Start("other");
         await game.Enqueue(() =>
         {
             RegisterIoCDependencyGamePlugins.Activate(counter);
             Tick();
-            RegisterIoCDependencyGamePlugins.Activate(replacement);
+            if (useLibrary)
+            {
+                var rules = new GameActionRules(new Dictionary<string, string[]>(),
+                    plugins: [counter.Name, replacement.Name], availableActions: []);
+                RegisterIoCDependencyGamePlugins.Apply(library.Prepare(rules), running: true);
+            }
+            else
+                RegisterIoCDependencyGamePlugins.Activate(replacement);
             Assert.Equal(1, ReadCounter().Value);
         }).WaitAsync(Timeout);
         await other.Enqueue(() =>
@@ -36,7 +45,8 @@ public sealed class GamePluginRuntimeTests
         var snapshots = await source.Runtime.SnapshotAndStop(store).WaitAsync(Timeout);
         var extensions = JsonNode.Parse(snapshots["game"])!["extensions"]!;
         Assert.Equal("counter", extensions["gamePlugins"]![0]!.GetValue<string>());
-        Assert.Equal("replacement", extensions["pendingGamePlugins"]![1]!.GetValue<string>());
+        var pending = extensions["pendingGamePlugins"]!;
+        Assert.Equal("replacement", (useLibrary ? pending["packages"] : pending)![1]!.GetValue<string>());
         Assert.Equal(1, extensions["pluginState"]!["counter"]!.GetValue<int>());
         var reordered = JsonNode.Parse(snapshots["game"])!.AsObject();
         reordered["extensions"] = new JsonObject(extensions.AsObject().Reverse()
@@ -88,12 +98,14 @@ public sealed class GamePluginRuntimeTests
         }).WaitAsync(Timeout);
     }
 
-    private static void Configure(RuntimeFixture fixture, GamePluginPackage counter, GamePluginPackage replacement)
+    private static GameRuleLibrary Configure(RuntimeFixture fixture, GamePluginPackage counter, GamePluginPackage replacement)
     {
         using var scope = fixture.Scope.Enter();
         new RegisterIoCDependencyMacroCommand().Execute();
         var packages = new[] { counter, replacement }.ToDictionary(package => package.Name, StringComparer.Ordinal);
-        RegisterIoCDependencyGamePlugins.RegisterRestore(name => packages[name]);
+        var library = new GameRuleLibrary(new TestCatalog(packages), []);
+        RegisterIoCDependencyGamePlugins.RegisterRestore(name => packages[name], library.Prepare);
+        return library;
     }
 
     [Fact]
@@ -155,7 +167,13 @@ public sealed class GamePluginRuntimeTests
         }
     }
 
-    private sealed class CounterPlugin : IGamePlugin
+    private sealed class TestCatalog(Dictionary<string, GamePluginPackage> packages) : IGamePluginCatalog
+    {
+        public IReadOnlyList<string> Names => packages.Keys.ToArray();
+        public GamePluginPackage Load(string name) => packages[name];
+    }
+
+    private sealed class CounterPlugin(bool useLibrary = false) : IGamePlugin
     {
         public void Configure(IGamePluginRegistration registration)
         {
@@ -163,7 +181,12 @@ public sealed class GamePluginRuntimeTests
             registration.RegisterCommand(Phase, (services, args) =>
             {
                 Assert.Empty(args);
-                return new CallbackCommand(() => services.Resolve<Counter>(State.Key).Increment());
+                return new CallbackCommand(() =>
+                {
+                    if (useLibrary)
+                        RegisterIoCDependencyGamePlugins.ExecutePhase("Plugins.Counter.BeforeIncrement");
+                    services.Resolve<Counter>(State.Key).Increment();
+                });
             });
             registration.SetTickPhases(Phase);
             registration.RegisterSnapshotSection("counter", services => JsonValue.Create(services.Resolve<Counter>(State.Key).Value),
@@ -171,13 +194,18 @@ public sealed class GamePluginRuntimeTests
         }
     }
 
-    private sealed class ReplacementPlugin : IGamePlugin
+    private sealed class ReplacementPlugin(bool useLibrary = false) : IGamePlugin
     {
         public void Configure(IGamePluginRegistration registration)
         {
             registration.ActivateAfterTick();
-            registration.RegisterCommand(Phase, (services, _) =>
-                new CallbackCommand(() => services.Resolve<Counter>(State.Key).Value += 10));
+            var phase = useLibrary ? "Plugins.Counter.ReplaceIncrement" : Phase;
+            if (useLibrary)
+                registration.RegisterPhaseCommand("Plugins.Counter.BeforeIncrement", phase,
+                    (services, _) => new CallbackCommand(() => services.Resolve<Counter>(State.Key).Value += 9));
+            else
+                registration.RegisterCommand(phase,
+                    (services, _) => new CallbackCommand(() => services.Resolve<Counter>(State.Key).Value += 10));
         }
     }
 

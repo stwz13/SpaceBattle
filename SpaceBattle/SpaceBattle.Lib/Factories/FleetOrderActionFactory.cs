@@ -27,8 +27,12 @@ internal sealed class FleetOrderActionFactory : IFleetOrderActionFactory
         _compose = compose;
     }
 
+    public Func<string, bool> AllowsAction { get; init; } = _ => true;
+
     public ICommand Create(string player, string action, string actor, IReadOnlyDictionary<string, string> roles)
     {
+        if (!AllowsAction(action))
+            throw new UnauthorizedAccessException("The action is not available in this game.");
         if (!_schemas.TryGetValue(action, out var schema))
         {
             if (roles.Count != 0)

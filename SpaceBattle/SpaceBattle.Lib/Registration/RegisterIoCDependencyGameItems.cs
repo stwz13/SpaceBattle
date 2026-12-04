@@ -6,6 +6,7 @@ public class RegisterIoCDependencyGameItems : ICommand
 {
     public void Execute()
     {
+        Register(RegisterIoCDependencyGamePlugins.CreateKindPolicy, _ => (Func<string, bool>)(_ => true));
         Register(ItemDependencies.Creator, args => args.Length == 0 ? Creator()
             : throw new ArgumentException("The item creator takes no arguments."));
         Register(ItemDependencies.Create, args => args is [string kind, string id, IEnumerable<KeyValuePair<string, object>> properties]
@@ -14,6 +15,7 @@ public class RegisterIoCDependencyGameItems : ICommand
         Register(MessageDependencies.CommandKey(ItemDependencies.CreateCommandKey), args => args is [IMessage message]
             ? new CreateItemMessageCommand(message, Ioc.Resolve<IValueCodec>(SerializationDependencies.Codec), Creator(),
                 Ioc.Resolve<IGameInputFacade>(GameInputDependencies.Facade))
+                { CanCreateKind = Ioc.Resolve<Func<string, bool>>(RegisterIoCDependencyGamePlugins.CreateKindPolicy) }
             : throw new ArgumentException("The command requires a message."));
     }
 
