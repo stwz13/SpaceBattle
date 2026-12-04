@@ -16,6 +16,28 @@ namespace SpaceBattle.Tests;
 
 public sealed class GameInputFacadeHttpTests
 {
+    [Theory]
+    [InlineData("{\"id\":\"probe\",\"kind\":\"Probe\"}")]
+    [InlineData("{\"id\":\"probe\",\"kind\":\"Probe\",\"properties\":null}")]
+    public void Items_Without_Explicit_Properties_Have_An_Empty_Property_Map(string json)
+    {
+        var item = GameInputFacade.Default.ReadItem(json);
+
+        Assert.Equal("probe", item.Id);
+        Assert.Equal("Probe", item.Kind);
+        Assert.Empty(item.Properties);
+    }
+
+    [Theory]
+    [InlineData("{\"gameId\":\"match\",\"items\":{},\"commands\":[]}")]
+    [InlineData("{\"gameId\":\"match\",\"items\":[],\"commands\":null}")]
+    public void Snapshots_Require_Arrays_For_Objects_And_Pending_Commands(string json)
+    {
+        var error = Assert.Throws<FormatException>(() => GameInputFacade.Default.ReadSnapshot(json));
+
+        Assert.Contains("array", error.Message);
+    }
+
     private const string Match = "format-match";
     private const string Rules = "/games/" + Match + "/rules";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
@@ -188,8 +210,26 @@ public sealed class GameInputFacadeHttpTests
             GameInputFacade.Default.ReadDocument("{\"kind\":\"A\",\"kind\":\"B\"}")).InnerException);
         Assert.Throws<FormatException>(() => GameInputFacade.Default.ReadItemKind("{\"A\":{\"required\":1}}"));
         Assert.Throws<FormatException>(() => GameInputFacade.Default.ReadItemKind("{\"A\":{\"minimum\":1.2}}"));
+        Assert.Throws<ArgumentNullException>("content", () => GameInputFacade.Default.ReadSnapshot(null!));
         Assert.Throws<ArgumentNullException>(() => ServerComposition.Create(new ServerOptions(), null, null, null, null!));
         Assert.Equal("step", Assert.Single(GameInputFacade.Default.ReadRules("{\"Rotation\":[\"step\"]}").Actions["Rotation"]));
+    }
+
+    [Fact]
+    public void An_Input_Reader_May_Expose_A_Native_Integer_Minimum()
+    {
+        var reader = new Moq.Mock<IGameInputFormatReader>(Moq.MockBehavior.Strict);
+        reader.SetupGet(value => value.Format).Returns("native");
+        reader.Setup(value => value.Read("schema")).Returns(new Dictionary<string, object?>
+        {
+            ["Fuel"] = new Dictionary<string, object?> { ["minimum"] = 2 }
+        });
+        var input = new GameInputFacade([reader.Object]);
+
+        var properties = input.ReadItemKind("schema", "native");
+
+        Assert.Equal(2, properties["Fuel"].Minimum);
+        Assert.False(properties["Fuel"].Required);
     }
 
     [Theory]
