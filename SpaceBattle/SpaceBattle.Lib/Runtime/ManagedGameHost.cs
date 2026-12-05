@@ -93,7 +93,11 @@ public sealed partial class ManagedGameHost : IManagedGameHost
         using var entered = _game.Scope.Enter();
         var wasPaused = _game.Paused;
         _game.Paused = false;
-        try { Activation.Activate(); }
+        try
+        {
+            foreach (var restoration in _game.Pending.OfType<RestoreGameStateCommand>()) restoration.Execute();
+            Activation.Activate();
+        }
         catch
         {
             _game.Paused = wasPaused;

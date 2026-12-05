@@ -1,46 +1,51 @@
 namespace SpaceBattle.Lib;
 
+/// <summary>Stores the paths used by the standard single-step collision phase.</summary>
 public sealed class WorldMovementSegments
 {
-    private static readonly IEqualityComparer<IGameItem> Identity = ReferenceEqualityComparer.Instance;
-    private Dictionary<IGameItem, List<MovementSegment>> _pending = new(ReferenceEqualityComparer.Instance);
+    private Dictionary<IGameItem, MovementSegment> _paths = new(ReferenceEqualityComparer.Instance);
 
     public void Record(IGameItem item, Vector start, Vector end)
     {
         ArgumentNullException.ThrowIfNull(item);
-        ArgumentNullException.ThrowIfNull(start);
-        ArgumentNullException.ThrowIfNull(end);
         Record(item, new MovementSegment(start, end));
     }
 
-    internal bool HasPath(IGameItem item) => _pending.ContainsKey(item);
+    internal bool HasPath(IGameItem item) => _paths.ContainsKey(item);
+
+    internal void EnsureCanRecord(IGameItem item)
+    {
+        if (HasPath(item))
+            throw new InvalidOperationException("The object's movement limit for this tick has been reached.");
+    }
 
     internal void Record(IGameItem item, MovementSegment segment, ITransactionUndo? undo = null)
     {
-        var paths = _pending;
-        var segments = paths.GetValueOrDefault(item) ?? [];
-        undo?.Record(() =>
-        {
-            segments.RemoveAt(segments.Count - 1);
-            if (segments.Count == 0)
-                paths.Remove(item);
-        });
-        paths[item] = segments;
-        segments.Add(segment);
+        EnsureCanRecord(item);
+        var paths = _paths;
+        paths.Add(item, segment);
+        undo?.Record(() => paths.Remove(item));
     }
 
-    internal IReadOnlyDictionary<IGameItem, List<MovementSegment>> Pending => _pending;
+    internal IEnumerable<(IGameItem Item, MovementSegment Segment)> Pending =>
+        _paths.Select(entry => (entry.Key, entry.Value));
 
-    internal IEnumerable<WorldCollisionFrame> TakeFrames(IReadOnlyCollection<IGameItem> items)
+    internal WorldCollisionFrame TakeFrame(IReadOnlyCollection<IGameItem> items)
     {
-        var paths = _pending;
-        _pending = new(Identity);
-        var substeps = paths.Values.Select(path => path.Count).DefaultIfEmpty(1).Max();
-        foreach (var index in Enumerable.Range(0, substeps))
+        var frame = new WorldCollisionFrame(items, _paths);
+        _paths = new Dictionary<IGameItem, MovementSegment>(ReferenceEqualityComparer.Instance);
+        return frame;
+    }
+
+    internal void Restore(IReadOnlyCollection<(IGameItem Item, MovementSegment Segment)> paths)
+    {
+        if (paths.Count == 0) return;
+        var restored = new Dictionary<IGameItem, MovementSegment>(ReferenceEqualityComparer.Instance);
+        foreach (var (item, segment) in paths)
         {
-            var positions = paths.ToDictionary(entry => entry.Key,
-                entry => index < entry.Value.Count ? entry.Value[index] : entry.Value[^1].AtEnd(), Identity);
-            yield return new WorldCollisionFrame(items, positions);
+            if (!restored.TryAdd(item, segment))
+                throw new FormatException("The standard movement snapshot permits one pending path per item.");
         }
+        _paths = restored;
     }
 }

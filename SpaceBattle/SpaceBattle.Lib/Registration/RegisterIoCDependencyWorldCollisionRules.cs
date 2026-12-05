@@ -1,3 +1,5 @@
+using App;
+
 namespace SpaceBattle.Lib;
 
 public sealed class RegisterIoCDependencyWorldCollisionRules : ICommand
@@ -18,20 +20,26 @@ public sealed class RegisterIoCDependencyWorldCollisionRules : ICommand
         IoCRegistrar.Register(WorldCollisionDependencies.MovementSegments, args => args.Length == 0
             ? segments
             : throw new ArgumentException("World movement segments take no arguments."));
+        IoCRegistrar.Register("World.Collisions.MovementSegments", args =>
+            Ioc.Resolve<WorldMovementSegments>(WorldCollisionDependencies.MovementSegments, args));
         return segments;
     }
 
     internal void Install(WorldMovementSegments segments)
+        => Bind(segments, (key, create) => IoCRegistrar.Register(key, args => create(args)));
+
+    internal void Bind(WorldMovementSegments segments, Action<string, Func<object[], ICommand>> register)
     {
-        IoCRegistrar.Register(WorldCollisionDependencies.Check, args => args is [IReadOnlyCollection<IGameItem> items]
+        register(WorldCollisionDependencies.CheckFrame, args => args is [WorldCollisionFrame frame]
             ? new CallbackCommand(() =>
             {
-                foreach (var frame in segments.TakeFrames(items))
-                {
-                    foreach (var rule in _rules)
-                        rule(frame).Execute();
-                }
+                foreach (var rule in _rules)
+                    rule(frame).Execute();
             })
+            : throw new ArgumentException("The collision rules require a frame."));
+        register(WorldCollisionDependencies.Check, args => args is [IReadOnlyCollection<IGameItem> items]
+            ? new CallbackCommand(() =>
+                Ioc.Resolve<ICommand>(WorldCollisionDependencies.CheckFrame, segments.TakeFrame(items)).Execute())
             : throw new ArgumentException("A world collision check requires a snapshot of game items."));
     }
 }

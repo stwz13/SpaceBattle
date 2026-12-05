@@ -19,6 +19,8 @@ public class GameScope : IGameScope
         return new Restore(previous);
     }
 
+    internal void SetCurrent() => SetCurrent(_scope);
+
     private static void SetCurrent(object scope) =>
         Ioc.Resolve<App.ICommand>("IoC.Scope.Current.Set", scope).Execute();
 

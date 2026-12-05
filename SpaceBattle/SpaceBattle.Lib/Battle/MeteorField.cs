@@ -1,7 +1,7 @@
 namespace SpaceBattle.Lib;
 
 internal sealed class MeteorField(MeteorSpawnPolicy policy, IMeteorObjects objects, IMeteorMotion motion,
-    IBattleShipClassifier ships, IProjectileCollisionDetector detector, MeteorFieldSnapshot? restored) : IBattleTickRule
+    IBattleShipClassifier ships, IProjectileCollisionDetector detector, MeteorFieldSnapshot? restored)
 {
     private readonly MeteorSpawnPolicy _policy = policy ?? throw new ArgumentNullException(nameof(policy));
     private readonly IMeteorObjects _objects = objects ?? throw new ArgumentNullException(nameof(objects));
@@ -41,4 +41,10 @@ internal sealed class MeteorField(MeteorSpawnPolicy policy, IMeteorObjects objec
     }
 
     public MeteorFieldSnapshot Save() => new(_nextSpawn, _spawnIndex);
+
+    public void Restore(MeteorFieldSnapshot restored)
+    {
+        _nextSpawn = restored.NextSpawn;
+        _spawnIndex = restored.SpawnIndex;
+    }
 }

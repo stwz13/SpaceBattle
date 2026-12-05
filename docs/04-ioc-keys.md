@@ -142,19 +142,21 @@
 
 ## J. Тики и шаг мира
 
-Фабрики из `Battle.TickRules.Catalog` создают экземпляры для текущего скоупа игры. `IBattleTickRuleLifecycle` применяется к этим же экземплярам, когда хост активирует или приостанавливает игру. Для жизненного цикла используется существующий ключ активации управляемой игры. [Порядок вызовов](11-extension-points.md)
-
 | Ключ | Аргументы | Результат |
 |---|---|---|
 | `GameTicks.Step` | – | `ICommand` одного тика мира |
 | `GameTicks.Create` | `ICommandReceiver receiver` | `LongOperationCommands` с командами `Start` и `Stop` |
 | `Tick.Config` | – | Список ключей фаз из `Tick.config` в порядке выполнения |
 | `World.CheckCollisions` | `IReadOnlyCollection<IGameItem> items` | `ICommand` проверки столкновений для текущего тика |
-| `World.Collisions.MovementSegments` | – | Экземпляр `WorldMovementSegments` для текущей игры |
+| `World.State.MovementSegments` | – | `WorldMovementSegments`, штатный журнал одиночных отрезков в скоупе боя |
+| `World.Movement.WritePosition` | `IGameItem`, запрошенный `Vector`, команда записи | `ICommand` записи позиции по правилам движения боя |
+| `World.Movement.RecordPath` | `IGameItem`, `MovementSegment` | `ICommand` записи отрезка для переиспользующих его механик |
+| `World.State.HasPendingPath` | – | `Func<IGameItem, bool>`, которую штатное автоматическое движение использует для пропуска уже перемещённых объектов |
+| `World.Collisions.CheckFrame` | `WorldCollisionFrame` | `ICommand`, применяющая правила коллизий к заданному кадру |
 
-`RegisterIoCDependencyWorldTicks` можно вызвать в скоупе игры или в его родителе. Разрешайте `GameTicks.Step` и `GameTicks.Create` в скоупе игры, где зарегистрирован её `IBattleContext`. Для `GameTicks.Create` зарегистрируйте также `LongOperations.Create` до разрешения ключа.
+`RegisterIoCDependencyGameTicks` регистрирует обе операции на сервере. Разрешайте их в скоупе партии. Для отдельной игры тот же компонент можно зарегистрировать с её поставщиками фаз и аргументов.
 
-`GamePlugins.TickPhases` разрешается без аргументов при каждом выполнении штатного тика. Стратегия `RegisterIoCDependencyWorldTicks` возвращает упорядоченные ключи из `Tick.Config` с дополнительными фазами. Горячая активация в игре может установить полный порядок вместо этой стратегии. Фабрика каждой фазы получает одно значение `IReadOnlyCollection<IGameItem>` и возвращает `ICommand`. Системные ключи `GameTicks.Step` и `GameTicks.Create` сохраняют штатные стратегии.
+Команда тика читает `GamePlugins.TickPhases` и `GameTicks.Arguments` один раз за шаг. Штатный бой привязывает их к `Tick.Config` и свежему снимку объектов партии. Все фабрики фаз получают одну и ту же коллекцию. Полный порядок может заменить игровой плагин.
 
 Перед выполнением тика зарегистрируйте `Commands.Macro`, загрузите каталог с `Tick.config` через `RegisterIoCDependencyActionConfigurations` и подключите ключи перечисленных фаз.
 
@@ -201,7 +203,6 @@
 
 | Ключ | Аргументы | Результат | Регистрация |
 |---|---|---|---|
-| `LongOperations.Create` (`LongOperationDependencies.Create`) | `ICommand step, ICommandReceiver receiver` | `LongOperationCommands` с командами `Start` и `Stop` для новой операции | `RegisterIoCDependencyLongOperations` |
 
 Вызовите регистрацию явно в выбранном скоупе перед разрешением ключа. Каждое разрешение создаёт отдельную операцию. Для запуска и остановки используйте команды из одной пары. Передайте приёмник, связанный с очередью этой игры.
 
@@ -210,7 +211,7 @@
 | Ключ | Аргументы | Результат | Регистрация |
 |---|---|---|---|
 | `Movement.CreateOperation` (`MovementDependencies.CreateOperation`) | `IGameItem item` | Пара команд включения и выключения движения в тике | `BattleSimulationModule`, скоуп боя |
-| `Movement.Start`, `Movement.Stop` | `IGameItem item` | Команда из той же пары | `BattleSimulationModule`, скоуп боя |
+| `World.Movement.Start`, `World.Movement.Stop` | `IGameItem item` | Команда из той же пары | `BattleSimulationModule`, скоуп боя. Старые конфигурации могут использовать `Movement.Start` и `Movement.Stop` как псевдонимы |
 | `Error.Recovery` | `string gameId` | `IErrorRecovery` с политикой сервера для указанной игры | `RegisterIoCDependencyErrorPolicy` |
 
 Команды управления выполняются в скоупе игры на её потоке. Пара одна на экземпляр предмета. Активные движения сохраняются в `extensions.actionRules.activeMovement`. Траектории записывает скоуп боя через сгенерированный сеттер `IMoving.Position`.

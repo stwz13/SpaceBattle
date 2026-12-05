@@ -28,7 +28,7 @@ internal static class BattleHostComposition
             provider.GetServices<WorldMovementRule>(),
             provider.GetServices<Func<WorldCollisionFrame, ICommand>>(),
             provider.GetRequiredService<IProjectileHitOrder>(),
-            provider.GetServices<IBattleRuleFactory>(), provider.GetService<TimeProvider>() ?? TimeProvider.System,
+            provider.GetServices<IGamePlugin>(), provider.GetService<TimeProvider>() ?? TimeProvider.System,
             provider.GetRequiredService<Func<IBattleProgressTracker, bool, IBattleExecutionProgress>>()));
     }
 }

@@ -31,11 +31,8 @@ public sealed partial class ServerExtensionHttpTests
             services.AddShared<IHttpProgramSubmission, ProbeHttp>();
             services.AddShared<IHttpBattleResultReader, ProbeHttp>();
             services.AddShared<IGameRuleParameter>(new GameClassParameter<int>("Tests.TickProbe", value => value.GetInt32(), marker =>
-                RegisterIoCDependencyBattleTickRules.Add<ProbeTick, ProbeState>("Tests.TickProbe", (_, restored) =>
-                {
-                    Extension.RestoredMarker = restored?.Marker;
-                    return new ProbeTick(restored?.Marker ?? marker, Extension.ObservePhase);
-                }, rule => new ProbeState(rule.Marker))));
+                RegisterIoCDependencyGamePlugins.AddBuiltIn(new PhaseProbeMechanic("Tests.TickProbe", marker,
+                    Extension.ObservePhase, () => 18, restored => Extension.RestoredMarker = restored))));
             services.AddShared(new ServerOptions
             {
                 JwtSecret = AuthenticationTests.Secret,

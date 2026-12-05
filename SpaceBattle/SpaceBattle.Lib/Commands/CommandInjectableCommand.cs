@@ -1,20 +1,12 @@
 namespace SpaceBattle.Lib;
 
-internal sealed class CommandInjectableCommand : ICommand
+public sealed class CommandInjectableCommand : ICommand, ICommandInjectable
 {
-    private ICommand _command;
+    private ICommand? _command;
 
-    public CommandInjectableCommand(ICommand command)
-    {
-        ArgumentNullException.ThrowIfNull(command);
-        _command = command;
-    }
+    public void Inject(ICommand command) =>
+        _command = command ?? throw new ArgumentNullException(nameof(command));
 
-    public void Inject(ICommand command)
-    {
-        ArgumentNullException.ThrowIfNull(command);
-        _command = command;
-    }
-
-    public void Execute() => _command.Execute();
+    public void Execute() =>
+        (_command ?? throw new InvalidOperationException("No command has been injected.")).Execute();
 }

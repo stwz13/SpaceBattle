@@ -15,9 +15,11 @@ internal sealed class RegisterIoCDependencyBattleMovementControls(WorldMovement 
             ? operations.GetValue(item, actor => new LongOperationCommands(
                 new StartCommand(() => SetActive(actor, true)), new StopCommand(() => SetActive(actor, false))))
             : throw new ArgumentException("A movement operation requires a game item."));
-        IoCRegistrar.Register(MovementDependencies.Start,
+        IoCRegistrar.Register(MovementDependencies.StartCommand,
             args => Ioc.Resolve<LongOperationCommands>(MovementDependencies.CreateOperation, args).Start);
-        IoCRegistrar.Register(MovementDependencies.Stop,
+        IoCRegistrar.Register(MovementDependencies.StopCommand,
             args => Ioc.Resolve<LongOperationCommands>(MovementDependencies.CreateOperation, args).Stop);
+        IoCRegistrar.Register(MovementDependencies.Start, args => Ioc.Resolve<ICommand>(MovementDependencies.StartCommand, args));
+        IoCRegistrar.Register(MovementDependencies.Stop, args => Ioc.Resolve<ICommand>(MovementDependencies.StopCommand, args));
     }
 }

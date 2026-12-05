@@ -88,7 +88,7 @@ public sealed class WorldTickTests
     {
         using var scope = _scope.Enter();
         new RegisterIoCDependencyMacroCommand().Execute();
-        new RegisterIoCDependencyWorldTicks().Execute();
+        RegisterTicks();
         var observed = new List<IGameItem>();
         Register("Tick.Config", _ => new[] { "World.Audit" });
         Register("World.Audit", args => new DelegateStep(() =>
@@ -115,10 +115,13 @@ public sealed class WorldTickTests
     private static void Configure(IGameItemStorage storage)
     {
         new RegisterIoCDependencyBattleContext(new BattleContext("battle", storage)).Execute();
-        new RegisterIoCDependencyLongOperations().Execute();
         new RegisterIoCDependencyMacroCommand().Execute();
-        new RegisterIoCDependencyWorldTicks().Execute();
+        RegisterTicks();
     }
+
+    private static void RegisterTicks() =>
+        new RegisterIoCDependencyGameTicks(() => Ioc.Resolve<string[]>("Tick.Config"), () =>
+            [Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage.GetSnapshot()]).Execute();
 
     private static void ExecuteInGame(string id, IGameItem item)
     {

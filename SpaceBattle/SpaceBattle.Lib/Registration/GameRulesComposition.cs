@@ -1,5 +1,4 @@
 using App;
-using System.Text.Json.Nodes;
 
 namespace SpaceBattle.Lib;
 
@@ -29,22 +28,16 @@ public static class GameRulesComposition
 
     internal static BattleMovementHistory? Install(GameActionRules rules, IGameRuleInstallation installation,
         IReadOnlyList<string>? participants, IReadOnlyCollection<string> contextOrders, BattleSimulationModule? simulation,
-        BattleProgress? restored = null, SavedBattleMotion? motion = null, JsonObject? tickRules = null)
+        BattleProgress? restored = null, SavedBattleMotion? motion = null)
     {
-        new RegisterIoCDependencyBattleTickRules(tickRules).Execute();
         new RegisterIoCDependencyGameActionRules(rules).Execute();
         installation.Install(rules.Parameters);
-        if (tickRules is { Count: > 0 })
-        {
-            if (participants is not { Count: 2 } || simulation is null)
-                throw new FormatException("Restoring battle tick rules requires an active battle simulation configuration.");
-            RegisterIoCDependencyBattleTickRules.ValidateRestoredRules();
-        }
         if (participants is not null)
             new RegisterIoCDependencyFleetAccess(participants, rules.Actions.Keys.Concat(contextOrders).ToArray()).Execute();
         var battle = participants is { Count: 2 }
             ? simulation?.Install(participants, restored, motion ?? SavedBattleMotion.Empty) : null;
         GameActionRulesSnapshot.Enable(rules, participants, battle?.Progress, battle?.Progress, battle?.History);
+        RegisterIoCDependencyGamePlugins.Current.InstallBuiltIns();
         return battle?.History;
     }
 }

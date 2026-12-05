@@ -5,8 +5,8 @@ namespace SpaceBattle.Lib;
 
 internal static class GameSnapshotExtensions
 {
-    internal const string ActionRules = "actionRules";
     public static string RestoreKey(string name) => "Serialization.RestoreExtension." + name;
+    internal static string RestorePriorityKey(string name) => "Serialization.RestorePriority." + name;
 
     public static JsonObject? Save(IGame game) => game is IManagedGame managed
         ? ScopeExecution.InScope(managed.Scope, () =>
@@ -19,7 +19,14 @@ internal static class GameSnapshotExtensions
         if (game is not IManagedGame managed) throw new FormatException("Snapshot extensions require a game scope.");
         using var scope = managed.Scope.Enter();
         IoCRegistrar.Register(SerializationDependencies.AfterRestoreItems, _ => afterItems);
-        foreach (var extension in extensions.OrderBy(section => section.Key != ActionRules))
+        var registered = TransactionScopeBindings.Inherited().SelectMany(scope => scope.Keys).ToHashSet(StringComparer.Ordinal);
+        foreach (var extension in extensions.OrderBy(section => Priority(section.Key, registered)).ToArray())
             Ioc.Resolve<ICommand>(RestoreKey(extension.Key), extension.Value!).Execute();
+    }
+
+    private static int Priority(string name, HashSet<string> registered)
+    {
+        var key = RestorePriorityKey(name);
+        return registered.Contains(key) ? Ioc.Resolve<int>(key) : 0;
     }
 }

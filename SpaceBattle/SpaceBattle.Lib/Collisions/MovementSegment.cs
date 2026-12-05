@@ -27,7 +27,7 @@ public readonly record struct MovementSegment
         return new MovementSegment(StartX, StartY, end.Coordinates[0], end.Coordinates[1]);
     }
 
-    internal MovementSegment AtEnd() => new(EndX, EndY, EndX, EndY);
+    public MovementSegment AtEnd() => new(EndX, EndY, EndX, EndY);
 
     private static void RequireTwoDimensions(Vector position)
     {

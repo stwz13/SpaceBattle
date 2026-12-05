@@ -134,14 +134,14 @@ public sealed class WorldCollisionTests
     }
 
     [Fact]
-    public void Segments_Reject_Invalid_Positions_And_Accept_A_Second_Step_Before_The_Tick()
+    public void Stock_Segments_Reject_Invalid_Positions_And_A_Second_Step_Before_The_Tick()
     {
         var segments = new WorldMovementSegments();
         var item = new TestGameItem();
         var position = new Vector(0, 0);
         Assert.Throws<ArgumentException>(() => segments.Record(item, position, new Vector(1)));
         segments.Record(item, position, position);
-        segments.Record(item, position, position);
+        Assert.Throws<InvalidOperationException>(() => segments.Record(item, position, position));
     }
 
     [Fact]
@@ -177,12 +177,31 @@ public sealed class WorldCollisionTests
         Assert.Equal(0, frames[2].PathFor(item).DeltaX);
     }
 
+    [Fact]
+    public void The_Stock_Tracker_Starts_A_New_Interval_After_Collisions()
+    {
+        using var scope = _scope.Enter();
+        Configure();
+        var item = AddItem("item", "source", 8, 0);
+        var start = new Vector(0, 0);
+        var end = new Vector(8, 0);
+        var segments = Segments();
+        segments.Record(item, start, end);
+
+        Assert.Throws<InvalidOperationException>(() => segments.Record(item, end, start));
+        Tick().Execute();
+        segments.Record(item, end, start);
+        Assert.Throws<InvalidOperationException>(() => segments.Record(item, start, end));
+    }
+
     private void Configure(params int[][] vectors)
     {
         new RegisterIoCDependencyBattleContext(new BattleContext("battle", _storage)).Execute();
         new RegisterIoCDependencyMacroCommand().Execute();
         new RegisterIoCDependencyActionConfigurations(Path.Combine(AppContext.BaseDirectory, "Config")).Execute();
-        new RegisterIoCDependencyWorldTicks().Execute();
+        new RegisterIoCDependencyGameTicks(
+            () => Ioc.Resolve<string[]>("Tick.Config").Where(phase => phase == WorldCollisionDependencies.Check).ToArray(),
+            () => [_storage.GetSnapshot()]).Execute();
         RegisterPhase();
         Register(TreeKey, _ => new CollisionTree(vectors));
     }

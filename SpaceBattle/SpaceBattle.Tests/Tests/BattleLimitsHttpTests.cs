@@ -16,8 +16,10 @@ public sealed class BattleLimitsHttpTests
     private const string Result = "/games/battle-limits/result";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
-    [Fact]
-    public async Task Agreed_Limits_Remove_A_Projectile_And_Draw_After_Restore_Without_Counting_Downtime()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Agreed_Limits_Remove_A_Projectile_And_Draw_After_Restore_Without_Counting_Downtime(bool legacy)
     {
         var clock = new ManualTimeProvider();
         await using var source = new BattleLimitsTestHost(clock);
@@ -35,8 +37,22 @@ public sealed class BattleLimitsHttpTests
         var store = new MemorySnapshotStore(new());
         await source.Runtime.SnapshotAndStop(store).WaitAsync(Timeout);
         var snapshot = JsonNode.Parse(store.Load(Match))!;
-        var rule = snapshot["extensions"]!["actionRules"]!["battleRules"]!["Battle.Limits"]!;
-        Assert.NotEmpty(rule["LaunchedAt"]!.AsObject());
+        var rule = snapshot["extensions"]!["pluginState"]!["Battle.Limits"]!;
+        Assert.NotEmpty(rule.AsObject());
+        if (legacy)
+        {
+            var extensions = snapshot["extensions"]!.AsObject();
+            extensions["actionRules"]!["battleRules"] = new JsonObject
+            {
+                ["Battle.Limits"] = new JsonObject
+                {
+                    ["Elapsed"] = extensions["pluginState"]!["battleClock"]!.DeepClone(),
+                    ["LaunchedAt"] = rule.DeepClone()
+                }
+            };
+            extensions.Remove("pluginState");
+            store.Save(Match, snapshot.ToJsonString());
+        }
 
         clock.Advance(120_000);
         await using var target = new BattleLimitsTestHost(clock);

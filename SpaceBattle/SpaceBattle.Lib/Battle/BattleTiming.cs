@@ -1,38 +1,37 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace SpaceBattle.Lib;
 
-internal sealed class BattleTiming(BattleRuleContext context, BattleLimits limits,
-    BattleClock clock, Dictionary<string, TimeSpan> launches)
+internal sealed class BattleTiming(IProjectileLifecycle projectiles, BattleLimits? limits, IBattleElapsed clock)
 {
-    private readonly TimeSpan _battleLimit = TimeSpan.FromSeconds(limits.BattleSeconds);
-    private readonly TimeSpan _flightLimit = TimeSpan.FromSeconds(limits.ProjectileSeconds);
+    private readonly Dictionary<string, TimeSpan> _launches = new(StringComparer.Ordinal);
 
-    public BattleRuleHooks Hooks() => new(
-        Activate: progress =>
-        {
-            if (progress.HasStarted)
-                clock.Start();
-        },
-        Suspend: clock.Pause,
-        BeforeMovement: ExpireProjectiles,
-        RequestsDraw: () => clock.Elapsed >= _battleLimit,
-        Save: () => JsonSerializer.SerializeToNode(new BattleTimingSnapshot(clock.Elapsed, launches)));
+    public bool RequestsDraw() => limits is { } configured && clock.Elapsed >= TimeSpan.FromSeconds(configured.BattleSeconds);
 
-    private void ExpireProjectiles(IReadOnlyCollection<IGameItem> items)
+    public JsonNode? Save() => limits is null ? null : JsonSerializer.SerializeToNode(_launches);
+
+    public void Restore(JsonNode data)
     {
-        clock.Start();
+        _launches.Clear();
+        foreach (var (id, elapsed) in data.Deserialize<Dictionary<string, TimeSpan>>()!)
+            _launches.Add(id, elapsed);
+    }
+
+    public void ExpireProjectiles(IReadOnlyCollection<IGameItem> items)
+    {
+        if (limits is not { } configured) return;
+        var flightLimit = TimeSpan.FromSeconds(configured.ProjectileSeconds);
         var elapsed = clock.Elapsed;
-        var flying = items.Where(context.IsFlyingProjectile).ToDictionary(Id, StringComparer.Ordinal);
-        foreach (var id in launches.Keys.Where(id => !flying.ContainsKey(id)).ToArray())
-            launches.Remove(id);
+        var flying = items.Where(projectiles.IsFlying).ToDictionary(Id, StringComparer.Ordinal);
+        foreach (var id in _launches.Keys.Where(id => !flying.ContainsKey(id)).ToArray())
+            _launches.Remove(id);
         foreach (var (id, item) in flying)
         {
-            if (launches.TryAdd(id, elapsed) || elapsed - launches[id] < _flightLimit)
+            if (_launches.TryAdd(id, elapsed) || elapsed - _launches[id] < flightLimit)
                 continue;
-
-            context.RetireProjectile(item);
-            launches.Remove(id);
+            projectiles.Retire(item);
+            _launches.Remove(id);
         }
     }
 
