@@ -73,6 +73,8 @@
 - Ошибка формата строки → `FormatException("Line N: expected 4 integers …")`. Каталог без таблиц → `DirectoryNotFoundException`. Несуществующее дерево → исключение IoC «not found».
 - Дерево строится лениво и кэшируется: повторный `Resolve` возвращает тот же объект.
 - Контекстная команда: двое по ролям + дерево + имя последствия (`ContextAction`).
+- `CollisionCandidateIndex` строит две сетки из областей перемещения кадра и возвращает пары с фактическим смещением хотя бы одного участника. Он сохраняет порядок целей и источников и исключает повтор одного кандидата из нескольких ячеек.
+- `CollisionTree` при построении вычисляет запас для пространственного отбора. Для произвольного `ICollisionIndex` без известных границ используется перебор движущихся пар. Для пользовательского `IProjectileCollisionDetector` сохраняется штатный путь передачи целей, предусмотренный его контрактом.
 - Тесты (в ветках collisions/damage): `CollisionFileTests`, `CollisionTreeTests`, `CollisionCommandTests`, `CollisionRegistrationTests`, `CollisionContextCommandTests`.
 
 ### 3.7 Урон

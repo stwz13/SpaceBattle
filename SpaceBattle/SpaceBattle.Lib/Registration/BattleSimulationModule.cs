@@ -112,13 +112,14 @@ public sealed class BattleSimulationModule
         new RegisterIoCDependencyBattleMovementControls(movement).Execute();
 
         var segments = RegisterIoCDependencyWorldCollisionRules.RegisterSegments();
+        var useSweptPointBounds = _collisions is SegmentProjectileCollisionDetector;
         var collisionRules = _collisionRules.Append(frame =>
             new CallbackCommand(() =>
             {
                 if (progress.IsInProgress)
                     new CheckProjectileHitsCommand(frame, projectiles.IsFlying, _ships, _collisions, _hitOrder,
                         (projectile, target) => new ErrorPolicyCommand(
-                            () => ProjectileHit(projectiles.Retire, projectile, target).Execute(), recovery)).Execute();
+                            () => ProjectileHit(projectiles.Retire, projectile, target).Execute(), recovery), useSweptPointBounds).Execute();
             })).Append(frame => new CallbackCommand(() =>
             {
                 if (progress.IsInProgress)

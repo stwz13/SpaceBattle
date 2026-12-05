@@ -29,9 +29,11 @@ public sealed class RegisterIoCDependencyWorldCollisions : ICommand
     private ICommand CreateRule(WorldCollisionFrame frame)
     {
         var tree = Ioc.Resolve<ICollisionIndex>(_treeKey);
+        (long X, long Y)? padding = tree.GetType() == typeof(CollisionTree)
+            ? ((CollisionTree)tree).SweepPadding : null;
         return new CheckWorldCollisionsCommand(frame, _isTarget, _isSource,
             (target, source, offset) => new CollisionCommand(tree, offset,
-                new CallbackCommand(() => ExecuteConsequence(target, source))));
+                new CallbackCommand(() => ExecuteConsequence(target, source))), padding);
     }
 
     private void ExecuteConsequence(IGameItem target, IGameItem source)
