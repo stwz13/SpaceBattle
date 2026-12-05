@@ -85,9 +85,10 @@ public sealed class WorldCollisionTests
     public void Tick_Skips_The_Same_Object_And_Objects_Destroyed_By_Earlier_Hits()
     {
         using var scope = _scope.Enter();
-        Configure([0, 0, 0, 0]);
+        Configure([0, 0, -1, 0], [0, 0, 1, 0]);
         var hits = CaptureHits(context => context.GetItem("Source").SetProperty("Destroyed", true));
-        var both = AddItem("both", "both", 0, 0);
+        var both = AddItem("both", "both", 1, 0);
+        Segments().Record(both, new Vector(0, 0), new Vector(1, 0));
         var other = AddItem("other", "source", 0, 0);
         _storage.Add("alias", other);
         var secondTarget = AddItem("second", "target", 0, 0);
@@ -108,6 +109,43 @@ public sealed class WorldCollisionTests
                 Assert.Same(secondTarget, hit.GetItem("Target"));
                 Assert.Same(both, hit.GetItem("Source"));
             });
+    }
+
+    [Fact]
+    public void Grid_Preserves_Table_Hits_When_The_Figures_Centers_Never_Touch()
+    {
+        using var scope = _scope.Enter();
+        Configure([5, 3, -2, 0], [0, 0, 0, 0]);
+        var hits = CaptureHits();
+        var target = AddItem("target", "target", -1, -2);
+        var source = AddItem("moving", "source", 2, 1);
+        AddItem("stationary-overlap", "source", -1, -2);
+        AddItem("remote", "source", int.MaxValue, int.MaxValue);
+        Segments().Record(source, new Vector(4, 1), new Vector(2, 1));
+
+        Tick().Execute();
+
+        var hit = Assert.Single(hits);
+        Assert.Same(target, hit.GetItem("Target"));
+        Assert.Same(source, hit.GetItem("Source"));
+    }
+
+    [Fact]
+    public void Custom_Indexes_Still_Receive_Moving_Pairs_Without_Known_Bounds()
+    {
+        using var scope = _scope.Enter();
+        var index = new Moq.Mock<ICollisionIndex>();
+        index.Setup(value => value.Contains(Moq.It.IsAny<IEnumerable<int>>())).Returns(true);
+        Configure(index.Object);
+        var hits = CaptureHits();
+        var target = AddItem("target", "target", 10_000, -10_000);
+        var source = AddItem("source", "source", 0, 0);
+        Segments().Record(target, new Vector(9_999, -10_000), new Vector(10_000, -10_000));
+
+        Tick().Execute();
+
+        Assert.Same(source, Assert.Single(hits).GetItem("Source"));
+        index.Verify(value => value.Contains(Moq.It.IsAny<IEnumerable<int>>()), Moq.Times.Once);
     }
 
     [Fact]
@@ -194,7 +232,9 @@ public sealed class WorldCollisionTests
         Assert.Throws<InvalidOperationException>(() => segments.Record(item, start, end));
     }
 
-    private void Configure(params int[][] vectors)
+    private void Configure(params int[][] vectors) => Configure(new CollisionTree(vectors));
+
+    private void Configure(ICollisionIndex index)
     {
         new RegisterIoCDependencyBattleContext(new BattleContext("battle", _storage)).Execute();
         new RegisterIoCDependencyMacroCommand().Execute();
@@ -203,7 +243,7 @@ public sealed class WorldCollisionTests
             () => Ioc.Resolve<string[]>("Tick.Config").Where(phase => phase == WorldCollisionDependencies.Check).ToArray(),
             () => [_storage.GetSnapshot()]).Execute();
         RegisterPhase();
-        Register(TreeKey, _ => new CollisionTree(vectors));
+        Register(TreeKey, _ => index);
     }
 
     private static void RegisterPhase() =>
