@@ -58,7 +58,7 @@ internal sealed class GamePluginLoader(IConfiguration configuration, PublishedPl
             var settings = configuration[$"Server:GamePlugins:Settings:{name}"];
             using var document = settings is null ? null : JsonDocument.Parse(settings);
             return GamePluginPackage.Prepare(name, plugins.Select(type => (IGamePlugin)Activator.CreateInstance(type)!),
-                document?.RootElement ?? default);
+                document?.RootElement ?? default, new RoslynSourceCompiler(assembly, path));
         }
         catch (Exception error) when (error is IOException or BadImageFormatException or ReflectionTypeLoadException
             or TargetInvocationException or MissingMethodException or ArgumentException or InvalidOperationException or JsonException)

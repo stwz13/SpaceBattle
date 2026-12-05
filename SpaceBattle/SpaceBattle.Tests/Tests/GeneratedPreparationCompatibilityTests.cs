@@ -37,6 +37,25 @@ public class GeneratedPreparationCompatibilityTests
     private static void Register(string key, Func<object[], object> strategy) =>
         Ioc.Resolve<App.ICommand>("IoC.Register", key, strategy).Execute();
 
+    [Fact]
+    public void Generated_Property_Uses_The_Scope_At_The_Time_Of_The_Read()
+    {
+        const string key = "Test.ScopedStep";
+        new RegisterIoCDependencyGeneratedAdapters([typeof(ICounterView)],
+            [new Dependency(typeof(ICounterView), nameof(ICounterView.Step), key)]).Execute();
+        Register(key, _ => 3);
+        var view = Adapt<ICounterView>(new TestGameItem());
+        var scope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Create"));
+
+        using (scope.Enter())
+        {
+            Register(key, _ => 7);
+            Assert.Equal(7, view.Step);
+        }
+
+        Assert.Equal(3, view.Step);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
