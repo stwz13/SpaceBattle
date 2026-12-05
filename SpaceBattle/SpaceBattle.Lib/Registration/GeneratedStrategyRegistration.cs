@@ -1,4 +1,3 @@
-using System.Reflection;
 using App;
 
 namespace SpaceBattle.Lib;
@@ -11,11 +10,12 @@ internal static class GeneratedStrategyRegistration
         var views = interfaces.ToArray();
         if (views.Length == 0 && commands.Count == 0) return;
 
-        var generator = new GeneratedStrategyCompiler(
+        var preparation = new GeneratedStrategyPreparation(
             Ioc.Resolve<IAdapterSourceBuilder>("CodeGeneration.AdapterSourceBuilder"),
             Ioc.Resolve<IStrategySourceBuilder>("CodeGeneration.StrategySourceBuilder"),
-            Ioc.Resolve<ISourceCompiler>("CodeGeneration.SourceCompiler"));
-        foreach (var binding in generator.Prepare(views, commands, dependencies))
-            Ioc.Resolve<App.ICommand>("IoC.Register", binding.Key, binding.Create).Execute();
+            Ioc.Resolve<ISourceCompiler>("CodeGeneration.SourceCompiler"),
+            Ioc.Resolve<object>);
+        foreach (var binding in preparation.Prepare(views, commands, dependencies))
+            IoCRegistrar.Register(binding.Key, binding.Create);
     }
 }

@@ -102,8 +102,9 @@ public sealed class GamePluginPackage
             if (requests.Except(commands.Select(command => command.Command)).FirstOrDefault() is { } invalid)
                 throw new ArgumentException($"'{invalid}' must be a public command with a single adaptable interface parameter.");
 
-            var generator = new GeneratedStrategyCompiler(new AdapterSourceBuilder(), new StrategySourceBuilder(), compiler);
-            var bindings = generator.Prepare(commands.Select(command => command.Interface), commands,
+            var preparation = new GeneratedStrategyPreparation(
+                new AdapterSourceBuilder(), new StrategySourceBuilder(), compiler, App.Ioc.Resolve<object>);
+            var bindings = preparation.Prepare(commands.Select(command => command.Interface), commands,
                 _generatedCommands.Values.SelectMany(request => request.Dependencies));
             var factories = bindings.Where(binding => requests.Contains(binding.Type)).ToDictionary(binding => binding.Type);
             GeneratedBindings = bindings.Where(binding => !requests.Contains(binding.Type)).ToArray();
