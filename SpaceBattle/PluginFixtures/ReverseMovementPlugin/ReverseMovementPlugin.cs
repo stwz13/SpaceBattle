@@ -7,7 +7,7 @@ public sealed class ReverseMovementPlugin : IGamePlugin
     public void Configure(IGamePluginRegistration registration)
     {
         ArgumentNullException.ThrowIfNull(registration);
-        registration.RegisterCommand(GeneratedNames.CommandDependency(typeof(MoveCommand)), (services, args) =>
+        registration.RegisterCommand(MovementDependencies.Move, (services, args) =>
             new MoveBackCommand(services.Resolve<IMoving>(GeneratedNames.AdapterDependency(typeof(IMoving)), args)));
         registration.ActivateAfterTick();
     }

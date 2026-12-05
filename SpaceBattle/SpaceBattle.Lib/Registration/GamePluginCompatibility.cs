@@ -52,7 +52,7 @@ internal static class GamePluginCompatibility
         }
     }
 
-    private static IEnumerable<string> Keys(GamePluginPackage package) => package.CommandKeys.Concat(package.Services.Keys);
+    private static IEnumerable<string> Keys(GamePluginPackage package) => package.CommandKeys.Concat(package.Services.Keys).Concat(package.DependenciesByKey.Keys);
     private static IEnumerable<string> Actions(GamePluginPackage package) => package.Actions.Select(action => action.Name);
     private static IEnumerable<string> ItemKinds(GamePluginPackage package) => package.ItemKinds.Select(kind => kind.Name);
     private static IEnumerable<string> Parameters(GamePluginPackage package) => package.Rules.Select(rule => rule.Name);

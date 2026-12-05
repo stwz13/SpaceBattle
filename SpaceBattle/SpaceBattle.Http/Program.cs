@@ -5,6 +5,7 @@ public partial class Program
     public static void Main(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
+        HttpHostModules.Configure(builder.Services, builder.Configuration);
         HostComposition.Configure(builder.Services, builder.Configuration);
         var app = builder.Build();
         ApiEndpoints.Map(app);

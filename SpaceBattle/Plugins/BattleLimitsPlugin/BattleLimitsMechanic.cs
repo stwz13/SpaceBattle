@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace SpaceBattle.Lib;
 
-public sealed class BattleLimitsMechanic(BattleLimitsRule parameter, Func<BattleLimits?> defaults) : IGamePlugin
+internal sealed class BattleLimitsMechanic(BattleLimitsRule parameter, Func<BattleLimits?> defaults) : IGamePlugin
 {
     private readonly BattleLimitsRule _parameter = parameter ?? throw new ArgumentNullException(nameof(parameter));
     private readonly Func<BattleLimits?> _defaults = defaults ?? throw new ArgumentNullException(nameof(defaults));

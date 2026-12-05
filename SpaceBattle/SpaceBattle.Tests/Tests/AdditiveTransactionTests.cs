@@ -240,7 +240,7 @@ public sealed class AdditiveTransactionTests
         new RegisterIoCDependencyCodeGeneration().Execute();
         new RegisterIoCDependencyComputedVelocity().Execute();
         new RegisterIoCDependencyProjectileFactory().Execute();
-        new RegisterIoCDependencyGeneratedStrategiesWithAdapters([typeof(MoveCommand).Assembly],
+        new RegisterIoCDependencyGeneratedStrategiesWithAdapters([typeof(MoveCommand).Assembly, typeof(ShootCommand).Assembly, typeof(DestroyIfDeadCommand).Assembly],
             [typeof(IRefuelTarget), typeof(IRefuelSource), typeof(IDamageTarget), typeof(IDamageSource)],
             ShootingDependencies.All).Execute();
         new RegisterIoCDependencyRefuelContextCommand("Context.Refuel", "Target", "Source").Execute();

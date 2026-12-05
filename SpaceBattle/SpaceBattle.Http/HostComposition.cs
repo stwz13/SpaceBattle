@@ -14,7 +14,8 @@ public static class HostComposition
         PeerTransferComposition.Configure(services, configuration);
         PlayerTokenComposition.Configure(services, configuration);
         PlayerProgramComposition.Configure(services, configuration);
-        BattleHostComposition.Configure(services, configuration);
+        services.TryAddShared<IActiveBattleResultReader>(_ =>
+            new ScopedBattleResultReader(BattleState.ReadProgress, BattleState.ReadOutcome));
         GameRuleComposition.RegisterServices(services, configuration);
         ServerHostComposition.Configure(services, configuration);
         PeerTransferComposition.AddExpiryService(services);

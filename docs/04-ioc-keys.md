@@ -1,5 +1,7 @@
 # 04. Каталог IoC-ключей
 
+`GameTicks.Stop` разрешает команду остановки повторяемого тика и приостановки механик конкретной партии. `GamePlugins.GameId` и `GamePlugins.Participants` дают идентификатор и участников партии. [Сборка партии из DLL](19-plugin-composed-battle.md).
+
 Формат: `ключ` (аргументы) → результат. «Кто регистрирует» — класс `RegisterIoCDependency*`, вызывается `.Execute()` в **текущем скоупе**. В новом коде используйте константы из `Dependencies/*Dependencies.cs`, а не строки.
 `Lib.ICommand` = `SpaceBattle.Lib.ICommand`, `App.ICommand` — из `core.dll` ([02-architecture.md](02-architecture.md) §1).
 

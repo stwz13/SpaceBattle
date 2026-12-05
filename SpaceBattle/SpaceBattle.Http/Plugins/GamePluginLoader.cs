@@ -43,14 +43,20 @@ internal sealed class GamePluginLoader(IConfiguration configuration, PublishedPl
         throw new KeyNotFoundException($"Unknown game plugin '{name}'.");
     }
 
+    private static Assembly LoadAssembly(CommandPluginLoadContext context, string path, bool validateOnly)
+    {
+        if (!validateOnly) return context.LoadFromAssemblyPath(path);
+        using var stream = File.OpenRead(path);
+        return context.LoadFromStream(stream);
+    }
+
     private GamePluginPackage Read(string name, string path, bool validateOnly = false)
     {
         CommandPluginLoadContext? context = null;
         try
         {
             context = new CommandPluginLoadContext(path, validateOnly);
-            using var stream = File.OpenRead(path);
-            var assembly = context.LoadFromStream(stream);
+            var assembly = LoadAssembly(context, path, validateOnly);
             var plugins = assembly.GetExportedTypes().Where(type => type.IsClass && !type.IsAbstract
                 && !type.ContainsGenericParameters && typeof(IGamePlugin).IsAssignableFrom(type)).ToArray();
             if (plugins.Length == 0)

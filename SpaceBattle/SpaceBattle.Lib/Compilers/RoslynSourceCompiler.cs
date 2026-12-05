@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Runtime.Loader;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -8,6 +10,7 @@ namespace SpaceBattle.Lib;
 public class RoslynSourceCompiler : ISourceCompiler
 {
     private readonly ConcurrentDictionary<string, Assembly> _compiled;
+    private readonly ConditionalWeakTable<AssemblyLoadContext, ConcurrentDictionary<string, Assembly>> _pluginAssemblies = new();
 
     public RoslynSourceCompiler() : this(new ConcurrentDictionary<string, Assembly>()) { }
 
@@ -19,12 +22,16 @@ public class RoslynSourceCompiler : ISourceCompiler
 
     public Assembly Compile(string source, IEnumerable<Assembly> references)
     {
-        return _compiled.GetOrAdd(source, s =>
+        var assemblies = references.ToArray();
+        var context = assemblies.Select(AssemblyLoadContext.GetLoadContext)
+            .OfType<AssemblyLoadContext>().Where(context => context != AssemblyLoadContext.Default).Distinct().SingleOrDefault();
+        var cache = context is null ? _compiled : _pluginAssemblies.GetValue(context, _ => new());
+        return cache.GetOrAdd(source, s =>
         {
             var trusted = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "")
                 .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
 
-            var paths = references.Select(a => a.Location)
+            var paths = assemblies.Select(a => a.Location)
                 .Concat(trusted)
                 .Where(p => !string.IsNullOrEmpty(p))
                 .GroupBy(p => Path.GetFileName(p), StringComparer.OrdinalIgnoreCase)
@@ -45,7 +52,9 @@ public class RoslynSourceCompiler : ISourceCompiler
                 throw new InvalidOperationException("Generated code does not compile:\n" + string.Join("\n", errors));
             }
 
-            return Assembly.Load(stream.ToArray());
+            if (context is null) return Assembly.Load(stream.ToArray());
+            stream.Position = 0;
+            return context.LoadFromStream(stream);
         });
     }
 }

@@ -12,6 +12,8 @@ internal sealed class BattleProgressTracker : IBattleProgressTracker
         Current = restored ?? new BattleProgress(false, false, null);
     }
 
+    internal void Restore(BattleProgress progress) => Current = progress;
+
     public void Observe(IEnumerable<IGameItem> ships)
     {
         if (Current.IsFinished) return;

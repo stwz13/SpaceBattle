@@ -18,6 +18,11 @@ public sealed class BattleLimitsPlugin : IGamePlugin
             ? new BattleLimits(600, 30)
             : registration.ServerSettings.Deserialize<BattleLimits>(SettingsJson)
                 ?? throw new ArgumentException("Expected battle limits settings.");
-        new BattleLimitsMechanic(new BattleLimitsRule(), () => defaults).Configure(registration);
+        var parameter = new BattleLimitsRule();
+        registration.RequireDependency(BattleMechanicDependencies.ProjectileLifecycle);
+        registration.RequireDependency(BattleMechanicDependencies.Clock.Key);
+        registration.RegisterRuleParameter(new GamePluginRule(parameter.Name,
+            JsonSerializer.SerializeToElement(defaults, SettingsJson), parameter.Validate));
+        new BattleLimitsMechanic(parameter, () => defaults).Configure(registration);
     }
 }

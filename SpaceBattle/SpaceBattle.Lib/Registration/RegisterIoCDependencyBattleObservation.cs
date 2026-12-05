@@ -12,7 +12,7 @@ public sealed class RegisterIoCDependencyBattleObservation : ICommand, IServerEx
         registration.AfterCommands(_ => Execute());
     }
 
-    public void Execute() => IoCRegistrar.Register(Projection, _ => new BattleObservation(BattleSimulationModule.ReadOutcome(),
+    public void Execute() => IoCRegistrar.Register(Projection, _ => new BattleObservation(BattleState.ReadOutcome(),
         Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage).GetSnapshot().Select(ReadItem).OfType<BattleObservedItem>()
             .OrderBy(item => item.Id, StringComparer.Ordinal).ToArray()));
 

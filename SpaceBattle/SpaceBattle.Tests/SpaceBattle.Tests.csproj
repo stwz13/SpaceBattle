@@ -5,6 +5,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <IsPackable>false</IsPackable>
+        <RunSettingsFilePath>$(MSBuildProjectDirectory)/LegacyHost.runsettings</RunSettingsFilePath>
     </PropertyGroup>
 
     <ItemGroup>
@@ -32,6 +33,7 @@
     <ItemGroup>
         <ProjectReference Include="..\SpaceBattle.Lib\SpaceBattle.Lib.csproj" />
         <ProjectReference Include="..\SpaceBattle.Http\SpaceBattle.Http.csproj" />
+        <ProjectReference Include="../Plugins/LegacyBattleHost/LegacyBattleHost.csproj" />
     </ItemGroup>
 
     <ItemGroup>

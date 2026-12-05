@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../SpaceBattle.Http/SpaceBattle.Http.csproj" />
+    <ProjectReference Include="../StartingFleetPlugin/StartingFleetPlugin.csproj" />
+    <ProjectReference Include="../BattleRulesPlugin/BattleRulesPlugin.csproj" />
+    <ProjectReference Include="../BattleLimitsPlugin/BattleLimitsPlugin.csproj" />
+    <ProjectReference Include="../MovementPlugin/MovementPlugin.csproj" />
+    <ProjectReference Include="../SingleStepPathsPlugin/SingleStepPathsPlugin.csproj" />
+    <ProjectReference Include="../RotationPlugin/RotationPlugin.csproj" />
+    <ProjectReference Include="../RefuelPlugin/RefuelPlugin.csproj" />
+    <ProjectReference Include="../DamagePlugin/DamagePlugin.csproj" />
+    <ProjectReference Include="../ShootingPlugin/ShootingPlugin.csproj" />
+    <ProjectReference Include="../CollisionPlugin/CollisionPlugin.csproj" />
+    <Reference Include="core"><HintPath>../../Assemblies/core.dll</HintPath></Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Microsoft.AspNetCore.Hosting" />
+    <Using Include="Microsoft.Extensions.Configuration" />
+    <Using Include="Microsoft.Extensions.DependencyInjection" />
+    <None Include="../StartingFleetPlugin/StartingFleets.json" Link="Config/StartingFleets.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="Config/**/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="LegacyBattle.defaults.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="BattleLimits.defaults.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

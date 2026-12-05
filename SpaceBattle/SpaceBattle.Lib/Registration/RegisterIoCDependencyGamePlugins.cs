@@ -16,11 +16,20 @@ public static class RegisterIoCDependencyGamePlugins
     internal const string ActionPolicy = "GamePlugins.AllowsAction";
     internal const string CreateKindPolicy = "GamePlugins.CanCreateKind";
 
-    internal static IGameScope Enable(GameScope game)
+    internal static IGameScope Enable(GameScope game, string gameId)
     {
         var scope = new GamePluginScope(game);
         IoCRegistrar.Register(Scope, _ => scope);
+        IoCRegistrar.Register(GamePluginDependencies.GameId, _ => gameId);
+        IoCRegistrar.Register(GamePluginDependencies.Participants, _ => scope.Participants);
+        IoCRegistrar.Register(GamePluginDependencies.Host, _ => scope.Host
+            ?? throw new InvalidOperationException("The game has not been activated."));
         IoCRegistrar.Register(TickCompleted, _ => (Action)scope.CompleteTick);
+        IoCRegistrar.Register(GameTickDependencies.Stop, _ => new CallbackCommand(() =>
+        {
+            scope.StopTick();
+            scope.SuspendMechanics();
+        }));
         RegisterIoCDependencyGameSnapshotExtension.RegisterSave(SnapshotSection, scope.Save);
         RegisterIoCDependencyGameSnapshotExtension.RegisterSave(PendingSection, scope.SavePending);
         RegisterIoCDependencyGameSnapshotExtension.RegisterSave(StateSection, scope.CaptureState);

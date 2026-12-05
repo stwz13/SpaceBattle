@@ -3,7 +3,11 @@ namespace SpaceBattle.Lib;
 /// <summary>A typed service key for a game's scope.</summary>
 public sealed class GamePluginService<T> where T : class
 {
-    internal GamePluginService(string key) => Key = key;
+    internal GamePluginService(string key, bool shared = false)
+    {
+        Key = key;
+        Shared = shared;
+    }
     public string Key { get; }
     internal bool Shared { get; private init; }
 

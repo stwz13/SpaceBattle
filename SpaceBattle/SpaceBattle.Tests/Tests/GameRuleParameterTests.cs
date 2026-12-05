@@ -5,6 +5,8 @@ namespace SpaceBattle.Tests;
 
 public class GameRuleParameterTests
 {
+    private static readonly GameRuleParameterCatalog BattleParameters = new([new ShipSpeedRule(), new ProjectileSettingsRule()]);
+
     [Theory]
     [InlineData("""{"speed":8}""")]
     [InlineData("""{"speed":-1,"damage":4}""")]
@@ -13,7 +15,7 @@ public class GameRuleParameterTests
     [InlineData("null")]
     public void Invalid_Projectile_Settings_Cannot_Be_Approved(string json)
     {
-        var lobby = new GameRulesLobby("game", ["p"]);
+        var lobby = new GameRulesLobby("game", ["p"], BattleParameters);
         var rules = Read("{\"parameters\":{\"Shooting.Projectile\":" + json + "}}");
         Assert.Throws<ArgumentException>(() => lobby.Propose("p", rules));
         Assert.Null(lobby.Current);
@@ -26,7 +28,7 @@ public class GameRuleParameterTests
     [InlineData("\"fast\"")]
     public void Invalid_Speed_Keeps_Current_Version_And_Confirmations(string value)
     {
-        var lobby = new GameRulesLobby("game", ["p1"]);
+        var lobby = new GameRulesLobby("game", ["p1"], BattleParameters);
         var original = lobby.Propose("p1", Read("""{"parameters":{"Ship.Speed":0}}"""));
         lobby.Confirm("p1", original);
         var invalid = Read("{\"parameters\":{\"Ship.Speed\":" + value + "}}");

@@ -48,11 +48,11 @@ public sealed class BattleBoundaryCoverageTests
     {
         await using var fixture = new RuntimeFixture(1);
         var host = fixture.Runtime.Start("demo");
-        var movement = ExtensionDependencyBranchTests.CreateLib("WorldMovement",
+        var movement = ExtensionDependencyBranchTests.CreateLib(typeof(MoveCommand).Assembly, "WorldMovement",
             [Array.Empty<WorldMovementRule>(), (Func<string, IGameItem, Command>)((_, _) => new CallbackCommand(() => { })),
                 (Action<Action>)(run => run())]);
         var registration = Assert.IsAssignableFrom<Command>(
-            ExtensionDependencyBranchTests.CreateLib("RegisterIoCDependencyBattleMovementControls", [movement]));
+            ExtensionDependencyBranchTests.CreateLib(typeof(MoveCommand).Assembly, "RegisterIoCDependencyBattleMovementControls", [movement]));
 
         await host.Enqueue(() =>
         {
@@ -70,11 +70,11 @@ public sealed class BattleBoundaryCoverageTests
     [Fact]
     public void Battle_Phases_And_Tracked_Movement_Require_Their_Declared_Dependencies()
     {
-        var movement = ExtensionDependencyBranchTests.CreateLib("WorldMovement",
+        var movement = ExtensionDependencyBranchTests.CreateLib(typeof(MoveCommand).Assembly, "WorldMovement",
             [Array.Empty<WorldMovementRule>(), (Func<string, IGameItem, Command>)((_, _) => new CallbackCommand(() => { })),
                 (Action<Action>)(run => run())]);
-        ExtensionDependencyBranchTests.VerifyGuards("BattleTickPhases",
-            [Mock.Of<IBattleExecutionProgress>(), ExtensionDependencyBranchTests.CreateLib("BattleOutcomeRule",
+        ExtensionDependencyBranchTests.VerifyGuards(typeof(BattleSimulationModule).Assembly, "BattleTickPhases",
+            [Mock.Of<IBattleExecutionProgress>(), ExtensionDependencyBranchTests.CreateLib(typeof(BattleShipKindClassifier).Assembly, "BattleOutcomeRule",
                 [Mock.Of<IBattleExecutionProgress>(), Mock.Of<IBattleShipClassifier>(), (Action)(() => { }), (Action)(() => { })]),
                 movement, (Func<Func<IGameItem, bool>>)(() => _ => false),
                 Mock.Of<IProjectileLifecycle>(), (Action<IReadOnlyCollection<IGameItem>>)(_ => { }), (Action<IReadOnlyCollection<IGameItem>>)(_ => { })],
@@ -94,7 +94,7 @@ public sealed class BattleBoundaryCoverageTests
         Assert.Throws<ArgumentNullException>("target", () => new RefuelCommand(null!, Mock.Of<IRefuelSource>()));
         Assert.Throws<ArgumentNullException>("source", () => new RefuelCommand(Mock.Of<IRefuelTarget>(), null!));
         Assert.Throws<ArgumentNullException>("index", () => new CollisionCommand((ICollisionIndex)null!, () => new Vector(0, 0), Mock.Of<Command>()));
-        ExtensionDependencyBranchTests.VerifyGuards("CreateStartingFleetsCommand",
+        ExtensionDependencyBranchTests.VerifyGuards(typeof(StartingFleetPlanner).Assembly, "CreateStartingFleetsCommand",
             [Mock.Of<IItemCreator>(), Array.Empty<StartingFleetItem>()], "creator", "items");
     }
 

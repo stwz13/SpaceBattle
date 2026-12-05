@@ -48,9 +48,9 @@ public sealed class ExtensionDependencyBranchTests
         var completion = CreateLib("BattleCompletion", completionArgs);
         VerifyGuards("ArchiveBattleExecution", [Mock.Of<IBattleExecutionPolicy>(), completion, log], "inner", "completion", "log");
         VerifyGuards("BattleOperationRecovery", ["demo", log, ErrorAction.Skip, (Action)(() => { })], "log", "recover");
-        VerifyGuards("BattleClock", [TimeProvider.System, TimeSpan.Zero], "clock");
+        VerifyGuards(typeof(BattleShipKindClassifier).Assembly, "BattleClock", [TimeProvider.System, TimeSpan.Zero], "clock");
         var limits = new BattleLimitsRule();
-        VerifyGuards("BattleLimitsMechanic", [limits, (Func<BattleLimits?>)(() => null)], "parameter", "defaults");
+        VerifyGuards(typeof(BattleLimitsRule).Assembly, "BattleLimitsMechanic", [limits, (Func<BattleLimits?>)(() => null)], "parameter", "defaults");
     }
 
     [Fact]
@@ -98,7 +98,10 @@ public sealed class ExtensionDependencyBranchTests
     internal static void VerifyGuards(string name, object?[] arguments, params string[] guarded) =>
         VerifyGuards(typeof(BattleOutcome).Assembly, name, arguments, guarded);
 
-    private static void VerifyGuards(Assembly assembly, string name, object?[] arguments, params string[] guarded)
+    internal static object CreateLib(Assembly assembly, string name, object?[] arguments) =>
+        Create(assembly, "SpaceBattle.Lib", name, arguments);
+
+    internal static void VerifyGuards(Assembly assembly, string name, object?[] arguments, params string[] guarded)
     {
         var ns = assembly == typeof(Program).Assembly ? "SpaceBattle.Http" : "SpaceBattle.Lib";
         var constructor = Constructor(assembly, ns, name, arguments.Length);
