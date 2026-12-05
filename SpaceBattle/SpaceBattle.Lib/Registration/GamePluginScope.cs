@@ -164,6 +164,7 @@ internal sealed class GamePluginScope(GameScope game) : IGameScope
                 IoCRegistrar.Register(key, _ => factory.Shared
                     ? _shared.GetValue(factory, entry => new Lazy<object>(() => entry.Create(_services))).Value
                     : factory.Create(_services));
+            RegisterGeneratedBindings(composition);
             RegisterContent(packages, plan, commands.Keys.ToHashSet(StringComparer.Ordinal));
             var groups = composition.SelectMany(package => package.PhaseCommands)
                 .Distinct()
@@ -182,6 +183,30 @@ internal sealed class GamePluginScope(GameScope game) : IGameScope
         }
         return new Configuration(candidate, packages, plan, sections,
             _builtIns.Concat(packages).SelectMany(package => package.Lifecycles).ToArray());
+    }
+
+    private static void RegisterGeneratedBindings(GamePluginPackage[] packages)
+    {
+        var generated = packages.SelectMany(package => package.GeneratedBindings).ToArray();
+        if (generated.Length == 0) return;
+
+        var inherited = TransactionScopeBindings.Inherited().SelectMany(scope => scope.Keys).ToHashSet(StringComparer.Ordinal);
+        if (!inherited.Contains(GeneratedNames.PropertyWriter))
+            RegisterIoCDependencyCodeGeneration.RegisterPropertyWriter();
+
+        var available = inherited.Concat(generated.Select(binding => binding.Key)).ToHashSet(StringComparer.Ordinal);
+        foreach (var group in generated.GroupBy(binding => binding.Key, StringComparer.Ordinal))
+        {
+            var binding = group.First();
+            if (group.Any(other => other.Type != binding.Type || other.Dependency != binding.Dependency))
+                throw new InvalidOperationException($"Conflicting generated bindings for '{binding.Key}'.");
+            if (inherited.Contains(binding.Key)) continue;
+
+            if (binding.InheritedProperty is { } property && available.Contains(property))
+                IoCRegistrar.Register(binding.Key, args => Ioc.Resolve<object>(property, args));
+            else
+                IoCRegistrar.Register(binding.Key, binding.Create);
+        }
     }
 
     private void RegisterContent(GamePluginPackage[] packages, GameRulePlan? plan, IReadOnlySet<string> steps)

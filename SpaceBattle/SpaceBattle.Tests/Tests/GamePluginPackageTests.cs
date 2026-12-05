@@ -58,6 +58,19 @@ public sealed class GamePluginPackageTests
             [new Plugin(registration => registration.RegisterSnapshotSection("probe", _ => null, null!))]));
     }
 
+    [Fact]
+    public void Generated_Commands_Must_Use_An_Adaptable_Constructor_And_A_Unique_Game_Key()
+    {
+        const string key = "Plugins.Probe";
+        var unsupported = new Plugin(registration => registration.RegisterGeneratedCommand<EmptyCommand>(key));
+        Assert.Throws<ArgumentException>(() => GamePluginPackage.Prepare("unsupported", [unsupported]));
+
+        var generated = new Plugin(registration => registration.RegisterGeneratedCommand<MoveCommand>(key));
+        var manual = new Plugin(registration => registration.RegisterCommand(key, Empty));
+        Assert.Throws<InvalidOperationException>(() => GamePluginPackage.Prepare("duplicate", [generated, manual]));
+        Assert.Throws<InvalidOperationException>(() => GamePluginPackage.Prepare("duplicate", [manual, generated]));
+    }
+
     private static ICommand Empty(IGamePluginServices services, object[] arguments) => new EmptyCommand();
 
     private sealed class Plugin(Action<IGamePluginRegistration> configure) : IGamePlugin

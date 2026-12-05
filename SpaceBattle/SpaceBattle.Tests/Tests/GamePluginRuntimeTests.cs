@@ -142,6 +142,35 @@ public sealed class GamePluginRuntimeTests
         Assert.Equal("stop new", events[^1]);
     }
 
+    [Fact]
+    public async Task A_Generated_Command_Can_Write_A_Property_In_A_Game_Without_Stock_Adapters()
+    {
+        const string key = "Plugins.Generated.Increment";
+        await using var fixture = new RuntimeFixture(1);
+        var package = GamePluginPackage.Prepare("generated", [
+            new GameMechanic(registration => registration.RegisterGeneratedCommand<IncrementGeneratedCommand>(key))
+        ]);
+        var game = fixture.Runtime.Start("game");
+        await game.Enqueue(() =>
+        {
+            RegisterIoCDependencyGamePlugins.Activate(package);
+            var item = new TestGameItem();
+            item.SetProperty("Count", 4);
+            Ioc.Resolve<Command>(key, item).Execute();
+            Assert.Equal(5, item.GetProperty("Count"));
+        }).WaitAsync(Timeout);
+    }
+
+    public interface IGeneratedCounter
+    {
+        int Count { get; set; }
+    }
+
+    public sealed class IncrementGeneratedCommand(IGeneratedCounter counter) : Command
+    {
+        public void Execute() => counter.Count++;
+    }
+
     private sealed class Lifecycle(Action activate, Action suspend) : IGameMechanicLifecycle
     {
         public void Activate() => activate();

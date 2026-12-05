@@ -10,6 +10,7 @@ public sealed class GamePluginPackage
     {
         Name = name;
         Commands = new Dictionary<string, Func<IGamePluginServices, object[], ICommand>>(registration.Commands, StringComparer.Ordinal);
+        GeneratedBindings = registration.GeneratedBindings;
         Services = new Dictionary<string, ServiceFactory>(registration.Services, StringComparer.Ordinal);
         SnapshotSections = new Dictionary<string, GamePluginSnapshotSection>(registration.SnapshotSections, StringComparer.Ordinal);
         PhaseCommands = registration.PhaseCommands.ToArray();
@@ -25,6 +26,7 @@ public sealed class GamePluginPackage
     public string Name { get; }
     public bool RequiresGameStart { get; }
     internal IReadOnlyDictionary<string, Func<IGamePluginServices, object[], ICommand>> Commands { get; }
+    internal IReadOnlyList<GeneratedStrategy> GeneratedBindings { get; }
     internal IReadOnlyDictionary<string, ServiceFactory> Services { get; }
     internal IReadOnlyDictionary<string, GamePluginSnapshotSection> SnapshotSections { get; }
     internal IReadOnlyList<(string Phase, string Command)> PhaseCommands { get; }
@@ -37,12 +39,18 @@ public sealed class GamePluginPackage
 
     internal sealed record ServiceFactory(bool Shared, Func<IGamePluginServices, object> Create);
 
-    public static GamePluginPackage Prepare(string name, IEnumerable<IGamePlugin> plugins, JsonElement settings = default)
+    public static GamePluginPackage Prepare(string name, IEnumerable<IGamePlugin> plugins, JsonElement settings = default) =>
+        Prepare(name, plugins, settings, new RoslynSourceCompiler());
+
+    public static GamePluginPackage Prepare(string name, IEnumerable<IGamePlugin> plugins, JsonElement settings,
+        ISourceCompiler compiler)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(plugins);
+        ArgumentNullException.ThrowIfNull(compiler);
         var registration = new Registration(settings);
         foreach (var plugin in plugins) plugin.Configure(registration);
+        registration.PrepareGeneratedCommands(compiler);
         if (registration.Commands.Count == 0 && registration.Services.Count == 0
             && registration.SnapshotSections.Count == 0 && registration.Lifecycles.Count == 0
             && registration.TickPhases is null
@@ -53,6 +61,9 @@ public sealed class GamePluginPackage
 
     private sealed class Registration(JsonElement settings) : IGamePluginRegistration
     {
+        private readonly Dictionary<string, (Type Type, Dependency[] Dependencies)> _generatedCommands = new(StringComparer.Ordinal);
+
+        public IReadOnlyList<GeneratedStrategy> GeneratedBindings { get; private set; } = [];
         public JsonElement ServerSettings { get; } = settings.ValueKind == JsonValueKind.Undefined ? default : settings.Clone();
         public Dictionary<string, Func<IGamePluginServices, object[], ICommand>> Commands { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, ServiceFactory> Services { get; } = new(StringComparer.Ordinal);
@@ -68,11 +79,47 @@ public sealed class GamePluginPackage
 
         public void RegisterCommand(string key, Func<IGamePluginServices, object[], ICommand> create)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(key);
             ArgumentNullException.ThrowIfNull(create);
+            CheckCommandKey(key);
+            Commands.Add(key, create);
+        }
+
+        public void RegisterGeneratedCommand<TCommand>(string key, params Dependency[] dependencies) where TCommand : ICommand
+        {
+            ArgumentNullException.ThrowIfNull(dependencies);
+            CheckCommandKey(key);
+            _generatedCommands.Add(key, (typeof(TCommand), dependencies.ToArray()));
+        }
+
+        public void PrepareGeneratedCommands(ISourceCompiler compiler)
+        {
+            if (_generatedCommands.Count == 0) return;
+
+            var finder = new CommandFinder();
+            var requests = _generatedCommands.Values.Select(request => request.Type).ToHashSet();
+            var commands = requests.Select(type => type.Assembly).Distinct().SelectMany(finder.Find)
+                .Where(command => requests.Contains(command.Command)).ToArray();
+            if (requests.Except(commands.Select(command => command.Command)).FirstOrDefault() is { } invalid)
+                throw new ArgumentException($"'{invalid}' must be a public command with a single adaptable interface parameter.");
+
+            var generator = new GeneratedStrategyCompiler(new AdapterSourceBuilder(), new StrategySourceBuilder(), compiler);
+            var bindings = generator.Prepare(commands.Select(command => command.Interface), commands,
+                _generatedCommands.Values.SelectMany(request => request.Dependencies));
+            var factories = bindings.Where(binding => requests.Contains(binding.Type)).ToDictionary(binding => binding.Type);
+            GeneratedBindings = bindings.Where(binding => !requests.Contains(binding.Type)).ToArray();
+            foreach (var (key, request) in _generatedCommands)
+            {
+                var create = factories[request.Type].Create;
+                Commands.Add(key, (_, args) => (ICommand)create(args));
+            }
+        }
+
+        private void CheckCommandKey(string key)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(key);
             if (!GamePluginCommandKeys.Allows(key))
                 throw new ArgumentException($"'{key}' is not an extensible game command key.", nameof(key));
-            if (!Commands.TryAdd(key, create))
+            if (Commands.ContainsKey(key) || _generatedCommands.ContainsKey(key))
                 throw new InvalidOperationException($"The plugin registers command '{key}' more than once.");
         }
 
