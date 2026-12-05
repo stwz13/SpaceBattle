@@ -7,19 +7,19 @@ internal static partial class GameRuleComposition
 {
     public static void RegisterServices(IServiceCollection services, IConfiguration configuration)
     {
-        services.TryAddEnumerable(SharedServices.Describe<IActionConfigurationSource, DirectoryActionConfigurationSource>());
-        StartingFleetComposition.Configure(services, configuration);
         services.TryAddShared(provider => new GameRuleLibrary(provider.GetRequiredService<IGamePluginCatalog>(),
-            StockRuleActions.Describe(provider.GetServices<IActionConfigurationSource>().SelectMany(source => source.Read())),
+            provider.GetService<IReadOnlyList<GamePluginAction>>() ?? [],
             configuration.GetValue<bool>("GameRules:AllowLegacyActions")));
-        services.TryAddShared(provider => GameObjectRuleSchema.Load(
-            configuration["GameRules:ObjectSchema"] ?? GameObjectRuleSchema.DefaultPath,
-            provider.GetServices<IGameObjectRuleValue>(), null, provider.GetRequiredService<IGameInputFacade>()));
-        services.TryAddShared<IGameObjectRuleSchema>(provider => provider.GetRequiredService<GameObjectRuleSchema>());
+        if (configuration["GameRules:ObjectSchema"] is { } schema)
+        {
+            services.TryAddShared(provider => GameObjectRuleSchema.Load(
+                schema, provider.GetServices<IGameObjectRuleValue>(), null, provider.GetRequiredService<IGameInputFacade>()));
+            services.TryAddShared<IGameObjectRuleSchema>(provider => provider.GetRequiredService<GameObjectRuleSchema>());
+        }
         services.TryAddShared(provider => new GameRuleParameterCatalog(
             provider.GetServices<IGameRuleParameter>().Concat(
                 provider.GetServices<RegisterIoCDependencyRuleCommand>().Select(command => command.Parameter).OfType<IGameRuleParameter>()),
-            provider.GetRequiredService<IGameObjectRuleSchema>()));
+            provider.GetService<IGameObjectRuleSchema>()));
         services.TryAddShared<IGameRuleValidation>(provider => provider.GetRequiredService<GameRuleParameterCatalog>());
         services.TryAddShared<IGameRuleInstallation>(provider => provider.GetRequiredService<GameRuleParameterCatalog>());
         services.TryAddShared<Func<string, IEnumerable<string>, IGameRulesRoom>>(provider =>
@@ -38,10 +38,12 @@ internal static partial class GameRuleComposition
 
     public static void Install(IServiceProvider services)
     {
+        new RegisterIoCDependencyCodeGeneration().Execute();
         var starter = Configure(services.GetServices<RegisterIoCDependencyRuleCommand>(),
-            services.GetRequiredService<IGameRuleInstallation>(), services.GetServices<FleetContextOrder>(),
-            services.GetRequiredService<BattleSimulationModule>(),
+            services.GetRequiredService<IGameRuleInstallation>(),
+            services.GetServices<FleetContextOrder>(),
             services.GetServices<IActionConfigurationSource>().SelectMany(source => source.Read()),
+            services.GetService<Func<IGameRuleCompatibility>>()?.Invoke(),
             services.GetRequiredService<GameRuleLibrary>().Prepare);
         services.GetRequiredService<GameRuleRooms>().Bind((lobby, player, revision) => starter.Start(lobby, player, revision));
     }

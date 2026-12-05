@@ -20,8 +20,7 @@ internal sealed class RegisterIoCDependencyFleetAccess : ICommand
         var grants = new AccessGrantStore();
         const string battle = "battle";
         tree.Add(battle);
-        var actions = new[] { "Movement", "StartMovement", "StopMovement", "Rotation", "Shooting" }
-            .Concat(_actions).Distinct(StringComparer.Ordinal).ToArray();
+        var actions = _actions.Distinct(StringComparer.Ordinal).ToArray();
         foreach (var player in _participants)
         {
             var fleet = FleetObjectAccessAreas.For(player);

@@ -24,7 +24,7 @@ public sealed class BattleMechanicTests
         {
             var steps = 0;
             registration.RegisterLifecycle(_ => new Lifecycle(() => { }, () => Interlocked.Increment(ref suspended)));
-            registration.RegisterPhaseCommand(BattleMechanicDependencies.BeforeMovement, "Plugins.Tests.Counter",
+            registration.RegisterMacroStep(BattleMechanicDependencies.BeforeMovementMacro, "Plugins.Tests.Counter",
                 (_, args) => new CallbackCommand(() =>
                 {
                     if (((IReadOnlyCollection<IGameItem>)args[0]).Count != 2) return;
@@ -52,7 +52,7 @@ public sealed class BattleMechanicTests
             var steps = 0;
             registration.RegisterSnapshotSection(Probe, _ => null, (_, data) => steps = data.GetValue<int>());
             registration.RegisterLifecycle(_ => new Lifecycle(() => activated.TrySetResult(steps), () => { }));
-            registration.RegisterPhaseCommand(BattleMechanicDependencies.ResolveDraw, "Plugins.Tests.Draw",
+            registration.RegisterMacroStep(BattleMechanicDependencies.ResolveDrawMacro, "Plugins.Tests.Draw",
                 (services, _) => services.Resolve<ICommand>(BattleMechanicDependencies.Draw));
         });
         await using var target = Host(targetRule);

@@ -70,9 +70,13 @@ public sealed class StartingFleetCatalog
         ArgumentNullException.ThrowIfNull(battleKinds);
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(valueTypes);
-        return new StartingFleetCatalog(JsonSerializer.Deserialize<Catalog>(GameInputCompatibility.WriteJson(GameInputFile.Read(path, input)), Json)
-            ?? throw new JsonException("Expected a starting fleet catalog."), battleKinds, valueTypes);
+        return Parse(GameInputCompatibility.WriteJson(GameInputFile.Read(path, input)), battleKinds, valueTypes);
     }
+
+    internal static StartingFleetCatalog Parse(string json, IEnumerable<string> battleKinds,
+        IEnumerable<IStartingFleetValueType> valueTypes) =>
+        new(JsonSerializer.Deserialize<Catalog>(json, Json)
+            ?? throw new JsonException("Expected a starting fleet catalog."), battleKinds, valueTypes);
 
     internal Selection Read(JsonElement value)
     {

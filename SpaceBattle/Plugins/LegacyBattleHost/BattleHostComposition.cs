@@ -7,8 +7,6 @@ internal static class BattleHostComposition
 {
     public static void Configure(IServiceCollection services, IConfiguration configuration)
     {
-        services.TryAddShared<IActiveBattleResultReader>(_ =>
-            new ScopedBattleResultReader(BattleSimulationModule.ReadProgress, BattleSimulationModule.ReadOutcome));
         services.TryAddShared<IProjectileCollisionDetector, SegmentProjectileCollisionDetector>();
         services.TryAddShared<IProjectileHitOrder, SequentialProjectileHitOrder>();
         services.TryAddShared<IProjectileLifecycleFactory>(provider =>

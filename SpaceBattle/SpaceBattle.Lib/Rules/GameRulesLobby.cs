@@ -12,7 +12,7 @@ public sealed class GameRulesLobby : IGameRulesRoom
     private IManagedGameHost? _started;
 
     public GameRulesLobby(string gameId, IEnumerable<string> participants, GameRuleParameterCatalog? parameters = null)
-        : this(gameId, participants, (IGameRuleValidation)(parameters ?? GameRuleParameterCatalog.Standard))
+        : this(gameId, participants, (IGameRuleValidation)(parameters ?? GameRuleParameterCatalog.Empty))
     {
     }
 

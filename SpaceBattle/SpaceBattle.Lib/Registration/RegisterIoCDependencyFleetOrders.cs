@@ -16,6 +16,11 @@ public sealed class RegisterIoCDependencyFleetOrders : ICommand
     {
         IoCRegistrar.Register(RegisterIoCDependencyGamePlugins.ActionPolicy, _ => (Func<string, bool>)(_ => true));
         new RegisterIoCDependencyAuthorizedActions(new AuthorizationPolicy([])).Execute();
+        BindInterpreter();
+    }
+
+    internal void BindInterpreter()
+    {
         IoCRegistrar.Register(MessageDependencies.CommandKey(FleetOrderCommand.Name), args =>
             args is [IAuthenticatedMessage message]
                 ? new FleetOrderCommand(message, new FleetOrderActionFactory(_contextActions,
@@ -24,7 +29,17 @@ public sealed class RegisterIoCDependencyFleetOrders : ICommand
                     Ioc.Resolve<IAuthorizationPolicy>(AuthorizationDependencies.Policy),
                     Ioc.Resolve<IPlayerItemPermissions>(AuthenticationDependencies.ItemPermissions),
                     (action, context) => Ioc.Resolve<ICommand>(CommandContextDependencies.Action, action, context))
-                    { AllowsAction = Ioc.Resolve<Func<string, bool>>(RegisterIoCDependencyGamePlugins.ActionPolicy) })
+                    {
+                        AllowsAction = Ioc.Resolve<Func<string, bool>>(RegisterIoCDependencyGamePlugins.ActionPolicy),
+                        ValidateActor = ActorAdmission()
+                    })
                 : throw new UnauthorizedAccessException("A fleet order requires an authenticated player."));
+    }
+
+    private static Action<IGameItem> ActorAdmission()
+    {
+        var key = GamePluginDependencies.ActorAdmission.Key;
+        return TransactionScopeBindings.Inherited().Any(scope => scope.ContainsKey(key))
+            ? Ioc.Resolve<Action<IGameItem>>(key) : _ => { };
     }
 }

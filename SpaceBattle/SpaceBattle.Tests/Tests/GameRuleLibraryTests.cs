@@ -34,7 +34,7 @@ public sealed class GameRuleLibraryTests
         Assert.True(a.RequiresGameStart);
         var library = new GameRuleLibrary(new Packages(a, b), [Movement, Rotation]);
         library.Prepare(Rules("Brake", ["BrakeStep"], ["Brake"], ["a@1"]));
-        Assert.Throws<ArgumentException>(() => library.Prepare(Rules("Brake", ["BrakeStep"], ["Brake"], ["a@1", "b@1"])));
+        Assert.Throws<InvalidOperationException>(() => library.Prepare(Rules("Brake", ["BrakeStep"], ["Brake"], ["a@1", "b@1"])));
         var incomplete = GamePluginPackage.Prepare("incomplete", [new Package(registration =>
             registration.RegisterAction(new GamePluginAction("Brake", ["BrakeStep"], ["BrakeStep"])))]);
         var withoutStep = new GameRuleLibrary(new Packages(incomplete), [Movement, Rotation]);
@@ -59,6 +59,41 @@ public sealed class GameRuleLibraryTests
         var rules = GameRulesJson.Read(document);
         Assert.Equal("sample@1", Assert.Single(rules.Plugins));
         Assert.Empty(rules.AvailableActions!);
+    }
+
+    [Fact]
+    public void Dependencies_Use_Exact_Package_Ids_And_Reject_Cycles()
+    {
+        var consumer = GamePluginPackage.Prepare("consumer@1", [new Consumer()]);
+        var provider = GamePluginPackage.Prepare("provider@1", [new Provider()]);
+        var cycle = GamePluginPackage.Prepare("provider@1", [new CyclicProvider()]);
+        GameRulePlan Prepare(GamePluginPackage[] packages, params string[] selection) =>
+            new GameRuleLibrary(new Packages(packages), []).Prepare(
+                new GameActionRules(new Dictionary<string, string[]>(), plugins: selection));
+        Prepare([consumer, provider], "consumer@1", "provider@1");
+        Assert.Contains("requires package 'provider@1'",
+            Assert.Throws<InvalidOperationException>(() => Prepare([consumer], "consumer@1")).Message);
+        Assert.Contains("Cyclic",
+            Assert.Throws<InvalidOperationException>(() => Prepare([consumer, cycle], "consumer@1", "provider@1")).Message);
+    }
+
+    [DependsOn("provider@1")]
+    private sealed class Consumer : IGamePlugin
+    {
+        public void Configure(IGamePluginRegistration registration) =>
+            registration.RegisterCommand("Plugins.Consumer.Step", (_, _) => new EmptyCommand());
+    }
+
+    private sealed class Provider : IGamePlugin
+    {
+        public void Configure(IGamePluginRegistration registration) =>
+            registration.RegisterCommand("Plugins.Provider.Step", (_, _) => new EmptyCommand());
+    }
+
+    [DependsOn("consumer@1")]
+    private sealed class CyclicProvider : IGamePlugin
+    {
+        public void Configure(IGamePluginRegistration registration) => new Provider().Configure(registration);
     }
 
     private static GameActionRules Rules(string name, string[] steps, string[] available, string[]? plugins = null) =>

@@ -28,6 +28,7 @@ internal sealed class FleetOrderActionFactory : IFleetOrderActionFactory
     }
 
     public Func<string, bool> AllowsAction { get; init; } = _ => true;
+    public Action<IGameItem> ValidateActor { get; init; } = _ => { };
 
     public ICommand Create(string player, string action, string actor, IReadOnlyDictionary<string, string> roles)
     {
@@ -63,8 +64,7 @@ internal sealed class FleetOrderActionFactory : IFleetOrderActionFactory
     private IGameItem OperationalActor(string id)
     {
         var item = _items.Get(id);
-        if (BattleItemProperties.IsDestroyed(item))
-            throw new InvalidOperationException("The ship is out of action.");
+        ValidateActor(item);
         return item;
     }
 }

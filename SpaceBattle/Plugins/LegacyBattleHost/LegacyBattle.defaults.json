@@ -1,0 +1,57 @@
+{
+  "Server": {
+    "ItemKinds": {
+      "Ship": [
+        "Fuel",
+        "Owner",
+        "Position?",
+        "Direction?",
+        "Speed?",
+        "Velocity?",
+        "FuelConsumption?",
+        "AngularVelocity?",
+        "Health?",
+        "Ammo?",
+        "ProjectileSpeed?",
+        "ProjectileDamage?"
+      ],
+      "Tanker": [
+        "Owner"
+      ],
+      "Projectile": [
+        "Owner",
+        "Position",
+        "Direction",
+        "Speed",
+        "Damage",
+        "Destroyed",
+        "Velocity"
+      ]
+    },
+    "OptionalItemProperties": {
+      "Ship": [
+        "Position",
+        "Direction",
+        "Speed",
+        "AngularVelocity",
+        "FuelConsumption",
+        "Health",
+        "Ammo",
+        "ProjectileSpeed",
+        "ProjectileDamage"
+      ],
+      "Tanker": [
+        "Position",
+        "Direction",
+        "Speed",
+        "AngularVelocity",
+        "Fuel",
+        "FuelConsumption",
+        "Health",
+        "Destroyed",
+        "FuelReserve",
+        "RefuelAmount"
+      ]
+    }
+  }
+}

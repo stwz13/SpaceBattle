@@ -11,10 +11,7 @@ public sealed class GameRuleParameterCatalog(IEnumerable<IGameRuleParameter> han
     private readonly IReadOnlyDictionary<string, IGameRuleParameter> _handlers =
         handlers.ToDictionary(handler => handler.Name, StringComparer.Ordinal);
 
-    private static readonly Lazy<GameRuleParameterCatalog> BuiltIn = new(() =>
-        new([new ShipSpeedRule(), new ProjectileSettingsRule()], GameObjectRuleSchema.Load(GameObjectRuleSchema.DefaultPath)));
-
-    public static GameRuleParameterCatalog Standard => BuiltIn.Value;
+    public static GameRuleParameterCatalog Empty { get; } = new([], (IGameObjectRuleSchema?)null);
 
     public void Validate(IReadOnlyDictionary<string, JsonElement> parameters)
     {

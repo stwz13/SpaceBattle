@@ -22,12 +22,12 @@ public sealed class MeteorsPlugin : IGamePlugin
         registration.RegisterRuleParameter(new GamePluginRule(Parameter, defaults, value => MeteorRule.Read(value, region)));
         registration.RegisterService(Field, services => Create(services, region));
         registration.RegisterLifecycle(services => new FieldActivation(() => services.Resolve<MeteorField>(Field.Key)));
-        registration.RegisterPhaseCommand(BattleMechanicDependencies.BeforeMovement, "Plugins.Meteors.Move",
+        registration.RegisterMacroStep(BattleMechanicDependencies.BeforeMovementMacro, "Plugins.Meteors.Move",
             (services, args) => new CallbackCommand(() => services.Resolve<MeteorField>(Field.Key).Prepare(
                 (IReadOnlyCollection<IGameItem>)args[0], Elapsed(services))));
-        registration.RegisterPhaseCommand(BattleMechanicDependencies.CollisionFrame, "Plugins.Meteors.Collide",
+        registration.RegisterMacroStep(BattleMechanicDependencies.CollisionFrameMacro, "Plugins.Meteors.Collide",
             (services, args) => new CallbackCommand(() => services.Resolve<MeteorField>(Field.Key).Collide((WorldCollisionFrame)args[0])));
-        registration.RegisterPhaseCommand(BattleMechanicDependencies.AfterCollisions, "Plugins.Meteors.Retire",
+        registration.RegisterMacroStep(BattleMechanicDependencies.AfterCollisionsMacro, "Plugins.Meteors.Retire",
             (services, args) => new CallbackCommand(() =>
                 services.Resolve<MeteorField>(Field.Key).Complete((IReadOnlyCollection<IGameItem>)args[0])));
         registration.RegisterSnapshotSection(Parameter,

@@ -20,7 +20,7 @@ public sealed class WorldCollisionFrame
         if (TryGetMovement(item, out var path))
             return path;
 
-        var position = (Vector)item.GetProperty(CollisionOffset.PositionProperty);
+        var position = (Vector)item.GetProperty("Position");
         return new MovementSegment(position, position);
     }
 }

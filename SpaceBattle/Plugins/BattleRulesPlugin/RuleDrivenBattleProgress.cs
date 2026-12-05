@@ -11,5 +11,11 @@ internal sealed class RuleDrivenBattleProgress(IBattleProgressTracker tracker) :
             tracker.Observe(ships);
     }
 
+    internal void Restore(BattleProgress progress)
+    {
+        if (tracker is BattleProgressTracker restored) restored.Restore(progress);
+        _ruleOutcome = progress.IsFinished ? progress : null;
+    }
+
     public void Draw() => _ruleOutcome = new BattleProgress(true, true, null);
 }

@@ -28,7 +28,7 @@ internal static class PlayerProgramComposition
         services.TryAddShared<IPlayerProgramStore, MemoryPlayerProgramStore>();
         services.TryAddShared<IProgramTurnReader>(provider => ProgramGameComposition.Reader(
             provider.GetRequiredService<IServerApplication>().Runtime.Find,
-            provider.GetRequiredService<IBattleShipClassifier>(),
+            provider.GetService<IBattleShipClassifier>(),
             provider.GetServices<IStateSectionProvider<IReadableGameItem>>()));
         services.TryAddShared<IProgramOrderSender>(provider =>
             new ProgramOrderSender(provider.GetRequiredService<IServerApplication>().Receiver));

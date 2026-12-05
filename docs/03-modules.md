@@ -1,5 +1,7 @@
 # 03. Справочник по модулям
 
+Движение, поворот, стрельба, заправка, столкновения, урон и исход боя подключаются из выбранных DLL. [Сборка партии из DLL](19-plugin-composed-battle.md).
+
 Для каждого модуля: файлы → контракт → обязательные свойства → исключения → тесты.
 Пути — от `SpaceBattle/SpaceBattle.Lib/`, тесты — от `SpaceBattle/SpaceBattle.Tests/Tests/`. Общая картина — [02-architecture.md](02-architecture.md), ключи — [04-ioc-keys.md](04-ioc-keys.md). Где модуль лежит по веткам — [01-branches.md](01-branches.md).
 

@@ -38,7 +38,7 @@ public sealed class SpatialProjectileCollisionTests
         var hits = new List<IGameItem>();
         Func<IGameItem, bool> isProjectile = item => ReferenceEquals(item, stationaryProjectile) || ReferenceEquals(item, crossingProjectile);
         Func<IGameItem, IGameItem, Command> hit = (_, target) => new CallbackCommand(() => hits.Add(target));
-        var command = Assert.IsAssignableFrom<Command>(ExtensionDependencyBranchTests.CreateLib("CheckProjectileHitsCommand",
+        var command = Assert.IsAssignableFrom<Command>(ExtensionDependencyBranchTests.CreateLib(typeof(SegmentProjectileCollisionDetector).Assembly, "CheckProjectileHitsCommand",
             [frame, isProjectile, new BattleShipKindClassifier(["Ship"]), detector.Object, new SequentialProjectileHitOrder(), hit, true]));
 
         command.Execute();

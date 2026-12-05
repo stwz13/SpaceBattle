@@ -1,0 +1,7 @@
+<RunSettings>
+  <RunConfiguration>
+    <EnvironmentVariables>
+      <Server__HostPlugins__0>LegacyBattleHost.dll</Server__HostPlugins__0>
+    </EnvironmentVariables>
+  </RunConfiguration>
+</RunSettings>

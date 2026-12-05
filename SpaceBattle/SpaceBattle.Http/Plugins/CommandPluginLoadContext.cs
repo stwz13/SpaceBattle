@@ -13,6 +13,8 @@ internal sealed class CommandPluginLoadContext(string path, bool collectible = f
     {
         if (name.Name == Contract.GetName().Name)
             return Contract;
+        if (name.Name is "core" or "scopes")
+            return Default.LoadFromAssemblyName(name);
 
         var dependency = _resolver.ResolveAssemblyToPath(name);
         return dependency is null ? null : LoadFromAssemblyPath(dependency);

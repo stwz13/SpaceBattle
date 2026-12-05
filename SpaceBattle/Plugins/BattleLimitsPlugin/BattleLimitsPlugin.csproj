@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../SpaceBattle.Lib/SpaceBattle.Lib.csproj" Private="false" ExcludeAssets="runtime" />
+    <InternalsVisibleTo Include="LegacyBattleHost" />
+    <Reference Include="core"><HintPath>../../Assemblies/core.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>

@@ -10,6 +10,8 @@ public sealed class GamePluginAction(string name, IEnumerable<string> defaultSte
         (allowedSteps ?? throw new ArgumentNullException(nameof(allowedSteps))).Distinct(StringComparer.Ordinal).ToArray());
     public bool FixedSequence { get; } = fixedSequence;
 
+    public FleetContextOrder? ContextOrder { get; init; }
+
     internal bool Accepts(IReadOnlyList<string> steps) => FixedSequence
         ? DefaultSteps.SequenceEqual(steps, StringComparer.Ordinal) : steps.All(AllowedSteps.Contains);
 }
