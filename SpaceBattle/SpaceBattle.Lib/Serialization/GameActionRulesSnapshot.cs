@@ -11,9 +11,6 @@ internal static class GameActionRulesSnapshot
     public static void Enable(GameActionRules rules, IReadOnlyList<string>? participants,
         IBattleProgressTracker? progress, IBattleFailureState? failure, BattleMovementHistory? movement)
     {
-        var battleRules = progress is null ? null : Ioc.Resolve<Func<JsonObject>>(BattleRuleDependencies.Save);
-        var tickRules = progress is null ? null : Ioc.Resolve<Func<JsonObject?>>(RegisterIoCDependencyBattleTickRules.Save);
-        var tickElapsed = progress is null ? null : Ioc.Resolve<Func<TimeSpan?>>(RegisterIoCDependencyBattleTickRules.SaveElapsed);
         RegisterIoCDependencyGameSnapshotExtension.RegisterSave(Section, () =>
         {
             var section = JsonSerializer.SerializeToNode(new { actions = rules.Actions, parameters = rules.Parameters })!.AsObject();
@@ -23,12 +20,6 @@ internal static class GameActionRulesSnapshot
                 section["battleProgress"] = JsonSerializer.SerializeToNode(progress.Current);
             if (progress is not null && failure?.Failed == true)
                 section["battleProgress"]!["Failed"] = true;
-            if (battleRules?.Invoke() is { Count: > 0 } savedRules)
-                section["battleRules"] = savedRules;
-            if (tickRules?.Invoke() is { } savedTickRules)
-                section["tickRules"] = savedTickRules;
-            if (tickElapsed?.Invoke() is { } elapsed)
-                section["tickRuleElapsed"] = JsonSerializer.SerializeToNode(elapsed);
             if (movement is not null)
             {
                 var state = movement.Save();
@@ -57,18 +48,9 @@ internal static class GameActionRulesSnapshot
         if (rules["battleProgress"]?["Failed"]?.GetValue<bool>() == true)
             IoCRegistrar.Register(BattleExecution.RestoredFailure, _ => true);
         rules.Remove("battleProgress");
-        if (rules["battleRules"] is { } savedRules)
-        {
-            if (savedRules is not JsonObject state || simulation is null || participants is not { Length: 2 })
-                throw new FormatException("Expected rule state for an active battle simulation.");
-            IoCRegistrar.Register(BattleRuleDependencies.Restored, _ => state);
-        }
-        rules.Remove("battleRules");
-        var tickRules = rules["tickRules"]?.AsObject();
-        rules.Remove("tickRules");
-        if (rules["tickRuleElapsed"]?.Deserialize<TimeSpan>() is { } elapsed)
-            IoCRegistrar.Register(RegisterIoCDependencyBattleTickRules.RestoredElapsed, _ => elapsed);
-        rules.Remove("tickRuleElapsed");
+        var mechanics = BattleMechanicSnapshot.ReadLegacy(rules);
+        if (mechanics.Count > 0 && (simulation is null || participants is not { Length: 2 }))
+            throw new FormatException("Expected rule state for an active battle simulation.");
         var movements = rules["movementSegments"]?.Deserialize<SavedMovement[]>();
         rules.Remove("movementSegments");
         var activeMovement = rules["activeMovement"]?.Deserialize<string[]>();
@@ -78,8 +60,10 @@ internal static class GameActionRulesSnapshot
         var motion = new SavedBattleMotion(movements ?? [], activeMovement ?? [], projectileAges ?? []);
         var input = Ioc.Resolve<IGameInputFacade>(GameInputDependencies.Facade);
         var history = GameRulesComposition.Install(GameInputCompatibility.ToRules(input.ReadRules(rules.ToJsonString())), installation, participants, contextOrders,
-            simulation, progress, motion, tickRules);
+            simulation, progress, motion);
+        var afterItems = Ioc.Resolve<ICommandReceiver>(SerializationDependencies.AfterRestoreItems);
         if (history is not null)
-            Ioc.Resolve<ICommandReceiver>(SerializationDependencies.AfterRestoreItems).Receive(new CallbackCommand(history.Restore));
+            afterItems.Receive(new CallbackCommand(history.Restore));
+        RegisterIoCDependencyGamePlugins.Current.ScheduleRestore(mechanics, afterItems);
     }
 }

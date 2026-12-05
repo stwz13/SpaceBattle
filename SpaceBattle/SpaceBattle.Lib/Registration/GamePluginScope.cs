@@ -8,15 +8,31 @@ namespace SpaceBattle.Lib;
 internal sealed class GamePluginScope(GameScope game) : IGameScope
 {
     private Configuration _active = new(game ?? throw new ArgumentNullException(nameof(game)), [],
-        new Dictionary<string, GamePluginSnapshotSection>(StringComparer.Ordinal));
+        new Dictionary<string, GamePluginSnapshotSection>(StringComparer.Ordinal), []);
+    private readonly List<GamePluginPackage> _builtIns = [];
     private Configuration? _pending;
     private readonly ConditionalWeakTable<GamePluginPackage.ServiceFactory, Lazy<object>> _shared = new();
     private readonly Services _services = new();
+    private readonly GameMechanicActivation _activation = new();
 
     public IDisposable Enter() => Volatile.Read(ref _active).Scope.Enter();
 
     public string[] PackageNames() => _active.Packages.Select(package => package.Name).ToArray();
     public string[] PendingNames() => _pending?.Packages.Select(package => package.Name).ToArray() ?? [];
+
+    public void AddBuiltIn(IGamePlugin mechanic) =>
+        _builtIns.Add(GamePluginPackage.Prepare(mechanic.GetType().FullName!, [mechanic]));
+
+    public void PrependBuiltIns(IEnumerable<IGamePlugin> mechanics) =>
+        _builtIns.InsertRange(0, mechanics.Select(mechanic => GamePluginPackage.Prepare(mechanic.GetType().FullName!, [mechanic])));
+
+    public void InstallBuiltIns()
+    {
+        if (_builtIns.Count > 0) Install([]);
+    }
+
+    public void ActivateMechanics() => _activation.Activate(_active.Lifecycles, _services);
+    public void SuspendMechanics() => _activation.Suspend();
 
     public void Add(GamePluginPackage package)
     {
@@ -70,7 +86,8 @@ internal sealed class GamePluginScope(GameScope game) : IGameScope
             var commands = new Dictionary<string, Func<IGamePluginServices, object[], ICommand>>(StringComparer.Ordinal);
             var factories = new Dictionary<string, GamePluginPackage.ServiceFactory>(StringComparer.Ordinal);
             IReadOnlyList<string>? phases = null;
-            foreach (var package in packages)
+            var composition = _builtIns.Concat(packages).ToArray();
+            foreach (var package in composition)
             {
                 foreach (var (key, factory) in package.Commands) commands[key] = factory;
                 foreach (var (key, factory) in package.Services) factories[key] = factory;
@@ -90,6 +107,10 @@ internal sealed class GamePluginScope(GameScope game) : IGameScope
                 IoCRegistrar.Register(key, _ => factory.Shared
                     ? _shared.GetValue(factory, entry => new Lazy<object>(() => entry.Create(_services))).Value
                     : factory.Create(_services));
+            var groups = composition.SelectMany(package => package.PhaseCommands)
+                .Distinct()
+                .ToLookup(entry => entry.Phase, entry => entry.Command, StringComparer.Ordinal);
+            IoCRegistrar.Register(RegisterIoCDependencyGamePlugins.PhaseCommands, _ => groups);
             if (phases is not null)
             {
                 var registered = TransactionScopeBindings.Inherited().SelectMany(bindings => bindings.Keys).ToHashSet(StringComparer.Ordinal);
@@ -101,18 +122,21 @@ internal sealed class GamePluginScope(GameScope game) : IGameScope
                 IoCRegistrar.Register(RegisterIoCDependencyGamePlugins.TickPhases, _ => order.ToArray());
             }
         }
-        return new Configuration(candidate, packages, sections);
+        return new Configuration(candidate, packages, sections,
+            _builtIns.Concat(packages).SelectMany(package => package.Lifecycles).ToArray());
     }
 
     private void Publish(Configuration configuration)
     {
+        _activation.Change(_active.Scope, configuration.Scope, configuration.Lifecycles, _services);
         // A game can execute multiple queued commands per quantum under the same Enter().
         configuration.Scope.SetCurrent();
         Volatile.Write(ref _active, configuration);
     }
 
     private sealed record Configuration(GameScope Scope, GamePluginPackage[] Packages,
-        IReadOnlyDictionary<string, GamePluginSnapshotSection> Sections);
+        IReadOnlyDictionary<string, GamePluginSnapshotSection> Sections,
+        IReadOnlyList<Func<IGamePluginServices, IGameMechanicLifecycle>> Lifecycles);
 
     private sealed class Services : IGamePluginServices
     {

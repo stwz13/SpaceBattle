@@ -52,10 +52,10 @@ public sealed class MeteorRuleBranchTests
                 return null;
             });
         var classifier = Mock.Of<IBattleShipClassifier>(value => value.IsShip(It.IsAny<IGameItem>()) == true);
-        var rule = Assert.IsAssignableFrom<IBattleTickRule>(ExtensionDependencyBranchTests.CreateLib("MeteorField",
-            [policy, objects, motion, classifier, detector.Object, null]));
+        var rule = ExtensionDependencyBranchTests.CreateLib("MeteorField",
+            [policy, objects, motion, classifier, detector.Object, null]);
 
-        rule.Collide(frame);
+        rule.GetType().GetMethod("Collide")!.Invoke(rule, [frame]);
         detector.Verify(value => value.FirstHit(It.IsAny<MovementSegment>(), It.IsAny<IEnumerable<(IGameItem, MovementSegment)>>()), Times.Once);
         storage.VerifyNoOtherCalls();
     }

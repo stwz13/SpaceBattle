@@ -15,8 +15,9 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
         Ioc.Resolve<App.ICommand>("IoC.Scope.Current.Set", Ioc.Resolve<object>("IoC.Scope.Create")).Execute();
         var scope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Current"));
         var server = Ioc.Resolve<IServer>(ServerDependencies.Instance);
-        new RegisterIoCDependencyLongOperations().Execute();
-        new RegisterIoCDependencyGameTicks(() => [], () => []).Execute();
+        new RegisterIoCDependencyGameTicks().Execute();
+        RegisterIoCDependencyGamePlugins.RegisterStateRestore();
+        IoCRegistrar.Register(RegisterIoCDependencyGamePlugins.CanActivateMechanics, _ => (Func<bool>)(() => true));
         var rebalanceRouting = new RebalanceRouting();
         IoCRegistrar.Register(RuntimeServiceDependencies.RebalanceRoute, _ => rebalanceRouting);
         IMessageInterpreter interpreter = new IoCMessageInterpreter();
@@ -48,7 +49,29 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
                         return completion.Task;
                     }, owner => owner.Wake(), hostState);
                 using (game.Scope.Enter())
-                    host.Activation = Ioc.Resolve<Func<IManagedGameHost, IGameActivation>>(RuntimeServiceDependencies.ActivateGame)(host);
+                {
+                    var activation = Ioc.Resolve<Func<IManagedGameHost, IGameActivation>>(RuntimeServiceDependencies.ActivateGame)(host);
+                    var mechanics = RegisterIoCDependencyGamePlugins.Current;
+                    var canActivate = Ioc.Resolve<Func<bool>>(RegisterIoCDependencyGamePlugins.CanActivateMechanics);
+                    host.Activation = new GameActivation(() =>
+                    {
+                        if (canActivate()) mechanics.ActivateMechanics();
+                        try { activation.Activate(); }
+                        catch (Exception activationError)
+                        {
+                            try { mechanics.SuspendMechanics(); }
+                            catch (Exception cleanupError)
+                            {
+                                throw new AggregateException("Game startup and mechanic suspension failed.", activationError, cleanupError);
+                            }
+                            throw;
+                        }
+                    }, () =>
+                    {
+                        try { activation.Suspend(); }
+                        finally { mechanics.SuspendMechanics(); }
+                    });
+                }
                 return host;
             });
         var games = new GameLifecycle(server, registry, lifecycle, create, hostFactory);

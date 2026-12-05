@@ -70,16 +70,15 @@ public sealed class BattleBoundaryCoverageTests
     [Fact]
     public void Battle_Phases_And_Tracked_Movement_Require_Their_Declared_Dependencies()
     {
-        var rules = ExtensionDependencyBranchTests.CreateLib("BattleRuleSet", [new Dictionary<string, BattleRuleHooks>()]);
-        var ticks = ExtensionDependencyBranchTests.CreateLib("BattleTickRules",
-            [Array.Empty<IBattleTickRule>(), (Func<TimeSpan>)(() => TimeSpan.Zero), null]);
         var movement = ExtensionDependencyBranchTests.CreateLib("WorldMovement",
             [Array.Empty<WorldMovementRule>(), (Func<string, IGameItem, Command>)((_, _) => new CallbackCommand(() => { })),
                 (Action<Action>)(run => run())]);
         ExtensionDependencyBranchTests.VerifyGuards("BattleTickPhases",
-            [Mock.Of<IBattleExecutionProgress>(), Mock.Of<IBattleShipClassifier>(), rules, ticks, movement, (Func<Func<IGameItem, bool>>)(() => _ => false),
-                Mock.Of<IProjectileLifecycle>(), (Action)(() => { }), (Action)(() => { })],
-            "progress", "ships", "rules", "tickRules", "movement", "hasRecordedMovement", "projectiles", "draw", "finish");
+            [Mock.Of<IBattleExecutionProgress>(), ExtensionDependencyBranchTests.CreateLib("BattleOutcomeRule",
+                [Mock.Of<IBattleExecutionProgress>(), Mock.Of<IBattleShipClassifier>(), (Action)(() => { }), (Action)(() => { })]),
+                movement, (Func<Func<IGameItem, bool>>)(() => _ => false),
+                Mock.Of<IProjectileLifecycle>(), (Action<IReadOnlyCollection<IGameItem>>)(_ => { }), (Action<IReadOnlyCollection<IGameItem>>)(_ => { })],
+            "progress", "outcome", "movement", "hasRecordedMovement", "projectiles", "prepare", "complete");
         var position = new Vector(7, 9);
         ExtensionDependencyBranchTests.VerifyGuards("TrackMovementWriteCommand",
             [new CallbackCommand(() => { }), (Func<Vector>)(() => position), position, (Action)(() => { }), (Action<MovementSegment>)(_ => { })],

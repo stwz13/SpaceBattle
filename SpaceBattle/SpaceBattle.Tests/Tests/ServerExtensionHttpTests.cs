@@ -35,11 +35,10 @@ public sealed partial class ServerExtensionHttpTests
 
         var snapshot = await first.Host.PauseAndSnapshot().WaitAsync(Timeout);
         using var json = JsonDocument.Parse(snapshot);
-        var actionRules = json.RootElement.GetProperty("extensions").GetProperty("actionRules");
-        var state = actionRules.GetProperty("tickRules");
+        var state = json.RootElement.GetProperty("extensions").GetProperty("pluginState");
         Assert.Equal(18, state.GetProperty("Tests.TickProbe").GetProperty("Marker").GetInt32());
-        Assert.Equal(withoutLimits, actionRules.TryGetProperty("tickRuleElapsed", out _));
-        Assert.Equal(!withoutLimits, actionRules.TryGetProperty("battleRules", out _));
+        Assert.True(state.TryGetProperty("battleClock", out _));
+        Assert.Equal(!withoutLimits, state.TryGetProperty("Battle.Limits", out _));
         var ships = json.RootElement.GetProperty("items");
         Assert.All(ships.EnumerateArray(), ship => Assert.Equal(3, ship.GetProperty("properties").GetProperty("Speed").GetProperty("value").GetInt32()));
 

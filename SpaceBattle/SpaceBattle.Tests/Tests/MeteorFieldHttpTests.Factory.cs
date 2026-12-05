@@ -23,8 +23,7 @@ public sealed partial class MeteorFieldHttpTests
             services.AddShared(clock);
             if (ObservePhase is { } observe)
                 services.AddShared<IGameRuleParameter>(new GameClassParameter<int>("Tests.TickRule", value => value.GetInt32(), marker =>
-                    RegisterIoCDependencyBattleTickRules.Add<ProbeRule, ProbeState>("Tests.TickRule",
-                        (_, restored) => new ProbeRule(restored ?? new ProbeState(marker), observe), rule => rule.State)));
+                    RegisterIoCDependencyGamePlugins.AddBuiltIn(new PhaseProbeMechanic("Tests.TickRule", marker, observe, () => marker))));
             services.AddShared<Func<MeteorFieldOptions?>>(() => new MeteorFieldOptions
             {
                 LeftX = -4, RightX = 4, MinY = 0, MaxY = 1, MaxActive = 2,

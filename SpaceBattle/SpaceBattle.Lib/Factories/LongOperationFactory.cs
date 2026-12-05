@@ -6,18 +6,7 @@ public sealed class LongOperationFactory
     {
         ArgumentNullException.ThrowIfNull(step);
         ArgumentNullException.ThrowIfNull(receiver);
-
-        var empty = new EmptyCommand();
-        var state = new LongOperationState(empty);
-        return new LongOperationCommands(new StartCommand(() => state.Start(CreateRun)), new StopCommand(state.Stop));
-
-        (CommandInjectableCommand Continuation, ICommand Send) CreateRun()
-        {
-            var continuation = new CommandInjectableCommand(empty);
-            var send = new SendCommand(continuation, receiver);
-            continuation.Inject(new RepeatOperationCommand(step, send, () => state.IsCurrent(continuation),
-                () => state.StopIfCurrent(continuation)));
-            return (continuation, send);
-        }
+        var operation = new RepeatingOperation(step, receiver);
+        return new LongOperationCommands(new StartCommand(operation.Start), new StopCommand(operation.Stop));
     }
 }

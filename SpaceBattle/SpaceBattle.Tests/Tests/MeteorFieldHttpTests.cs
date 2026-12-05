@@ -32,7 +32,7 @@ public sealed partial class MeteorFieldHttpTests
         var host = Assert.IsAssignableFrom<IManagedGameHost>(factory.Runtime.Find(GameId));
         var snapshot = await host.PauseAndSnapshot().WaitAsync(Timeout);
         using var json = System.Text.Json.JsonDocument.Parse(snapshot);
-        var rules = json.RootElement.GetProperty("extensions").GetProperty("actionRules").GetProperty("tickRules");
+        var rules = json.RootElement.GetProperty("extensions").GetProperty("pluginState");
         Assert.Equal(17, rules.GetProperty("Tests.TickRule").GetProperty("Marker").GetInt32());
         Assert.True(rules.TryGetProperty("Battle.Meteors", out _));
     }
@@ -68,6 +68,11 @@ public sealed partial class MeteorFieldHttpTests
         var meteor = Assert.Single(await Meteors(first));
         Assert.Equal(new[] { -4, 0 }, meteor.Position);
         Assert.Null(meteor.Owner);
+        var sourceGame = Assert.IsAssignableFrom<IManagedGameHost>(source.Runtime.Find(GameId));
+        await sourceGame.PauseAndSnapshot().WaitAsync(Timeout);
+        clock.Advance(100);
+        await sourceGame.Resume().WaitAsync(Timeout);
+        Assert.Equal(meteor.Position, Assert.Single(await Meteors(first)).Position);
         clock.Advance(2);
         await Eventually(async () => (await Meteors(first)).Single().Position![0] == 0);
         Assert.Equal(meteor.Id, Assert.Single(await Meteors(first)).Id);

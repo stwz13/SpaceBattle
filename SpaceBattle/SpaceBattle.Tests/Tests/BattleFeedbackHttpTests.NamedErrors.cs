@@ -34,11 +34,12 @@ public sealed partial class BattleFeedbackHttpTests
                 services.AddShared<IGameRuleParameter>(new GameClassParameter<bool>(FaultingTick, value => value.GetBoolean(), enabled =>
                 {
                     if (!enabled) return;
-                    RegisterIoCDependencyBattleTickRules.Add<FailingNamedTick, string>(FaultingTick,
-                        (_, _) => new FailingNamedTick(() =>
-                        {
-                            if (Volatile.Read(ref tickFails) == 1) throw new InvalidOperationException("tick probe");
-                        }), _ => "installed");
+                    RegisterIoCDependencyGamePlugins.AddBuiltIn(new GameMechanic(registration =>
+                        registration.RegisterPhaseCommand(BattleMechanicDependencies.BeforeMovement, "Plugins.Tests.Fault",
+                            (_, _) => new CallbackCommand(() =>
+                            {
+                                if (Volatile.Read(ref tickFails) == 1) throw new InvalidOperationException("tick probe");
+                            }))));
                 }));
             }
         };

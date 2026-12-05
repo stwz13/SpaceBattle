@@ -34,9 +34,7 @@ public class LongOperationTests
         LongOperationCommands operation;
         using (new GameScope(_scope).Enter())
         {
-            new RegisterIoCDependencyLongOperations().Execute();
-            operation = Ioc.Resolve<LongOperationCommands>(LongOperationDependencies.Create,
-                macroStep, new CommandReceiver(_game.Post));
+            operation = _factory.Create(macroStep, new CommandReceiver(_game.Post));
         }
 
         _game.Post(operation.Start);
@@ -238,21 +236,6 @@ public class LongOperationTests
 
         Assert.Equal(2, steps);
         Assert.Single(_game.Pending);
-    }
-
-    [Fact]
-    public void Registration_Rejects_Invalid_Arguments()
-    {
-        using var scope = new GameScope(_scope).Enter();
-        new RegisterIoCDependencyLongOperations().Execute();
-        var step = new EmptyCommand();
-        var receiver = new CommandReceiver(_game.Post);
-
-        Assert.Throws<ArgumentException>(() => Ioc.Resolve<LongOperationCommands>(LongOperationDependencies.Create));
-        Assert.Throws<ArgumentException>(() =>
-            Ioc.Resolve<LongOperationCommands>(LongOperationDependencies.Create, step, step));
-        Assert.Throws<ArgumentException>(() =>
-            Ioc.Resolve<LongOperationCommands>(LongOperationDependencies.Create, receiver, receiver));
     }
 
     private LongOperationCommands Create(Action step) =>

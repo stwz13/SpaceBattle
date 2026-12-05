@@ -18,7 +18,7 @@ public sealed class BattleLimitsHostingStartup : IHostingStartup
                 context.Configuration.GetSection("BattleLimitsDefaults").Get<BattleLimits>());
             services.AddShared<BattleLimitsRule>();
             services.AddShared<IGameRuleParameter>(provider => provider.GetRequiredService<BattleLimitsRule>());
-            services.AddShared<IBattleRuleFactory, BattleLimitsFactory>();
+            services.AddShared<IGamePlugin, BattleLimitsMechanic>();
         });
     }
 }

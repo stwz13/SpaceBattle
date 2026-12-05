@@ -10,6 +10,8 @@ internal sealed class BattleClock(TimeProvider clock, TimeSpan elapsed) : IBattl
 
     public void Start() => _startedAt ??= _clock.GetTimestamp();
 
+    public void Restore(TimeSpan elapsed) => _elapsed = elapsed;
+
     public void Pause()
     {
         _elapsed = Elapsed;

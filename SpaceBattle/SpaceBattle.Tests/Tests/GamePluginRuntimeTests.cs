@@ -96,6 +96,46 @@ public sealed class GamePluginRuntimeTests
         RegisterIoCDependencyGamePlugins.RegisterRestore(name => packages[name]);
     }
 
+    [Fact]
+    public async Task Hot_Lifecycle_Replacement_Waits_For_The_Tick_And_Restarts_The_Previous_Mechanic_On_Failure()
+    {
+        await using var fixture = new RuntimeFixture(1);
+        using (fixture.Scope.Enter()) new RegisterIoCDependencyMacroCommand().Execute();
+        var host = fixture.Runtime.Start("game");
+        var events = new List<string>();
+        var fail = true;
+        GamePluginPackage Package(string version, bool staged) => GamePluginPackage.Prepare("mechanic", [
+            new GameMechanic(registration =>
+            {
+                if (staged) registration.ActivateAfterTick();
+                registration.RegisterLifecycle(_ => new Lifecycle(() =>
+                {
+                    events.Add("start " + version);
+                    if (staged && fail) throw new InvalidOperationException("start failed");
+                }, () => events.Add("stop " + version)));
+            })
+        ]);
+        await host.Enqueue(() =>
+        {
+            RegisterIoCDependencyGamePlugins.Activate(Package("old", false));
+            RegisterIoCDependencyGamePlugins.Activate(Package("new", true));
+            Assert.Equal(["start old"], events);
+            Assert.Equal("start failed", Assert.Throws<InvalidOperationException>(Tick).Message);
+            Assert.Equal(["start old", "stop old", "start new", "stop new", "start old"], events);
+            fail = false;
+            Tick();
+            Assert.Equal(["stop old", "start new"], events.TakeLast(2));
+        }).WaitAsync(Timeout);
+        await host.PauseAndSnapshot().WaitAsync(Timeout);
+        Assert.Equal("stop new", events[^1]);
+    }
+
+    private sealed class Lifecycle(Action activate, Action suspend) : IGameMechanicLifecycle
+    {
+        public void Activate() => activate();
+        public void Suspend() => suspend();
+    }
+
     private static void Tick() => Ioc.Resolve<Command>(GameTickDependencies.Step).Execute();
     private static Counter ReadCounter() => Ioc.Resolve<Counter>(State.Key);
 

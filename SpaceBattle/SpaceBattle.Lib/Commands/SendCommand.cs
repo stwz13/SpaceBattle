@@ -9,6 +9,7 @@ public sealed class SendCommand : ICommand
     {
         ArgumentNullException.ThrowIfNull(command);
         ArgumentNullException.ThrowIfNull(receiver);
+        ArgumentNullException.ThrowIfNull(receiver);
         _command = command;
         _receiver = receiver;
     }

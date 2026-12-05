@@ -26,15 +26,18 @@ public sealed class RegisterIoCDependencyWorldCollisionRules : ICommand
     }
 
     internal void Install(WorldMovementSegments segments)
+        => Bind(segments, (key, create) => IoCRegistrar.Register(key, args => create(args)));
+
+    internal void Bind(WorldMovementSegments segments, Action<string, Func<object[], ICommand>> register)
     {
-        IoCRegistrar.Register(WorldCollisionDependencies.CheckFrame, args => args is [WorldCollisionFrame frame]
+        register(WorldCollisionDependencies.CheckFrame, args => args is [WorldCollisionFrame frame]
             ? new CallbackCommand(() =>
             {
                 foreach (var rule in _rules)
                     rule(frame).Execute();
             })
             : throw new ArgumentException("The collision rules require a frame."));
-        IoCRegistrar.Register(WorldCollisionDependencies.Check, args => args is [IReadOnlyCollection<IGameItem> items]
+        register(WorldCollisionDependencies.Check, args => args is [IReadOnlyCollection<IGameItem> items]
             ? new CallbackCommand(() =>
                 Ioc.Resolve<ICommand>(WorldCollisionDependencies.CheckFrame, segments.TakeFrame(items)).Execute())
             : throw new ArgumentException("A world collision check requires a snapshot of game items."));

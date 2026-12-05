@@ -15,13 +15,11 @@ internal sealed class BattleSimulationActivation(IBattleExecutionProgress progre
         _report();
     }
 
-    public GameActivation Create(IManagedGameHost host, BattleTickRules tickRules,
-        IEnumerable<IBattleTickRuleLifecycle> lifecycles, Action stopMovement,
+    public GameActivation Create(IManagedGameHost host, Action suspendMechanics, Action stopMovement,
         Func<ICommandReceiver, LongOperationCommands> createTicks)
     {
         var owner = host.Thread;
         var runner = host.Runner;
-        var ruleActivation = tickRules.CreateActivation(host.Game.Scope, lifecycles);
         var reported = false;
         _report = () =>
         {
@@ -52,20 +50,17 @@ internal sealed class BattleSimulationActivation(IBattleExecutionProgress progre
         _stop = () =>
         {
             ticks.Stop.Execute();
-            try { ruleActivation.Suspend(); }
-            finally { tickRules.PauseClock(); }
+            suspendMechanics();
         };
         return new GameActivation(() =>
         {
             if (progress.Current.IsFinished)
             {
+                suspendMechanics();
                 _report();
                 return;
             }
-            ruleActivation.Activate();
-            if (progress.Current is { HasStarted: true, IsFinished: false })
-                tickRules.ResumeClock();
             ticks.Start.Execute();
-        }, _stop);
+        }, ticks.Stop.Execute);
     }
 }

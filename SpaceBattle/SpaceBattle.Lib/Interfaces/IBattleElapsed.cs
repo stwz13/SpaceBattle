@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-internal interface IBattleElapsed
+public interface IBattleElapsed
 {
     TimeSpan Elapsed { get; }
 }

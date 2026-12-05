@@ -50,8 +50,7 @@ public sealed class ExtensionDependencyBranchTests
         VerifyGuards("BattleOperationRecovery", ["demo", log, ErrorAction.Skip, (Action)(() => { })], "log", "recover");
         VerifyGuards("BattleClock", [TimeProvider.System, TimeSpan.Zero], "clock");
         var limits = new BattleLimitsRule();
-        VerifyGuards("BattleLimitsFactory", [limits, (Func<BattleLimits?>)(() => null), TimeProvider.System],
-            "parameter", "defaults", "clock");
+        VerifyGuards("BattleLimitsMechanic", [limits, (Func<BattleLimits?>)(() => null)], "parameter", "defaults");
     }
 
     [Fact]

@@ -11,6 +11,8 @@ public sealed class GamePluginPackage
         Commands = new Dictionary<string, Func<IGamePluginServices, object[], ICommand>>(registration.Commands, StringComparer.Ordinal);
         Services = new Dictionary<string, ServiceFactory>(registration.Services, StringComparer.Ordinal);
         SnapshotSections = new Dictionary<string, GamePluginSnapshotSection>(registration.SnapshotSections, StringComparer.Ordinal);
+        PhaseCommands = registration.PhaseCommands.ToArray();
+        Lifecycles = registration.Lifecycles.ToArray();
         TickPhases = registration.TickPhases;
         WaitForTick = registration.WaitForTick;
     }
@@ -19,6 +21,8 @@ public sealed class GamePluginPackage
     internal IReadOnlyDictionary<string, Func<IGamePluginServices, object[], ICommand>> Commands { get; }
     internal IReadOnlyDictionary<string, ServiceFactory> Services { get; }
     internal IReadOnlyDictionary<string, GamePluginSnapshotSection> SnapshotSections { get; }
+    internal IReadOnlyList<(string Phase, string Command)> PhaseCommands { get; }
+    internal IReadOnlyList<Func<IGamePluginServices, IGameMechanicLifecycle>> Lifecycles { get; }
     internal IReadOnlyList<string>? TickPhases { get; }
     internal bool WaitForTick { get; }
 
@@ -31,7 +35,8 @@ public sealed class GamePluginPackage
         var registration = new Registration();
         foreach (var plugin in plugins) plugin.Configure(registration);
         if (registration.Commands.Count == 0 && registration.Services.Count == 0
-            && registration.SnapshotSections.Count == 0 && registration.TickPhases is null)
+            && registration.SnapshotSections.Count == 0 && registration.Lifecycles.Count == 0
+            && registration.TickPhases is null)
             throw new InvalidOperationException($"Game plugin '{name}' declares no changes.");
         return new GamePluginPackage(name, registration);
     }
@@ -41,6 +46,8 @@ public sealed class GamePluginPackage
         public Dictionary<string, Func<IGamePluginServices, object[], ICommand>> Commands { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, ServiceFactory> Services { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, GamePluginSnapshotSection> SnapshotSections { get; } = new(StringComparer.Ordinal);
+        public List<(string Phase, string Command)> PhaseCommands { get; } = [];
+        public List<Func<IGamePluginServices, IGameMechanicLifecycle>> Lifecycles { get; } = [];
         public IReadOnlyList<string>? TickPhases { get; private set; }
         public bool WaitForTick { get; private set; }
 
@@ -74,6 +81,19 @@ public sealed class GamePluginPackage
         }
 
         public void ActivateAfterTick() => WaitForTick = true;
+
+        public void RegisterPhaseCommand(string phase, string key, Func<IGamePluginServices, object[], ICommand> create)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(phase);
+            RegisterCommand(key, create);
+            PhaseCommands.Add((phase, key));
+        }
+
+        public void RegisterLifecycle(Func<IGamePluginServices, IGameMechanicLifecycle> create)
+        {
+            ArgumentNullException.ThrowIfNull(create);
+            Lifecycles.Add(services => create(services));
+        }
 
         public void SetTickPhases(params string[] phases)
         {

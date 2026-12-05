@@ -199,7 +199,9 @@ public sealed class WorldCollisionTests
         new RegisterIoCDependencyBattleContext(new BattleContext("battle", _storage)).Execute();
         new RegisterIoCDependencyMacroCommand().Execute();
         new RegisterIoCDependencyActionConfigurations(Path.Combine(AppContext.BaseDirectory, "Config")).Execute();
-        new RegisterIoCDependencyWorldTicks().Execute();
+        new RegisterIoCDependencyGameTicks(
+            () => Ioc.Resolve<string[]>("Tick.Config").Where(phase => phase == WorldCollisionDependencies.Check).ToArray(),
+            () => [_storage.GetSnapshot()]).Execute();
         RegisterPhase();
         Register(TreeKey, _ => new CollisionTree(vectors));
     }

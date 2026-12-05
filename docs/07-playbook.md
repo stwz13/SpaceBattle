@@ -356,13 +356,17 @@ HTTP 202 подтверждает постановку в очередь. При
 
 ## 14. Запустить длительную операцию
 
+Структура длительной операции зафиксирована [условием ЛР №2](https://wiki.pmifi.ru/disciplines/ooaad/lab-Implement-the-movement-of-objects) и не подлежит изменению при дальнейшем рефакторинге. Новые механики передают фабрике свой шаг и приёмник команд.
+
+- `Start` создаёт `CommandInjectableCommand`, внедряет через `ICommandInjectable` макрокоманду шага и повторной отправки и отправляет оболочку через `SendCommand`.
+- `SendCommand` вызывает `ICommandReceiver.Receive`. После успешного шага в хвост очереди ставится та же оболочка.
+- `Stop` за константное время внедряет в оболочку пустую команду. Действующий запуск пропускает повторный `Start`. После `Start → Stop → Start` новый запуск получает собственную оболочку.
+
 В примере `game` — игра, а `move` и `checkCollisions` — готовые игровые команды. Соберите один шаг как макрокоманду и создайте пару команд управления.
 
 ```csharp
-new RegisterIoCDependencyLongOperations().Execute();
 var step = new MacroCommand([move, checkCollisions]);
-var operation = Ioc.Resolve<LongOperationCommands>(
-    LongOperationDependencies.Create, step, new CommandReceiver(game.Post));
+var operation = new LongOperationFactory().Create(step, new CommandReceiver(game.Post));
 game.Post(operation.Start);
 ```
 
@@ -370,16 +374,17 @@ game.Post(operation.Start);
 
 ## 15. Подключить тики игры
 
-Перед восстановлением или переносом партии подключите на сервере назначения те же правила тика, которые записаны в `extensions.actionRules.tickRules`. Если нужное правило отсутствует, сервер сообщает его имя и отклоняет подготовку. Исходная партия продолжает работу после отклонённого переноса.
+Перед переносом подключите на принимающем сервере механизмы, которым принадлежат секции в `extensions.pluginState`. При отсутствии обработчика сервер отклоняет подготовку переноса.
 
-Штатный `Tick.config` включает фазу `World.CheckCollisions` и команды до и после неё. При отдельном подключении команды до и после коллизий по умолчанию пусты. В примере `collisionTablesDirectory` содержит таблицу `Ship-Torpedo.collisions`, а предикаты `isShip` и `isTorpedo` выбирают участников в ролях `Target` и `Source`.
+В этом примере запускается отдельная игра с фазой коллизий. Штатный бой читает полный список из `Tick.config`. Здесь `collisionTablesDirectory` содержит таблицу `Ship-Torpedo.collisions`, а предикаты `isShip` и `isTorpedo` выбирают участников в ролях `Target` и `Source`.
 
 ```csharp
 // В скоупе игры с зарегистрированным IBattleContext.
 new RegisterIoCDependencyMacroCommand().Execute();
 new RegisterIoCDependencyActionConfigurations(Path.Combine(AppContext.BaseDirectory, "Config")).Execute();
-new RegisterIoCDependencyLongOperations().Execute();
-new RegisterIoCDependencyWorldTicks().Execute();
+new RegisterIoCDependencyGameTicks(
+    () => [WorldCollisionDependencies.Check],
+    () => [Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage.GetSnapshot()]).Execute();
 new RegisterIoCDependencyCollisions(collisionTablesDirectory).Execute();
 new RegisterIoCDependencyContextActionComposition().Execute();
 new RegisterIoCDependencyCodeGeneration().Execute();
@@ -393,7 +398,7 @@ var ticks = Ioc.Resolve<LongOperationCommands>(GameTickDependencies.Create, new 
 game.Post(ticks.Start);
 ```
 
-Порядок фаз задаёт файл `Tick.config` в зарегистрированном каталоге. Чтобы переставить или исключить фазу, измените список ключей. Чтобы добавить фазу, зарегистрируйте ключ, принимающий `IReadOnlyCollection<IGameItem>` и возвращающий `ICommand`, затем впишите его в конфиг. Конфиг читается при выполнении каждого тика. Пустой список фаз даёт пустой шаг, а длительная операция продолжает ставить тики до остановки.
+В штатном бою `Tick.config` читается при каждом тике. В самостоятельной игре используйте нужный источник ключей в первом аргументе регистрации. Пустой список фаз даёт пустой шаг, а длительная операция продолжает ставить тики до остановки.
 
 Команда, которая переместила объект, передаёт в фазу его фактические начальную и конечную позиции. Записывайте один участок на объект за интервал тика из той же игровой очереди.
 

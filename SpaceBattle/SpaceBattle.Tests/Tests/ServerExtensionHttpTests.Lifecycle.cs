@@ -15,7 +15,7 @@ public sealed partial class ServerExtensionHttpTests
     private const string LifecycleRule = "Tests.Lifecycle";
 
     [Fact]
-    public async Task Both_Kinds_Of_Rule_Roll_Back_In_One_Game_Scope_When_Activation_Fails()
+    public async Task Mechanisms_Roll_Back_In_One_Game_Scope_When_Activation_Fails()
     {
         var events = new ConcurrentQueue<string>();
         var fail = false;
@@ -26,16 +26,13 @@ public sealed partial class ServerExtensionHttpTests
         }
 
         await using var factory = new Factory();
-        await using var rules = LifecycleHost(factory,
-            new LifecycleProbeRule(() => Record("start tick"), () => Record("stop tick")));
-        await using var host = rules.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
-            services.AddShared<IBattleRuleFactory>(new TestBattleRuleFactory("Tests.BattleHook", _ => new BattleRuleHooks(
-                Activate: _ =>
-                {
-                    Record("start hook");
-                    if (fail) throw new InvalidOperationException("hook failed");
-                },
-                Suspend: () => Record("stop hook"))))));
+        await using var host = LifecycleHost(factory,
+            new LifecycleProbeRule(() => Record("start tick"), () => Record("stop tick")),
+            new LifecycleProbeRule(() =>
+            {
+                Record("start hook");
+                if (fail) throw new InvalidOperationException("hook failed");
+            }, () => Record("stop hook")));
         var game = await StartLifecycleBattle(host);
         await game.Wake().WaitAsync(Timeout);
         await game.PauseAndSnapshot().WaitAsync(Timeout);
@@ -113,9 +110,11 @@ public sealed partial class ServerExtensionHttpTests
         host.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
             services.AddShared<IGameRuleParameter>(new GameClassParameter<int>(LifecycleRule, value => value.GetInt32(), marker =>
             {
-                foreach (var (rule, index) in rules.Select((rule, index) => (rule, index)))
-                    RegisterIoCDependencyBattleTickRules.Add<LifecycleProbeRule, ProbeState>($"{LifecycleRule}.{index}",
-                        (_, _) => rule, _ => new ProbeState(marker));
+                RegisterIoCDependencyGamePlugins.AddBuiltIn(new GameMechanic(registration =>
+                {
+                    foreach (var rule in rules)
+                        registration.RegisterLifecycle(_ => rule);
+                }));
             }))));
 
     private static async Task<IManagedGameHost> StartLifecycleBattle(WebApplicationFactory<Program> host)

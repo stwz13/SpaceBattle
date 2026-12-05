@@ -9,7 +9,7 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Tests;
 
-public sealed class BattleRuleHooksTests
+public sealed class BattleMechanicTests
 {
     private const string Match = "battle-rule-hooks";
     private const string Probe = "test.counter";
@@ -20,21 +20,18 @@ public sealed class BattleRuleHooksTests
     {
         var moved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var suspended = 0;
-        var sourceRule = new TestBattleRuleFactory(Probe, state =>
+        var sourceRule = new GameMechanic(registration =>
         {
-            Assert.Null(state);
             var steps = 0;
-            return new BattleRuleHooks(
-                Suspend: () => Interlocked.Increment(ref suspended),
-                BeforeMovement: items =>
+            registration.RegisterLifecycle(_ => new Lifecycle(() => { }, () => Interlocked.Increment(ref suspended)));
+            registration.RegisterPhaseCommand(BattleMechanicDependencies.BeforeMovement, "Plugins.Tests.Counter",
+                (_, args) => new CallbackCommand(() =>
                 {
-                    if (items.Count == 2)
-                    {
-                        steps++;
-                        moved.TrySetResult();
-                    }
-                },
-                Save: () => JsonValue.Create(steps));
+                    if (((IReadOnlyCollection<IGameItem>)args[0]).Count != 2) return;
+                    steps++;
+                    moved.TrySetResult();
+                }));
+            registration.RegisterSnapshotSection(Probe, _ => JsonValue.Create(steps), (_, data) => steps = data.GetValue<int>());
         });
         await using var source = Host(sourceRule);
         await Start(source);
@@ -42,7 +39,7 @@ public sealed class BattleRuleHooksTests
         var store = new MemorySnapshotStore(new());
         await Runtime(source).SnapshotAndStop(store).WaitAsync(Timeout);
         var saved = JsonNode.Parse(store.Load(Match))!;
-        var savedSteps = saved["extensions"]!["actionRules"]!["battleRules"]![Probe]!.GetValue<int>();
+        var savedSteps = saved["extensions"]!["pluginState"]![Probe]!.GetValue<int>();
         Assert.True(savedSteps > 0);
         Assert.Equal(1, Volatile.Read(ref suspended));
 
@@ -50,10 +47,14 @@ public sealed class BattleRuleHooksTests
         await Assert.ThrowsAsync<FormatException>(() => Runtime(noRule).Restore(store).WaitAsync(Timeout));
 
         var activated = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var targetRule = new TestBattleRuleFactory(Probe, state =>
-            new BattleRuleHooks(
-                Activate: _ => activated.TrySetResult(state!.GetValue<int>()),
-                RequestsDraw: () => true));
+        var targetRule = new GameMechanic(registration =>
+        {
+            var steps = 0;
+            registration.RegisterSnapshotSection(Probe, _ => null, (_, data) => steps = data.GetValue<int>());
+            registration.RegisterLifecycle(_ => new Lifecycle(() => activated.TrySetResult(steps), () => { }));
+            registration.RegisterPhaseCommand(BattleMechanicDependencies.ResolveDraw, "Plugins.Tests.Draw",
+                (services, _) => services.Resolve<ICommand>(BattleMechanicDependencies.Draw));
+        });
         await using var target = Host(targetRule);
         using var player = Player(target, "p1");
         await Runtime(target).Restore(store).WaitAsync(Timeout);
@@ -84,7 +85,7 @@ public sealed class BattleRuleHooksTests
         await Assert.ThrowsAsync<FormatException>(() => Runtime(host).Restore(store).WaitAsync(Timeout));
     }
 
-    private static WebApplicationFactory<Program> Host(params IBattleRuleFactory[] rules) =>
+    private static WebApplicationFactory<Program> Host(params IGamePlugin[] rules) =>
         new ItemKindDefinitionTestHost(null).WithWebHostBuilder(builder => builder.ConfigureServices(services =>
         {
             foreach (var rule in rules)
@@ -93,6 +94,12 @@ public sealed class BattleRuleHooksTests
 
     private static IGameRuntime Runtime(WebApplicationFactory<Program> host) =>
         host.Services.GetRequiredService<IServerApplication>().Runtime;
+
+    private sealed class Lifecycle(Action activate, Action suspend) : IGameMechanicLifecycle
+    {
+        public void Activate() => activate();
+        public void Suspend() => suspend();
+    }
 
     private static HttpClient Player(WebApplicationFactory<Program> host, string player)
     {
