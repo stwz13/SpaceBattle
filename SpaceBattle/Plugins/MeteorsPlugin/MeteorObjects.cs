@@ -1,4 +1,6 @@
-namespace SpaceBattle.Lib;
+using SpaceBattle.Lib;
+
+namespace SpaceBattle.Meteors;
 
 internal sealed class MeteorObjects(MeteorSpawnPolicy policy, IGameItemStorage storage,
     Action<string, IReadOnlyDictionary<string, object>> create) : IMeteorObjects

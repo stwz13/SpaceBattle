@@ -47,7 +47,7 @@ public static class GameRuleEndpoints
         await JsonSerializer.DeserializeAsync<T>(context.Request.Body, cancellationToken: context.RequestAborted)
             ?? throw new JsonException("Expected a JSON value.");
 
-    private static async Task<IResult> Handle(HttpContext context, string id, IServerApplication server,
+    internal static async Task<IResult> Handle(HttpContext context, string id, IServerApplication server,
         Func<string, Task<IResult>> action)
     {
         var identity = await PlayerRequestAuthentication.Authenticate(context, server.Tokens);

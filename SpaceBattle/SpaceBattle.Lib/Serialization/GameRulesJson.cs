@@ -9,6 +9,8 @@ public static class GameRulesJson
         if (body.ValueKind != JsonValueKind.Object) throw new JsonException("Expected a rules object.");
         var hasActions = body.TryGetProperty("actions", out var actions);
         var hasParameters = body.TryGetProperty("parameters", out var parameters);
+        if (body.TryGetProperty("plugins", out _) || body.TryGetProperty("availableActions", out _))
+            return GameInputCompatibility.ToRules(GameInputFacade.Default.ReadRules(body.GetRawText()));
         if (actions.ValueKind != JsonValueKind.Object && parameters.ValueKind != JsonValueKind.Object)
             return new GameActionRules(body.Deserialize<Dictionary<string, string[]>>()!);
         if (body.EnumerateObject().Any(p => p.Name is not ("actions" or "parameters")))

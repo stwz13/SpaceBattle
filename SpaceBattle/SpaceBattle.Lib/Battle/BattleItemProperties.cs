@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-internal static class BattleItemProperties
+public static class BattleItemProperties
 {
     public static T? Read<T>(IGameItem item, string name) where T : class => Read(item, name) as T;
 

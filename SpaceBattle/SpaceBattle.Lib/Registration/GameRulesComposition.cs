@@ -9,7 +9,8 @@ public static class GameRulesComposition
         => CreateStarter((IGameRuleInstallation)(parameters ?? GameRuleParameterCatalog.Standard), contextOrders, simulation);
 
     public static AgreedGameStarter CreateStarter(IGameRuleInstallation installation,
-        IEnumerable<string>? contextOrders, BattleSimulationModule? simulation)
+        IEnumerable<string>? contextOrders, BattleSimulationModule? simulation,
+        Func<GameActionRules, GameRulePlan>? prepare = null)
     {
         ArgumentNullException.ThrowIfNull(installation);
         var orders = contextOrders?.ToArray() ?? [];
@@ -18,8 +19,14 @@ public static class GameRulesComposition
         return new AgreedGameStarter(
             (IConfirmedGameStart lobby, GameActionRules rules) => ScopeExecution.InScope(scope, () =>
             {
+                var plan = prepare?.Invoke(rules);
                 var game = Ioc.Resolve<IManagedGame>(GameDependencies.Create, lobby.GameId);
-                using (game.Scope.Enter()) Install(rules, installation, (lobby as IFleetRoster)?.Participants, orders, simulation);
+                using (game.Scope.Enter())
+                {
+                    Install(rules, installation, (lobby as IFleetRoster)?.Participants, orders, simulation);
+                    if (plan is not null && (rules.Plugins.Count > 0 || rules.AvailableActions is not null))
+                        RegisterIoCDependencyGamePlugins.Apply(plan, running: false);
+                }
                 using (game.Scope.Enter()) installation.Initialize(rules.Parameters, (lobby as IFleetRoster)?.Participants ?? []);
                 return game;
             }),
@@ -30,7 +37,10 @@ public static class GameRulesComposition
         IReadOnlyList<string>? participants, IReadOnlyCollection<string> contextOrders, BattleSimulationModule? simulation,
         BattleProgress? restored = null, SavedBattleMotion? motion = null)
     {
-        new RegisterIoCDependencyGameActionRules(rules).Execute();
+        var configurable = rules.Plugins.Count > 0 || rules.AvailableActions is not null;
+        new RegisterIoCDependencyGameActionRules(configurable
+            ? new GameActionRules(new Dictionary<string, string[]>(), rules.Parameters) : rules).Execute();
+        RegisterIoCDependencyGamePlugins.SetConfiguration(rules, participants);
         installation.Install(rules.Parameters);
         if (participants is not null)
             new RegisterIoCDependencyFleetAccess(participants, rules.Actions.Keys.Concat(contextOrders).ToArray()).Execute();

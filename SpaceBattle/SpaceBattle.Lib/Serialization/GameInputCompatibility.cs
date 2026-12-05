@@ -11,7 +11,7 @@ public static class GameInputCompatibility
     public static string WriteJson(IReadOnlyDictionary<string, object?> document) => JsonSerializer.Serialize(document, Json);
 
     public static GameActionRules ToRules(GameRulesInput rules) => new(rules.Actions,
-        rules.Parameters.ToDictionary(field => field.Key, field => JsonSerializer.SerializeToElement(field.Value, Json), StringComparer.Ordinal));
+        rules.Parameters.ToDictionary(field => field.Key, field => JsonSerializer.SerializeToElement(field.Value, Json), StringComparer.Ordinal), rules.Plugins, rules.AvailableActions);
 
     internal static JsonNode? ToNode(object? value) => JsonSerializer.SerializeToNode(value, Json);
 

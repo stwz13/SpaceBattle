@@ -1,6 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace SpaceBattle.Lib;
+using SpaceBattle.Lib;
+
+namespace SpaceBattle.Meteors;
 
 public sealed record MeteorRuleSettings(int IntervalSeconds, int Speed, int MaxActive);

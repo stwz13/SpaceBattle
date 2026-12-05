@@ -6,7 +6,8 @@ namespace SpaceBattle.Lib;
 public sealed class GameActionRules
 {
     public GameActionRules(IReadOnlyDictionary<string, string[]> actions,
-        IReadOnlyDictionary<string, JsonElement>? parameters = null)
+        IReadOnlyDictionary<string, JsonElement>? parameters = null, IEnumerable<string>? plugins = null,
+        IEnumerable<string>? availableActions = null)
     {
         ArgumentNullException.ThrowIfNull(actions);
         var definitions = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
@@ -25,8 +26,20 @@ public sealed class GameActionRules
             values.Add(name, value.Clone());
         }
         Parameters = new ReadOnlyDictionary<string, JsonElement>(values);
+        Plugins = Names(plugins ?? [], nameof(plugins));
+        AvailableActions = availableActions is null ? null : Names(availableActions, nameof(availableActions));
     }
 
     public IReadOnlyDictionary<string, IReadOnlyList<string>> Actions { get; }
     public IReadOnlyDictionary<string, JsonElement> Parameters { get; }
+    public IReadOnlyList<string> Plugins { get; }
+    public IReadOnlyList<string>? AvailableActions { get; }
+
+    private static IReadOnlyList<string> Names(IEnumerable<string> source, string parameter)
+    {
+        var names = source.ToArray();
+        if (names.Any(string.IsNullOrWhiteSpace) || names.Distinct(StringComparer.Ordinal).Count() != names.Length)
+            throw new ArgumentException("Names must be nonempty and unique.", parameter);
+        return Array.AsReadOnly(names);
+    }
 }

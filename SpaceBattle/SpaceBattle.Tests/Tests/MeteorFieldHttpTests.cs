@@ -13,6 +13,9 @@ namespace SpaceBattle.Tests;
 
 public sealed partial class MeteorFieldHttpTests
 {
+    private const string Package = "meteors@1";
+    private const string OperatorToken = "test-catalog-operator";
+    private static readonly string Dll = System.IO.Path.Combine(AppContext.BaseDirectory, "MeteorsPlugin.dll");
     private const string GameId = "meteor-match";
     private const string Rules = "/games/" + GameId + "/rules";
     private const string State = "/games/" + GameId + "/state";
@@ -25,6 +28,7 @@ public sealed partial class MeteorFieldHttpTests
         await using var factory = new Factory(new TestClock()) { ObservePhase = name => phases.TryAdd(name, true) };
         using var first = Player(factory, "p1");
         using var second = Player(factory, "p2");
+        await Publish(factory);
         await Start(first, second, maxActive: 1, includeProbe: true);
         await Ship(first, "s1", "p1", 0, 10);
         await Ship(second, "s2", "p2", 0, 20);
@@ -44,6 +48,7 @@ public sealed partial class MeteorFieldHttpTests
         await using var source = new Factory(clock);
         using var first = Player(source, "p1");
         using var second = Player(source, "p2");
+        await Publish(source);
         await Start(first, second, maxActive: 1);
         clock.Advance(10);
         Assert.Empty(await Meteors(first));
@@ -82,7 +87,7 @@ public sealed partial class MeteorFieldHttpTests
         var store = new MemorySnapshotStore(new());
         await source.Runtime.SnapshotAndStop(store).WaitAsync(Timeout);
         clock.Advance(100);
-        await using var target = new Factory(clock);
+        await using var target = new Factory(clock, source.PluginStorage);
         using var resumed = Player(target, "p1");
         await target.Runtime.Restore(store).WaitAsync(Timeout);
         var restored = Assert.Single(await Meteors(resumed));
@@ -110,6 +115,7 @@ public sealed partial class MeteorFieldHttpTests
         await using var factory = new Factory(clock);
         using var first = Player(factory, "p1");
         using var second = Player(factory, "p2");
+        await Publish(factory);
         await Start(first, second, maxActive: 2);
         await Ship(first, "s1", "p1", 0, 10);
         await Ship(second, "s2", "p2", 0, 0);
@@ -135,19 +141,33 @@ public sealed partial class MeteorFieldHttpTests
         await using var factory = new Factory(new TestClock());
         using var first = Player(factory, "p1");
         await Lobby(first);
-        using var body = new StringContent("{\"parameters\":{\"Battle.Meteors\":" + settings + "}}", Encoding.UTF8, "application/json");
+        await Publish(factory);
+        using var body = new StringContent("{\"plugins\":[\"meteors@1\"],\"parameters\":{\"Battle.Meteors\":" + settings + "}}", Encoding.UTF8, "application/json");
         using var reply = await first.PutAsync(Rules, body);
         Assert.Equal(HttpStatusCode.BadRequest, reply.StatusCode);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void A_Server_Without_Valid_Field_Bounds_Rejects_Meteor_Rules(bool missing)
+    [Fact]
+    public async Task Invalid_Field_Bounds_Prevent_Publication()
     {
-        var rule = new MeteorRule(() => missing ? null : new MeteorFieldOptions { LeftX = 5, RightX = 1, MaxActive = 2 });
-        using var value = System.Text.Json.JsonDocument.Parse("""{"intervalSeconds":2,"speed":2,"maxActive":1}""");
-        Assert.Throws<ArgumentException>(() => rule.Validate(value.RootElement));
+        await using var factory = new Factory(new TestClock(), fieldSettings: """{"LeftX":5,"RightX":1,"MaxActive":2}""");
+        using var reply = await Upload(factory);
+        Assert.Equal(HttpStatusCode.BadRequest, reply.StatusCode);
+    }
+
+    private static async Task Publish(Factory factory)
+    {
+        using var reply = await Upload(factory);
+        Assert.True(reply.StatusCode == HttpStatusCode.Created, await reply.Content.ReadAsStringAsync());
+    }
+
+    private static async Task<HttpResponseMessage> Upload(Factory factory)
+    {
+        using var admin = factory.CreateClient();
+        admin.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", OperatorToken);
+        using var body = new ByteArrayContent(await File.ReadAllBytesAsync(Dll));
+        body.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        return await admin.PutAsync($"/rule-library/plugins/{Package}", body);
     }
 
     private static async Task Start(HttpClient first, HttpClient second, int maxActive, bool includeProbe = false)
@@ -155,7 +175,9 @@ public sealed partial class MeteorFieldHttpTests
         await Lobby(first);
         var parameters = new Dictionary<string, object> { ["Battle.Meteors"] = new { intervalSeconds = 2, speed = 2, maxActive } };
         if (includeProbe) parameters.Add("Tests.TickRule", 17);
-        using var proposal = await first.PutAsJsonAsync(Rules, new { parameters });
+        using var proposal = await first.PutAsJsonAsync(Rules, new { plugins = new[] { Package },
+            actions = new Dictionary<string, string[]> { ["Rotation"] = ["Commands.SpaceBattle_Lib_RotateCommand", "Commands.SpaceBattle_Lib_RotateCommand"] },
+            availableActions = new[] { "Rotation" }, parameters });
         proposal.EnsureSuccessStatusCode();
         foreach (var player in new[] { first, second })
         {
@@ -182,6 +204,8 @@ public sealed partial class MeteorFieldHttpTests
                 {
                     ["Owner"] = new { type = "string", value = owner },
                     ["Position"] = new { type = "vector", value = new[] { x, y } },
+                    ["Direction"] = new { type = "angle", value = 0 },
+                    ["AngularVelocity"] = new { type = "angle", value = 1 },
                 },
             },
         });

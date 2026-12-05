@@ -20,9 +20,13 @@ public class CreateItemMessageCommand : ICommand
         _creator = creator;
     }
 
+    public Func<string, bool> CanCreateKind { get; init; } = _ => true;
+
     public void Execute()
     {
         var item = _read();
+        if (!CanCreateKind(item.Kind))
+            throw new UnauthorizedAccessException($"A player cannot create items of kind '{item.Kind}'.");
         new CreateItemCommand(_creator, item.Kind, item.Id, _decode(item)).Execute();
     }
 }

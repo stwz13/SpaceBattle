@@ -221,6 +221,7 @@ public sealed class AdditiveTransactionHttpTests
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
+            builder.AllowLegacyRules();
             builder.UseSetting("Transactions:Enabled", enabled.ToString());
             builder.ConfigureServices(services =>
             {

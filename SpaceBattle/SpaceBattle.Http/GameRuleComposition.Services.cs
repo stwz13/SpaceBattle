@@ -9,6 +9,9 @@ internal static partial class GameRuleComposition
     {
         services.TryAddEnumerable(SharedServices.Describe<IActionConfigurationSource, DirectoryActionConfigurationSource>());
         StartingFleetComposition.Configure(services, configuration);
+        services.TryAddShared(provider => new GameRuleLibrary(provider.GetRequiredService<IGamePluginCatalog>(),
+            StockRuleActions.Describe(provider.GetServices<IActionConfigurationSource>().SelectMany(source => source.Read())),
+            configuration.GetValue<bool>("GameRules:AllowLegacyActions")));
         services.TryAddShared(provider => GameObjectRuleSchema.Load(
             configuration["GameRules:ObjectSchema"] ?? GameObjectRuleSchema.DefaultPath,
             provider.GetServices<IGameObjectRuleValue>(), null, provider.GetRequiredService<IGameInputFacade>()));
@@ -22,7 +25,11 @@ internal static partial class GameRuleComposition
         services.TryAddShared<Func<string, IEnumerable<string>, IGameRulesRoom>>(provider =>
         {
             var validation = provider.GetRequiredService<IGameRuleValidation>();
-            return (id, participants) => new GameRulesLobby(id, participants, validation);
+            var library = provider.GetRequiredService<GameRuleLibrary>();
+            return (id, participants) => new GameRulesLobby(id, participants, validation)
+            {
+                ValidateConfiguration = rules => library.Prepare(rules),
+            };
         });
         services.TryAddShared(provider => new GameRuleRooms(
             provider.GetRequiredService<Func<string, IEnumerable<string>, IGameRulesRoom>>()));
@@ -34,7 +41,8 @@ internal static partial class GameRuleComposition
         var starter = Configure(services.GetServices<RegisterIoCDependencyRuleCommand>(),
             services.GetRequiredService<IGameRuleInstallation>(), services.GetServices<FleetContextOrder>(),
             services.GetRequiredService<BattleSimulationModule>(),
-            services.GetServices<IActionConfigurationSource>().SelectMany(source => source.Read()));
+            services.GetServices<IActionConfigurationSource>().SelectMany(source => source.Read()),
+            services.GetRequiredService<GameRuleLibrary>().Prepare);
         services.GetRequiredService<GameRuleRooms>().Bind((lobby, player, revision) => starter.Start(lobby, player, revision));
     }
 }

@@ -149,7 +149,7 @@ public sealed class FleetOrderHttpTests
     {
         public IServerApplication Application => Services.GetRequiredService<IServerApplication>();
 
-        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureServices(services =>
+        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.AllowLegacyRules().ConfigureServices(services =>
         {
             services.AddShared(new FleetContextOrder("SupportRefuel", "Source", ["Target"]));
             services.AddShared(new ServerOptions
