@@ -15,6 +15,8 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
         Ioc.Resolve<App.ICommand>("IoC.Scope.Current.Set", Ioc.Resolve<object>("IoC.Scope.Create")).Execute();
         var scope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Current"));
         var server = Ioc.Resolve<IServer>(ServerDependencies.Instance);
+        new RegisterIoCDependencyLongOperations().Execute();
+        new RegisterIoCDependencyGameTicks(() => [], () => []).Execute();
         var rebalanceRouting = new RebalanceRouting();
         IoCRegistrar.Register(RuntimeServiceDependencies.RebalanceRoute, _ => rebalanceRouting);
         IMessageInterpreter interpreter = new IoCMessageInterpreter();
@@ -92,6 +94,7 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
             var storage = new TransactionalGameItemStorage(context.Storage, insertions.Resolve);
             new RegisterIoCDependencyBattleContext(new BattleContext(context.Id, storage)).Execute();
             IoCRegistrar.Register(TransactionScopeBindings.ItemInsertionUndo, _ => insertions);
+            IoCRegistrar.Register(TransactionScopeBindings.Undo, _ => (Func<ITransactionUndo?>)(() => null));
             RegisterIoCDependencyKindAdapters.InstallInGame();
             RegisterIoCDependencyGameSnapshotExtension.InitializeWriters();
             executionScope = RegisterIoCDependencyGamePlugins.Enable(scope);

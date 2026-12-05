@@ -147,8 +147,8 @@ public sealed partial class BattleResultHttpTests
             target.SetProperty("Direction", new Angle(2));
             target.SetProperty("Speed", 10);
             var projectile = AddProjectile(shooter, new Vector(10, 0));
-            Ioc.Resolve<WorldMovementSegments>(WorldCollisionDependencies.MovementSegments)
-                .Record(projectile, new Vector(0, 0), new Vector(10, 0));
+            Ioc.Resolve<Lib.ICommand>(MovementDependencies.RecordPath, projectile,
+                new MovementSegment(new Vector(0, 0), new Vector(10, 0))).Execute();
 
             Order("p2", "s2", "Movement");
             Order("p2", "s2", "Rotation");

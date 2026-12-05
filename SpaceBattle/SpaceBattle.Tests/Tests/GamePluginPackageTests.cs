@@ -1,4 +1,3 @@
-using Moq;
 using SpaceBattle.Lib;
 
 namespace SpaceBattle.Tests;
@@ -34,14 +33,29 @@ public sealed class GamePluginPackageTests
     [Fact]
     public void A_Service_Declaration_Can_Stand_Alone_And_Rejects_Duplicate_Or_Null_Inputs()
     {
-        var service = new Plugin(registration => registration.RegisterService(MovementDependencies.Batch,
-            _ => Mock.Of<IMovementBatch>()));
-        Assert.Equal("movement", GamePluginPackage.Prepare("movement", [service]).Name);
+        var key = GamePluginService<object>.Declare("Plugins.Probe.State");
+        var service = new Plugin(registration => registration.RegisterService(key, _ => new object()));
+        Assert.Equal("probe", GamePluginPackage.Prepare("probe", [service]).Name);
         Assert.Throws<InvalidOperationException>(() => GamePluginPackage.Prepare("duplicate", [service, service]));
         Assert.Throws<ArgumentNullException>(() => GamePluginPackage.Prepare("no-contract",
-            [new Plugin(registration => registration.RegisterService<IMovementBatch>(null!, _ => Mock.Of<IMovementBatch>()))]));
+            [new Plugin(registration => registration.RegisterService<object>(null!, _ => new object()))]));
         Assert.Throws<ArgumentNullException>(() => GamePluginPackage.Prepare("no-factory",
-            [new Plugin(registration => registration.RegisterService(MovementDependencies.Batch, null!))]));
+            [new Plugin(registration => registration.RegisterService(key, null!))]));
+        Assert.Throws<ArgumentException>(() => GamePluginService<object>.Declare("GameTicks.Step"));
+    }
+
+    [Fact]
+    public void A_Snapshot_Section_Can_Stand_Alone_And_Rejects_Duplicate_Or_Null_Handlers()
+    {
+        var snapshot = new Plugin(registration => registration.RegisterSnapshotSection("probe", _ => null, (_, _) => { }));
+        Assert.Equal("snapshot", GamePluginPackage.Prepare("snapshot", [snapshot]).Name);
+        Assert.Throws<InvalidOperationException>(() => GamePluginPackage.Prepare("duplicate", [snapshot, snapshot]));
+        Assert.Throws<ArgumentException>(() => GamePluginPackage.Prepare("unnamed",
+            [new Plugin(registration => registration.RegisterSnapshotSection("", _ => null, (_, _) => { }))]));
+        Assert.Throws<ArgumentNullException>(() => GamePluginPackage.Prepare("no-writer",
+            [new Plugin(registration => registration.RegisterSnapshotSection("probe", null!, (_, _) => { }))]));
+        Assert.Throws<ArgumentNullException>(() => GamePluginPackage.Prepare("no-reader",
+            [new Plugin(registration => registration.RegisterSnapshotSection("probe", _ => null, null!))]));
     }
 
     private static ICommand Empty(IGamePluginServices services, object[] arguments) => new EmptyCommand();

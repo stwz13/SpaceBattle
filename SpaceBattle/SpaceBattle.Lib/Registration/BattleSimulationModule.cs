@@ -5,6 +5,7 @@ namespace SpaceBattle.Lib;
 public sealed class BattleSimulationModule
 {
     private const string Progress = "Battle.Progress";
+    private const string TickConfiguration = "Battle.TickConfiguration";
     private readonly IBattleShipClassifier _ships;
     private readonly IProjectileCollisionDetector _collisions;
     private readonly IProjectileHitOrder _hitOrder;
@@ -74,10 +75,9 @@ public sealed class BattleSimulationModule
     public void Configure()
     {
         var serverScope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Current"));
-        new RegisterIoCDependencyLongOperations().Execute();
         _battleRules.Execute();
-        new RegisterIoCDependencyWorldTicks(() =>
-            ScopeExecution.InScope(serverScope, () => Ioc.Resolve<string[]>("Tick.Config"))).Execute();
+        IoCRegistrar.Register(TickConfiguration, _ => (Func<string[]>)(() =>
+            ScopeExecution.InScope(serverScope, () => Ioc.Resolve<string[]>("Tick.Config"))));
         IoCRegistrar.Register(Progress, _ => (Func<BattleProgress?>)(() => null));
         IoCRegistrar.Register(BattleExecution.Outcome, _ => (Func<BattleOutcome?>)(() => null));
         IoCRegistrar.Register(BattleExecution.RestoredFailure, _ => false);
@@ -93,6 +93,7 @@ public sealed class BattleSimulationModule
     {
         var battle = Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context);
         var storage = battle.Storage;
+        RegisterIoCDependencyWorldTicks.BindInputs(Ioc.Resolve<Func<string[]>>(TickConfiguration));
         var rulesProgress = new RuleDrivenBattleProgress(new BattleProgressTracker(participants, restored));
         var progress = _createProgress(rulesProgress, Ioc.Resolve<bool>(BattleExecution.RestoredFailure));
         var execution = Ioc.Resolve<IBattleExecutionPolicy>(BattleExecution.Policy);
@@ -129,7 +130,8 @@ public sealed class BattleSimulationModule
         new RegisterIoCDependencyMovementTracking(segments).Execute();
         var history = new BattleMovementHistory(storage, segments, movement, projectiles, restoredMotion);
 
-        var phases = new BattleTickPhases(progress, _ships, battleRules, tickRules, movement, segments.HasPath,
+        var phases = new BattleTickPhases(progress, _ships, battleRules, tickRules, movement,
+            () => Ioc.Resolve<Func<IGameItem, bool>>(MovementDependencies.HasPendingPath.Key),
             projectiles, rulesProgress.Draw, activation.StopAndReport);
         RegisterPhase(WorldCollisionDependencies.Before, phases.Prepare);
         RegisterPhase(MovementDependencies.Advance, phases.Advance);

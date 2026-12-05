@@ -1,6 +1,5 @@
 using App;
 using App.Scopes;
-using Moq;
 using SpaceBattle.Lib;
 using LibCommand = SpaceBattle.Lib.ICommand;
 
@@ -179,7 +178,7 @@ public sealed class WorldCollisionTests
     }
 
     [Fact]
-    public void A_Replacement_Batch_Starts_After_The_Pending_Path_Has_Been_Checked()
+    public void The_Stock_Tracker_Starts_A_New_Interval_After_Collisions()
     {
         using var scope = _scope.Enter();
         Configure();
@@ -189,21 +188,10 @@ public sealed class WorldCollisionTests
         var segments = Segments();
         segments.Record(item, start, end);
 
-        var replacement = new Mock<IMovementBatch>();
-        replacement.Setup(batch => batch.CanRecord(item)).Returns(true);
-        var paths = new List<MovementSegment>();
-        replacement.Setup(batch => batch.Record(item, It.IsAny<MovementSegment>(), null))
-            .Callback<IGameItem, MovementSegment, ITransactionUndo?>((_, path, _) => paths.Add(path));
-
-        using var overlay = new GameScope(Ioc.Resolve<object>("IoC.Scope.Create")).Enter();
-        Register(MovementDependencies.Batch.Key, _ => replacement.Object);
         Assert.Throws<InvalidOperationException>(() => segments.Record(item, end, start));
-        replacement.VerifyNoOtherCalls();
-
         Tick().Execute();
-        segments.Record(item, start, end);
         segments.Record(item, end, start);
-        Assert.Equal([new MovementSegment(start, end), new MovementSegment(end, start)], paths);
+        Assert.Throws<InvalidOperationException>(() => segments.Record(item, start, end));
     }
 
     private void Configure(params int[][] vectors)

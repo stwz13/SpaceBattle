@@ -16,25 +16,27 @@ public sealed class RegisterIoCDependencyWorldCollisionRules : ICommand
 
     internal static WorldMovementSegments RegisterSegments()
     {
-        IoCRegistrar.Register(MovementDependencies.Batch.Key, _ => new SingleStepMovementBatch());
-        var segments = new WorldMovementSegments(() => Ioc.Resolve<IMovementBatch>(MovementDependencies.Batch.Key));
+        var segments = new WorldMovementSegments();
         IoCRegistrar.Register(WorldCollisionDependencies.MovementSegments, args => args.Length == 0
             ? segments
             : throw new ArgumentException("World movement segments take no arguments."));
+        IoCRegistrar.Register("World.Collisions.MovementSegments", args =>
+            Ioc.Resolve<WorldMovementSegments>(WorldCollisionDependencies.MovementSegments, args));
         return segments;
     }
 
     internal void Install(WorldMovementSegments segments)
     {
-        IoCRegistrar.Register(WorldCollisionDependencies.Check, args => args is [IReadOnlyCollection<IGameItem> items]
+        IoCRegistrar.Register(WorldCollisionDependencies.CheckFrame, args => args is [WorldCollisionFrame frame]
             ? new CallbackCommand(() =>
             {
-                foreach (var frame in segments.TakeFrames(items))
-                {
-                    foreach (var rule in _rules)
-                        rule(frame).Execute();
-                }
+                foreach (var rule in _rules)
+                    rule(frame).Execute();
             })
+            : throw new ArgumentException("The collision rules require a frame."));
+        IoCRegistrar.Register(WorldCollisionDependencies.Check, args => args is [IReadOnlyCollection<IGameItem> items]
+            ? new CallbackCommand(() =>
+                Ioc.Resolve<ICommand>(WorldCollisionDependencies.CheckFrame, segments.TakeFrame(items)).Execute())
             : throw new ArgumentException("A world collision check requires a snapshot of game items."));
     }
 }

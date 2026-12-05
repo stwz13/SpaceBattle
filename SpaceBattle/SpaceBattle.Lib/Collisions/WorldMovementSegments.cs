@@ -1,15 +1,9 @@
 namespace SpaceBattle.Lib;
 
-/// <summary>Keeps the selected batch through the interval that ends with the next collision check.</summary>
+/// <summary>Stores the paths used by the standard single-step collision phase.</summary>
 public sealed class WorldMovementSegments
 {
-    private readonly Func<IMovementBatch> _createBatch;
-    private IMovementBatch? _batch;
-
-    public WorldMovementSegments() : this(() => new SingleStepMovementBatch()) { }
-
-    internal WorldMovementSegments(Func<IMovementBatch> createBatch) =>
-        _createBatch = createBatch ?? throw new ArgumentNullException(nameof(createBatch));
+    private Dictionary<IGameItem, MovementSegment> _paths = new(ReferenceEqualityComparer.Instance);
 
     public void Record(IGameItem item, Vector start, Vector end)
     {
@@ -17,42 +11,41 @@ public sealed class WorldMovementSegments
         Record(item, new MovementSegment(start, end));
     }
 
-    internal bool HasPath(IGameItem item) => _batch?.HasPath(item) == true;
+    internal bool HasPath(IGameItem item) => _paths.ContainsKey(item);
 
-    internal void EnsureCanRecord(IGameItem item) => EnsureCanRecord(_batch ??= _createBatch(), item);
+    internal void EnsureCanRecord(IGameItem item)
+    {
+        if (HasPath(item))
+            throw new InvalidOperationException("The object's movement limit for this tick has been reached.");
+    }
 
     internal void Record(IGameItem item, MovementSegment segment, ITransactionUndo? undo = null)
     {
-        var batch = _batch ??= _createBatch();
-        EnsureCanRecord(batch, item);
-        batch.Record(item, segment, undo);
+        EnsureCanRecord(item);
+        var paths = _paths;
+        paths.Add(item, segment);
+        undo?.Record(() => paths.Remove(item));
     }
 
-    internal IEnumerable<(IGameItem Item, MovementSegment Segment)> Pending => _batch?.Pending ?? [];
+    internal IEnumerable<(IGameItem Item, MovementSegment Segment)> Pending =>
+        _paths.Select(entry => (entry.Key, entry.Value));
 
-    internal IEnumerable<WorldCollisionFrame> TakeFrames(IReadOnlyCollection<IGameItem> items)
+    internal WorldCollisionFrame TakeFrame(IReadOnlyCollection<IGameItem> items)
     {
-        var batch = _batch ?? _createBatch();
-        _batch = null;
-        return batch.CreateFrames(items);
+        var frame = new WorldCollisionFrame(items, _paths);
+        _paths = new Dictionary<IGameItem, MovementSegment>(ReferenceEqualityComparer.Instance);
+        return frame;
     }
 
     internal void Restore(IReadOnlyCollection<(IGameItem Item, MovementSegment Segment)> paths)
     {
         if (paths.Count == 0) return;
-        var batch = _createBatch();
+        var restored = new Dictionary<IGameItem, MovementSegment>(ReferenceEqualityComparer.Instance);
         foreach (var (item, segment) in paths)
         {
-            if (!batch.CanRecord(item))
-                throw new FormatException("The saved movement requires a plugin that supports its pending paths.");
-            batch.Record(item, segment, null);
+            if (!restored.TryAdd(item, segment))
+                throw new FormatException("The standard movement snapshot permits one pending path per item.");
         }
-        _batch = batch;
-    }
-
-    private static void EnsureCanRecord(IMovementBatch batch, IGameItem item)
-    {
-        if (!batch.CanRecord(item))
-            throw new InvalidOperationException("The object's movement limit for this tick has been reached.");
+        _paths = restored;
     }
 }

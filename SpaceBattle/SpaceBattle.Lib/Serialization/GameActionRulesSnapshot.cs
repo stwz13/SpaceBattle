@@ -6,13 +6,15 @@ namespace SpaceBattle.Lib;
 
 internal static class GameActionRulesSnapshot
 {
+    private const string Section = "actionRules";
+
     public static void Enable(GameActionRules rules, IReadOnlyList<string>? participants,
         IBattleProgressTracker? progress, IBattleFailureState? failure, BattleMovementHistory? movement)
     {
         var battleRules = progress is null ? null : Ioc.Resolve<Func<JsonObject>>(BattleRuleDependencies.Save);
         var tickRules = progress is null ? null : Ioc.Resolve<Func<JsonObject?>>(RegisterIoCDependencyBattleTickRules.Save);
         var tickElapsed = progress is null ? null : Ioc.Resolve<Func<TimeSpan?>>(RegisterIoCDependencyBattleTickRules.SaveElapsed);
-        RegisterIoCDependencyGameSnapshotExtension.RegisterSave(GameSnapshotExtensions.ActionRules, () =>
+        RegisterIoCDependencyGameSnapshotExtension.RegisterSave(Section, () =>
         {
             var section = JsonSerializer.SerializeToNode(new { actions = rules.Actions, parameters = rules.Parameters })!.AsObject();
             if (participants is not null)
@@ -40,10 +42,10 @@ internal static class GameActionRulesSnapshot
 
     internal static void RegisterRestore(IGameRuleInstallation installation, IReadOnlyCollection<string> contextOrders,
         BattleSimulationModule? simulation) =>
-        RegisterIoCDependencyGameSnapshotExtension.RegisterRestore(GameSnapshotExtensions.ActionRules, node =>
+        RegisterIoCDependencyGameSnapshotExtension.RegisterRestore(Section, node =>
             node is JsonObject data ? new CallbackCommand(() =>
                 Restore(data, installation, contextOrders, simulation))
-                : throw new FormatException("Expected an action rules object."));
+                : throw new FormatException("Expected an action rules object."), priority: -2);
 
     private static void Restore(JsonObject data, IGameRuleInstallation installation, IReadOnlyCollection<string> contextOrders,
         BattleSimulationModule? simulation)

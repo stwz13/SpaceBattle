@@ -1,7 +1,7 @@
 namespace SpaceBattle.Lib;
 
 internal sealed class BattleTickPhases(IBattleExecutionProgress progress, IBattleShipClassifier ships,
-    BattleRuleSet rules, BattleTickRules tickRules, WorldMovement movement, Func<IGameItem, bool> hasRecordedMovement,
+    BattleRuleSet rules, BattleTickRules tickRules, WorldMovement movement, Func<Func<IGameItem, bool>> hasRecordedMovement,
     IProjectileLifecycle projectiles, Action draw, Action finish)
 {
     private readonly IBattleExecutionProgress _progress = progress ?? throw new ArgumentNullException(nameof(progress));
@@ -9,7 +9,7 @@ internal sealed class BattleTickPhases(IBattleExecutionProgress progress, IBattl
     private readonly BattleRuleSet _rules = rules ?? throw new ArgumentNullException(nameof(rules));
     private readonly BattleTickRules _tickRules = tickRules ?? throw new ArgumentNullException(nameof(tickRules));
     private readonly WorldMovement _movement = movement ?? throw new ArgumentNullException(nameof(movement));
-    private readonly Func<IGameItem, bool> _hasRecordedMovement =
+    private readonly Func<Func<IGameItem, bool>> _hasRecordedMovement =
         hasRecordedMovement ?? throw new ArgumentNullException(nameof(hasRecordedMovement));
     private readonly IProjectileLifecycle _projectiles = projectiles ?? throw new ArgumentNullException(nameof(projectiles));
     private readonly Action _draw = draw ?? throw new ArgumentNullException(nameof(draw));
@@ -25,8 +25,9 @@ internal sealed class BattleTickPhases(IBattleExecutionProgress progress, IBattl
 
     public void Advance(IReadOnlyCollection<IGameItem> items)
     {
-        if (_progress.IsInProgress)
-            _movement.Advance(items, item => _hasRecordedMovement(item) || _projectiles.HasExpired(item));
+        if (!_progress.IsInProgress) return;
+        var hasRecordedMovement = _hasRecordedMovement();
+        _movement.Advance(items, item => hasRecordedMovement(item) || _projectiles.HasExpired(item));
     }
 
     public void Complete(IReadOnlyCollection<IGameItem> items)

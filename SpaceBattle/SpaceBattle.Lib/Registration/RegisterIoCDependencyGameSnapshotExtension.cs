@@ -20,6 +20,12 @@ public static class RegisterIoCDependencyGameSnapshotExtension
             ? restore(section) : throw new FormatException($"Expected snapshot extension '{name}'."));
     }
 
+    internal static void RegisterRestore(string name, Func<JsonNode, ICommand> restore, int priority)
+    {
+        RegisterRestore(name, restore);
+        IoCRegistrar.Register(GameSnapshotExtensions.RestorePriorityKey(name), _ => priority);
+    }
+
     internal static void InitializeWriters()
     {
         var writers = new GameSnapshotExtensionWriters();

@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-internal sealed class TrackMovementWriteCommand(ICommand write, Func<Vector> readPosition, Vector requested,
+public sealed class TrackMovementWriteCommand(ICommand write, Func<Vector> readPosition, Vector requested,
     Action ensureCanMove, Action<MovementSegment> record) : ICommand
 {
     private readonly ICommand _write = write ?? throw new ArgumentNullException(nameof(write));

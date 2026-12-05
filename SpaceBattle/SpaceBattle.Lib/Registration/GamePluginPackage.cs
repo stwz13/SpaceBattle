@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 namespace SpaceBattle.Lib;
 
 /// <summary>A package whose declarations have been prepared without entering a game scope.</summary>
@@ -7,14 +9,20 @@ public sealed class GamePluginPackage
     {
         Name = name;
         Commands = new Dictionary<string, Func<IGamePluginServices, object[], ICommand>>(registration.Commands, StringComparer.Ordinal);
-        Services = new Dictionary<string, Func<IGamePluginServices, object>>(registration.Services, StringComparer.Ordinal);
+        Services = new Dictionary<string, ServiceFactory>(registration.Services, StringComparer.Ordinal);
+        SnapshotSections = new Dictionary<string, GamePluginSnapshotSection>(registration.SnapshotSections, StringComparer.Ordinal);
         TickPhases = registration.TickPhases;
+        WaitForTick = registration.WaitForTick;
     }
 
     public string Name { get; }
     internal IReadOnlyDictionary<string, Func<IGamePluginServices, object[], ICommand>> Commands { get; }
-    internal IReadOnlyDictionary<string, Func<IGamePluginServices, object>> Services { get; }
+    internal IReadOnlyDictionary<string, ServiceFactory> Services { get; }
+    internal IReadOnlyDictionary<string, GamePluginSnapshotSection> SnapshotSections { get; }
     internal IReadOnlyList<string>? TickPhases { get; }
+    internal bool WaitForTick { get; }
+
+    internal sealed record ServiceFactory(bool Shared, Func<IGamePluginServices, object> Create);
 
     public static GamePluginPackage Prepare(string name, IEnumerable<IGamePlugin> plugins)
     {
@@ -22,7 +30,8 @@ public sealed class GamePluginPackage
         ArgumentNullException.ThrowIfNull(plugins);
         var registration = new Registration();
         foreach (var plugin in plugins) plugin.Configure(registration);
-        if (registration.Commands.Count == 0 && registration.Services.Count == 0 && registration.TickPhases is null)
+        if (registration.Commands.Count == 0 && registration.Services.Count == 0
+            && registration.SnapshotSections.Count == 0 && registration.TickPhases is null)
             throw new InvalidOperationException($"Game plugin '{name}' declares no changes.");
         return new GamePluginPackage(name, registration);
     }
@@ -30,8 +39,10 @@ public sealed class GamePluginPackage
     private sealed class Registration : IGamePluginRegistration
     {
         public Dictionary<string, Func<IGamePluginServices, object[], ICommand>> Commands { get; } = new(StringComparer.Ordinal);
-        public Dictionary<string, Func<IGamePluginServices, object>> Services { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, ServiceFactory> Services { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, GamePluginSnapshotSection> SnapshotSections { get; } = new(StringComparer.Ordinal);
         public IReadOnlyList<string>? TickPhases { get; private set; }
+        public bool WaitForTick { get; private set; }
 
         public void RegisterCommand(string key, Func<IGamePluginServices, object[], ICommand> create)
         {
@@ -47,10 +58,22 @@ public sealed class GamePluginPackage
         {
             ArgumentNullException.ThrowIfNull(service);
             ArgumentNullException.ThrowIfNull(create);
-            if (!Services.TryAdd(service.Key, services => create(services)
-                ?? throw new InvalidOperationException($"The plugin returned no service for '{service.Key}'.")))
+            if (!Services.TryAdd(service.Key, new ServiceFactory(service.Shared, services => create(services)
+                ?? throw new InvalidOperationException($"The plugin returned no service for '{service.Key}'."))))
                 throw new InvalidOperationException($"The plugin registers service '{service.Key}' more than once.");
         }
+
+        public void RegisterSnapshotSection(string name, Func<IGamePluginServices, JsonNode?> save,
+            Action<IGamePluginServices, JsonNode> restore)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(name);
+            ArgumentNullException.ThrowIfNull(save);
+            ArgumentNullException.ThrowIfNull(restore);
+            if (!SnapshotSections.TryAdd(name, new GamePluginSnapshotSection(save, restore)))
+                throw new InvalidOperationException($"The plugin registers snapshot section '{name}' more than once.");
+        }
+
+        public void ActivateAfterTick() => WaitForTick = true;
 
         public void SetTickPhases(params string[] phases)
         {
