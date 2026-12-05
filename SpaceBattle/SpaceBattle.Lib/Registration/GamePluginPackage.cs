@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json.Nodes;
 using System.Text.Json;
 
@@ -6,28 +7,34 @@ namespace SpaceBattle.Lib;
 /// <summary>A package whose declarations have been prepared without entering a game scope.</summary>
 public sealed class GamePluginPackage
 {
-    private GamePluginPackage(string name, Registration registration)
+    private GamePluginPackage(string name, Registration registration, string[] dependencies)
     {
         Name = name;
+        Dependencies = Array.AsReadOnly(dependencies);
         Commands = new Dictionary<string, Func<IGamePluginServices, object[], ICommand>>(registration.Commands, StringComparer.Ordinal);
         Services = new Dictionary<string, ServiceFactory>(registration.Services, StringComparer.Ordinal);
         SnapshotSections = new Dictionary<string, GamePluginSnapshotSection>(registration.SnapshotSections, StringComparer.Ordinal);
-        PhaseCommands = registration.PhaseCommands.ToArray();
+        Macros = new Dictionary<string, GamePluginMacro>(registration.Macros, StringComparer.Ordinal);
+        MacroSteps = registration.MacroSteps.ToArray();
         Lifecycles = registration.Lifecycles.ToArray();
         TickPhases = registration.TickPhases;
         WaitForTick = registration.WaitForTick;
         ItemKinds = Array.AsReadOnly(registration.ItemKinds.Values.ToArray());
         Rules = Array.AsReadOnly(registration.Rules.Values.ToArray());
         Actions = Array.AsReadOnly(registration.Actions.Values.ToArray());
-        RequiresGameStart = registration.RequiresGameStart;
+        RequiresGameStart = registration.RequiresGameStart || registration.TickPhases is not null;
     }
 
     public string Name { get; }
     public bool RequiresGameStart { get; }
+    public IReadOnlyList<string> Dependencies { get; }
     internal IReadOnlyDictionary<string, Func<IGamePluginServices, object[], ICommand>> Commands { get; }
     internal IReadOnlyDictionary<string, ServiceFactory> Services { get; }
     internal IReadOnlyDictionary<string, GamePluginSnapshotSection> SnapshotSections { get; }
-    internal IReadOnlyList<(string Phase, string Command)> PhaseCommands { get; }
+    internal IReadOnlyDictionary<string, GamePluginMacro> Macros { get; }
+    internal IReadOnlyList<MacroStep> MacroSteps { get; }
+    internal IEnumerable<string> CommandKeys => Commands.Keys.Concat(Macros.Keys);
+    internal sealed record MacroStep(GamePluginMacro Macro, string Command);
     internal IReadOnlyList<Func<IGamePluginServices, IGameMechanicLifecycle>> Lifecycles { get; }
     public IReadOnlyList<GamePluginItemKind> ItemKinds { get; }
     public IReadOnlyList<GamePluginRule> Rules { get; }
@@ -42,13 +49,16 @@ public sealed class GamePluginPackage
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(plugins);
         var registration = new Registration(settings);
-        foreach (var plugin in plugins) plugin.Configure(registration);
+        var modules = plugins.ToArray();
+        var dependencies = modules.SelectMany(plugin => plugin.GetType().GetCustomAttributes<DependsOnAttribute>())
+            .SelectMany(attribute => attribute.Packages).Distinct(StringComparer.Ordinal).ToArray();
+        foreach (var plugin in modules) plugin.Configure(registration);
         if (registration.Commands.Count == 0 && registration.Services.Count == 0
             && registration.SnapshotSections.Count == 0 && registration.Lifecycles.Count == 0
-            && registration.TickPhases is null
+            && registration.TickPhases is null && registration.Macros.Count == 0
             && registration.ItemKinds.Count == 0 && registration.Rules.Count == 0 && registration.Actions.Count == 0)
             throw new InvalidOperationException($"Game plugin '{name}' declares no changes.");
-        return new GamePluginPackage(name, registration);
+        return new GamePluginPackage(name, registration, dependencies);
     }
 
     private sealed class Registration(JsonElement settings) : IGamePluginRegistration
@@ -57,7 +67,8 @@ public sealed class GamePluginPackage
         public Dictionary<string, Func<IGamePluginServices, object[], ICommand>> Commands { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, ServiceFactory> Services { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, GamePluginSnapshotSection> SnapshotSections { get; } = new(StringComparer.Ordinal);
-        public List<(string Phase, string Command)> PhaseCommands { get; } = [];
+        public Dictionary<string, GamePluginMacro> Macros { get; } = new(StringComparer.Ordinal);
+        public List<MacroStep> MacroSteps { get; } = [];
         public List<Func<IGamePluginServices, IGameMechanicLifecycle>> Lifecycles { get; } = [];
         public IReadOnlyList<string>? TickPhases { get; private set; }
         public bool WaitForTick { get; private set; }
@@ -72,7 +83,7 @@ public sealed class GamePluginPackage
             ArgumentNullException.ThrowIfNull(create);
             if (!GamePluginCommandKeys.Allows(key))
                 throw new ArgumentException($"'{key}' is not an extensible game command key.", nameof(key));
-            if (!Commands.TryAdd(key, create))
+            if (Macros.ContainsKey(key) || !Commands.TryAdd(key, create))
                 throw new InvalidOperationException($"The plugin registers command '{key}' more than once.");
         }
 
@@ -97,11 +108,21 @@ public sealed class GamePluginPackage
 
         public void ActivateAfterTick() => WaitForTick = true;
 
-        public void RegisterPhaseCommand(string phase, string key, Func<IGamePluginServices, object[], ICommand> create)
+        public void RegisterMacro(GamePluginMacro macro)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(phase);
+            ArgumentNullException.ThrowIfNull(macro);
+            if (!GamePluginCommandKeys.AllowsMacro(macro.Key))
+                throw new ArgumentException($"'{macro.Key}' is not an extensible game command key.", nameof(macro));
+            if (Commands.ContainsKey(macro.Key))
+                throw new InvalidOperationException($"The plugin registers command '{macro.Key}' more than once.");
+            Add(Macros, macro.Key, macro);
+        }
+
+        public void RegisterMacroStep(GamePluginMacro macro, string key, Func<IGamePluginServices, object[], ICommand> create)
+        {
+            ArgumentNullException.ThrowIfNull(macro);
             RegisterCommand(key, create);
-            PhaseCommands.Add((phase, key));
+            MacroSteps.Add(new MacroStep(macro, key));
         }
 
         public void RegisterLifecycle(Func<IGamePluginServices, IGameMechanicLifecycle> create)

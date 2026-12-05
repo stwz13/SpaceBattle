@@ -123,7 +123,7 @@ public sealed class BattleSimulationModule
             })).Append(frame => new CallbackCommand(() =>
             {
                 if (progress.IsInProgress)
-                    RegisterIoCDependencyGamePlugins.ExecutePhase(BattleMechanicDependencies.CollisionFrame, frame);
+                    RegisterIoCDependencyGamePlugins.ExecuteMacro(BattleMechanicDependencies.CollisionFrameMacro, frame);
             }));
         new RegisterIoCDependencyMovementTracking(segments).Execute();
         var history = new BattleMovementHistory(storage, segments, movement, projectiles, restoredMotion);
@@ -136,7 +136,7 @@ public sealed class BattleSimulationModule
         }
 
         var outcome = new BattleOutcomeRule(progress, _ships,
-            () => RegisterIoCDependencyGamePlugins.ExecutePhase(BattleMechanicDependencies.ResolveDraw),
+            () => RegisterIoCDependencyGamePlugins.ExecuteMacro(BattleMechanicDependencies.ResolveDrawMacro),
             () =>
             {
                 StopMovement();
@@ -148,11 +148,15 @@ public sealed class BattleSimulationModule
             items =>
             {
                 clock.Start();
-                RegisterIoCDependencyGamePlugins.ExecutePhase(BattleMechanicDependencies.BeforeMovement, items);
+                RegisterIoCDependencyGamePlugins.ExecuteMacro(BattleMechanicDependencies.BeforeMovementMacro, items);
             },
-            items => RegisterIoCDependencyGamePlugins.ExecutePhase(BattleMechanicDependencies.AfterCollisions, items));
+            items => RegisterIoCDependencyGamePlugins.ExecuteMacro(BattleMechanicDependencies.AfterCollisionsMacro, items));
         var standard = new GameMechanic(registration =>
         {
+            registration.RegisterMacro(BattleMechanicDependencies.BeforeMovementMacro);
+            registration.RegisterMacro(BattleMechanicDependencies.CollisionFrameMacro);
+            registration.RegisterMacro(BattleMechanicDependencies.AfterCollisionsMacro);
+            registration.RegisterMacro(BattleMechanicDependencies.ResolveDrawMacro);
             RegisterPhase(registration, WorldCollisionDependencies.Before, phases.Prepare);
             RegisterPhase(registration, MovementDependencies.Advance, phases.Advance);
             RegisterPhase(registration, WorldCollisionDependencies.After, phases.Complete);

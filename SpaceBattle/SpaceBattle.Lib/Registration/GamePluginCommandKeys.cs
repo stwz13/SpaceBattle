@@ -2,6 +2,9 @@ namespace SpaceBattle.Lib;
 
 internal static class GamePluginCommandKeys
 {
+    public static bool AllowsMacro(string key) =>
+        Allows(key) || (key == key.Trim() && key.StartsWith("Battle.", StringComparison.Ordinal));
+
     public static bool Allows(string key) =>
         key == key.Trim() && key != RuntimeDependencies.SnapshotAndStopCommand
         && !key.StartsWith("World.State.", StringComparison.Ordinal)

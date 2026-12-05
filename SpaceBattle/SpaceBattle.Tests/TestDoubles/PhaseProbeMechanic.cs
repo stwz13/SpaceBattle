@@ -10,11 +10,11 @@ internal sealed class PhaseProbeMechanic(string name, int marker, Action<string>
     {
         var current = marker;
         var key = "Plugins." + name;
-        registration.RegisterPhaseCommand(BattleMechanicDependencies.BeforeMovement, key + ".Before",
+        registration.RegisterMacroStep(BattleMechanicDependencies.BeforeMovementMacro, key + ".Before",
             (_, _) => new CallbackCommand(() => observe("prepare")));
-        registration.RegisterPhaseCommand(BattleMechanicDependencies.CollisionFrame, key + ".Collision",
+        registration.RegisterMacroStep(BattleMechanicDependencies.CollisionFrameMacro, key + ".Collision",
             (_, _) => new CallbackCommand(() => observe("collide")));
-        registration.RegisterPhaseCommand(BattleMechanicDependencies.AfterCollisions, key + ".After",
+        registration.RegisterMacroStep(BattleMechanicDependencies.AfterCollisionsMacro, key + ".After",
             (_, _) => new CallbackCommand(() =>
             {
                 current = complete();

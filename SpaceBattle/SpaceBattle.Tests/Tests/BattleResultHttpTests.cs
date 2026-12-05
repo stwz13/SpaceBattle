@@ -137,7 +137,6 @@ public sealed partial class BattleResultHttpTests
         await Start(first, second);
         await Ship(first, "s1", "p1", 100);
         await Ship(second, "s2", "p2", 5);
-        await MultiStepMovementFixture.Activate(host, GameId, Timeout);
         await Game(host).Enqueue(() =>
         {
             var shooter = Items().Get("s1");
@@ -551,13 +550,16 @@ public sealed partial class BattleResultHttpTests
 
     private sealed class Factory(int projectileMaxTicks = 100_000, WorldMovementRule? automaticMovement = null,
         Func<WorldCollisionFrame, Lib.ICommand>? collisionRule = null, bool registerDerivedMovement = false,
-        IProjectileHitOrder? hitOrder = null, IProjectileLifecycleFactory? flights = null, IGameItemFactory? itemFactory = null)
+        IProjectileHitOrder? hitOrder = null, IProjectileLifecycleFactory? flights = null, IGameItemFactory? itemFactory = null,
+        IGamePlugin? startingMechanic = null)
         : WebApplicationFactory<Program>
     {
         public IServerApplication Application => Services.GetRequiredService<IServerApplication>();
 
         protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.AllowLegacyRules().ConfigureServices(services =>
         {
+            if (startingMechanic is not null)
+                services.AddShared(startingMechanic);
             if (automaticMovement is not null)
                 services.AddShared(automaticMovement);
             if (collisionRule is not null)

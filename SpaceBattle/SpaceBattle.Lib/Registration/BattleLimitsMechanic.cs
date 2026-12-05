@@ -11,10 +11,10 @@ public sealed class BattleLimitsMechanic(BattleLimitsRule parameter, Func<Battle
     public void Configure(IGamePluginRegistration registration)
     {
         registration.RegisterService(Timing, Create);
-        registration.RegisterPhaseCommand(BattleMechanicDependencies.BeforeMovement, "Plugins.BattleLimits.ExpireProjectiles",
+        registration.RegisterMacroStep(BattleMechanicDependencies.BeforeMovementMacro, "Plugins.BattleLimits.ExpireProjectiles",
             (services, args) => new CallbackCommand(() =>
                 services.Resolve<BattleTiming>(Timing.Key).ExpireProjectiles((IReadOnlyCollection<IGameItem>)args[0])));
-        registration.RegisterPhaseCommand(BattleMechanicDependencies.ResolveDraw, "Plugins.BattleLimits.RequestDraw",
+        registration.RegisterMacroStep(BattleMechanicDependencies.ResolveDrawMacro, "Plugins.BattleLimits.RequestDraw",
             (services, _) => new CallbackCommand(() =>
             {
                 if (services.Resolve<BattleTiming>(Timing.Key).RequestsDraw())

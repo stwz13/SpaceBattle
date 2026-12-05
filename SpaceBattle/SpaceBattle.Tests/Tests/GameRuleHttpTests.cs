@@ -19,7 +19,7 @@ public sealed class GameRuleHttpTests
     [Fact]
     public async Task Players_Agree_To_Future_Command_And_Rules_Survive_Restore()
     {
-        await using var host = new Factory();
+        await using var host = new Factory(useMultiStep: true);
         using var client = host.CreateClient();
         using var guest = host.CreateClient();
         using var anonymous = await guest.GetAsync(Path);
@@ -94,12 +94,9 @@ public sealed class GameRuleHttpTests
         using var late = await client.PutAsJsonAsync(Path, rules);
         Assert.Equal(HttpStatusCode.Conflict, late.StatusCode);
 
-        MultiStepMovementFixture.Configure(host);
-        await MultiStepMovementFixture.Activate(host, "match", TimeSpan.FromSeconds(10));
         var snapshots = new MemorySnapshotStore(new());
         await host.Application.Runtime.SnapshotAndStop(snapshots).WaitAsync(TimeSpan.FromSeconds(10));
-        await using var destination = new Factory();
-        MultiStepMovementFixture.Configure(destination);
+        await using var destination = new Factory(useMultiStep: true);
         using var destinationClient = destination.CreateClient();
         await destination.Application.Runtime.Restore(snapshots).WaitAsync(TimeSpan.FromSeconds(10));
         var restored = Assert.IsAssignableFrom<IManagedGameHost>(destination.Application.Runtime.Find("match"));
@@ -222,7 +219,7 @@ public sealed class GameRuleHttpTests
             new CallbackCommand(() => target.Position += new Vector(settings, 0));
     }
 
-    private sealed class Factory(string? schemaPath = null) : WebApplicationFactory<Program>
+    private sealed class Factory(string? schemaPath = null, bool useMultiStep = false) : WebApplicationFactory<Program>
     {
         public IServerApplication Application => Services.GetRequiredService<IServerApplication>();
 
@@ -234,6 +231,7 @@ public sealed class GameRuleHttpTests
                     new Dictionary<string, string?> { ["GameRules:ObjectSchema"] = schemaPath }));
             builder.ConfigureServices(services =>
             {
+                if (useMultiStep) services.AddShared(MultiStepMovementFixture.Load());
                 services.AddShared(new ServerOptions { JwtSecret = AuthenticationTests.Secret });
                 services.AddShared(PushRegistration("Mods.Push", 1));
                 services.AddShared(PushRegistration("Mods.DefaultPush", 2));

@@ -1,0 +1,9 @@
+<Solution>
+  <Project Path="BattleLimitsPlugin/BattleLimitsPlugin.csproj" />
+  <Project Path="MeteorsPlugin/MeteorsPlugin.csproj" />
+  <Project Path="../Examples/MultiStepMovementPlugin/MultiStepMovementPlugin.csproj" />
+  <Project Path="../Examples/RepairPlugin/RepairPlugin.csproj" />
+  <Project Path="../PluginFixtures/ReverseMovementPlugin/ReverseMovementPlugin.csproj" />
+  <Project Path="../PluginFixtures/TeleportMotionPlugin/TeleportMotionPlugin.csproj" />
+  <Project Path="../PluginFixtures/TrainingBadgePlugin/TrainingBadgePlugin.csproj" />
+</Solution>

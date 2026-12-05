@@ -38,8 +38,6 @@ public sealed class FleetOrderHttpTests
         firstConfirmation.EnsureSuccessStatusCode();
         secondConfirmation.EnsureSuccessStatusCode();
         start.EnsureSuccessStatusCode();
-        MultiStepMovementFixture.Configure(host);
-        await MultiStepMovementFixture.Activate(host, GameId, Timeout);
 
         await Send(first, "CreateItem", Ship("a", "p1"));
         await Send(first, "CreateItem", Ship("b", "p1"));
@@ -86,7 +84,6 @@ public sealed class FleetOrderHttpTests
         var store = new MemorySnapshotStore(new());
         await host.Application.Runtime.SnapshotAndStop(store).WaitAsync(Timeout);
         await using var destination = new Factory();
-        MultiStepMovementFixture.Configure(destination);
         using var restoredPlayer = Player(destination, "p2");
         using var restoredOutsider = Player(destination, "guest");
         using var restoredSource = Player(destination, "p1");
@@ -151,6 +148,7 @@ public sealed class FleetOrderHttpTests
 
         protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.AllowLegacyRules().ConfigureServices(services =>
         {
+            services.AddShared(MultiStepMovementFixture.Load());
             services.AddShared(new FleetContextOrder("SupportRefuel", "Source", ["Target"]));
             services.AddShared(new ServerOptions
             {

@@ -35,7 +35,7 @@ public sealed partial class BattleFeedbackHttpTests
                 {
                     if (!enabled) return;
                     RegisterIoCDependencyGamePlugins.AddBuiltIn(new GameMechanic(registration =>
-                        registration.RegisterPhaseCommand(BattleMechanicDependencies.BeforeMovement, "Plugins.Tests.Fault",
+                        registration.RegisterMacroStep(BattleMechanicDependencies.BeforeMovementMacro, "Plugins.Tests.Fault",
                             (_, _) => new CallbackCommand(() =>
                             {
                                 if (Volatile.Read(ref tickFails) == 1) throw new InvalidOperationException("tick probe");

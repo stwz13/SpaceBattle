@@ -18,6 +18,7 @@ internal sealed class RuleLibraryEndpoints : IHttpRouteModule
                 {
                     plugin.Name,
                     plugin.RequiresGameStart,
+                    plugin.Dependencies,
                     actions = plugin.Actions,
                     itemKinds = plugin.ItemKinds.Select(kind => new { kind.Name, kind.ServerManaged }),
                     rules = plugin.Rules.Select(rule => new { rule.Name, rule.Defaults }),
