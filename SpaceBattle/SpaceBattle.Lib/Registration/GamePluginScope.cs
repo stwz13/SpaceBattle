@@ -46,6 +46,7 @@ internal sealed class GamePluginScope(GameScope game) : IGameScope
         : null;
 
     public void ActivateMechanics() => _activation.Activate(_active.Lifecycles, _services);
+    public Task SuspensionCleanup => _activation.SuspensionCleanup;
     public void SuspendMechanics() => _activation.Suspend();
 
     public void Initialize()

@@ -6,6 +6,7 @@ internal sealed class GameMechanicActivation
 {
     private readonly List<ActiveMechanic> _active = [];
     private bool _running;
+    public Task SuspensionCleanup { get; private set; } = Task.CompletedTask;
 
     public void Activate(IEnumerable<Func<IGamePluginServices, IGameMechanicLifecycle>> factories, IGamePluginServices services)
     {
@@ -74,12 +75,16 @@ internal sealed class GameMechanicActivation
     private List<Exception> Stop(IEnumerable<ActiveMechanic> mechanics)
     {
         var failures = new List<Exception>();
+        var pending = new List<Task>();
         foreach (var entry in mechanics.Reverse())
         {
             _active.Remove(entry);
             try { entry.Instance.Suspend(); }
             catch (Exception error) { failures.Add(error); }
+            if (entry.Instance is IGameSuspensionCleanup cleanup) pending.Add(cleanup.SuspensionCleanup);
         }
+        if (!SuspensionCleanup.IsCompleted) pending.Add(SuspensionCleanup);
+        if (pending.Count > 0) SuspensionCleanup = Task.WhenAll(pending);
         return failures;
     }
 

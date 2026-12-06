@@ -35,6 +35,8 @@ internal static class PlayerProgramComposition
         services.TryAddShared<IPlayerProgramGame>(provider => provider.GetRequiredService<PlayerProgramGame>());
         services.TryAddShared<IProgramProcess>(provider =>
             new ProgramProcess(provider.GetRequiredService<DockerProgramSettings>().StreamDrainTimeout));
+        services.TryAddShared<DockerProgramSessionHost>();
+        services.AddHostedService(provider => provider.GetRequiredService<DockerProgramSessionHost>());
         services.TryAddShared<IPlayerProgramSandbox, DockerPlayerProgramSandbox>();
         services.TryAddShared<IProgramOrderReader, JsonProgramOrderReader>();
         services.TryAddShared<PlayerProgramService>();

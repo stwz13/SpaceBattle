@@ -7,6 +7,7 @@ using SpaceBattle.Lib;
 namespace SpaceBattle.Http;
 
 public sealed class DockerPlayerProgramSandbox : IPlayerProgramSandbox, IDisposable
+    , IPlayerProgramSessionSandbox
 {
     private const int DockerControlOutputLimit = 1024;
     private readonly IProgramProcess _process;
@@ -14,7 +15,24 @@ public sealed class DockerPlayerProgramSandbox : IPlayerProgramSandbox, IDisposa
     private readonly DockerProgramSettings _settings;
     private readonly IPlayerProgramLimits _limits;
 
+    private readonly DockerProgramSessionHost _sessions;
+    private readonly ILogger _logger;
+
+    public IPlayerProgramSession Open(ProgramContainerLaunch launch, string game, string player)
+    {
+        ArgumentNullException.ThrowIfNull(launch);
+        ArgumentException.ThrowIfNullOrWhiteSpace(game);
+        ArgumentException.ThrowIfNullOrWhiteSpace(player);
+        return _sessions.Open(game, player, released =>
+            new DockerProgramSession(_process, _settings, _limits, _slots, launch, game, player, _logger, released));
+    }
+
     public DockerPlayerProgramSandbox(IProgramProcess process, DockerProgramSettings settings, IPlayerProgramLimits limits)
+        : this(process, settings, limits, new DockerProgramSessionHost(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<DockerPlayerProgramSandbox>.Instance) { }
+
+    public DockerPlayerProgramSandbox(IProgramProcess process, DockerProgramSettings settings, IPlayerProgramLimits limits,
+        DockerProgramSessionHost sessions, ILogger<DockerPlayerProgramSandbox> logger)
     {
         ArgumentNullException.ThrowIfNull(process);
         ArgumentNullException.ThrowIfNull(settings);
@@ -33,6 +51,8 @@ public sealed class DockerPlayerProgramSandbox : IPlayerProgramSandbox, IDisposa
         _slots = new SemaphoreSlim(settings.ParallelRuns);
         _settings = settings;
         _limits = limits;
+        _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
     public async Task<string> Run(ProgramContainerLaunch launch, string source, ProgramTurn turn, CancellationToken cancellationToken)
