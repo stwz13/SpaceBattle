@@ -146,8 +146,6 @@ public sealed class HttpFallbackCoverageTests
             await using var stock = new ServerHostTests.ConfiguredFactory(path);
             await using var factory = stock.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
             {
-                services.RemoveAll<IHttpBattleResultReader>();
-                services.RemoveAll<IHttpBattleResultQuery>();
             }));
             using var client = factory.CreateClient();
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AuthenticationTests.Token("p", "demo"));

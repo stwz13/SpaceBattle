@@ -1,6 +1,0 @@
-{
-  "BattleLimitsDefaults": {
-    "BattleSeconds": 600,
-    "ProjectileSeconds": 30
-  }
-}

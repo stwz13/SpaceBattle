@@ -15,11 +15,19 @@ public static class GameRuleAdapterServices
         services.Replace(SharedServices.Describe(provider =>
         {
             var configuration = provider.GetRequiredService<IConfiguration>();
-            return GameObjectRuleSchema.Load(configuration["GameRules:ObjectSchema"] ?? GameObjectRuleSchema.DefaultPath,
-                provider.GetServices<IGameObjectRuleValue>(), provider.GetServices<RegisterIoCDependencyGameRuleAdapter>()
-                    .Where(adapter => adapter.IsGenerated).Select(adapter => adapter.View),
-                provider.GetService<IGameInputFacade>() ?? GameInputFacade.Default);
+            return LoadSchema(provider, configuration["GameRules:ObjectSchema"] ?? GameObjectRuleSchema.DefaultPath);
         }));
         return services;
     }
+
+    internal static GameObjectRuleSchema LoadSchema(IServiceProvider provider, string path)
+    {
+        var views = provider.GetServices<GameRuleSchemaView>().Select(view => view.Type)
+            .Concat(provider.GetServices<RegisterIoCDependencyGameRuleAdapter>()
+                .Where(adapter => adapter.IsGenerated).Select(adapter => adapter.View));
+        return GameObjectRuleSchema.Load(path, provider.GetServices<IGameObjectRuleValue>(), views,
+            provider.GetService<IGameInputFacade>() ?? GameInputFacade.Default);
+    }
 }
+
+public sealed record GameRuleSchemaView(Type Type);

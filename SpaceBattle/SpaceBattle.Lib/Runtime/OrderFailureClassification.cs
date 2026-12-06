@@ -23,7 +23,6 @@ internal sealed class OrderFailureClassification : IOrderFailureClassifier
             UnauthorizedAccessException => new OrderFailure(true, "forbidden"),
             MessageFormatException => new OrderFailure(true, "invalid_order"),
             KeyNotFoundException => new OrderFailure(true, "resource_not_found"),
-            BattleFinishedException => new OrderFailure(true, "battle_finished"),
             InvalidOperationException => new OrderFailure(false, "operation_failed"),
             _ => new OrderFailure(false, "execution_failed")
         };

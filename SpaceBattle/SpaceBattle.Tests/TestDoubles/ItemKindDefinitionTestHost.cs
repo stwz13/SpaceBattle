@@ -8,6 +8,8 @@ namespace SpaceBattle.Tests;
 
 internal sealed class ItemKindDefinitionTestHost(string? definitionsPath, params string[] games) : WebApplicationFactory<Program>
 {
+    public static string SampleKinds => Path.Combine(AppContext.BaseDirectory, "TestData", "ItemKinds");
+
     public IGameRuntime Runtime => Services.GetRequiredService<IServerApplication>().Runtime;
 
     public IManagedGameHost Game(string id) => Assert.IsAssignableFrom<IManagedGameHost>(Runtime.Find(id));
@@ -24,6 +26,6 @@ internal sealed class ItemKindDefinitionTestHost(string? definitionsPath, params
                 Commands = ["CreateItem", FleetOrderCommand.Name], Items = ["*"]
             }),
             ItemKinds = new() { ["Ship"] = ["Owner", "Fuel"], ["Probe"] = ["Owner"] },
-            ItemKindDefinitionsPath = definitionsPath
+            ItemKindDefinitionsPath = definitionsPath ?? SampleKinds
         }));
 }

@@ -75,7 +75,7 @@ public sealed class BattleCompletionCoverageTests
     private static Action<IManagedGameHost, BattleOutcome> Create(IBattleResultStore store, IManagedGameRegistry registry,
         SemaphoreSlim gate, ILog log)
     {
-        var completion = ExtensionDependencyBranchTests.CreateLib("BattleCompletion", [store, registry, gate, log, null]);
+        var completion = ExtensionDependencyBranchTests.CreateLib(typeof(RegisterIoCDependencyBattleCompletion).Assembly, "BattleCompletion", [store, registry, gate, log, null]);
         return completion.GetType().GetMethod("Schedule")!.CreateDelegate<Action<IManagedGameHost, BattleOutcome>>(completion);
     }
 }

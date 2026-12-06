@@ -9,6 +9,8 @@ internal static class GamePluginCommandKeys
             || key.StartsWith("Context.", StringComparison.Ordinal)
             || key.StartsWith("Messages.Command.", StringComparison.Ordinal)
             || key.StartsWith("World.", StringComparison.Ordinal)
+            || key.StartsWith("Battle.", StringComparison.Ordinal)
+            || key.StartsWith("Movement.", StringComparison.Ordinal)
             || key.StartsWith("Plugins.", StringComparison.Ordinal)
             || (key.StartsWith("GameRules.Steps.", StringComparison.Ordinal) && key.EndsWith(".Create", StringComparison.Ordinal)));
 }

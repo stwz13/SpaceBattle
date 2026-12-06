@@ -46,7 +46,6 @@ public static class ServerComposition
                 SnapshotWriter = snapshotWriter,
                 CommandSnapshotCodecFactory = extensions.CommandSnapshotCodecFactory
             }.Execute();
-            BattleExecution.Register(() => extensions.BattlePolicy);
             IoCRegistrar.Register(ErrorDependencies.NamedActions, args => args.Length == 0
                 ? extensions.NamedActions : throw new ArgumentException("Named error actions take no arguments."));
             new RegisterIoCDependencyServerSecurity(options).Execute();

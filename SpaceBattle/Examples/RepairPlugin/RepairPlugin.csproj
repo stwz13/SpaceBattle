@@ -5,7 +5,7 @@
         <Nullable>enable</Nullable>
         <EnableDynamicLoading>true</EnableDynamicLoading>
     </PropertyGroup>
-    <ItemGroup>
+  <ItemGroup>
         <ProjectReference Include="../../SpaceBattle.Lib/SpaceBattle.Lib.csproj" Private="false" ExcludeAssets="runtime" />
     </ItemGroup>
 </Project>

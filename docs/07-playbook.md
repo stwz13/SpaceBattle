@@ -1,5 +1,7 @@
 # 07. Рецепты
 
+Для запуска штатного боя опубликуйте игровые DLL и передайте JSON-шаблон в лобби. [Сборка партии из DLL](19-plugin-composed-battle.md).
+
 ## 0. Правила работы
 
 - Не коммитить, не пушить и не переключать ветки без явной просьбы. Эксперименты, сборку и тесты делать в отдельной копии (`git worktree add ../wt <ветка>` или клон).
@@ -374,40 +376,18 @@ game.Post(operation.Start);
 
 ## 15. Подключить тики игры
 
-Перед переносом подключите на принимающем сервере механизмы, которым принадлежат секции в `extensions.pluginState`. При отсутствии обработчика сервер отклоняет подготовку переноса.
-
-В этом примере запускается отдельная игра с фазой коллизий. Штатный бой читает полный список из `Tick.config`. Здесь `collisionTablesDirectory` содержит таблицу `Ship-Torpedo.collisions`, а предикаты `isShip` и `isTorpedo` выбирают участников в ролях `Target` и `Source`.
+В игровом пакете объявите макрокоманду через `RegisterMacro`, а её шаги — через `RegisterMacroStep`. Свяжите её с повторяемым тиком через `RunTick`. В аргументах передайте свежий список объектов, если он нужен шагам.
 
 ```csharp
-// В скоупе игры с зарегистрированным IBattleContext.
-new RegisterIoCDependencyMacroCommand().Execute();
-new RegisterIoCDependencyActionConfigurations(Path.Combine(AppContext.BaseDirectory, "Config")).Execute();
-new RegisterIoCDependencyGameTicks(
-    () => [WorldCollisionDependencies.Check],
-    () => [Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage.GetSnapshot()]).Execute();
-new RegisterIoCDependencyCollisions(collisionTablesDirectory).Execute();
-new RegisterIoCDependencyContextActionComposition().Execute();
-new RegisterIoCDependencyCodeGeneration().Execute();
-new RegisterIoCDependencyGeneratedStrategiesWithAdapters([typeof(DestroyIfDeadCommand).Assembly],
-    [typeof(IDamageTarget), typeof(IDamageSource)], []).Execute();
-new RegisterIoCDependencyDamageContextCommand("Context.ApplyDamage", "Target", "Source").Execute();
-new RegisterIoCDependencyContextCommand("Context.DestroyIfDead",
-    GeneratedNames.CommandDependency(typeof(DestroyIfDeadCommand)), "Target").Execute();
-new RegisterIoCDependencyWorldCollisions(isShip, isTorpedo, "Collisions.Ship-Torpedo", "Hit").Execute();
-var ticks = Ioc.Resolve<LongOperationCommands>(GameTickDependencies.Create, new CommandReceiver(game.Post));
-game.Post(ticks.Start);
+var tick = new GamePluginMacro("Plugins.Example.Tick", typeof(IReadOnlyCollection<IGameItem>));
+registration.RegisterMacro(tick);
+registration.RegisterMacroStep(tick, "Plugins.Example.Advance", (game, args) =>
+    new AdvanceCommand((IReadOnlyCollection<IGameItem>)args[0]));
+registration.RunTick(tick, game =>
+    [game.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage).GetSnapshot()]);
 ```
 
-В штатном бою `Tick.config` читается при каждом тике. В самостоятельной игре используйте нужный источник ключей в первом аргументе регистрации. Пустой список фаз даёт пустой шаг, а длительная операция продолжает ставить тики до остановки.
-
-Команда, которая переместила объект, передаёт в фазу его фактические начальную и конечную позиции. Записывайте один участок на объект за интервал тика из той же игровой очереди.
-
-```csharp
-var segments = Ioc.Resolve<WorldMovementSegments>(WorldCollisionDependencies.MovementSegments);
-segments.Record(item, start, end);
-```
-
-Для остановки поставьте `ticks.Stop` в ту же очередь. Для одного шага разрешите `Ioc.Resolve<ICommand>(GameTickDependencies.Step)` и поставьте полученную команду отдельно. Игра выполняет команды на потоке-владельце своего скоупа и очереди.
+Сервер запускает повторяемый тик в очереди партии. Одноразовый шаг доступен как `GameTickDependencies.Step`. Штатный бой добавляет движение и коллизии через выбранные пакеты, описанные в [сборке боя из DLL](19-plugin-composed-battle.md).
 
 ## 16. Перенести работающую партию по HTTP
 

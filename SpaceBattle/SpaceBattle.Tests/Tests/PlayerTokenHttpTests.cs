@@ -52,10 +52,7 @@ public sealed class PlayerTokenHttpTests
 
         using var lobby = await first.PostAsJsonAsync(Rules + "/lobby", new[] { "p1", "p2" });
         Assert.Equal(HttpStatusCode.Created, lobby.StatusCode);
-        using var proposal = await first.PutAsJsonAsync(Rules, new
-        {
-            parameters = new Dictionary<string, object> { ["objects.Ship"] = new { turnSteps = 2 } }
-        });
+        using var proposal = await first.PutAsJsonAsync(Rules, CurrentBattleTestConfiguration.Rules());
         Assert.Equal(HttpStatusCode.OK, proposal.StatusCode);
         using var firstConfirm = await first.PostAsync(Rules + "/1/confirm", null);
         Assert.Equal(HttpStatusCode.NoContent, firstConfirm.StatusCode);
@@ -155,7 +152,10 @@ public sealed class PlayerTokenHttpTests
         {
             ["Owner"] = new { type = "string", value = owner },
             ["Position"] = new { type = "vector", value = new[] { 0, 0 } },
-            ["Direction"] = new { type = "angle", value = 0 }
+            ["Direction"] = new { type = "angle", value = 0 },
+            ["AngularVelocity"] = new { type = "angle", value = 2 },
+            ["Speed"] = new { type = "int", value = 1 },
+            ["Fuel"] = new { type = "int", value = 10 }
         }
     };
 
@@ -173,7 +173,7 @@ public sealed class PlayerTokenHttpTests
         private static readonly string SecondHash = Hash(SecondPassword);
 
         protected override void ConfigureWebHost(IWebHostBuilder builder) =>
-            builder.ConfigureAppConfiguration((_, configuration) =>
+            builder.WithBattlePackages().ConfigureAppConfiguration((_, configuration) =>
             {
                 var settings = new Dictionary<string, string?>
                 {

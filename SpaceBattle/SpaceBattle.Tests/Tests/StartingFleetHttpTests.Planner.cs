@@ -24,8 +24,7 @@ public sealed partial class StartingFleetHttpTests
                 new StartingFleetItem("Ship", "first", new Dictionary<string, object> { ["Owner"] = "p1", ["Fuel"] = 31 }),
                 new StartingFleetItem("Ship", "second", new Dictionary<string, object> { ["Owner"] = "p2", ["Fuel"] = 29 })
             });
-        await using var host = new Factory(catalog: Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.json"),
-            compose: services => services.AddShared(planner.Object));
+        await using var host = new Factory(planner.Object);
         using var first = Player(host, "p1");
         using var second = Player(host, "p2");
 

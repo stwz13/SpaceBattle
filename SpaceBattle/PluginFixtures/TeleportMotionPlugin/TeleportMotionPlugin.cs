@@ -12,6 +12,8 @@ public sealed class TeleportMotionPlugin : IGamePlugin
     {
         registration.ActivateAfterTick();
         registration.RegisterService(Arrivals, _ => new HashSet<string>(StringComparer.Ordinal));
+        registration.RegisterService(MovementDependencies.HasPendingPath, services => item =>
+            services.Resolve<HashSet<string>>(Arrivals.Key).Contains(ItemId(item)));
         registration.RegisterCommand(MovementDependencies.WritePosition, (services, args) =>
         {
             var item = (IGameItem)args[0];

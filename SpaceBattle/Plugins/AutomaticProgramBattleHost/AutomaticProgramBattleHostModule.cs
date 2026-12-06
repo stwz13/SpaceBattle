@@ -1,0 +1,28 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using SpaceBattle.Http;
+using SpaceBattle.Lib;
+
+namespace SpaceBattle.Plugins;
+
+public sealed class AutomaticProgramBattleHostModule : IHttpHostModule
+{
+    public void Configure(IServiceCollection services, IConfiguration configuration)
+    {
+        var interval = configuration.GetValue("PlayerPrograms:Automatic:TurnInterval", TimeSpan.FromSeconds(1));
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(interval, TimeSpan.Zero);
+        services.TryAddShared<AutomaticProgramBattlePresence>();
+        services.AddShared<IGameRuleParameter>(provider =>
+            new AutomaticProgramBattleRule(provider.GetRequiredService<IPlayerProgramStore>()));
+        services.AddShared(provider => GamePluginPackage.Prepare(AutomaticProgramBattleMechanic.Package,
+        [
+            new AutomaticProgramBattleMechanic(store => new PlayerProgramService(store,
+                provider.GetServices<IPlayerProgramLanguage>(), provider.GetRequiredService<IPlayerProgramGame>(),
+                provider.GetRequiredService<IPlayerProgramLimits>(), provider.GetRequiredService<IProgramOrderReader>()),
+                provider.GetRequiredService<TimeProvider>(), interval,
+                (message, error) => provider.GetRequiredService<ILogger<AutomaticProgramBattleHostModule>>()
+                    .LogWarning(error, "{ProgramBattleMessage}", message),
+                provider.GetRequiredService<AutomaticProgramBattlePresence>().MarkActivated)
+        ]));
+        services.TryAddEnumerable(SharedServices.Describe<IHttpRouteModule, AutomaticProgramBattleHttpModule>());
+    }
+}

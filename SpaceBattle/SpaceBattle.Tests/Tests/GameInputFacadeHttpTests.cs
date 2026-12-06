@@ -104,7 +104,7 @@ public sealed class GameInputFacadeHttpTests
             using var malformed = await first.PostAsync("/messages", new StringContent("<", Encoding.UTF8, "application/testxml"));
             Assert.Equal(HttpStatusCode.BadRequest, malformed.StatusCode);
             using var proposal = await first.PutAsync(Rules, Body(format, """
-                {"parameters":{"objects.Probe":{"turnSteps":2},"future":{"values":[null,true,false,1e100,"ok"]}}}
+                {"plugins":["test-format"],"parameters":{"objects.Probe":{"turnSteps":2},"future":{"values":[null,true,false,1e100,"ok"]}}}
                 """));
             proposal.EnsureSuccessStatusCode();
             foreach (var player in new[] { first, second })
@@ -265,7 +265,18 @@ public sealed class GameInputFacadeHttpTests
     }
 
     private static WebApplicationFactory<Program> WithFormats(ItemKindDefinitionTestHost host) => host.WithWebHostBuilder(builder =>
-        builder.ConfigureServices(services => services.AddShared<IGameInputFormatReader, TestXmlGameInputReader>()));
+        builder.WithTestPackage("test-format", registration =>
+        {
+            const string turns = "objects.Probe";
+            const string angularVelocity = "Plugins.Tests.Format.AngularVelocity";
+            var key = GeneratedNames.CommandDependency(typeof(RotateCommand));
+            registration.RegisterRuleParameter(new GamePluginRule(turns, value => _ = value.GetProperty("turnSteps").GetInt32()));
+            registration.RegisterDependency(angularVelocity, (services, _) =>
+                new Angle(services.Resolve<JsonElement>(GamePluginRule.SettingsKey(turns)).GetProperty("turnSteps").GetInt32()));
+            registration.RegisterGeneratedCommands(typeof(RotateCommand));
+            registration.RegisterGeneratedAdapters([], [new Dependency(typeof(IRotating), nameof(IRotating.AngularVelocity), angularVelocity)]);
+            registration.RegisterAction(new GamePluginAction("Rotation", [key], [key]));
+        }).ConfigureServices(services => services.AddShared<IGameInputFormatReader, TestXmlGameInputReader>()));
 
     private static HttpClient Player(WebApplicationFactory<Program> host, string player)
     {

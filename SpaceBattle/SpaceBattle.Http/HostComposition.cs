@@ -14,9 +14,8 @@ public static class HostComposition
         PeerTransferComposition.Configure(services, configuration);
         PlayerTokenComposition.Configure(services, configuration);
         PlayerProgramComposition.Configure(services, configuration);
-        BattleHostComposition.Configure(services, configuration);
         GameRuleComposition.RegisterServices(services, configuration);
-        ServerHostComposition.Configure(services, configuration);
+        ServerHostComposition.Configure(services);
         PeerTransferComposition.AddExpiryService(services);
     }
 }

@@ -72,7 +72,7 @@ public sealed class StartingFleetCatalogTests
             {"fleets":{"first":["fighter"],"second":["fighter"]},"initial":{"fighter":null}}
             """);
 
-        Assert.Throws<ArgumentException>(() => new StartingFleetParameter(catalog).Validate(proposal.RootElement));
+        Assert.Throws<ArgumentException>(() => new StartingFleetPlanner(catalog).Validate(proposal.RootElement));
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public sealed class StartingFleetCatalogTests
             var catalog = JsonNode.Parse(await File.ReadAllTextAsync(StartingFleetCatalog.DefaultPath))!.AsObject();
             catalog["templates"]!["fighter"]!.AsObject().Remove("adjustable");
             await File.WriteAllTextAsync(path, catalog.ToJsonString());
-            var parameter = new StartingFleetParameter(StartingFleetCatalog.Load(path, ["Ship", "Tanker"]));
+            var parameter = new StartingFleetPlanner(StartingFleetCatalog.Load(path, ["Ship", "Tanker"]));
             using var defaults = JsonDocument.Parse("""
                 {"fleets":{"first":["fighter"],"second":["fighter"]},"initial":{"fighter":{}}}
                 """);

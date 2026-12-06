@@ -1,0 +1,68 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using SpaceBattle.Lib;
+
+namespace SpaceBattle.Plugins;
+
+public sealed class MovementPlugin : IGamePlugin
+{
+    private const string Velocity = "Plugins.Movement.Velocity";
+    private static readonly GamePluginService<WorldMovement> Movement =
+        GamePluginService<WorldMovement>.Declare("Plugins.Movement.State");
+
+    public void Configure(IGamePluginRegistration registration)
+    {
+        registration.RegisterItemProperties("Ship", "Position", "Direction", "Speed", "Fuel", "FuelConsumption?");
+        registration.RegisterItemProperties("Tanker", "Position?", "Direction?", "Speed?", "Fuel?", "FuelConsumption?");
+        registration.RegisterGeneratedCommands(typeof(MoveCommand), typeof(CheckFuelCommand), typeof(BurnFuelCommand));
+        registration.RegisterGeneratedAdapters([], [new Dependency(typeof(IMoving), nameof(IMoving.Velocity), Velocity)]);
+        var speed = new ShipSpeedRule();
+        registration.RegisterRuleParameter(new GamePluginRule(speed.Name, speed.Validate));
+        registration.RegisterDependency(Velocity, (services, args) =>
+        {
+            var item = (IGameItem)args[0];
+            if (BattleItemProperties.Read<Vector>(item, nameof(IMoving.Velocity)) is { } stored) return stored;
+            var configured = services.Resolve<JsonElement>(GamePluginRule.SettingsKey(speed.Name));
+            var amount = configured.ValueKind != JsonValueKind.Undefined
+                && BattleItemProperties.Read<string>(item, SerializationDependencies.KindProperty) == "Ship"
+                ? speed.Decode(configured) : (int)item.GetProperty("Speed");
+            return VelocityCalculation.FromSpeedAndDirection(amount, (Angle)item.GetProperty("Direction"));
+        });
+        registration.RegisterService(Movement, services => new WorldMovement([], (action, item) =>
+            services.Resolve<ICommand>("Commands.Action", action, item), run =>
+                services.Resolve<IErrorRecovery>(ErrorDependencies.Recovery, services.Resolve<string>(GamePluginDependencies.GameId)).Execute(run)));
+        registration.RequireDependency(MovementDependencies.HasPendingPath.Key);
+        registration.RequireDependency(MovementDependencies.WritePosition);
+        registration.RegisterPropertyWriter<IMoving>(nameof(IMoving.Position), (services, item, value, write) =>
+            services.Resolve<ICommand>(MovementDependencies.WritePosition, item, value, write));
+        RegisterToggle(registration, "StartMovement", MovementDependencies.Start, true);
+        RegisterToggle(registration, "StopMovement", MovementDependencies.Stop, false);
+
+        var steps = new[] { typeof(CheckFuelCommand), typeof(MoveCommand), typeof(BurnFuelCommand) }
+            .Select(GeneratedNames.CommandDependency).ToArray();
+        registration.RegisterAction(new GamePluginAction("Movement", steps, steps, fixedSequence: true));
+        registration.RegisterMacroStep(BattleMechanicDependencies.MovementMacro, MovementDependencies.Advance, (services, args) =>
+            new CallbackCommand(() => services.Resolve<WorldMovement>(Movement.Key).Advance((IReadOnlyCollection<IGameItem>)args[0],
+                services.Resolve<Func<IGameItem, bool>>(MovementDependencies.HasPendingPath.Key))));
+        registration.RegisterSnapshotSection("activeMovement",
+            services => JsonSerializer.SerializeToNode(Storage(services).GetSnapshot()
+                .Where(services.Resolve<WorldMovement>(Movement.Key).IsActive).Select(item => (string)item.GetProperty(SerializationDependencies.IdProperty))),
+            (services, data) =>
+            {
+                var active = data.Deserialize<string[]>()!.ToHashSet(StringComparer.Ordinal);
+                var movement = services.Resolve<WorldMovement>(Movement.Key);
+                foreach (var item in Storage(services).GetSnapshot().Where(item => active.Contains((string)item.GetProperty(SerializationDependencies.IdProperty))))
+                    movement.Start(item);
+            });
+    }
+
+    private static IGameItemStorage Storage(IGamePluginServices services) =>
+        services.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage);
+
+    private static void RegisterToggle(IGamePluginRegistration registration, string name, string key, bool active)
+    {
+        registration.RegisterCommand(key, (services, args) => new CallbackCommand(() =>
+            services.Resolve<WorldMovement>(Movement.Key).SetActive((IGameItem)args[0], active, services.Undo)));
+        registration.RegisterAction(new GamePluginAction(name, [key], [key], fixedSequence: true));
+    }
+}

@@ -8,7 +8,6 @@ public sealed partial class ServerExtensionRegistration
     private readonly List<Action<string>> _release = [];
     private readonly List<Func<AuthenticatedReceiverContext, IMessageReceiver, IMessageReceiver>> _receivers = [];
     private readonly List<Func<IMessage, IErrorRecovery, IErrorRecovery>> _recovery = [];
-    private IBattleExecutionPolicy _battleExecution = new StandardBattleExecution();
     internal NamedErrorActions NamedActions { get; private set; } = NamedErrorActions.Empty;
 
     internal void UseNamedErrorActions(NamedErrorActions actions)
@@ -26,21 +25,12 @@ public sealed partial class ServerExtensionRegistration
         _receivers.Add(decorate ?? throw new ArgumentNullException(nameof(decorate)));
     public void DecorateRecovery(Func<IMessage, IErrorRecovery, IErrorRecovery> decorate) =>
         _recovery.Add(decorate ?? throw new ArgumentNullException(nameof(decorate)));
-    public void UseBattleExecution(IBattleExecutionPolicy policy) => _battleExecution = policy ?? throw new ArgumentNullException(nameof(policy));
-
-    public void DecorateBattleExecution(Func<IBattleExecutionPolicy, IBattleExecutionPolicy> decorate)
-    {
-        ArgumentNullException.ThrowIfNull(decorate);
-        _battleExecution = decorate(_battleExecution);
-    }
-
     public void NotifyGameReleased(string id)
     {
         foreach (var release in _release) release(id);
     }
 
     internal IGameIdAdmission Admission => new GameIdAdmission(_admission.ToArray());
-    internal IBattleExecutionPolicy BattlePolicy => _battleExecution;
     internal void ApplyOptions(ServerOptions options) => _options.ForEach(configure => configure(options));
     internal void Install(ILog log) => _configure.ForEach(configure => configure(log));
 

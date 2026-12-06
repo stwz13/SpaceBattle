@@ -12,19 +12,26 @@
     </ItemGroup>
 
     <ItemGroup>
-        <None Update="Config\*.config" CopyToOutputDirectory="PreserveNewest" />
-        <None Update="Config\ObjectRules.json" CopyToOutputDirectory="PreserveNewest" />
-        <None Update="Config\StartingFleets.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-        <None Update="Config\ItemKinds\*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    </ItemGroup>
-
-    <ItemGroup>
         <Reference Include="core">
             <HintPath>..\Assemblies\core.dll</HintPath>
         </Reference>
         <Reference Include="scopes">
             <HintPath>..\Assemblies\scopes.dll</HintPath>
         </Reference>
+    </ItemGroup>
+
+    <ItemGroup>
+
+        <InternalsVisibleTo Include="BattleLimitsPlugin" />
+        <InternalsVisibleTo Include="StartingFleetPlugin" />
+        <InternalsVisibleTo Include="BattleRulesPlugin" />
+        <InternalsVisibleTo Include="MovementPlugin" />
+        <InternalsVisibleTo Include="SingleStepPathsPlugin" />
+        <InternalsVisibleTo Include="RotationPlugin" />
+        <InternalsVisibleTo Include="ShootingPlugin" />
+        <InternalsVisibleTo Include="RefuelPlugin" />
+        <InternalsVisibleTo Include="DamagePlugin" />
+        <InternalsVisibleTo Include="CollisionPlugin" />
     </ItemGroup>
 
 </Project>

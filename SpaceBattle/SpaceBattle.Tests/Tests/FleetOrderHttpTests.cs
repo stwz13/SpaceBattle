@@ -25,12 +25,10 @@ public sealed class FleetOrderHttpTests
         using var outsider = Player(host, "guest");
         using var lobby = await first.PostAsJsonAsync(Rules + "/lobby", new[] { "p1", "p2" });
         lobby.EnsureSuccessStatusCode();
-        var move = GeneratedNames.CommandDependency(typeof(MoveCommand));
-        using var agreement = await first.PutAsJsonAsync(Rules, new
+        using var agreement = await first.PutAsJsonAsync(Rules, CurrentBattleTestConfiguration.Rules(new
         {
-            actions = new Dictionary<string, string[]> { ["DoubleMove"] = [move, move], ["SupportRefuel"] = ["Context.Refuel"] },
-            parameters = new Dictionary<string, object> { ["objects.Ship"] = new { speed = 3, turnSteps = 2 } }
-        });
+            parameters = new Dictionary<string, object> { ["Ship.Speed"] = 3 }
+        }, multiStep: true, additionalPackages: ["test-orders"]));
         agreement.EnsureSuccessStatusCode();
         using var firstConfirmation = await first.PostAsync(Rules + "/1/confirm", null);
         using var secondConfirmation = await second.PostAsync(Rules + "/1/confirm", null);
@@ -38,8 +36,6 @@ public sealed class FleetOrderHttpTests
         firstConfirmation.EnsureSuccessStatusCode();
         secondConfirmation.EnsureSuccessStatusCode();
         start.EnsureSuccessStatusCode();
-        MultiStepMovementFixture.Configure(host);
-        await MultiStepMovementFixture.Activate(host, GameId, Timeout);
 
         await Send(first, "CreateItem", Ship("a", "p1"));
         await Send(first, "CreateItem", Ship("b", "p1"));
@@ -86,7 +82,6 @@ public sealed class FleetOrderHttpTests
         var store = new MemorySnapshotStore(new());
         await host.Application.Runtime.SnapshotAndStop(store).WaitAsync(Timeout);
         await using var destination = new Factory();
-        MultiStepMovementFixture.Configure(destination);
         using var restoredPlayer = Player(destination, "p2");
         using var restoredOutsider = Player(destination, "guest");
         using var restoredSource = Player(destination, "p1");
@@ -130,7 +125,7 @@ public sealed class FleetOrderHttpTests
             ["Position"] = new { type = "vector", value = new[] { 0, 0 } },
             ["Direction"] = new { type = "angle", value = 0 },
             ["Speed"] = new { type = "int", value = 1 },
-            ["AngularVelocity"] = new { type = "angle", value = 1 },
+            ["AngularVelocity"] = new { type = "angle", value = 2 },
             ["Fuel"] = new { type = "int", value = 5 }
         }
     };
@@ -149,9 +144,16 @@ public sealed class FleetOrderHttpTests
     {
         public IServerApplication Application => Services.GetRequiredService<IServerApplication>();
 
-        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.AllowLegacyRules().ConfigureServices(services =>
+        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.WithBattlePackages().WithTestPackage("test-orders", registration =>
         {
-            services.AddShared(new FleetContextOrder("SupportRefuel", "Source", ["Target"]));
+            var move = GeneratedNames.CommandDependency(typeof(MoveCommand));
+            registration.RegisterAction(new GamePluginAction("DoubleMove", [move, move], [move]));
+            registration.RegisterAction(new GamePluginAction("SupportRefuel", ["Context.Refuel"], ["Context.Refuel"])
+            {
+                ContextOrder = new FleetContextOrder("SupportRefuel", "Source", ["Target"])
+            });
+        }).ConfigureServices(services =>
+        {
             services.AddShared(new ServerOptions
             {
                 JwtSecret = AuthenticationTests.Secret,
@@ -159,11 +161,6 @@ public sealed class FleetOrderHttpTests
                 CommandTargets = new() { ["CreateItem"] = "id", [FleetOrderCommand.Name] = "id" },
                 Players = new[] { "p1", "p2", "guest" }.ToDictionary(player => player, _ =>
                     new PlayerAccessOptions { Commands = ["CreateItem", FleetOrderCommand.Name], Items = ["*"] }),
-                ItemKinds = new()
-                {
-                    ["Ship"] = ["Owner", "Position", "Direction", "Speed", "AngularVelocity", "Fuel"],
-                    ["Tanker"] = ["Owner", "FuelReserve", "RefuelAmount"]
-                }
             });
         });
     }

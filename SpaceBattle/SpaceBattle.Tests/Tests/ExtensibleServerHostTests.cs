@@ -40,6 +40,7 @@ public sealed partial class ExtensibleServerHostTests
             services.AddShared(snapshots);
             services.AddShared<IServerExtension>(new ConfigureServerExtension(registration =>
             {
+                registration.AddOptions(options => options.ItemKindDefinitionsPath = ItemKindDefinitionTestHost.SampleKinds);
                 registration.UseBattleContextFactory(contexts.Object);
                 registration.UseGameItemFactory(items.Object);
                 registration.UseGameQueueFactory(NewQueue);

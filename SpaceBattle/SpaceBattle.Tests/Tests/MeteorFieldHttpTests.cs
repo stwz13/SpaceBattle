@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,26 +21,6 @@ public sealed partial class MeteorFieldHttpTests
     private const string Rules = "/games/" + GameId + "/rules";
     private const string State = "/games/" + GameId + "/state";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
-
-    [Fact]
-    public async Task Another_Registered_Tick_Rule_Runs_Alongside_Meteors_And_Saves_Its_Own_State()
-    {
-        var phases = new ConcurrentDictionary<string, bool>();
-        await using var factory = new Factory(new TestClock()) { ObservePhase = name => phases.TryAdd(name, true) };
-        using var first = Player(factory, "p1");
-        using var second = Player(factory, "p2");
-        await Publish(factory);
-        await Start(first, second, maxActive: 1, includeProbe: true);
-        await Ship(first, "s1", "p1", 0, 10);
-        await Ship(second, "s2", "p2", 0, 20);
-        await Eventually(() => Task.FromResult(phases.ContainsKey("prepare") && phases.ContainsKey("collide") && phases.ContainsKey("complete")));
-        var host = Assert.IsAssignableFrom<IManagedGameHost>(factory.Runtime.Find(GameId));
-        var snapshot = await host.PauseAndSnapshot().WaitAsync(Timeout);
-        using var json = System.Text.Json.JsonDocument.Parse(snapshot);
-        var rules = json.RootElement.GetProperty("extensions").GetProperty("pluginState");
-        Assert.Equal(17, rules.GetProperty("Tests.TickRule").GetProperty("Marker").GetInt32());
-        Assert.True(rules.TryGetProperty("Battle.Meteors", out _));
-    }
 
     [Fact]
     public async Task A_Full_Field_Skips_Spawns_And_The_Next_Slot_Survives_Restore()
@@ -142,7 +123,9 @@ public sealed partial class MeteorFieldHttpTests
         using var first = Player(factory, "p1");
         await Lobby(first);
         await Publish(factory);
-        using var body = new StringContent("{\"plugins\":[\"meteors@1\"],\"parameters\":{\"Battle.Meteors\":" + settings + "}}", Encoding.UTF8, "application/json");
+        var rules = CurrentBattleTestConfiguration.Rules(JsonNode.Parse("{\"parameters\":{\"Battle.Meteors\":" + settings + "}}"),
+            additionalPackages: [Package]);
+        using var body = new StringContent(rules.ToJsonString(), Encoding.UTF8, "application/json");
         using var reply = await first.PutAsync(Rules, body);
         Assert.Equal(HttpStatusCode.BadRequest, reply.StatusCode);
     }
@@ -170,14 +153,13 @@ public sealed partial class MeteorFieldHttpTests
         return await admin.PutAsync($"/rule-library/plugins/{Package}", body);
     }
 
-    private static async Task Start(HttpClient first, HttpClient second, int maxActive, bool includeProbe = false)
+    private static async Task Start(HttpClient first, HttpClient second, int maxActive)
     {
         await Lobby(first);
         var parameters = new Dictionary<string, object> { ["Battle.Meteors"] = new { intervalSeconds = 2, speed = 2, maxActive } };
-        if (includeProbe) parameters.Add("Tests.TickRule", 17);
-        using var proposal = await first.PutAsJsonAsync(Rules, new { plugins = new[] { Package },
+        using var proposal = await first.PutAsJsonAsync(Rules, CurrentBattleTestConfiguration.Rules(new { plugins = new[] { Package },
             actions = new Dictionary<string, string[]> { ["Rotation"] = ["Commands.SpaceBattle_Lib_RotateCommand", "Commands.SpaceBattle_Lib_RotateCommand"] },
-            availableActions = new[] { "Rotation" }, parameters });
+            availableActions = new[] { "Rotation" }, parameters }));
         proposal.EnsureSuccessStatusCode();
         foreach (var player in new[] { first, second })
         {
@@ -204,6 +186,8 @@ public sealed partial class MeteorFieldHttpTests
                 {
                     ["Owner"] = new { type = "string", value = owner },
                     ["Position"] = new { type = "vector", value = new[] { x, y } },
+                    ["Fuel"] = new { type = "int", value = 5 },
+                    ["Speed"] = new { type = "int", value = 1 },
                     ["Direction"] = new { type = "angle", value = 0 },
                     ["AngularVelocity"] = new { type = "angle", value = 1 },
                 },

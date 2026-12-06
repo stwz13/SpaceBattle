@@ -46,6 +46,17 @@ public class GameRulesLobbyTests
     [Fact]
     public async Task Only_Unanimous_Current_Rules_Start_And_Affect_Their_Game()
     {
+        const string move = "Plugins.Test.Move";
+        var package = GamePluginPackage.Prepare("movement", [new GameMechanic(registration =>
+        {
+            registration.RegisterCommand(move, (_, args) => new CallbackCommand(() =>
+            {
+                var item = (IGameItem)args[0];
+                item.SetProperty("Position", (Vector)item.GetProperty("Position") + new Vector(2, 1));
+            }));
+            registration.RegisterAction(new GamePluginAction("Movement", [move], [move]));
+        })]);
+        var library = new GameRuleLibrary(new Packages(package));
         AgreedGameStarter starter = null!;
         var app = ServerComposition.Create(new ServerOptions
         {
@@ -53,23 +64,19 @@ public class GameRulesLobbyTests
             JwtSecret = AuthenticationTests.Secret
         }, configureCommands: () =>
         {
-            new RegisterIoCDependencyCodeGeneration().Execute();
-            new RegisterIoCDependencyGeneratedStrategies(typeof(MoveCommand).Assembly, []).Execute();
             new RegisterIoCDependencyMacroCommand().Execute();
             new RegisterIoCDependencyActionComposition().Execute();
-            new RegisterIoCDependencyRuleCommand("Move", args =>
-                Ioc.Resolve<Lib.ICommand>(GeneratedNames.CommandDependency(typeof(MoveCommand)), args)).Execute();
-            new RegisterIoCDependencyActionConfigurations(Path.Combine(AppContext.BaseDirectory, "Config")).Execute();
-            starter = GameRulesComposition.CreateStarter();
+            starter = GameRulesComposition.CreateStarter(GameRuleParameterCatalog.Empty, library.Prepare);
         });
-        var lobby = new GameRulesLobby("custom-game", ["p1", "p2"]);
-        var original = lobby.Propose("p1", Movement("Move"));
-        lobby.Confirm("p1", original);
-        var updated = lobby.Propose("p2", new GameActionRules(new Dictionary<string, string[]>
+        var lobby = new GameRulesLobby("custom-game", ["p1", "p2"])
         {
-            ["Movement"] = ["Move", "Move"],
-            ["EmergencyJump"] = ["Move", "Mods.Warp.v2"]
-        }));
+            ValidateConfiguration = rules => library.Prepare(rules)
+        };
+        GameActionRules Select(params string[] steps) => new(new Dictionary<string, string[]> { ["Movement"] = steps }, plugins: ["movement"]);
+        var original = lobby.Propose("p1", Select(move));
+        lobby.Confirm("p1", original);
+        Assert.Throws<ArgumentException>(() => lobby.Propose("p2", Select("Plugins.Missing")));
+        var updated = lobby.Propose("p2", Select(move, move));
 
         Assert.Empty(lobby.Current!.ConfirmedBy);
         Assert.Throws<InvalidOperationException>(() => lobby.Confirm("p1", original));
@@ -95,23 +102,13 @@ public class GameRulesLobbyTests
 
             var custom = started[0];
             var standard = Assert.IsAssignableFrom<IManagedGameHost>(app.Runtime.Find("default-game"));
-            await custom.Execute(() => AssertMovement(new Vector(4, 2), 10, ["Move", "Move"]))
-                .WaitAsync(TimeSpan.FromSeconds(10));
             await custom.Execute(() =>
             {
-                var ship = new GameItem(new Dictionary<string, object>
-                    { ["Position"] = new Vector(0, 0), ["Velocity"] = new Vector(2, 1) });
-                var missing = Assert.ThrowsAny<Exception>(() =>
-                    Ioc.Resolve<Lib.ICommand>("Commands.Action", "EmergencyJump", ship).Execute());
-                Assert.Contains("Mods.Warp.v2", missing.ToString());
-                Assert.Equal(new Vector(0, 0), ship.GetProperty("Position"));
-                new RegisterIoCDependencyRuleCommand("Mods.Warp.v2", args =>
-                    new CallbackCommand(() => ((IGameItem)args[0]).SetProperty("Jumped", true))).Execute();
-                Ioc.Resolve<Lib.ICommand>("Commands.Action", "EmergencyJump", ship).Execute();
-                Assert.Equal(true, ship.GetProperty("Jumped"));
-                Assert.Equal(new Vector(2, 1), ship.GetProperty("Position"));
+                var ship = new GameItem(new Dictionary<string, object> { ["Position"] = new Vector(0, 0) });
+                Ioc.Resolve<Lib.ICommand>("Commands.Action", "Movement", ship).Execute();
+                Assert.Equal(new Vector(4, 2), ship.GetProperty("Position"));
             }).WaitAsync(TimeSpan.FromSeconds(10));
-            await standard.Execute(() => AssertMovement(new Vector(2, 1), 9, ["CheckFuel", "Move", "BurnFuel"]))
+            await standard.Execute(() => Assert.False(ScopeExecution.TryResolve<Lib.ICommand>(move, out _)))
                 .WaitAsync(TimeSpan.FromSeconds(10));
         }
         finally { await app.Stop().WaitAsync(TimeSpan.FromSeconds(10)); }
@@ -120,19 +117,9 @@ public class GameRulesLobbyTests
     private static GameActionRules Movement(params string[] steps) =>
         new(new Dictionary<string, string[]> { ["Movement"] = steps });
 
-    private static void AssertMovement(Vector expectedPosition, int expectedFuel, string[] stepNames)
+    private sealed class Packages(GamePluginPackage package) : IGamePluginCatalog
     {
-        var keys = Ioc.Resolve<string[]>("Specs.Movement");
-        var expectedKeys = stepNames.Length == 2 ? stepNames.Select(name => $"GameRules.Steps.{name}.Create")
-            : stepNames.Select(name => $"Commands.SpaceBattle_Lib_{name}Command");
-        Assert.Equal(expectedKeys, keys);
-        var item = new GameItem(new Dictionary<string, object>
-        {
-            ["Position"] = new Vector(0, 0), ["Velocity"] = new Vector(2, 1),
-            ["Fuel"] = 10, ["FuelConsumption"] = 1
-        });
-        Ioc.Resolve<Lib.ICommand>("Commands.Action", "Movement", item).Execute();
-        Assert.Equal(expectedPosition, item.GetProperty("Position"));
-        Assert.Equal(expectedFuel, item.GetProperty("Fuel"));
+        public IReadOnlyList<string> Names => [package.Name];
+        public GamePluginPackage Load(string name) => name == package.Name ? package : throw new KeyNotFoundException(name);
     }
 }

@@ -5,13 +5,11 @@ namespace SpaceBattle.Lib;
 
 public sealed record PlayerProgram(string Language, string Source);
 
-public sealed record ProgramShip(string Id, string Kind, IReadOnlyList<int>? Position, int? Direction, int? Fuel, int? Ammo)
+public sealed record ProgramTurn(string GameId, string PlayerId)
 {
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public IReadOnlyDictionary<string, JsonElement>? Sections { get; init; }
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement> Data { get; init; } = new(StringComparer.Ordinal);
 }
-
-public sealed record ProgramTurn(string GameId, string PlayerId, IReadOnlyList<ProgramShip> Ships);
 
 public sealed record ProgramOrder(string Id, string Action, IReadOnlyDictionary<string, string>? Roles);
 

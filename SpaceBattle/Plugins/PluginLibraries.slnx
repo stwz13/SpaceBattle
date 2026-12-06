@@ -1,0 +1,23 @@
+<Solution>
+  <Project Path="BattleLimitsPlugin/BattleLimitsPlugin.csproj" />
+  <Project Path="MeteorsPlugin/MeteorsPlugin.csproj" />
+  <Project Path="../Examples/MultiStepMovementPlugin/MultiStepMovementPlugin.csproj" />
+  <Project Path="../Examples/RepairPlugin/RepairPlugin.csproj" />
+  <Project Path="../PluginFixtures/ReverseMovementPlugin/ReverseMovementPlugin.csproj" />
+  <Project Path="../PluginFixtures/TeleportMotionPlugin/TeleportMotionPlugin.csproj" />
+  <Project Path="../PluginFixtures/TrainingPlugin/TrainingPlugin.csproj" />
+  <Project Path="../PluginFixtures/TrainingBadgePlugin/TrainingBadgePlugin.csproj" />
+  <Project Path="BattleRulesPlugin/BattleRulesPlugin.csproj" />
+  <Project Path="MovementPlugin/MovementPlugin.csproj" />
+  <Project Path="SingleStepPathsPlugin/SingleStepPathsPlugin.csproj" />
+  <Project Path="RotationPlugin/RotationPlugin.csproj" />
+  <Project Path="ShootingPlugin/ShootingPlugin.csproj" />
+  <Project Path="RefuelPlugin/RefuelPlugin.csproj" />
+  <Project Path="DamagePlugin/DamagePlugin.csproj" />
+  <Project Path="CollisionPlugin/CollisionPlugin.csproj" />
+  <Project Path="StartingFleetPlugin/StartingFleetPlugin.csproj" />
+  <Project Path="BattleContracts/BattleContracts.csproj" />
+  <Project Path="BattlePresentationPlugin/BattlePresentationPlugin.csproj" />
+  <Project Path="AutomaticProgramBattleHost/AutomaticProgramBattleHost.csproj" />
+  <Project Path="BattlePresentationHost/BattlePresentationHost.csproj" />
+</Solution>

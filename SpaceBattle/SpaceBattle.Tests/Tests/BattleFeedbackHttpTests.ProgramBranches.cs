@@ -22,7 +22,7 @@ public sealed partial class BattleFeedbackHttpTests
         const string languageName = "untracked-language";
         var game = new Mock<IPlayerProgramGame>();
         game.Setup(value => value.ReadTurn(It.IsAny<PlayerIdentity>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ProgramTurn(GameId, "p1", []));
+            .ReturnsAsync(new ProgramTurn(GameId, "p1"));
         var language = new Mock<IPlayerProgramLanguage>();
         language.SetupGet(value => value.Name).Returns(languageName);
         language.Setup(value => value.Run(It.IsAny<string>(), It.IsAny<ProgramTurn>(), It.IsAny<CancellationToken>()))
@@ -47,15 +47,15 @@ public sealed partial class BattleFeedbackHttpTests
     }
 
     [Fact]
-    public async Task A_Result_Archived_While_The_Host_Disappears_Is_Returned_From_The_Archive()
+    public async Task An_Archived_Result_Can_Be_Read_After_The_Host_Is_Released()
     {
         var outcome = new BattleOutcome(true, true, "p1");
         var archive = new Mock<IBattleResultStore>();
-        archive.SetupSequence(value => value.Find(GameId)).Returns((BattleOutcome?)null).Returns(outcome);
+        archive.Setup(value => value.Find(GameId)).Returns(outcome);
         await using var factory = new Factory { Archive = archive.Object };
         using var player = Player(factory, "p1");
 
         Assert.Equal(outcome, await player.GetFromJsonAsync<BattleOutcome>(Path + "/result"));
-        archive.Verify(value => value.Find(GameId), Times.Exactly(2));
+        archive.Verify(value => value.Find(GameId), Times.Once);
     }
 }

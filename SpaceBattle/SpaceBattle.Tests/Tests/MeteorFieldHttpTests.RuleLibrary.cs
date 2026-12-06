@@ -26,7 +26,7 @@ public sealed partial class MeteorFieldHttpTests
         using var duplicate = await Upload(host);
         Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
         var library = await first.GetFromJsonAsync<JsonElement>("/rule-library");
-        Assert.Equal(Package, library.GetProperty("plugins")[0].GetString());
+        Assert.Contains(library.GetProperty("plugins").EnumerateArray(), entry => entry.GetString() == Package);
         var plugin = await first.GetFromJsonAsync<JsonElement>($"/rule-library/plugins/{Package}");
         Assert.Equal("Meteor", plugin.GetProperty("itemKinds")[0].GetProperty("name").GetString());
 
@@ -59,13 +59,13 @@ public sealed partial class MeteorFieldHttpTests
         using var second = Player(host, "p2");
         await Publish(host);
         await Lobby(first);
-        using var invalid = await first.PutAsJsonAsync(Rules, new
+        using var invalid = await first.PutAsJsonAsync(Rules, CurrentBattleTestConfiguration.Rules(new
         {
             actions = new Dictionary<string, string[]> { ["Movement"] = ["Commands.SpaceBattle_Lib_MoveCommand"] },
             availableActions = new[] { "Movement" },
-        });
+        }));
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
-        using var draft = await first.PutAsJsonAsync(Rules, new { availableActions = new[] { "Rotation" } });
+        using var draft = await first.PutAsJsonAsync(Rules, CurrentBattleTestConfiguration.Rules(new { availableActions = new[] { "Rotation" } }));
         draft.EnsureSuccessStatusCode();
         foreach (var player in new[] { first, second })
         {
@@ -84,10 +84,10 @@ public sealed partial class MeteorFieldHttpTests
         clock.Advance(10);
         Assert.Empty(await Meteors(first));
 
-        using var proposal = await first.PutAsJsonAsync(Rules + "/live", new
+        using var proposal = await first.PutAsJsonAsync(Rules + "/live", CurrentBattleTestConfiguration.Rules(new
         {
             plugins = new[] { Package }, availableActions = new[] { "Rotation" },
-        });
+        }));
         Assert.True(proposal.IsSuccessStatusCode, await proposal.Content.ReadAsStringAsync());
         var revision = (await proposal.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("revision").GetGuid();
         var pending = await second.GetFromJsonAsync<JsonElement>(Rules + "/live");
@@ -110,7 +110,7 @@ public sealed partial class MeteorFieldHttpTests
 
         using var removal = await first.PutAsJsonAsync(Rules + "/live", new
         {
-            plugins = Array.Empty<string>(), availableActions = new[] { "Rotation" },
+            plugins = Array.Empty<string>(), availableActions = Array.Empty<string>(),
         });
         removal.EnsureSuccessStatusCode();
         var proposedRemoval = (await removal.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("revision").GetGuid();
@@ -128,7 +128,7 @@ public sealed partial class MeteorFieldHttpTests
         var snapshot = await game.PauseAndSnapshot().WaitAsync(Timeout);
         using var document = JsonDocument.Parse(snapshot);
         var gamePlugins = document.RootElement.GetProperty("extensions").GetProperty("gamePlugins");
-        Assert.Equal(Package, gamePlugins[0].GetString());
+        Assert.Contains(gamePlugins.EnumerateArray(), entry => entry.GetString() == Package);
         Assert.True(document.RootElement.GetProperty("extensions").GetProperty("pluginState").TryGetProperty("Battle.Meteors", out _));
     }
 }

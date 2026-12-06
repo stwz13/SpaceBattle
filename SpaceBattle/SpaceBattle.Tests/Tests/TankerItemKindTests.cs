@@ -13,44 +13,15 @@ public sealed class TankerItemKindTests
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     [Fact]
-    public async Task Configured_Tanker_Uses_The_Same_Refuel_Contract_As_Another_Source()
-    {
-        await using var host = new ItemKindDefinitionTestHost(null, GameId);
-        using var player = Player(host, "p1");
-        await host.Game(GameId).Enqueue(() =>
-        {
-            var creator = Ioc.Resolve<IItemCreator>(ItemDependencies.Creator);
-            var tanker = creator.Create("Tanker", "test-tanker", new Dictionary<string, object> { ["Owner"] = "p1" });
-            var adapter = Ioc.Resolve<IRefuelSource>(GeneratedNames.AdapterDependency(typeof(IRefuelSource)), tanker);
-            var other = new Mock<IRefuelSource>();
-            other.SetupProperty(source => source.FuelReserve);
-            other.SetupGet(source => source.RefuelAmount).Returns(adapter.RefuelAmount);
-
-            foreach (var (reserve, transferred) in new[] { (60, 20), (7, 7), (0, 0) })
-            {
-                foreach (var source in new[] { adapter, other.Object })
-                {
-                    source.FuelReserve = reserve;
-                    var recipient = new Mock<IRefuelTarget>();
-                    recipient.SetupProperty(target => target.Fuel, 3);
-                    new RefuelCommand(recipient.Object, source).Execute();
-                    Assert.Equal(3 + transferred, recipient.Object.Fuel);
-                    Assert.Equal(reserve - transferred, source.FuelReserve);
-                    Assert.Equal(20, source.RefuelAmount);
-                }
-                Assert.Equal(reserve - transferred, tanker.GetProperty("FuelReserve"));
-            }
-        }).WaitAsync(Timeout);
-    }
-
-    [Fact]
     public async Task Refuel_Checks_Both_Roles_And_Continues_From_The_Saved_Reserve()
     {
-        await using var source = new ItemKindDefinitionTestHost(null);
+        await using var source = new BattleLimitsTestHost(TimeProvider.System);
         using var first = Player(source, "p1");
         using var second = Player(source, "p2");
         await Start(first, second);
-        await Create(first, "tanker", "Tanker", "p1");
+        await source.Game(GameId).Enqueue(() =>
+            Ioc.Resolve<IItemCreator>(ItemDependencies.Creator).Create("Tanker", "tanker",
+                [new("Owner", "p1"), new("FuelReserve", 60), new("RefuelAmount", 20)])).WaitAsync(Timeout);
         await Create(first, "ally", "Ship", "p1", 4);
         await Create(second, "enemy", "Ship", "p2", 9);
         await source.Game(GameId).Enqueue(() =>
@@ -76,7 +47,7 @@ public sealed class TankerItemKindTests
 
         var store = new MemorySnapshotStore(new());
         await source.Runtime.SnapshotAndStop(store).WaitAsync(Timeout);
-        await using var destination = new ItemKindDefinitionTestHost(null);
+        await using var destination = new BattleLimitsTestHost(TimeProvider.System);
         using var restored = Player(destination, "p1");
         await destination.Runtime.Restore(store).WaitAsync(Timeout);
         await Refuel(restored, "ally");
@@ -90,7 +61,7 @@ public sealed class TankerItemKindTests
 
     private static IGameItemStorage Items() => Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage);
 
-    private static HttpClient Player(ItemKindDefinitionTestHost host, string player)
+    private static HttpClient Player(BattleLimitsTestHost host, string player)
     {
         var client = host.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AuthenticationTests.Token(player, GameId));
@@ -102,7 +73,7 @@ public sealed class TankerItemKindTests
         var path = $"/games/{GameId}/rules";
         using var lobby = await first.PostAsJsonAsync(path + "/lobby", new[] { "p1", "p2" });
         lobby.EnsureSuccessStatusCode();
-        using var proposal = await first.PutAsJsonAsync(path, new Dictionary<string, string[]>());
+        using var proposal = await first.PutAsJsonAsync(path, CurrentBattleTestConfiguration.Rules());
         proposal.EnsureSuccessStatusCode();
         foreach (var client in new[] { first, second })
         {
@@ -116,7 +87,18 @@ public sealed class TankerItemKindTests
     private static Task Create(HttpClient client, string id, string kind, string owner, int? fuel = null)
     {
         var properties = new Dictionary<string, object> { ["Owner"] = new { type = "string", value = owner } };
-        if (fuel is not null) properties.Add("Fuel", new { type = "int", value = fuel });
+        if (fuel is not null)
+        {
+            properties.Add("Fuel", new { type = "int", value = fuel });
+            properties.Add("Position", new { type = "vector", value = new[] { 0, 0 } });
+            properties.Add("Direction", new { type = "angle", value = 0 });
+            properties.Add("Speed", new { type = "int", value = 1 });
+        }
+        else
+        {
+            properties.Add("FuelReserve", new { type = "int", value = 60 });
+            properties.Add("RefuelAmount", new { type = "int", value = 20 });
+        }
         return Send(client, "CreateItem", new { id, kind, properties });
     }
 

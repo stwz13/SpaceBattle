@@ -16,8 +16,7 @@ internal static class GameSnapshotExtensions
     public static void Restore(IGame game, JsonObject? extensions, ICommandReceiver afterItems)
     {
         if (extensions is null) return;
-        if (extensions["actionRules"] is JsonObject rules && (rules.ContainsKey("plugins") || rules.ContainsKey("availableActions"))
-            && !extensions.ContainsKey("gamePlugins"))
+        if (extensions.ContainsKey("actionRules") && !extensions.ContainsKey("gamePlugins"))
             throw new FormatException("The saved game is missing its rule library configuration.");
         if (game is not IManagedGame managed) throw new FormatException("Snapshot extensions require a game scope.");
         using var scope = managed.Scope.Enter();

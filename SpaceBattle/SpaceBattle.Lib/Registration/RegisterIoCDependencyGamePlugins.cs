@@ -12,17 +12,23 @@ public static class RegisterIoCDependencyGamePlugins
     private const string StateSection = "pluginState";
     internal const string TickPhases = "GamePlugins.TickPhases";
     internal const string TickCompleted = "GamePlugins.TickCompleted";
-    internal const string PhaseCommands = "GamePlugins.PhaseCommands";
-    internal const string CanActivateMechanics = "GamePlugins.CanActivateMechanics";
     internal const string ActionPolicy = "GamePlugins.AllowsAction";
     internal const string CreateKindPolicy = "GamePlugins.CanCreateKind";
 
-    internal static IGameScope Enable(GameScope game)
+    internal static IGameScope Enable(GameScope game, string gameId)
     {
         var scope = new GamePluginScope(game);
         IoCRegistrar.Register(Scope, _ => scope);
+        IoCRegistrar.Register(GamePluginDependencies.GameId, _ => gameId);
+        IoCRegistrar.Register(GamePluginDependencies.Participants, _ => scope.Participants);
+        IoCRegistrar.Register(GamePluginDependencies.Host, _ => scope.Host
+            ?? throw new InvalidOperationException("The game has not been activated."));
         IoCRegistrar.Register(TickCompleted, _ => (Action)scope.CompleteTick);
-        IoCRegistrar.Register(PhaseCommands, _ => Array.Empty<string>().ToLookup(key => key));
+        IoCRegistrar.Register(GameTickDependencies.Stop, _ => new CallbackCommand(() =>
+        {
+            scope.StopTick();
+            scope.SuspendMechanics();
+        }));
         RegisterIoCDependencyGameSnapshotExtension.RegisterSave(SnapshotSection, scope.Save);
         RegisterIoCDependencyGameSnapshotExtension.RegisterSave(PendingSection, scope.SavePending);
         RegisterIoCDependencyGameSnapshotExtension.RegisterSave(StateSection, scope.CaptureState);
@@ -43,20 +49,13 @@ public static class RegisterIoCDependencyGamePlugins
         Ioc.Resolve<GamePluginScope>(Scope).Add(package);
     }
 
-    public static void AddBuiltIn(IGamePlugin mechanic)
-    {
-        ArgumentNullException.ThrowIfNull(mechanic);
-        Current.AddBuiltIn(mechanic);
-    }
-
     internal static GamePluginScope Current => Ioc.Resolve<GamePluginScope>(Scope);
 
-    public static void ExecutePhase(string phase, params object[] arguments)
-    {
-        var commands = Ioc.Resolve<ILookup<string, string>>(PhaseCommands)[phase];
-        foreach (var key in commands)
-            Ioc.Resolve<ICommand>(key, arguments).Execute();
-    }
+    public static void ExecuteMacro(GamePluginMacro macro, params object[] arguments) =>
+        ExecuteMacro(macro.Key, arguments);
+
+    private static void ExecuteMacro(string key, object[] arguments) =>
+        Ioc.Resolve<ICommand>(key, arguments).Execute();
 
     public static void Apply(GameRulePlan plan, bool running)
     {
@@ -76,14 +75,10 @@ public static class RegisterIoCDependencyGamePlugins
         RegisterIoCDependencyGameSnapshotExtension.RegisterRestore(SnapshotSection, node => new CallbackCommand(() =>
         {
             var scope = Current;
-            var document = node as JsonObject;
             var rules = scope.Rules;
-            var plan = prepare is not null && rules is not null && (rules.Plugins.Count > 0 || rules.AvailableActions is not null)
-                ? prepare(rules) : null;
-            var packages = ReadPackages(node, load, plan);
-            scope.Install(packages, plan);
-            if (document?["rules"] is JsonObject legacy)
-                scope.ScheduleRestore(legacy, Ioc.Resolve<ICommandReceiver>(SerializationDependencies.AfterRestoreItems));
+            var plan = rules is null ? null : prepare?.Invoke(rules);
+            var packages = ReadPackages(node.AsArray(), load, plan);
+            scope.Restore(packages, plan, pending: false);
         }), priority: -1);
         RegisterIoCDependencyGameSnapshotExtension.RegisterRestore(PendingSection, node => new CallbackCommand(() =>
         {
@@ -95,7 +90,7 @@ public static class RegisterIoCDependencyGamePlugins
                 var rules = GameInputCompatibility.ToRules(input.ReadRules(saved.ToJsonString()));
                 plan = (prepare ?? throw new FormatException("No rule library can prepare the pending configuration."))(rules);
             }
-            scope.Stage(ReadPackages(node, load, plan), plan);
+            scope.Restore(ReadPackages(node, load, plan), plan, pending: true);
         }));
     }
 

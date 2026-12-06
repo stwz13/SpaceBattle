@@ -71,22 +71,6 @@ public sealed class RuntimeRegistrationBranchTests
     }
 
     [Fact]
-    public async Task A_Plugin_Dependency_Accepts_Only_An_Authenticated_Message_Argument()
-    {
-        await using var fixture = new RuntimeFixture();
-        using (fixture.Scope.Enter())
-        {
-            const string action = "TestPlugin";
-            new RegisterIoCDependencyCommandPlugins(new Dictionary<string, ICommandPlugin> { [action] = Mock.Of<ICommandPlugin>() },
-                new Dictionary<string, string> { [action] = "id" }).Execute();
-            var key = MessageDependencies.CommandKey(action);
-            Assert.Throws<UnauthorizedAccessException>(() => Ioc.Resolve<GameCommand>(key));
-            Assert.Throws<UnauthorizedAccessException>(() => Ioc.Resolve<GameCommand>(key, RuntimeFixture.Message("game", 1)));
-            Assert.Throws<UnauthorizedAccessException>(() => Ioc.Resolve<GameCommand>(key, [null!]));
-        }
-    }
-
-    [Fact]
     public async Task Cancelling_A_Local_Move_With_No_Transfer_Buffer_Resumes_With_No_Messages()
     {
         var gate = new object();

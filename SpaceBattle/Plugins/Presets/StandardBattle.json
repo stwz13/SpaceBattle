@@ -1,0 +1,16 @@
+{
+  "actions": {},
+  "plugins": [
+    "battle-v1",
+    "battle-presentation-v1",
+    "movement-v1",
+    "single-step-v1",
+    "rotation-v1",
+    "shooting-v1",
+    "refuel-v1",
+    "damage-v1",
+    "collisions-v1",
+    "battle-limits-v1",
+    "starting-fleet-v1"
+  ]
+}

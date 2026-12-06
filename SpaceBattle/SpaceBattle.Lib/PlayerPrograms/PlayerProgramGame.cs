@@ -5,11 +5,8 @@ public sealed class PlayerProgramGame(IProgramTurnReader reader, IProgramOrderSe
     private readonly IProgramTurnReader _reader = reader ?? throw new ArgumentNullException(nameof(reader));
     private readonly IProgramOrderSender _sender = sender ?? throw new ArgumentNullException(nameof(sender));
 
-    public PlayerProgramGame(IServerApplication server, IBattleShipClassifier fleet) : this(server, fleet, []) { }
-
-    public PlayerProgramGame(IServerApplication server, IBattleShipClassifier fleet,
-        IEnumerable<IStateSectionProvider<IReadableGameItem>> sections)
-        : this(ProgramGameComposition.Reader(id => server.Runtime.Find(id), fleet, sections), new ProgramOrderSender(server.Receiver)) { }
+    public PlayerProgramGame(IServerApplication server)
+        : this(ProgramGameComposition.Reader(id => server.Runtime.Find(id)), new ProgramOrderSender(server.Receiver)) { }
 
     public Task<ProgramTurn> ReadTurn(PlayerIdentity player, CancellationToken cancellationToken) =>
         _reader.ReadTurn(player, cancellationToken);

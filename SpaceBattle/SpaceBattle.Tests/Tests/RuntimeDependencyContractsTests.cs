@@ -93,15 +93,4 @@ public sealed class RuntimeDependencyContractsTests
         Assert.IsType<GameRunner>(Ioc.Resolve<IGameRunner>(GameDependencies.Runner, game, thread));
     }
 
-    [Theory]
-    [InlineData(false, false, false)]
-    [InlineData(true, false, true)]
-    [InlineData(true, true, false)]
-    public void Default_Battle_Progress_Uses_Start_And_Finish_Flags(bool started, bool finished, bool running)
-    {
-        var progress = new Mock<IBattleExecutionProgress> { CallBase = true };
-        progress.SetupGet(value => value.Current).Returns(new BattleProgress(started, finished, null));
-
-        Assert.Equal(running, progress.Object.IsInProgress);
-    }
 }

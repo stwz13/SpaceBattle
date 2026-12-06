@@ -116,7 +116,7 @@ public sealed class PlayerProgramContractTests
         public List<(PlayerIdentity Player, ProgramOrder Order)> Orders { get; } = new();
 
         public Task<ProgramTurn> ReadTurn(PlayerIdentity player, CancellationToken cancellationToken) =>
-            Task.FromResult(new ProgramTurn(player.GameId, player.PlayerId, []));
+            Task.FromResult(new ProgramTurn(player.GameId, player.PlayerId));
 
         public void SendOrder(PlayerIdentity player, ProgramOrder order) => Orders.Add((player, order));
     }

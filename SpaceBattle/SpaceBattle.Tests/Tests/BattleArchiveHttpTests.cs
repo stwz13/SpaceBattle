@@ -86,26 +86,6 @@ public sealed partial class BattleArchiveHttpTests
     }
 
     [Fact]
-    public async Task A_Tick_Error_Archives_Only_The_Faulted_Game_And_Leaves_Its_Thread_Usable()
-    {
-        var archive = new SnapshotBattleResultStore(new MemorySnapshotStore(new()));
-        await using var host = new Factory { ResultStore = archive, Detector = new BrokenCollisionDetector() };
-        using var first = Player(host, "p1");
-        using var second = Player(host, "p2");
-        await Start(first, second);
-        await Ship(first, "s1", "p1", 0);
-        await Ship(second, "s2", "p2", 20);
-        var independent = host.Application.Runtime.Start("other");
-        Assert.Same(Game(host).Thread, independent.Thread);
-        await Eventually(async () => (await Result(first))?.HasStarted == true);
-        await Shoot(first);
-        await Eventually(() => Task.FromResult(!host.Application.Runtime.Games.Any(game => game.Id == GameId)));
-        Assert.Equal(new BattleOutcome(true, true, null) { Failed = true }, await first.GetFromJsonAsync<BattleOutcome>($"/games/{GameId}/result"));
-        Assert.Equal(GameHostState.Running, independent.State);
-        Assert.True(await Read(independent, () => true));
-    }
-
-    [Fact]
     public async Task A_Failed_Archive_Write_Leaves_The_Final_Result_Available_From_The_Host()
     {
         var clock = new ManualClock();
@@ -126,7 +106,7 @@ public sealed partial class BattleArchiveHttpTests
     [Fact]
     public async Task The_Stock_Schema_Restores_Ship_And_Tanker_Properties_When_Present()
     {
-        await using var host = new Factory { UseStockSchema = true };
+        await using var host = new Factory();
         using var first = Player(host, "p1");
         using var second = Player(host, "p2");
         await Start(first, second);
@@ -138,20 +118,21 @@ public sealed partial class BattleArchiveHttpTests
             {
                 ["Owner"] = new { type = "string", value = "p1" },
                 ["FuelReserve"] = new { type = "int", value = 40 },
+                ["RefuelAmount"] = new { type = "int", value = 20 },
             },
         });
         await Eventually(async () => (await Result(first))?.HasStarted == true);
         await Game(host).Enqueue(() => Assert.Equal(40, Items().Get("tanker").GetProperty("FuelReserve"))).WaitAsync(Timeout);
         var snapshots = new MemorySnapshotStore(new());
         await host.Application.Runtime.SnapshotAndStop(snapshots).WaitAsync(Timeout);
-        await using var target = new Factory { UseStockSchema = true };
+        await using var target = new Factory();
         using var restored = Player(target, "p1");
         await target.Application.Runtime.Restore(snapshots).WaitAsync(Timeout);
         await Game(target).Enqueue(() =>
         {
             Assert.Equal(new Vector(12, 0), Position("s1"));
             Assert.Equal(2, Items().Get("s1").GetProperty("Ammo"));
-            Assert.Throws<KeyNotFoundException>(() => Items().Get("s1").GetProperty("Speed"));
+            Assert.Equal(1, Items().Get("s1").GetProperty("Speed"));
             Assert.Equal(40, Items().Get("tanker").GetProperty("FuelReserve"));
         }).WaitAsync(Timeout);
     }
@@ -174,7 +155,7 @@ public sealed partial class BattleArchiveHttpTests
             ship.SetProperty("Speed", 1);
             ship.SetProperty("Fuel", 0);
             ship.SetProperty("FuelConsumption", 1);
-            Ioc.Resolve<LongOperationCommands>(MovementDependencies.CreateOperation, ship).Start.Execute();
+            Ioc.Resolve<Lib.ICommand>(MovementDependencies.Start, ship).Execute();
         }).WaitAsync(Timeout);
         Assert.Equal(new Vector(0, 0), await Read(game, () => Position("s1")));
         Assert.Equal(new BattleProgress(true, false, null), await Result(first));
@@ -195,7 +176,7 @@ public sealed partial class BattleArchiveHttpTests
         var path = $"/games/{GameId}/rules";
         using var lobby = await first.PostAsJsonAsync(path + "/lobby", new[] { "p1", "p2" });
         lobby.EnsureSuccessStatusCode();
-        using var proposal = await first.PutAsJsonAsync(path, new Dictionary<string, string[]>());
+        using var proposal = await first.PutAsJsonAsync(path, CurrentBattleTestConfiguration.Rules());
         proposal.EnsureSuccessStatusCode();
         using var confirm1 = await first.PostAsync(path + "/1/confirm", null);
         using var confirm2 = await second.PostAsync(path + "/1/confirm", null);
@@ -219,6 +200,7 @@ public sealed partial class BattleArchiveHttpTests
                 ["Health"] = new { type = "int", value = 10 },
                 ["Ammo"] = new { type = "int", value = 2 },
                 ["Fuel"] = new { type = "int", value = 5 },
+                ["Speed"] = new { type = "int", value = 1 },
                 ["ProjectileSpeed"] = new { type = "int", value = 3 },
                 ["ProjectileDamage"] = new { type = "int", value = 1 }
             }
