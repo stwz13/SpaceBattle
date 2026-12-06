@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using SpaceBattle.Http;
 using SpaceBattle.Lib;
+using SpaceBattle.Plugins;
 
 namespace SpaceBattle.Tests;
 
@@ -21,8 +22,14 @@ public sealed partial class StartingFleetHttpTests
     public async Task Program_Only_Host_Rejects_Manual_Inputs_Even_Outside_A_Program_Battle()
     {
         await using var standard = new Factory();
-        await using var strict = standard.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, configuration) =>
-            configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["PlayerPrograms:Automatic:Only"] = "true" })));
+        await using var strict = standard.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["PlayerPrograms:Automatic:Only"] = "true",
+            }));
+            builder.ConfigureServices((context, services) => new AutomaticProgramBattleHostModule().Configure(services, context.Configuration));
+        });
         using var player = strict.CreateClient();
         player.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AuthenticationTests.Token("p1", GameId));
         using var order = await player.PostAsJsonAsync("/messages", new { gameId = GameId, command = "FleetOrder" });
@@ -191,12 +198,19 @@ public sealed partial class StartingFleetHttpTests
         Assert.Equal(HttpStatusCode.Forbidden, oldInput.StatusCode);
     }
 
-    private static Factory AutomaticFactory(AutomaticTestLanguage execution) => new(spareGame: Guid.NewGuid().ToString("N"),
-        compose: services => services.AddShared<IPlayerProgramLanguage>(execution));
+    private static Factory AutomaticFactory(AutomaticTestLanguage execution) =>
+        new(spareGame: Guid.NewGuid().ToString("N"), configure: builder =>
+        {
+            builder.ConfigureServices((context, services) =>
+            {
+                new AutomaticProgramBattleHostModule().Configure(services, context.Configuration);
+                services.AddShared<IPlayerProgramLanguage>(execution);
+            });
+        });
 
     private static async Task<long> Agree(HttpClient first, HttpClient second, string rules)
     {
-        var revision = await Propose(first, rules);
+        var revision = await Propose(first, rules, ["automatic-program-battle-v1"]);
         await Respond(first, $"{revision}/confirm", HttpStatusCode.NoContent);
         await Respond(second, $"{revision}/confirm", HttpStatusCode.NoContent);
         return revision;
@@ -239,7 +253,7 @@ public sealed partial class StartingFleetHttpTests
                 try { await Task.Delay(System.Threading.Timeout.InfiniteTimeSpan, cancellationToken); }
                 finally { Cancelled.TrySetResult(); }
             }
-            return JsonSerializer.Serialize(new { id = turn.Ships[0].Id, action = "Movement" });
+            return JsonSerializer.Serialize(new { id = turn.Data["ships"][0].GetProperty("id").GetString(), action = "Movement" });
         }
     }
 }

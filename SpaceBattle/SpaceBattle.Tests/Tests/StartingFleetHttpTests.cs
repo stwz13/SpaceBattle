@@ -205,7 +205,8 @@ public sealed partial class StartingFleetHttpTests
 
     private static IGameItemStorage Items() => Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage;
 
-    private sealed class Factory(IStartingFleetPlanner? planner = null, string spareGame = "source-host", bool probeKind = false) : WebApplicationFactory<Program>
+    private sealed class Factory(IStartingFleetPlanner? planner = null, string spareGame = "source-host", bool probeKind = false,
+        Action<IWebHostBuilder>? configure = null) : WebApplicationFactory<Program>
     {
         public IServerApplication ServerApplication => Services.GetRequiredService<IServerApplication>();
         public IManagedGameHost Game => Assert.IsAssignableFrom<IManagedGameHost>(ServerApplication.Runtime.Find(GameId));
@@ -213,6 +214,7 @@ public sealed partial class StartingFleetHttpTests
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.WithBattlePackages();
+            configure?.Invoke(builder);
             if (planner is not null)
                 builder.WithTestPackage(GamePluginPackage.Prepare("starting-fleet-v1", [new StartingFleetPlugin(planner)]));
             if (probeKind)

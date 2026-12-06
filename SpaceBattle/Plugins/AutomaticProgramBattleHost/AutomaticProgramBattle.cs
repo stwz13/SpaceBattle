@@ -1,8 +1,9 @@
-namespace SpaceBattle.Lib;
+using SpaceBattle.Lib;
+namespace SpaceBattle.Plugins;
 
 internal sealed class AutomaticProgramBattle(string gameId, IReadOnlyList<string> participants,
     IPlayerProgramStore store, IProgramOrderFlow programs, TimeProvider clock, TimeSpan interval,
-    Action<string, Exception> report) : IGameMechanicLifecycle, IAutomaticProgramBattleState
+    Action<string, Exception> report) : IGameMechanicLifecycle
 {
     private readonly PlayerIdentity[] _players = (participants ?? throw new ArgumentNullException(nameof(participants)))
         .Select(player => new PlayerIdentity(player, gameId, false)).ToArray();

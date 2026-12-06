@@ -2,7 +2,7 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Http;
 
-internal static class PlayerRequestAuthentication
+public static class PlayerRequestAuthentication
 {
     public static async Task<PlayerIdentity?> Authenticate(HttpContext context, IPlayerTokenValidator tokens)
     {

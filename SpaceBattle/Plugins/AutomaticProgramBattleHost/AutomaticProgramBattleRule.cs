@@ -1,17 +1,14 @@
+using SpaceBattle.Lib;
 using App;
 using System.Text.Json;
 
-namespace SpaceBattle.Lib;
+namespace SpaceBattle.Plugins;
 
-public sealed class AutomaticProgramBattleRule(IPlayerProgramStore uploads, Func<IPlayerProgramStore, IProgramOrderFlow> bind,
-    TimeProvider clock, TimeSpan interval, Action<string, Exception> report, Action onActivated)
+internal sealed class AutomaticProgramBattleRule(IPlayerProgramStore uploads)
     : IRosterGameRuleParameter, IStartingGameRuleParameter
 {
     internal const string Parameter = "Programs.Automatic";
-    internal static readonly GamePluginService<IAutomaticProgramBattleState> Battle = new("Programs.Automatic.Battle");
-    private readonly Func<IPlayerProgramStore, IProgramOrderFlow> _bind = bind ?? throw new ArgumentNullException(nameof(bind));
     private readonly IPlayerProgramStore _uploads = uploads ?? throw new ArgumentNullException(nameof(uploads));
-    private readonly Action _onActivated = onActivated ?? throw new ArgumentNullException(nameof(onActivated));
 
     public string Name => Parameter;
 
@@ -31,13 +28,9 @@ public sealed class AutomaticProgramBattleRule(IPlayerProgramStore uploads, Func
         var configuration = RegisterIoCDependencyGamePlugins.ReadConfiguration();
         if (configuration.Rules?.Parameters.ContainsKey("Fleet.Starting") != true)
             throw new InvalidOperationException("Для боя программ задайте стартовые флоты.");
-        var roster = configuration.Participants;
-        ValidateRoster(value, roster);
-        var gameId = Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Id;
-        var store = new MemoryPlayerProgramStore();
-        var battle = new AutomaticProgramBattle(gameId, roster, store, _bind(store), clock, interval, report);
-        RegisterIoCDependencyGamePlugins.AddBuiltIn(new AutomaticProgramBattleMechanic(
-            battle, battle, new CallbackCommand(battle.Tick), _onActivated));
+        if (!configuration.Rules.Plugins.Contains(AutomaticProgramBattleMechanic.Package))
+            throw new InvalidOperationException("Для боя программ подключите пакет automatic-program-battle-v1.");
+        ValidateRoster(value, configuration.Participants);
     }
 
     public void Initialize(JsonElement value, IReadOnlyList<string> participants)
@@ -45,7 +38,7 @@ public sealed class AutomaticProgramBattleRule(IPlayerProgramStore uploads, Func
         var programs = participants.ToDictionary(player => player, player => _uploads.Find(player), StringComparer.Ordinal);
         var missing = programs.Where(pair => pair.Value is null).Select(pair => pair.Key).ToArray();
         if (missing.Length > 0) throw new InvalidOperationException($"Загрузите программы игроков: {string.Join(", ", missing)}.");
-        Ioc.Resolve<IAutomaticProgramBattleState>(Battle.Key).RestorePrograms(
+        Ioc.Resolve<AutomaticProgramBattle>(AutomaticProgramBattleMechanic.Battle.Key).RestorePrograms(
             programs.ToDictionary(pair => pair.Key, pair => pair.Value!, StringComparer.Ordinal));
     }
 

@@ -1,6 +1,7 @@
+using SpaceBattle.Http;
 using SpaceBattle.Lib;
 
-namespace SpaceBattle.Http;
+namespace SpaceBattle.Plugins;
 
 internal sealed class AutomaticProgramBattleHttpAccess(RequestDelegate next)
 {

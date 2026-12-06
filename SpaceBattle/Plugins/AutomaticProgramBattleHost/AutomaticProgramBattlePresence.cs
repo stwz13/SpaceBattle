@@ -1,4 +1,5 @@
-namespace SpaceBattle.Http;
+using SpaceBattle.Http;
+namespace SpaceBattle.Plugins;
 
 internal sealed class AutomaticProgramBattlePresence
 {

@@ -33,6 +33,7 @@
     <ItemGroup>
         <ProjectReference Include="..\SpaceBattle.Lib\SpaceBattle.Lib.csproj" />
         <ProjectReference Include="..\SpaceBattle.Http\SpaceBattle.Http.csproj" />
+        <ProjectReference Include="../Plugins/AutomaticProgramBattleHost/AutomaticProgramBattleHost.csproj" />
         <ProjectReference Include="../Plugins/BattleContracts/BattleContracts.csproj" />
         <ProjectReference Include="../Plugins/BattleLimitsPlugin/BattleLimitsPlugin.csproj" />
         <ProjectReference Include="../Plugins/BattlePresentationHost/BattlePresentationHost.csproj" />

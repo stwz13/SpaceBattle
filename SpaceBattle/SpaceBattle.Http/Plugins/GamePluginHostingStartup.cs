@@ -18,7 +18,7 @@ public sealed class GamePluginHostingStartup : IHostingStartup
         services.TryAddShared<IGamePluginCatalog>(provider => provider.GetRequiredService<GamePluginLoader>());
         services.TryAddEnumerable(SharedServices.Describe<IHttpRouteModule, RuleLibraryEndpoints>());
         services.TryAddShared(provider => new GamePluginActivation(
-            provider.GetRequiredService<IServerApplication>().Runtime, provider.GetRequiredService<GamePluginLoader>().Load));
+            provider.GetRequiredService<IServerApplication>().Runtime, provider.GetRequiredService<IGamePluginCatalog>().Load));
         services.TryAddEnumerable(SharedServices.Describe<IServerExtension, SnapshotExtension>());
         services.TryAddEnumerable(SharedServices.Describe<IHttpRouteModule, GamePluginEndpoints>());
     });
