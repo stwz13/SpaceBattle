@@ -1,4 +1,6 @@
 <Solution>
+  <Project Path="../SpaceBattle.Lib/SpaceBattle.Lib.csproj" />
+  <Project Path="../SpaceBattle.Http/SpaceBattle.Http.csproj" />
   <Project Path="BattleLimitsPlugin/BattleLimitsPlugin.csproj" />
   <Project Path="MeteorsPlugin/MeteorsPlugin.csproj" />
   <Project Path="../Examples/MultiStepMovementPlugin/MultiStepMovementPlugin.csproj" />
@@ -20,4 +22,7 @@
   <Project Path="BattlePresentationPlugin/BattlePresentationPlugin.csproj" />
   <Project Path="AutomaticProgramBattleHost/AutomaticProgramBattleHost.csproj" />
   <Project Path="BattlePresentationHost/BattlePresentationHost.csproj" />
+  <Project Path="BattlePlaybackHost/BattlePlaybackHost.csproj" />
+  <Project Path="LocalGamesHost/LocalGamesHost.csproj" />
+  <Project Path="ServerDashboard/ServerDashboard.csproj" />
 </Solution>

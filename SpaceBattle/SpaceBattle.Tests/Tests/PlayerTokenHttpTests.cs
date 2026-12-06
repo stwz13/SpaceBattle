@@ -23,6 +23,38 @@ public sealed class PlayerTokenHttpTests
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     [Fact]
+    public void The_Existing_Issuer_Constructor_Keeps_The_Five_Minute_Default()
+    {
+        var issuer = new JwtPlayerTokenIssuer("issuer", "audience", AuthenticationTests.Secret, TimeProvider.System);
+        Assert.Equal(300, issuer.Issue("p1", Game).ExpiresIn);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(86_401)]
+    public void The_Issuer_Rejects_Lifetimes_Outside_The_Supported_Range(int seconds)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new JwtPlayerTokenIssuer(
+            "issuer", "audience", AuthenticationTests.Secret, TimeProvider.System, TimeSpan.FromSeconds(seconds)));
+    }
+
+    [Fact]
+    public async Task Configured_Lifetime_Is_Signed_And_Reported_By_The_Same_Issuer()
+    {
+        await using var host = new Factory(lifetime: "01:00:00");
+        using var client = host.CreateClient();
+        using var response = await client.PostAsJsonAsync(IssuePath,
+            new { login = "alice", password = FirstPassword, game = Game });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var credentials = Assert.IsType<TokenResponse>(await response.Content.ReadFromJsonAsync<TokenResponse>());
+        Assert.Equal(3600, credentials.ExpiresIn);
+        var token = new JsonWebToken(credentials.AccessToken);
+        Assert.Equal(TimeSpan.FromHours(1), token.ValidTo - token.IssuedAt);
+        var validator = host.Services.GetRequiredService<IServerApplication>().Tokens;
+        Assert.Equal(new PlayerIdentity("p1", Game, false), await validator.Validate(credentials.AccessToken));
+    }
+
+    [Fact]
     public async Task Issued_Tokens_Start_A_Lobby_And_Execute_A_Fleet_Order_As_Their_Own_Player()
     {
         await using var host = new Factory();
@@ -167,7 +199,7 @@ public sealed class PlayerTokenHttpTests
             ValueTask.FromResult<string?>(login == "external" && password == FirstPassword ? "p2" : null);
     }
 
-    private sealed class Factory(bool configureAccounts = true) : WebApplicationFactory<Program>
+    private sealed class Factory(bool configureAccounts = true, string? lifetime = null) : WebApplicationFactory<Program>
     {
         private static readonly string FirstHash = Hash(FirstPassword);
         private static readonly string SecondHash = Hash(SecondPassword);
@@ -181,7 +213,8 @@ public sealed class PlayerTokenHttpTests
                     ["Server:JwtAudience"] = "JwtIssuanceTestAudience",
                     ["Server:JwtSecret"] = AuthenticationTests.Secret,
                     ["Server:RestoreOnStart"] = "false",
-                    ["Server:SnapshotOnStop"] = "false"
+                    ["Server:SnapshotOnStop"] = "false",
+                    ["PlayerTokenIssuance:Lifetime"] = lifetime
                 };
                 foreach (var player in new[] { "p1", "p2" })
                 {

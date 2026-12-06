@@ -17,7 +17,7 @@ internal static class PlayerTokenComposition
         {
             var options = provider.GetRequiredService<ServerOptions>();
             return new JwtPlayerTokenIssuer(options.JwtIssuer, options.JwtAudience, options.JwtSecret,
-                provider.GetRequiredService<TimeProvider>());
+                provider.GetRequiredService<TimeProvider>(), settings.GetValue<TimeSpan?>("Lifetime"));
         });
         services.TryAddShared<PlayerTokenService>();
     }
