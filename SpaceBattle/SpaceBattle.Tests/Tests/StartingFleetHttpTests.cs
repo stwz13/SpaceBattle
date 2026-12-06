@@ -220,16 +220,18 @@ public sealed partial class StartingFleetHttpTests
                     new GamePluginItemKind("Probe", ["Owner", "Position", "Direction", "Destroyed", "FuelReserve"], true)));
             builder.ConfigureAppConfiguration((_, configuration) =>
             {
-            configuration.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Server:JwtSecret"] = AuthenticationTests.Secret,
-                ["Server:Games:0"] = spareGame,
-                ["Server:SnapshotOnStop"] = "false",
-                ["Server:RestoreOnStart"] = "false",
-                ["Server:Players:p1:Commands:0"] = "FleetOrder",
-                ["Server:Players:p1:Commands:1"] = "CreateItem",
-                ["Server:Players:p1:Items:0"] = "*",
-            });
+                configuration.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Server:JwtSecret"] = AuthenticationTests.Secret,
+                    ["Server:Games:0"] = spareGame,
+                    ["Server:SnapshotOnStop"] = "false",
+                    ["Server:RestoreOnStart"] = "false",
+                    ["Server:Players:p1:Commands:0"] = "FleetOrder",
+                    ["Server:Players:p1:Commands:1"] = "CreateItem",
+                    ["Server:Players:p1:Items:0"] = "*",
+                    ["Server:Players:p2:Commands:0"] = "FleetOrder",
+                    ["Server:Players:p2:Items:0"] = "*",
+                });
             });
         }
     }
