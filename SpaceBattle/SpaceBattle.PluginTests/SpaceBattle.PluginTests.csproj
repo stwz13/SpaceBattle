@@ -16,6 +16,9 @@
         <Reference Include="core"><HintPath>../Assemblies/core.dll</HintPath></Reference>
         <ProjectReference Include="../SpaceBattle.Http/SpaceBattle.Http.csproj" />
         <ProjectReference Include="../Plugins/BattleContracts/BattleContracts.csproj" />
+        <ProjectReference Include="../Plugins/BattlePlaybackHost/BattlePlaybackHost.csproj" />
+        <ProjectReference Include="../Plugins/LocalGamesHost/LocalGamesHost.csproj" />
+        <ProjectReference Include="../Plugins/ServerDashboard/ServerDashboard.csproj" />
     </ItemGroup>
     <ItemGroup>
         <ProjectReference Include="../Plugins/StartingFleetPlugin/StartingFleetPlugin.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
