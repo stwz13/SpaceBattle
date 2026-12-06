@@ -109,7 +109,7 @@ public sealed class GamePluginRuntimeTests
         using var scope = fixture.Scope.Enter();
         new RegisterIoCDependencyMacroCommand().Execute();
         var packages = new[] { counter, replacement }.ToDictionary(package => package.Name, StringComparer.Ordinal);
-        var library = new GameRuleLibrary(new TestCatalog(packages), []);
+        var library = new GameRuleLibrary(new TestCatalog(packages));
         RegisterIoCDependencyGamePlugins.RegisterRestore(name => packages[name], library.Prepare);
         return library;
     }
@@ -149,51 +149,6 @@ public sealed class GamePluginRuntimeTests
         Assert.Equal(["stop new", "stop old"], events.TakeLast(2));
     }
 
-    [Fact]
-    public async Task Restoring_A_Previous_Overlay_Does_Not_Allow_New_Packages_To_Claim_Its_Keys()
-    {
-        const string key = "Plugins.Legacy.Command";
-        const string id = "legacy";
-        var events = new List<string>();
-        var parameter = new GamePluginRule("Legacy.Settings", JsonSerializer.SerializeToElement(1), _ => { });
-        var legacy = GamePluginPackage.Prepare(id, [new GameMechanic(registration =>
-        {
-            registration.RegisterCommand(key, (_, _) => new CallbackCommand(() => events.Add("legacy")));
-            registration.RegisterRuleParameter(parameter);
-        })]);
-        var conflict = GamePluginPackage.Prepare("new", [new GameMechanic(registration =>
-            registration.RegisterCommand(key, (_, _) => new EmptyCommand()))]);
-        var duplicateParameter = GamePluginPackage.Prepare("duplicate-parameter", [new GameMechanic(registration =>
-            registration.RegisterRuleParameter(parameter))]);
-        var store = new MemorySnapshotStore(new());
-        await using var source = new RuntimeFixture(1);
-        source.Runtime.Start("game");
-        var saved = await source.Runtime.SnapshotAndStop(store).WaitAsync(Timeout);
-        var snapshot = JsonNode.Parse(saved["game"])!.AsObject();
-        var extensions = snapshot["extensions"] as JsonObject ?? new JsonObject();
-        extensions["gamePlugins"] = new JsonArray(JsonValue.Create(id));
-        if (snapshot["extensions"] is null) snapshot["extensions"] = extensions;
-        store.Save("game", snapshot.ToJsonString());
-
-        await using var target = new RuntimeFixture(1);
-        using (target.Scope.Enter())
-        {
-            Ioc.Resolve<App.ICommand>("IoC.Register", key, (object[] _) =>
-                new CallbackCommand(() => events.Add("stock"))).Execute();
-            RegisterIoCDependencyGamePlugins.RegisterRestore(name => name == id ? legacy : throw new KeyNotFoundException(name));
-        }
-        await target.Runtime.Restore(store).WaitAsync(Timeout);
-        var game = Assert.IsAssignableFrom<IManagedGameHost>(target.Runtime.Find("game"));
-        await game.Enqueue(() =>
-        {
-            Assert.Throws<InvalidOperationException>(() => RegisterIoCDependencyGamePlugins.Activate(conflict));
-            var error = Assert.Throws<InvalidOperationException>(() => RegisterIoCDependencyGamePlugins.Activate(duplicateParameter));
-            Assert.Contains("rule parameter 'Legacy.Settings'", error.Message);
-            Ioc.Resolve<Command>(key).Execute();
-            Assert.Equal(["legacy"], events);
-        }).WaitAsync(Timeout);
-    }
-
     private sealed class Lifecycle(Action activate, Action suspend) : IGameMechanicLifecycle
     {
         public void Activate() => activate();
@@ -231,7 +186,7 @@ public sealed class GamePluginRuntimeTests
         {
             registration.RegisterService(State, _ => new Counter());
             registration.RegisterMacro(Increment);
-            registration.SetTickPhases(Phase);
+            registration.RunTick(Increment, _ => [], _ => false);
             registration.RegisterMacroStep(Increment, "Plugins.Counter.Step",
                 (services, _) => new CallbackCommand(() => services.Resolve<Counter>(State.Key).Increment()));
             registration.RegisterSnapshotSection("counter", services => JsonValue.Create(services.Resolve<Counter>(State.Key).Value),

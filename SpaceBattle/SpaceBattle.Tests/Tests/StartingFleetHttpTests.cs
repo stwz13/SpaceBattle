@@ -3,6 +3,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using SpaceBattle.Plugins;
 using App;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -25,7 +27,7 @@ public sealed partial class StartingFleetHttpTests
               "fleets": { "p2": ["fighter"], "p1": ["fighter", "tanker"] },
               "initial": { "fighter": { "Fuel": 15, "Ammo": 3 }, "tanker": { "FuelReserve": 80 } }
             },
-            "objects.Ship": { "speed": 3, "turnSteps": 2 }
+            "Ship.Speed": 3
           }
         }
         """;
@@ -66,6 +68,7 @@ public sealed partial class StartingFleetHttpTests
         }).WaitAsync(Timeout);
 
         await Send(first, "FleetOrder", new { id = "fleet-1-1", action = "Rotation" });
+        await Send(first, "FleetOrder", new { id = "fleet-1-1", action = "Rotation" });
         await Send(first, "FleetOrder", new
         {
             id = "fleet-1-2", action = "Refuel", roles = new Dictionary<string, string> { ["Target"] = "fleet-1-1" },
@@ -103,9 +106,6 @@ public sealed partial class StartingFleetHttpTests
     }
 
     [Theory]
-    [InlineData("null")]
-    [InlineData("{\"fleets\":{\"p1\":[\"fighter\"]}}")]
-    [InlineData("{\"fleets\":{\"p1\":[\"fighter\"],\"outsider\":[\"fighter\"]}}")]
     [InlineData("{\"fleets\":{\"p1\":[],\"p2\":[\"fighter\"]}}")]
     [InlineData("{\"fleets\":{\"p1\":[\"fighter\",\"fighter\",\"fighter\",\"fighter\",\"fighter\"],\"p2\":[\"fighter\"]}}")]
     [InlineData("{\"fleets\":{\"p1\":[\"fighter\",\"unknown\"],\"p2\":[\"fighter\"]}}")]
@@ -135,7 +135,8 @@ public sealed partial class StartingFleetHttpTests
         {
             var text = await File.ReadAllTextAsync(StartingFleetCatalog.DefaultPath);
             await File.WriteAllTextAsync(path, text.Replace("\"Tanker\"", "\"Probe\"", StringComparison.Ordinal));
-            await using var factory = new Factory(path);
+            var catalog = StartingFleetCatalog.Load(path, ["Ship", "Tanker"], GameInputFacade.Default, []);
+            await using var factory = new Factory(new StartingFleetPlanner(catalog), probeKind: true);
             using var first = Player(factory, "p1");
             using var second = Player(factory, "p2");
             await OpenLobby(first);
@@ -145,7 +146,7 @@ public sealed partial class StartingFleetHttpTests
             using var body = Json(noShip);
             using var rejected = await first.PutAsync(Rules, body);
             Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
-            var revision = await Propose(first, Proposal);
+            var revision = await Propose(first, Proposal, ["test-fleet-probe"]);
             await Respond(first, $"{revision}/confirm", HttpStatusCode.NoContent);
             await Respond(second, $"{revision}/confirm", HttpStatusCode.NoContent);
             await Respond(first, $"{revision}/start", HttpStatusCode.NoContent);
@@ -173,15 +174,16 @@ public sealed partial class StartingFleetHttpTests
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
     }
 
-    private static async Task<long> Propose(HttpClient client, string proposal)
+    private static async Task<long> Propose(HttpClient client, string proposal, IEnumerable<string>? additionalPackages = null)
     {
-        using var body = Json(proposal);
+        using var body = Json(proposal, additionalPackages);
         using var response = await client.PutAsync(Rules, body);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("revision").GetInt64();
     }
 
-    private static StringContent Json(string text) => new(text, Encoding.UTF8, "application/json");
+    private static StringContent Json(string text, IEnumerable<string>? additionalPackages = null) => new(
+        CurrentBattleTestConfiguration.Rules(JsonNode.Parse(text), additionalPackages: additionalPackages).ToJsonString(), Encoding.UTF8, "application/json");
 
     private static async Task Respond(HttpClient client, string route, HttpStatusCode status)
     {
@@ -203,14 +205,21 @@ public sealed partial class StartingFleetHttpTests
 
     private static IGameItemStorage Items() => Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage;
 
-    private sealed class Factory(string? catalog = null, string spareGame = "source-host",
-        Action<IServiceCollection>? compose = null) : WebApplicationFactory<Program>
+    private sealed class Factory(IStartingFleetPlanner? planner = null, string spareGame = "source-host", bool probeKind = false) : WebApplicationFactory<Program>
     {
         public IServerApplication ServerApplication => Services.GetRequiredService<IServerApplication>();
         public IManagedGameHost Game => Assert.IsAssignableFrom<IManagedGameHost>(ServerApplication.Runtime.Find(GameId));
 
-        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureAppConfiguration((_, configuration) =>
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
+            builder.WithBattlePackages();
+            if (planner is not null)
+                builder.WithTestPackage(GamePluginPackage.Prepare("starting-fleet-v1", [new StartingFleetPlugin(planner)]));
+            if (probeKind)
+                builder.WithTestPackage("test-fleet-probe", registration => registration.RegisterItemKind(
+                    new GamePluginItemKind("Probe", ["Owner", "Position", "Direction", "Destroyed", "FuelReserve"], true)));
+            builder.ConfigureAppConfiguration((_, configuration) =>
+            {
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Server:JwtSecret"] = AuthenticationTests.Secret,
@@ -220,8 +229,8 @@ public sealed partial class StartingFleetHttpTests
                 ["Server:Players:p1:Commands:0"] = "FleetOrder",
                 ["Server:Players:p1:Commands:1"] = "CreateItem",
                 ["Server:Players:p1:Items:0"] = "*",
-                ["GameRules:FleetCatalog"] = catalog,
             });
-        }).ConfigureServices(services => compose?.Invoke(services));
+            });
+        }
     }
 }

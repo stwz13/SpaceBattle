@@ -7,29 +7,18 @@ namespace SpaceBattle.Tests;
 
 public sealed partial class BattleFeedbackHttpTests
 {
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_Registered_Action_Source_Changes_Default_Steps_And_Specifications(bool replaceAll)
+    [Fact]
+    public async Task The_Selected_Composition_Uses_Only_Steps_Declared_By_The_Plugin()
     {
         var rotate = GeneratedNames.CommandDependency(typeof(RotateCommand));
-        var initial = new Mock<IActionConfigurationSource>();
-        initial.Setup(source => source.Read()).Returns([new ActionConfiguration("Rotation", () => [])]);
-        var replacement = new Mock<IActionConfigurationSource>();
-        replacement.Setup(source => source.Read()).Returns([
-            new ActionConfiguration("Rotation", () => [rotate, rotate]),
-            new ActionConfiguration("Tick", () => ["World.BeforeCollisions", "World.AdvanceMovement", "World.CheckCollisions", "World.AfterCollisions"])]);
-        await using var factory = new Factory
-        {
-            ActionSources = [initial.Object, replacement.Object],
-            ReplaceActionSources = replaceAll
-        };
+        await using var factory = new Factory();
         using var first = Player(factory, "p1");
         using var second = Player(factory, "p2");
-        var host = await Start(factory, first, second);
-
-        await host.Enqueue(() => Assert.Equal(new[] { rotate, rotate }, Ioc.Resolve<string[]>("Specs.Rotation")))
-            .WaitAsync(Timeout);
+        var host = await Start(factory, first, second, new
+        {
+            actions = new Dictionary<string, string[]> { ["Rotation"] = [rotate, rotate] }
+        });
+        await host.Enqueue(() => Assert.Equal(2, Ioc.Resolve<string[]>("Specs.Rotation").Length)).WaitAsync(Timeout);
         var receipt = await Settled(first, await Order(first, new { id = "s1", action = "Rotation" }));
         Assert.Equal(OrderExecutionStatus.Executed, receipt.Status);
         var state = await first.GetFromJsonAsync<BattleObservation>(Path + "/state");

@@ -15,7 +15,7 @@ public sealed class GameRuleRooms(Func<string, IEnumerable<string>, IGameRulesRo
 
     internal void Bind(Action<IConfirmedGameStart, string, long> start) => _start = start;
 
-    internal void Forget(string id) => _rooms.TryRemove(id, out _);
+    public void Forget(string id) => _rooms.TryRemove(id, out _);
 
     public void Create(string id, string player, string[] participants)
     {

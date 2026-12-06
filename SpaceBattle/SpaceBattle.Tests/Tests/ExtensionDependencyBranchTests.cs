@@ -37,17 +37,15 @@ public sealed class ExtensionDependencyBranchTests
     {
         var classifier = new BattleShipKindClassifier(["Ship"]);
         var detector = new SegmentProjectileCollisionDetector();
-        Assert.Throws<ArgumentNullException>("clock", () => new BattleSimulationModule(classifier, detector, 1, [], [], null, [], null!));
-        Assert.Throws<ArgumentNullException>("reader", () => CreateLib("ArchivedGamePolicy", [null]));
+        Assert.Throws<ArgumentNullException>("reader", () => CreateLib(typeof(RegisterIoCDependencyBattleCompletion).Assembly, "ArchivedGamePolicy", [null]));
         Assert.Throws<ArgumentNullException>("records", () => new SnapshotBattleResultStore(null!));
 
         using var lifecycle = new SemaphoreSlim(1, 1);
         var log = Mock.Of<ILog>();
         var completionArgs = new object?[] { null, Mock.Of<IManagedGameRegistry>(), lifecycle, log, null };
-        VerifyGuards("BattleCompletion", completionArgs, "games", "lifecycle", "log");
-        var completion = CreateLib("BattleCompletion", completionArgs);
-        VerifyGuards("ArchiveBattleExecution", [Mock.Of<IBattleExecutionPolicy>(), completion, log], "inner", "completion", "log");
-        VerifyGuards("BattleOperationRecovery", ["demo", log, ErrorAction.Skip, (Action)(() => { })], "log", "recover");
+        VerifyGuards(typeof(RegisterIoCDependencyBattleCompletion).Assembly, "BattleCompletion", completionArgs, "games", "lifecycle", "log");
+        var completion = CreateLib(typeof(RegisterIoCDependencyBattleCompletion).Assembly, "BattleCompletion", completionArgs);
+        VerifyGuards(typeof(RegisterIoCDependencyBattleCompletion).Assembly, "ArchiveBattleExecution", [Mock.Of<IBattleExecutionPolicy>(), completion], "inner", "completion");
         VerifyGuards(typeof(BattleShipKindClassifier).Assembly, "BattleClock", [TimeProvider.System, TimeSpan.Zero], "clock");
         var limits = new BattleLimitsRule();
         VerifyGuards(typeof(BattleLimitsRule).Assembly, "BattleLimitsMechanic", [limits, (Func<BattleLimits?>)(() => null)], "parameter", "defaults");
@@ -62,11 +60,10 @@ public sealed class ExtensionDependencyBranchTests
             "create", "authenticate", "book", "tracks", "inner");
         VerifyGuards("ReportingErrorRecovery", [Mock.Of<IErrorRecovery>(), (Action)(() => { }), (Action<Exception?>)(_ => { })],
             "inner", "start", "complete");
-        VerifyGuards("BattleMessageInterpreter", [Mock.Of<IMessageInterpreter>(), (Func<BattleProgress?>)(() => null)], "inner", "progress");
         VerifyGuards("ReceiptCommandSerializer", [Mock.Of<ICommandSerializer>()], "inner");
         VerifyGuards("TrackedOrderMessage", [null, Guid.Empty], "message");
         VerifyGuards("OptionalItemSnapshotProperties", [new JsonValueCodec(), new Dictionary<string, string[]>()], "codec", "fields");
-        VerifyGuards("ProjectileInsertionCompensation", [Mock.Of<ICommand>(), Mock.Of<ITransactionUndo>(), Mock.Of<IGameItemStorage>()],
+        VerifyGuards(typeof(ProjectileInsertionEffect).Assembly, "ProjectileInsertionCompensation", [Mock.Of<ICommand>(), Mock.Of<ITransactionUndo>(), Mock.Of<IGameItemStorage>()],
             "command", "undo", "storage");
 
         Assert.Throws<ArgumentNullException>("game", () => new ReceiptPlayerProgramGame(null!, _ => Mock.Of<IMessageReceiver>()));
@@ -74,8 +71,6 @@ public sealed class ExtensionDependencyBranchTests
         Assert.Throws<ArgumentNullException>("receiver", () => new ProgramOrderSender(null!));
         Assert.Throws<ArgumentNullException>("reader", () => new PlayerProgramGame(null!, Mock.Of<IProgramOrderSender>()));
         Assert.Throws<ArgumentNullException>("sender", () => new PlayerProgramGame(Mock.Of<IProgramTurnReader>(), null!));
-        Assert.Throws<ArgumentNullException>("games", () => new BattleObservationReader(null!, null, () => new BattleObservation(null, [])));
-        Assert.Throws<ArgumentNullException>("project", () => new BattleObservationReader(Mock.Of<IGameCatalog>(), null, null!));
     }
 
     [Fact]
@@ -83,8 +78,6 @@ public sealed class ExtensionDependencyBranchTests
     {
         var http = typeof(Program).Assembly;
         VerifyGuards(http, "ReceiptProgramSubmission", [Mock.Of<IPlayerProgramGame>()], "game");
-        VerifyGuards(http, "ScopedBattleResultReader",
-            [(Func<BattleProgress?>)(() => null), (Func<BattleOutcome?>)(() => null)], "progress", "outcome");
         VerifyGuards(http, "ServerConfigurationOptions", [null], "section");
         Assert.Throws<ArgumentNullException>("registration", () => new RegisterIoCDependencyBattleCompletion(null, _ => { }).Configure(null!));
         Assert.Throws<ArgumentNullException>("releaseLobby", () => new RegisterIoCDependencyBattleCompletion(null, null!));
@@ -93,17 +86,17 @@ public sealed class ExtensionDependencyBranchTests
         Assert.Throws<ArgumentNullException>("clock", () => new OrderReceiptBook(1, TimeSpan.FromSeconds(1), null!));
     }
 
-    internal static object CreateLib(string name, object?[] arguments) => Create(typeof(BattleOutcome).Assembly, "SpaceBattle.Lib", name, arguments);
+    internal static object CreateLib(string name, object?[] arguments) => Create(typeof(IGamePlugin).Assembly, "SpaceBattle.Lib", name, arguments);
 
     internal static void VerifyGuards(string name, object?[] arguments, params string[] guarded) =>
-        VerifyGuards(typeof(BattleOutcome).Assembly, name, arguments, guarded);
+        VerifyGuards(typeof(IGamePlugin).Assembly, name, arguments, guarded);
 
     internal static object CreateLib(Assembly assembly, string name, object?[] arguments) =>
         Create(assembly, "SpaceBattle.Lib", name, arguments);
 
     internal static void VerifyGuards(Assembly assembly, string name, object?[] arguments, params string[] guarded)
     {
-        var ns = assembly == typeof(Program).Assembly ? "SpaceBattle.Http" : "SpaceBattle.Lib";
+        var ns = assembly == typeof(Program).Assembly || name == "ScopedBattleResultReader" ? "SpaceBattle.Http" : "SpaceBattle.Lib";
         var constructor = Constructor(assembly, ns, name, arguments.Length);
         var parameters = constructor.GetParameters();
         foreach (var parameter in guarded)

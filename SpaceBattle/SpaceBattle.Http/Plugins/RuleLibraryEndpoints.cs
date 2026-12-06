@@ -8,8 +8,7 @@ internal sealed class RuleLibraryEndpoints : IHttpRouteModule
     public void Map(WebApplication app)
     {
         var routes = app.MapGroup("/rule-library");
-        routes.MapGet("", (IGamePluginCatalog catalog, GameRuleLibrary library) =>
-            Results.Ok(new { plugins = catalog.Names, actions = library.StockActions }));
+        routes.MapGet("", (IGamePluginCatalog catalog) => Results.Ok(new { plugins = catalog.Names }));
         routes.MapGet("/plugins/{package}", (string package, HttpContext context, IGamePluginCatalog catalog) =>
             GameRequestDispatch.Run(context, () =>
             {

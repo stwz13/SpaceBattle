@@ -7,7 +7,7 @@ namespace SpaceBattle.Tests;
 
 public sealed class DockerPlayerProgramSandboxTests
 {
-    private static readonly ProgramTurn Turn = new("game", "player", []);
+    private static readonly ProgramTurn Turn = new("game", "player");
     private static readonly ProgramContainerLaunch Runtime = new("image:version", "dummy", ["argument"]);
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
     private static readonly DockerProgramSettings Settings = new("docker", 2, Timeout, Timeout, Timeout, 128, 8, 32, 1, 65534, 65534);

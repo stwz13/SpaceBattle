@@ -14,8 +14,6 @@ public sealed class GamePluginPackageTests
         var command = new Plugin(registration => registration.RegisterCommand(key, Empty));
         Assert.Throws<ArgumentException>(() => GamePluginPackage.Prepare("reserved", [command]));
 
-        var phase = new Plugin(registration => registration.SetTickPhases(key));
-        Assert.Throws<ArgumentException>(() => GamePluginPackage.Prepare("reserved", [phase]));
     }
 
     [Fact]
@@ -26,7 +24,7 @@ public sealed class GamePluginPackageTests
         var command = new Plugin(registration => registration.RegisterCommand("Plugins.Probe", Empty));
         Assert.Throws<InvalidOperationException>(() => GamePluginPackage.Prepare("commands", [command, command]));
 
-        var phases = new Plugin(registration => registration.SetTickPhases(WorldCollisionDependencies.Check));
+        var phases = new Plugin(registration => registration.RunTick(new GamePluginMacro("Plugins.Test.Tick"), _ => []));
         Assert.Throws<InvalidOperationException>(() => GamePluginPackage.Prepare("phases", [phases, phases]));
     }
 

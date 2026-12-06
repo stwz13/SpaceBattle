@@ -11,7 +11,7 @@ namespace SpaceBattle.Tests;
 public sealed partial class BattleResultHttpTests
 {
     private const string PluginToken = "server-operator-token";
-    private const string PluginPath = "TestPlugins/RepairPlugin.dll";
+    private const string PluginPath = "TestPlugins/TrainingPlugin.dll";
     private const string PluginSetting = "Server:GamePlugins:Packages:training-v1";
 
     [Fact]
@@ -41,9 +41,7 @@ public sealed partial class BattleResultHttpTests
         var stockRotate = GeneratedNames.CommandDependency(typeof(RotateCommand));
         await untouched.Enqueue(() =>
         {
-            var item = new GameItem(new Dictionary<string, object> { ["Direction"] = new Angle(0), ["AngularVelocity"] = new Angle(4) });
-            App.Ioc.Resolve<Lib.ICommand>(stockRotate, item).Execute();
-            Assert.Equal(new Angle(4), item.GetProperty("Direction"));
+            Assert.False(ScopeExecution.TryResolve<Func<object>>(stockRotate, out _));
         }).WaitAsync(Timeout);
 
         host.Services.GetRequiredService<IConfiguration>()[PluginSetting] = PluginPath;
@@ -59,9 +57,7 @@ public sealed partial class BattleResultHttpTests
         await target.Enqueue(() => Assert.Equal(new Angle(0), Items().Get("s1").GetProperty("Direction"))).WaitAsync(Timeout);
         await untouched.Enqueue(() =>
         {
-            var item = new GameItem(new Dictionary<string, object> { ["Direction"] = new Angle(0), ["AngularVelocity"] = new Angle(4) });
-            App.Ioc.Resolve<Lib.ICommand>(stockRotate, item).Execute();
-            Assert.Equal(new Angle(4), item.GetProperty("Direction"));
+            Assert.False(ScopeExecution.TryResolve<Func<object>>(stockRotate, out _));
         }).WaitAsync(Timeout);
         Assert.Same(game, target.Game);
         Assert.Same(runner, target.Runner);
@@ -69,7 +65,7 @@ public sealed partial class BattleResultHttpTests
 
         var store = new MemorySnapshotStore(new());
         var snapshots = await host.Application.Runtime.SnapshotAndStop(store).WaitAsync(Timeout);
-        Assert.Equal("training-v1", JsonNode.Parse(snapshots[GameId])?["extensions"]?["gamePlugins"]?[0]?.GetValue<string>());
+        Assert.Contains(JsonNode.Parse(snapshots[GameId])!["extensions"]!["gamePlugins"]!.AsArray(), item => item!.GetValue<string>() == "training-v1");
         await using var restarted = PluginHost(PluginPath);
         using var restoredPlayer = Player(restarted, "p1");
         await restarted.Application.Runtime.Restore(store).WaitAsync(Timeout);
@@ -189,7 +185,7 @@ public sealed partial class BattleResultHttpTests
 
         await Game(host).Enqueue(() =>
         {
-            Assert.Equal(["training-v1", badge], RegisterIoCDependencyGamePlugins.ReadConfiguration().Packages);
+            Assert.Equal(["training-v1", badge], RegisterIoCDependencyGamePlugins.ReadConfiguration().Packages.TakeLast(2));
             var ship = new GameItem(new Dictionary<string, object>());
             App.Ioc.Resolve<Lib.ICommand>("Plugins.Training.MarkShip", ship).Execute();
             Assert.Equal(true, ship.GetProperty("TrainingBadge"));

@@ -6,6 +6,9 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../BattleContracts/BattleContracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../../SpaceBattle.Lib/SpaceBattle.Lib.csproj" Private="false" ExcludeAssets="runtime" />
   </ItemGroup>
 </Project>

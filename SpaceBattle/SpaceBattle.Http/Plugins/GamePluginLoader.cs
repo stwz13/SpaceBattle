@@ -43,7 +43,17 @@ internal sealed class GamePluginLoader(IConfiguration configuration, PublishedPl
         throw new KeyNotFoundException($"Unknown game plugin '{name}'.");
     }
 
-    private static Assembly LoadAssembly(CommandPluginLoadContext context, string path, bool validateOnly)
+    private Assembly? SharedAssembly(AssemblyName name)
+    {
+        var path = configuration[$"Server:GamePlugins:SharedAssemblies:{name.Name}"];
+        if (string.IsNullOrWhiteSpace(path)) return null;
+        var fullPath = Path.GetFullPath(path, AppContext.BaseDirectory);
+        if (!AssemblyName.ReferenceMatchesDefinition(name, AssemblyName.GetAssemblyName(fullPath)))
+            throw new FormatException($"The configured shared assembly '{fullPath}' does not implement '{name.Name}'.");
+        return Assembly.LoadFrom(fullPath);
+    }
+
+    private static Assembly LoadAssembly(GamePluginLoadContext context, string path, bool validateOnly)
     {
         if (!validateOnly) return context.LoadFromAssemblyPath(path);
         using var stream = File.OpenRead(path);
@@ -52,10 +62,10 @@ internal sealed class GamePluginLoader(IConfiguration configuration, PublishedPl
 
     private GamePluginPackage Read(string name, string path, bool validateOnly = false)
     {
-        CommandPluginLoadContext? context = null;
+        GamePluginLoadContext? context = null;
         try
         {
-            context = new CommandPluginLoadContext(path, validateOnly);
+            context = new GamePluginLoadContext(path, validateOnly, SharedAssembly);
             var assembly = LoadAssembly(context, path, validateOnly);
             var plugins = assembly.GetExportedTypes().Where(type => type.IsClass && !type.IsAbstract
                 && !type.ContainsGenericParameters && typeof(IGamePlugin).IsAssignableFrom(type)).ToArray();

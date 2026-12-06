@@ -7,13 +7,10 @@ internal static partial class GameRuleComposition
 {
     public static void RegisterServices(IServiceCollection services, IConfiguration configuration)
     {
-        services.TryAddShared(provider => new GameRuleLibrary(provider.GetRequiredService<IGamePluginCatalog>(),
-            provider.GetService<IReadOnlyList<GamePluginAction>>() ?? [],
-            configuration.GetValue<bool>("GameRules:AllowLegacyActions")));
+        services.TryAddShared(provider => new GameRuleLibrary(provider.GetRequiredService<IGamePluginCatalog>()));
         if (configuration["GameRules:ObjectSchema"] is { } schema)
         {
-            services.TryAddShared(provider => GameObjectRuleSchema.Load(
-                schema, provider.GetServices<IGameObjectRuleValue>(), null, provider.GetRequiredService<IGameInputFacade>()));
+            services.TryAddShared(provider => GameRuleAdapterServices.LoadSchema(provider, schema));
             services.TryAddShared<IGameObjectRuleSchema>(provider => provider.GetRequiredService<GameObjectRuleSchema>());
         }
         services.TryAddShared(provider => new GameRuleParameterCatalog(
@@ -43,7 +40,6 @@ internal static partial class GameRuleComposition
             services.GetRequiredService<IGameRuleInstallation>(),
             services.GetServices<FleetContextOrder>(),
             services.GetServices<IActionConfigurationSource>().SelectMany(source => source.Read()),
-            services.GetService<Func<IGameRuleCompatibility>>()?.Invoke(),
             services.GetRequiredService<GameRuleLibrary>().Prepare);
         services.GetRequiredService<GameRuleRooms>().Bind((lobby, player, revision) => starter.Start(lobby, player, revision));
     }

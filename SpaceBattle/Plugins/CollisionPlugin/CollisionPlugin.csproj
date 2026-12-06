@@ -5,8 +5,11 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../BattleContracts/BattleContracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../../SpaceBattle.Lib/SpaceBattle.Lib.csproj" />
-    <InternalsVisibleTo Include="LegacyBattleHost" />
+
     <Reference Include="core"><HintPath>../../Assemblies/core.dll</HintPath></Reference>
   </ItemGroup>
 </Project>

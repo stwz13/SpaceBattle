@@ -12,7 +12,6 @@ public static class RegisterIoCDependencyGamePlugins
     private const string StateSection = "pluginState";
     internal const string TickPhases = "GamePlugins.TickPhases";
     internal const string TickCompleted = "GamePlugins.TickCompleted";
-    internal const string CanActivateMechanics = "GamePlugins.CanActivateMechanics";
     internal const string ActionPolicy = "GamePlugins.AllowsAction";
     internal const string CreateKindPolicy = "GamePlugins.CanCreateKind";
 
@@ -50,19 +49,10 @@ public static class RegisterIoCDependencyGamePlugins
         Ioc.Resolve<GamePluginScope>(Scope).Add(package);
     }
 
-    public static void AddBuiltIn(IGamePlugin mechanic)
-    {
-        ArgumentNullException.ThrowIfNull(mechanic);
-        Current.AddBuiltIn(mechanic);
-    }
-
     internal static GamePluginScope Current => Ioc.Resolve<GamePluginScope>(Scope);
 
     public static void ExecuteMacro(GamePluginMacro macro, params object[] arguments) =>
         ExecuteMacro(macro.Key, arguments);
-
-    public static void ExecutePhase(string phase, params object[] arguments) =>
-        ExecuteMacro(phase, arguments);
 
     private static void ExecuteMacro(string key, object[] arguments) =>
         Ioc.Resolve<ICommand>(key, arguments).Execute();
@@ -85,14 +75,10 @@ public static class RegisterIoCDependencyGamePlugins
         RegisterIoCDependencyGameSnapshotExtension.RegisterRestore(SnapshotSection, node => new CallbackCommand(() =>
         {
             var scope = Current;
-            var document = node as JsonObject;
             var rules = scope.Rules;
-            var plan = prepare is not null && rules is not null && (rules.Plugins.Count > 0 || rules.AvailableActions is not null)
-                ? prepare(rules) : null;
-            var packages = ReadPackages(node, load, plan);
+            var plan = rules is null ? null : prepare?.Invoke(rules);
+            var packages = ReadPackages(node.AsArray(), load, plan);
             scope.Restore(packages, plan, pending: false);
-            if (document?["rules"] is JsonObject legacy)
-                scope.ScheduleRestore(legacy, Ioc.Resolve<ICommandReceiver>(SerializationDependencies.AfterRestoreItems));
         }), priority: -1);
         RegisterIoCDependencyGameSnapshotExtension.RegisterRestore(PendingSection, node => new CallbackCommand(() =>
         {

@@ -247,10 +247,20 @@ public sealed class WorldCollisionTests
     }
 
     private static void RegisterPhase() =>
-        new RegisterIoCDependencyWorldCollisions(
-            item => item.GetProperty("Role") is "target" or "both",
-            item => item.GetProperty("Role") is "source" or "both",
-            TreeKey, "Hit").Execute();
+        new RegisterIoCDependencyWorldCollisionRules([frame =>
+        {
+            var index = Ioc.Resolve<ICollisionIndex>(TreeKey);
+            Func<IGameItem, bool> targets = item => item.GetProperty("Role") is "target" or "both";
+            Func<IGameItem, bool> sources = item => item.GetProperty("Role") is "source" or "both";
+            Func<IGameItem, IGameItem, Func<Vector>, Lib.ICommand> hit = (target, source, offset) =>
+                new CollisionCommand(index, offset, new CallbackCommand(() =>
+                    Ioc.Resolve<Lib.ICommand>(CommandContextDependencies.Action, "Hit", new CommandContext(
+                        new Dictionary<string, IGameItem> { ["Target"] = target, ["Source"] = source })).Execute()));
+            var padding = typeof(CollisionTree).GetProperty("SweepPadding",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            return Assert.IsAssignableFrom<Lib.ICommand>(ExtensionDependencyBranchTests.CreateLib(typeof(CollisionTree).Assembly,
+                "CheckWorldCollisionsCommand", [frame, targets, sources, hit, index is CollisionTree ? padding!.GetValue(index) : null]));
+        }]).Execute();
 
     private TestGameItem AddItem(string id, string role, int x, int y)
     {

@@ -37,7 +37,7 @@ public sealed partial class BattleResultHttpTests
         var store = new MemorySnapshotStore(new());
         var snapshots = await host.Application.Runtime.SnapshotAndStop(store).WaitAsync(Timeout);
         var extensions = JsonNode.Parse(snapshots[GameId])!["extensions"]!;
-        Assert.Empty(extensions["actionRules"]!["movementSegments"]!.AsArray());
+        Assert.Null(extensions["pluginState"]!["movementSegments"]);
         var paths = extensions["pluginState"]!["multiStepMovement"]!.AsArray();
         Assert.Equal(2, paths.Count(path => path!["ItemId"]!.GetValue<string>() == "s2"));
 
@@ -51,7 +51,7 @@ public sealed partial class BattleResultHttpTests
         });
     }
 
-    private static Factory MultiStepMovementHost() => new(startingMechanic: MultiStepMovementFixture.Load());
+    private static Factory MultiStepMovementHost() => new(pathPlugin: MultiStepMovementFixture.Path);
 
     [Theory]
     [InlineData(MultiStepMovementFixture.Path)]
@@ -83,7 +83,7 @@ public sealed partial class BattleResultHttpTests
     public async Task A_Host_Configured_Teleport_Dll_Uses_Arrivals_Without_Path_Records()
     {
         const string plugin = "TestPlugins/TeleportMotionPlugin.dll";
-        await using var host = new Factory(startingMechanic: MultiStepMovementFixture.Load(plugin));
+        await using var host = new Factory(pathPlugin: plugin);
         using var first = Player(host, "p1");
         using var second = Player(host, "p2");
         await Start(first, second);
@@ -105,10 +105,10 @@ public sealed partial class BattleResultHttpTests
         var store = new MemorySnapshotStore(new());
         var snapshots = await host.Application.Runtime.SnapshotAndStop(store).WaitAsync(Timeout);
         var extensions = JsonNode.Parse(snapshots[GameId])!["extensions"]!;
-        Assert.Empty(extensions["actionRules"]!["movementSegments"]!.AsArray());
+        Assert.Null(extensions["pluginState"]!["movementSegments"]);
         Assert.Equal("s2", Assert.Single(extensions["pluginState"]!["teleportArrivals"]!.AsArray())!.GetValue<string>());
 
-        await using var restored = new Factory(startingMechanic: MultiStepMovementFixture.Load(plugin));
+        await using var restored = new Factory(pathPlugin: plugin);
         await restored.Application.Runtime.Restore(store).WaitAsync(Timeout);
         await Game(restored).Enqueue(() =>
         {

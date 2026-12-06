@@ -7,34 +7,6 @@ namespace SpaceBattle.Tests;
 
 public sealed class BattleBoundaryCoverageTests
 {
-    [Fact]
-    public async Task Observation_Omits_Objects_Without_Identity_Or_Kind()
-    {
-        await using var fixture = new RuntimeFixture(1);
-        using (fixture.Scope.Enter())
-        {
-            new BattleSimulationModule(new BattleShipKindClassifier(["Ship"]), new SegmentProjectileCollisionDetector()).Configure();
-            new RegisterIoCDependencyBattleObservation().Execute();
-        }
-        var host = fixture.Runtime.Start("demo");
-
-        await host.Enqueue(() =>
-        {
-            var storage = Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage);
-            storage.Add("no-id", new GameItem(new Dictionary<string, object> { ["Kind"] = "Ship" }));
-            storage.Add("no-kind", new GameItem(new Dictionary<string, object> { ["Id"] = "no-kind" }));
-            storage.Add("valid", new GameItem(new Dictionary<string, object> { ["Id"] = "valid", ["Kind"] = "Ship" }));
-
-            var item = Assert.Single(RegisterIoCDependencyBattleObservation.ReadCurrent().Items);
-
-            Assert.Equal("valid", item.Id);
-            Assert.Equal("Ship", item.Kind);
-            Assert.Null(item.Owner);
-            Assert.Null(item.Position);
-            Assert.Null(item.Direction);
-        }).WaitAsync(TimeSpan.FromSeconds(10));
-    }
-
     [Theory]
     [InlineData(" ")]
     [InlineData("Actor")]
@@ -65,24 +37,6 @@ public sealed class BattleBoundaryCoverageTests
             Assert.Throws<ArgumentException>(() => Ioc.Resolve<LongOperationCommands>(MovementDependencies.CreateOperation, "not an item"));
             Assert.Throws<ArgumentException>(() => Ioc.Resolve<LongOperationCommands>(MovementDependencies.CreateOperation, ship, ship));
         }).WaitAsync(TimeSpan.FromSeconds(10));
-    }
-
-    [Fact]
-    public void Battle_Phases_And_Tracked_Movement_Require_Their_Declared_Dependencies()
-    {
-        var movement = ExtensionDependencyBranchTests.CreateLib(typeof(MoveCommand).Assembly, "WorldMovement",
-            [Array.Empty<WorldMovementRule>(), (Func<string, IGameItem, Command>)((_, _) => new CallbackCommand(() => { })),
-                (Action<Action>)(run => run())]);
-        ExtensionDependencyBranchTests.VerifyGuards(typeof(BattleSimulationModule).Assembly, "BattleTickPhases",
-            [Mock.Of<IBattleExecutionProgress>(), ExtensionDependencyBranchTests.CreateLib(typeof(BattleShipKindClassifier).Assembly, "BattleOutcomeRule",
-                [Mock.Of<IBattleExecutionProgress>(), Mock.Of<IBattleShipClassifier>(), (Action)(() => { }), (Action)(() => { })]),
-                movement, (Func<Func<IGameItem, bool>>)(() => _ => false),
-                Mock.Of<IProjectileLifecycle>(), (Action<IReadOnlyCollection<IGameItem>>)(_ => { }), (Action<IReadOnlyCollection<IGameItem>>)(_ => { })],
-            "progress", "outcome", "movement", "hasRecordedMovement", "projectiles", "prepare", "complete");
-        var position = new Vector(7, 9);
-        ExtensionDependencyBranchTests.VerifyGuards("TrackMovementWriteCommand",
-            [new CallbackCommand(() => { }), (Func<Vector>)(() => position), position, (Action)(() => { }), (Action<MovementSegment>)(_ => { })],
-            "write", "readPosition", "requested", "ensureCanMove", "record");
     }
 
     [Fact]

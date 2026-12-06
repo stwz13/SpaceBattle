@@ -7,6 +7,7 @@ using App;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Configuration;
 using Moq;
 using SpaceBattle.Http;
 using SpaceBattle.Lib;
@@ -104,8 +105,8 @@ public sealed partial class BattleResultHttpTests
             var factory = Ioc.Resolve<IProjectileFactory>(ShootingDependencies.Factory, items.Get("s1"));
             var projectile = factory.Create(new Vector(10, 0), new Angle(0), 3, 1);
             items.Add((string)projectile.GetProperty("Id"), projectile);
-            Ioc.Resolve<WorldMovementSegments>(WorldCollisionDependencies.MovementSegments)
-                .Record(projectile, new Vector(0, 0), new Vector(10, 0));
+            Ioc.Resolve<Lib.ICommand>(MovementDependencies.RecordPath, projectile,
+                new MovementSegment(new Vector(0, 0), new Vector(10, 0))).Execute();
             game.Game.Paused = true;
         }).WaitAsync(Timeout);
 
@@ -157,40 +158,6 @@ public sealed partial class BattleResultHttpTests
             Tick();
             Assert.Equal(9, target.GetProperty("Health"));
             Assert.DoesNotContain(Items().GetSnapshot(), IsProjectile);
-        }).WaitAsync(Timeout);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Projectile_Hit_Policy_Controls_Which_Ship_Is_Hit(bool byTime)
-    {
-        await using var host = new Factory(hitOrder: byTime ? new ContactTimeOrder() : null);
-        using var first = Player(host, "p1");
-        using var second = Player(host, "p2");
-        await Start(first, second);
-        await Ship(first, "shooter", "p1", 100);
-        await Ship(second, "near", "p2", 4, health: 1);
-        await Ship(second, "far", "p2", 9, health: 1);
-
-        await Game(host).Enqueue(() =>
-        {
-            var shooter = Items().Get("shooter");
-            var paths = Ioc.Resolve<WorldMovementSegments>(WorldCollisionDependencies.MovementSegments);
-            var start = new Vector(0, 0);
-            var slowEnd = new Vector(5, 0);
-            var fastEnd = new Vector(10, 0);
-            var slow = AddProjectile(shooter, slowEnd);
-            var fast = AddProjectile(shooter, fastEnd);
-            paths.Record(slow, start, slowEnd);
-            paths.Record(fast, start, fastEnd);
-
-            Tick();
-
-            Assert.Equal(0, Items().Get("near").GetProperty("Health"));
-            Assert.Equal(byTime ? 1 : 0, Items().Get("far").GetProperty("Health"));
-            Assert.Equal(byTime, Items().GetSnapshot().Contains(slow));
-            Assert.DoesNotContain(fast, Items().GetSnapshot());
         }).WaitAsync(Timeout);
     }
 
@@ -261,138 +228,19 @@ public sealed partial class BattleResultHttpTests
         using var second = Player(host, "p2");
         await Start(first, second, new
         {
-            parameters = new Dictionary<string, object> { ["objects.Projectile"] = new { speed = 7 } }
+            parameters = new Dictionary<string, object> { ["Shooting.Projectile"] = new { speed = 7, damage = 1 } }
         });
         await Ship(first, "s1", "p1", 0);
         await Ship(second, "s2", "p2", 100);
         await Game(host).Enqueue(() =>
         {
-            var projectile = AddProjectile(Items().Get("s1"), new Vector(0, 0));
-            var outside = AddProjectile(Items().Get("s1"), new Vector(int.MaxValue, 0));
+            Order("p1", "s1", "Shooting");
+            var projectile = Assert.Single(Items().GetSnapshot(), IsProjectile);
             Tick();
             Assert.Equal(new Vector(7, 0), projectile.GetProperty("Position"));
-            Assert.Equal(new Vector(int.MaxValue, 0), outside.GetProperty("Position"));
-            Assert.DoesNotContain(outside, Items().GetSnapshot());
             Tick();
             Assert.Equal(new Vector(14, 0), projectile.GetProperty("Position"));
             Assert.DoesNotContain(Items().GetSnapshot(), IsProjectile);
-        }).WaitAsync(Timeout);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Restored_Projectile_Keeps_Its_Remaining_Ticks_With_A_Custom_Item_Schema(bool replaceFactory)
-    {
-        var restoredAges = new ConcurrentQueue<int>();
-        var replacement = new Mock<IProjectileLifecycleFactory>(MockBehavior.Strict);
-        var standard = new ProjectileLifetimeFactory(3);
-        replacement.Setup(factory => factory.Create(It.IsAny<IGameItemStorage>()))
-            .Returns((IGameItemStorage storage) => new ObservedProjectileLifecycle(standard.Create(storage), restoredAges.Enqueue));
-        var flights = replaceFactory ? replacement.Object : null;
-        var configuredLimit = replaceFactory ? 100_000 : 3;
-        await using var source = new Factory(projectileMaxTicks: configuredLimit, flights: flights);
-        using var first = Player(source, "p1");
-        using var second = Player(source, "p2");
-        await Start(first, second);
-        await Ship(first, "s1", "p1", 0);
-        await Ship(second, "s2", "p2", 100);
-        var game = Game(source);
-        await game.Enqueue(() =>
-        {
-            game.Game.Paused = true;
-            var projectile = AddProjectile(Items().Get("s1"), new Vector(0, 0));
-            Tick();
-            Assert.Equal(new Vector(3, 0), projectile.GetProperty("Position"));
-        }).WaitAsync(Timeout);
-
-        var snapshots = new MemorySnapshotStore(new());
-        await source.Application.Runtime.SnapshotAndStop(snapshots).WaitAsync(Timeout);
-        var steps = new List<int>();
-        await using var destination = new Factory(projectileMaxTicks: configuredLimit, flights: flights, collisionRule: frame =>
-            new CallbackCommand(() =>
-            {
-                foreach (var item in frame.Items.Where(IsProjectile))
-                {
-                    if (frame.TryGetMovement(item, out var path))
-                        steps.Add(path.EndX);
-                }
-            }));
-        using var player = Player(destination, "p1");
-        await destination.Application.Runtime.Restore(snapshots).WaitAsync(Timeout);
-        var restored = Game(destination);
-        await Eventually(async () =>
-        {
-            var expired = false;
-            await restored.Enqueue(() =>
-                expired = Items().GetSnapshot().All(item => !IsProjectile(item))).WaitAsync(Timeout);
-            return expired;
-        });
-        await restored.Enqueue(() => Assert.Equal(new[] { 6, 9 }, steps)).WaitAsync(Timeout);
-        if (replaceFactory)
-        {
-            replacement.Verify(factory => factory.Create(It.IsAny<IGameItemStorage>()), Times.Exactly(2));
-            Assert.Equal(1, Assert.Single(restoredAges));
-        }
-    }
-
-    [Fact]
-    public async Task A_Failing_Automatic_Movement_Uses_The_Selected_Rules_Recovery()
-    {
-        var movement = new WorldMovementRule("Movement", item => Equals(item.GetProperty("Id"), "s1"),
-            item => item.SetProperty("MovementFailed", true));
-        await using var host = new Factory(automaticMovement: movement);
-        using var first = Player(host, "p1");
-        using var second = Player(host, "p2");
-        await Start(first, second);
-        await Ship(first, "s1", "p1", 0);
-        await Ship(second, "s2", "p2", 100);
-        await Game(host).Enqueue(() =>
-        {
-            var ship = Items().Get("s1");
-            ship.SetProperty("Fuel", 0);
-            var before = ship.GetProperty("Position");
-            Tick();
-            Assert.Equal(before, ship.GetProperty("Position"));
-            Assert.Equal(true, ship.GetProperty("MovementFailed"));
-        }).WaitAsync(Timeout);
-    }
-
-    [Fact]
-    public async Task A_Registered_Rule_Tracks_Position_Through_A_Derived_Movement_Adapter()
-    {
-        var movement = new WorldMovementRule("Drift",
-            item => Equals(item.GetProperty("Id"), "s1"));
-        var positions = new List<int>();
-        await using var host = new Factory(automaticMovement: movement, collisionRule: frame =>
-            new CallbackCommand(() =>
-            {
-                var ship = frame.Items.SingleOrDefault(item => Equals(item.GetProperty("Id"), "s1"));
-                if (ship is not null && frame.TryGetMovement(ship, out var path))
-                    positions.Add(path.EndX);
-            }), registerDerivedMovement: true);
-        using var first = Player(host, "p1");
-        using var second = Player(host, "p2");
-        await Start(first, second, new
-        {
-            actions = new Dictionary<string, string[]>
-            {
-                ["Drift"] = ["Test.DerivedMove"]
-            },
-            parameters = new Dictionary<string, bool> { ["Test.DerivedMovement"] = true }
-        });
-        await Ship(first, "s1", "p1", 0);
-        await Ship(second, "s2", "p2", 100);
-        await Game(host).Enqueue(() =>
-        {
-            var ship = Items().Get("s1");
-            ship.SetProperty("Fuel", 0);
-            var previous = (Vector)ship.GetProperty("Position");
-            var seen = positions.Count;
-            Tick();
-            Assert.Equal(previous + new Vector(3, 0), ship.GetProperty("Position"));
-            Assert.Equal(0, ship.GetProperty("Fuel"));
-            Assert.Equal(previous.Coordinates[0] + 3, Assert.Single(positions.Skip(seen)));
         }).WaitAsync(Timeout);
     }
 
@@ -401,17 +249,11 @@ public sealed partial class BattleResultHttpTests
     [InlineData(true, 2)]
     public async Task Movement_Uses_The_Position_Stored_By_The_Selected_Item_Factory(bool clamped, int expectedX)
     {
-        var observed = new TaskCompletionSource<MovementSegment>(TaskCreationOptions.RunContinuationsAsynchronously);
         var factory = new Mock<IGameItemFactory>();
         factory.Setup(value => value.Create(It.IsAny<IEnumerable<KeyValuePair<string, object>>>()))
             .Returns((IEnumerable<KeyValuePair<string, object>> properties) =>
                 new ClampedPositionItem(new GameItemFactory().Create(properties)));
-        await using var host = new Factory(collisionRule: frame => new CallbackCommand(() =>
-        {
-            var ship = frame.Items.SingleOrDefault(item => Equals(item.GetProperty("Id"), "s1"));
-            if (ship is not null && frame.TryGetMovement(ship, out var path))
-                observed.TrySetResult(path);
-        }), itemFactory: clamped ? factory.Object : null);
+        await using var host = new Factory(itemFactory: clamped ? factory.Object : null);
         using var first = Player(host, "p1");
         using var second = Player(host, "p2");
         await Start(first, second);
@@ -420,10 +262,6 @@ public sealed partial class BattleResultHttpTests
         await Game(host).Enqueue(() => Assert.Equal(2, Items().GetSnapshot().Count)).WaitAsync(Timeout);
 
         await Send(first, FleetOrderCommand.Name, new { id = "s1", action = "Movement" });
-        var movement = await observed.Task.WaitAsync(Timeout);
-
-        Assert.Equal(0, movement.StartX);
-        Assert.Equal(expectedX, movement.EndX);
         await Game(host).Enqueue(() =>
         {
             var ship = Items().Get("s1");
@@ -458,7 +296,7 @@ public sealed partial class BattleResultHttpTests
         var path = $"/games/{GameId}/rules";
         using var lobby = await first.PostAsJsonAsync(path + "/lobby", new[] { "p1", "p2" });
         lobby.EnsureSuccessStatusCode();
-        using var proposal = await first.PutAsJsonAsync(path, rules ?? new Dictionary<string, string[]>());
+        using var proposal = await first.PutAsJsonAsync(path, CurrentBattleTestConfiguration.Rules(rules));
         proposal.EnsureSuccessStatusCode();
         using var confirm1 = await first.PostAsync(path + "/1/confirm", null);
         using var confirm2 = await second.PostAsync(path + "/1/confirm", null);
@@ -520,17 +358,6 @@ public sealed partial class BattleResultHttpTests
         return client;
     }
 
-    public interface IDerivedMoving : IMoving
-    {
-        int Fuel { get; }
-    }
-
-    private sealed class ContactTimeOrder : IProjectileHitOrder
-    {
-        public IEnumerable<ProjectileHit> Order(IEnumerable<ProjectileHit> candidates) =>
-            candidates.OrderBy(candidate => candidate.Time);
-    }
-
     private sealed class ClampedPositionItem(IGameItem inner) : IGameItem
     {
         public object GetProperty(string name) => inner.GetProperty(name);
@@ -548,55 +375,27 @@ public sealed partial class BattleResultHttpTests
         public void Configure(ServerExtensionRegistration registration) => registration.UseGameItemFactory(itemFactory);
     }
 
-    private sealed class Factory(int projectileMaxTicks = 100_000, WorldMovementRule? automaticMovement = null,
-        Func<WorldCollisionFrame, Lib.ICommand>? collisionRule = null, bool registerDerivedMovement = false,
-        IProjectileHitOrder? hitOrder = null, IProjectileLifecycleFactory? flights = null, IGameItemFactory? itemFactory = null,
-        IGamePlugin? startingMechanic = null)
-        : WebApplicationFactory<Program>
+    private sealed class Factory(int projectileMaxTicks = 100_000, IGameItemFactory? itemFactory = null,
+        string? pathPlugin = null) : WebApplicationFactory<Program>
     {
         public IServerApplication Application => Services.GetRequiredService<IServerApplication>();
 
-        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.AllowLegacyRules().ConfigureServices(services =>
+        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.WithBattlePackages()
+            .ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Server:GamePlugins:Packages:single-step-v1"] = pathPlugin ?? "SingleStepPathsPlugin.dll",
+                ["Server:GamePlugins:Settings:shooting-v1"] = JsonSerializer.Serialize(new { maxTicks = projectileMaxTicks })
+            })).ConfigureServices(services =>
         {
-            if (startingMechanic is not null)
-                services.AddShared(startingMechanic);
-            if (automaticMovement is not null)
-                services.AddShared(automaticMovement);
-            if (collisionRule is not null)
-                services.AddShared(collisionRule);
-            if (hitOrder is not null)
-                services.AddShared(hitOrder);
-            if (flights is not null)
-                services.AddShared(flights);
             if (itemFactory is not null)
                 services.AddShared<IServerExtension>(new ItemFactoryExtension(itemFactory));
-            if (registerDerivedMovement)
-            {
-                services.AddShared<IGameRuleParameter>(new GameClassParameter<bool>("Test.DerivedMovement",
-                    value => value.GetBoolean(), enabled =>
-                    {
-                        if (enabled)
-                            new RegisterIoCDependencyGeneratedAdapters([typeof(IDerivedMoving)],
-                                [MovementDependencies.ComputedVelocity]).Execute();
-                    }));
-                services.AddShared(new RegisterIoCDependencyRuleCommand("Test.DerivedMove",
-                    args => new MoveCommand(Ioc.Resolve<IDerivedMoving>(
-                        GeneratedNames.AdapterDependency(typeof(IDerivedMoving)), args))));
-            }
             services.AddShared(new ServerOptions
             {
                 JwtSecret = AuthenticationTests.Secret,
-                ProjectileMaxTicks = projectileMaxTicks,
                 AllowedCommands = ["CreateItem", FleetOrderCommand.Name],
                 CommandTargets = new() { ["CreateItem"] = "id", [FleetOrderCommand.Name] = "id" },
                 Players = new[] { "p1", "p2" }.ToDictionary(player => player, _ =>
                     new PlayerAccessOptions { Commands = ["CreateItem", FleetOrderCommand.Name], Items = ["*"] }),
-                ItemKinds = new()
-                {
-                    ["Ship"] = ["Owner", "Position?", "Direction?", "AngularVelocity?", "Speed?", "Fuel?",
-                        "FuelConsumption?", "Destroyed", "Health", "Ammo", "ProjectileSpeed", "ProjectileDamage"],
-                    ["Projectile"] = ["Owner", "Position", "Direction", "Speed", "Velocity", "Damage", "Destroyed"]
-                }
             });
         });
     }

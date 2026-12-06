@@ -38,8 +38,13 @@ public sealed class RegisterIoCDependencyFleetOrders : ICommand
 
     private static Action<IGameItem> ActorAdmission()
     {
-        var key = GamePluginDependencies.ActorAdmission.Key;
-        return TransactionScopeBindings.Inherited().Any(scope => scope.ContainsKey(key))
-            ? Ioc.Resolve<Action<IGameItem>>(key) : _ => { };
+        ScopeExecution.TryResolve<Func<bool>>(GamePluginDependencies.OrdersEnabled.Key, out var ordersEnabled);
+        ScopeExecution.TryResolve<Action<IGameItem>>(GamePluginDependencies.ActorAdmission.Key, out var validate);
+        return item =>
+        {
+            if (ordersEnabled is not null && !ordersEnabled())
+                throw new InvalidOperationException("The game no longer accepts orders.");
+            validate?.Invoke(item);
+        };
     }
 }

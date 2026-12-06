@@ -12,99 +12,77 @@ namespace SpaceBattle.Tests;
 
 public sealed class CommandPluginTests
 {
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+
     [Fact]
-    public async Task Restarted_Host_Loads_External_Command_And_Enforces_Item_Ownership()
+    public async Task Repair_Uses_The_Game_Plugin_Scope_And_Keeps_Ownership_After_Restore()
     {
-        var snapshot = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
-        try
-        {
-            await using (var original = new ConfiguredHost(snapshot, withPlugin: false))
-            {
-                using var client = original.CreateClient();
-                using var created = await HttpApiTests.Post(client,
-                    """{"gameId":"demo","command":"CreateItem","args":{"kind":"Ship","id":"s","properties":{"Health":{"type":"int","value":5},"Owner":{"type":"string","value":"owner"}}}}""",
-                    AuthenticationTests.Token("owner", "demo"));
-                Assert.Equal(HttpStatusCode.Accepted, created.StatusCode);
-                Assert.Equal(5, await Health(original));
-                using var unavailable = await Repair(client, "owner");
-                Assert.Equal(HttpStatusCode.BadRequest, unavailable.StatusCode);
-            }
+        var snapshot = new MemorySnapshotStore(new());
+        await using var source = new Factory();
+        using var client = source.CreateClient();
+        using var create = await HttpApiTests.Post(client,
+            """{"gameId":"demo","command":"CreateItem","args":{"kind":"Ship","id":"s","properties":{"Health":{"type":"int","value":5},"Owner":{"type":"string","value":"owner"}}}}""",
+            AuthenticationTests.Token("owner", "demo"));
+        Assert.Equal(HttpStatusCode.Accepted, create.StatusCode);
+        Assert.Equal(5, await Health(source));
 
-            await using var restarted = new ConfiguredHost(snapshot, withPlugin: true);
-            using var restartedClient = restarted.CreateClient();
-            Assert.Equal(5, await Health(restarted));
+        using var activation = new HttpRequestMessage(HttpMethod.Put, "/games/demo/plugins/repair-v1");
+        activation.Headers.Authorization = new("Bearer", Factory.OperatorToken);
+        using var activated = await client.SendAsync(activation);
+        Assert.Equal(HttpStatusCode.NoContent, activated.StatusCode);
+        using var repair = await Repair(client, "owner");
+        Assert.Equal(HttpStatusCode.Accepted, repair.StatusCode);
+        Assert.Equal(8, await Health(source));
+        await source.Runtime.SnapshotAndStop(snapshot).WaitAsync(Timeout);
 
-            using var allowed = await Repair(restartedClient, "owner");
-            Assert.Equal(HttpStatusCode.Accepted, allowed.StatusCode);
-            Assert.Equal(8, await Health(restarted));
-
-            using var denied = await Repair(restartedClient, "other");
-            // The endpoint acknowledges queueing; ownership is checked inside the game.
-            Assert.Equal(HttpStatusCode.Accepted, denied.StatusCode);
-            Assert.Equal(8, await Health(restarted));
-        }
-        finally { File.Delete(snapshot); }
-    }
-
-    [Theory]
-    [InlineData("missing-target", "Configure Server:CommandTargets:Repair")]
-    [InlineData("no-commands", "exports no command plugins")]
-    [InlineData("duplicate", "registered more than once")]
-    public void Invalid_Plugin_Configuration_Prevents_Startup(string scenario, string error)
-    {
-        var settings = new Dictionary<string, string?>
-        {
-            ["Server:CommandPlugins:0"] = scenario == "no-commands"
-                ? typeof(ICommandPlugin).Assembly.Location
-                : "TestPlugins/RepairPlugin.dll",
-            ["Server:CommandPlugins:1"] = "TestPlugins/RepairPlugin.dll"
-        };
-        if (scenario == "duplicate") settings["Server:CommandTargets:Repair"] = "shipId";
-
-        var services = new ServiceCollection();
-        services.AddLogging();
-        HostComposition.Configure(services, new ConfigurationBuilder().AddInMemoryCollection(settings).Build());
-        using var provider = services.BuildServiceProvider();
-        var exception = Assert.Throws<InvalidOperationException>(() => provider.GetRequiredService<ServerApplication>());
-        Assert.Contains(error, exception.Message);
+        await using var target = new Factory("spare");
+        using var restored = target.CreateClient();
+        await target.Runtime.Restore(snapshot).WaitAsync(Timeout);
+        using var denied = await Repair(restored, "other");
+        Assert.Equal(HttpStatusCode.Accepted, denied.StatusCode);
+        Assert.Equal(8, await Health(target));
+        using var allowed = await Repair(restored, "owner");
+        Assert.Equal(HttpStatusCode.Accepted, allowed.StatusCode);
+        Assert.Equal(11, await Health(target));
     }
 
     private static Task<HttpResponseMessage> Repair(HttpClient client, string player) => HttpApiTests.Post(client,
         """{"gameId":"demo","command":"Repair","args":{"shipId":"s","amount":3}}""",
         AuthenticationTests.Token(player, "demo"));
 
-    private static async Task<int> Health(WebApplicationFactory<Program> factory)
+    private static async Task<int> Health(Factory factory)
     {
-        var host = Assert.IsType<ManagedGameHost>(factory.Services
-            .GetRequiredService<ServerApplication>().Runtime.Find("demo"));
+        var host = Assert.IsAssignableFrom<IManagedGameHost>(factory.Runtime.Find("demo"));
         var health = 0;
-        await host.Enqueue(() => health = (int)Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context)
-            .Storage.Get("s").GetProperty("Health")).WaitAsync(TimeSpan.FromSeconds(10));
+        await host.Enqueue(() => health = (int)Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage)
+            .Get("s").GetProperty("Health")).WaitAsync(Timeout);
         return health;
     }
 
-    private sealed class ConfiguredHost(string snapshot, bool withPlugin) : WebApplicationFactory<Program>
+    private sealed class Factory(string initial = "demo") : WebApplicationFactory<Program>
     {
-        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureLogging(logging => logging.ClearProviders()).ConfigureAppConfiguration((_, configuration) =>
-        {
-            var settings = new Dictionary<string, string?>
+        public const string OperatorToken = "local-repair-test-operator";
+        public IGameRuntime Runtime => Services.GetRequiredService<IServerApplication>().Runtime;
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder
+            .ConfigureLogging(logging => logging.ClearProviders())
+            .ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
+                ["Server:Games:0"] = initial,
                 ["Server:JwtSecret"] = AuthenticationTests.Secret,
-                ["Server:SnapshotPath"] = snapshot,
+                ["Server:SnapshotOnStop"] = "false",
+                ["Server:RestoreOnStart"] = "false",
                 ["Server:ItemKinds:Ship:0"] = "Health",
+                ["Server:ItemKinds:Ship:1"] = "Owner",
+                ["Server:AllowedCommands:2"] = "Repair",
+                ["Server:CommandTargets:Repair"] = "shipId",
                 ["Server:Players:owner:Commands:0"] = "CreateItem",
+                ["Server:Players:owner:Commands:1"] = "Repair",
                 ["Server:Players:owner:Items:0"] = "s",
                 ["Server:Players:other:Commands:0"] = "Repair",
-                ["Server:Players:other:Items:0"] = "s"
-            };
-            if (withPlugin)
-            {
-                settings["Server:CommandPlugins:0"] = "TestPlugins/RepairPlugin.dll";
-                settings["Server:AllowedCommands:2"] = "Repair";
-                settings["Server:CommandTargets:Repair"] = "shipId";
-                settings["Server:Players:owner:Commands:1"] = "Repair";
-            }
-            configuration.AddInMemoryCollection(settings);
-        });
+                ["Server:Players:other:Items:0"] = "s",
+                ["Server:GamePlugins:Packages:repair-v1"] = "TestPlugins/RepairPlugin.dll",
+                ["Server:GamePlugins:AdminToken"] = OperatorToken
+            }));
     }
 }

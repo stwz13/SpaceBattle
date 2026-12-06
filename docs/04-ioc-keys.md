@@ -1,5 +1,7 @@
 # 04. Каталог IoC-ключей
 
+GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn разрешают делегат Func<PlayerIdentity, JsonObject?> в скоупе партии. [Контракт проекций](16-state-sections.md).
+
 `GameTicks.Stop` разрешает команду остановки повторяемого тика и приостановки механик конкретной партии. `GamePlugins.GameId` и `GamePlugins.Participants` дают идентификатор и участников партии. [Сборка партии из DLL](19-plugin-composed-battle.md).
 
 Формат: `ключ` (аргументы) → результат. «Кто регистрирует» — класс `RegisterIoCDependency*`, вызывается `.Execute()` в **текущем скоупе**. В новом коде используйте константы из `Dependencies/*Dependencies.cs`, а не строки.
@@ -158,11 +160,9 @@
 
 `RegisterIoCDependencyGameTicks` регистрирует обе операции на сервере. Разрешайте их в скоупе партии. Для отдельной игры тот же компонент можно зарегистрировать с её поставщиками фаз и аргументов.
 
-Команда тика читает `GamePlugins.TickPhases` и `GameTicks.Arguments` один раз за шаг. Штатный бой привязывает их к `Tick.Config` и свежему снимку объектов партии. Все фабрики фаз получают одну и ту же коллекцию. `SetTickPhases` задаёт полный порядок при старте. Ключ каждой открытой макрокоманды разрешается в `ICommand` с аргументами своего контракта.
+Команда тика читает `GamePlugins.TickPhases` и `GameTicks.Arguments` один раз за шаг. Штатный бой связывает тик с макрокомандой через `RunTick` и передаёт всем её шагам один свежий список объектов. Ключ каждой открытой макрокоманды разрешается в `ICommand` с аргументами своего контракта.
 
-Перед выполнением тика зарегистрируйте `Commands.Macro`, загрузите каталог с `Tick.config` через `RegisterIoCDependencyActionConfigurations` и подключите ключи перечисленных фаз.
-
-Вызовите `RegisterIoCDependencyWorldCollisions` в скоупе каждой игры, использующей фазу `World.CheckCollisions`. Передайте предикаты цели и источника, ключ `CollisionTree` и имя контекстного действия с ролями `Target` и `Source`.
+Игровой модуль объявляет состав тика через `RegisterMacroStep`. Коллизии подключаются командой к макрокоманде тика.
 
 ## K. Порядок регистрации
 
@@ -212,10 +212,22 @@
 
 | Ключ | Аргументы | Результат | Регистрация |
 |---|---|---|---|
-| `Movement.CreateOperation` (`MovementDependencies.CreateOperation`) | `IGameItem item` | Пара команд включения и выключения движения в тике | `BattleSimulationModule`, скоуп боя |
-| `World.Movement.Start`, `World.Movement.Stop` | `IGameItem item` | Команда из той же пары | `BattleSimulationModule`, скоуп боя. Старые конфигурации могут использовать `Movement.Start` и `Movement.Stop` как псевдонимы |
+| `World.Movement.Start`, `World.Movement.Stop` | `IGameItem item` | `ICommand`, изменяющая активность движения | `MovementPlugin`, скоуп партии |
 | `Error.Recovery` | `string gameId` | `IErrorRecovery` с политикой сервера для указанной игры | `RegisterIoCDependencyErrorPolicy` |
 
-Команды управления выполняются в скоупе игры на её потоке. Пара одна на экземпляр предмета. Активные движения сохраняются в `extensions.actionRules.activeMovement`. Траектории записывает скоуп боя через сгенерированный сеттер `IMoving.Position`.
+Команды управления выполняются в скоупе игры на её потоке. Активные движения сохраняются в `extensions.pluginState.activeMovement`. Траектории записывает скоуп боя через сгенерированный сеттер `IMoving.Position`.
 
 Сгенерированные сеттеры создают команды записи через общую фабрику `CodeGeneration.PropertyWriter`. В скоупе боя фабрика добавляет учёт траектории для свойства, объявленного в `IMoving`, включая унаследованный сеттер в производном адаптере.
+
+## N. Проекции и часы партии
+
+| Ключ | Результат | Регистрация |
+|---|---|---|
+| `GameProjections.State` | `Func<PlayerIdentity, JsonObject?>` для `/games/{id}/state` | Игровой пакет через `RegisterService`, скоуп партии |
+| `GameProjections.Result` | `Func<PlayerIdentity, JsonObject?>` для `/games/{id}/result` | Игровой пакет через `RegisterService`, скоуп партии |
+| `GameProjections.ProgramTurn` | `Func<PlayerIdentity, JsonObject?>` для входных данных программы игрока | Игровой пакет через `RegisterService`, скоуп партии |
+| `GamePlugins.ItemCreation` (`GamePluginDependencies.ItemCreation`) | `Func<string, bool>` для допуска к созданию вида предмета игроком | Игровой пакет, скоуп партии |
+| `Plugins.Battle.Outcome` (`BattleMechanicDependencies.Outcome`) | `Func<BattleOutcome?>` | `BattleRulesPlugin`, скоуп партии |
+| `Plugins.Battle.Clock` (`BattleMechanicDependencies.Clock.Key`) | `IBattleElapsed` | `BattleRulesPlugin`, скоуп партии |
+
+Эти сервисы разрешаются без аргументов. Три проекции вызываются на потоке партии и получают аутентифицированного игрока. Для часов боя используйте типизированный ключ из `BattleContracts.dll`. [Проекции состояния, результата и хода](16-state-sections.md).

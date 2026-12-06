@@ -2,6 +2,8 @@ namespace SpaceBattle.Lib;
 
 public sealed class ProjectileLifetimeFactory : IProjectileLifecycleFactory
 {
+    public const int DefaultMaxTicks = 100_000;
+
     private readonly int _projectileMaxTicks;
 
     public ProjectileLifetimeFactory(int projectileMaxTicks)

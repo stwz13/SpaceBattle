@@ -37,7 +37,7 @@ public sealed class PlayerProgramCompatibilityCoverageTests
         var server = new Mock<IServerApplication>(MockBehavior.Strict);
         server.Setup(value => value.Receiver(player)).Returns(receiver.Object);
 
-        var game = new PlayerProgramGame(server.Object, new BattleShipKindClassifier(["Ship"]));
+        var game = new PlayerProgramGame(server.Object);
 
         Assert.Equal(receipt, game.SendOrderWithReceipt(player, order));
         receiver.Verify(value => value.ReceiveWithReceipt(It.IsAny<string>()), Times.Once());

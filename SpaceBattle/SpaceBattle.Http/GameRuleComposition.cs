@@ -6,8 +6,8 @@ internal static partial class GameRuleComposition
 {
     public static AgreedGameStarter Configure(IEnumerable<RegisterIoCDependencyRuleCommand> extensions,
         IGameRuleInstallation parameters, IEnumerable<FleetContextOrder> orders,
-        IEnumerable<ActionConfiguration> configurations, IGameRuleCompatibility? compatibility,
-        Func<GameActionRules, GameRulePlan>? prepare = null)
+        IEnumerable<ActionConfiguration> configurations,
+        Func<GameActionRules, GameRulePlan> prepare)
     {
         new RegisterIoCDependencyMacroCommand().Execute();
         new RegisterIoCDependencyActionComposition().Execute();
@@ -21,6 +21,6 @@ internal static partial class GameRuleComposition
             .Except(modules.Keys, StringComparer.Ordinal))
             RegisterIoCDependencyRuleCommand.FromExisting(step).Execute();
         foreach (var extension in modules.Values) extension.Execute();
-        return GameRulesComposition.CreateStarter(parameters, compatibility, prepare);
+        return GameRulesComposition.CreateStarter(parameters, prepare);
     }
 }

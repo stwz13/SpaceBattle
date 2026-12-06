@@ -19,6 +19,7 @@ public sealed class ItemKindDefinitionHttpTests
         var folder = Directory.CreateTempSubdirectory();
         try
         {
+            File.Copy(Path.Combine(ItemKindDefinitionTestHost.SampleKinds, "Tanker.json"), Path.Combine(folder.FullName, "Tanker.json"));
             await File.WriteAllTextAsync(Path.Combine(folder.FullName, "Ship.json"), """
                 {"Destroyed":{"default":{"type":"bool","value":true},"snapshot":true}}
                 """);
@@ -41,6 +42,7 @@ public sealed class ItemKindDefinitionHttpTests
         var folder = Directory.CreateTempSubdirectory();
         try
         {
+            File.Copy(Path.Combine(ItemKindDefinitionTestHost.SampleKinds, "Ship.json"), Path.Combine(folder.FullName, "Ship.json"));
             await File.WriteAllTextAsync(Path.Combine(folder.FullName, "Probe.json"), """
                 {
                   "Charge": { "default": { "type": "int", "value": 3 }, "snapshot": true, "minimum": 0 },
@@ -102,61 +104,6 @@ public sealed class ItemKindDefinitionHttpTests
             Assert.Equal(true, Items().Get("explicit").GetProperty("Destroyed"));
             Assert.Equal("Ship", Ioc.Resolve<IItemKindDefinitions>(ItemDependencies.KindDefinitions).Find("Ship")!.Kind);
         }).WaitAsync(Timeout);
-    }
-
-    [Fact]
-    public async Task Starting_Fleet_Snapshot_Combines_Template_And_Description_Fields()
-    {
-        var folder = Directory.CreateTempSubdirectory();
-        try
-        {
-            await File.WriteAllTextAsync(Path.Combine(folder.FullName, "Ship.json"), """
-                {
-                  "Destroyed": { "default": { "type": "bool", "value": false }, "snapshot": true },
-                  "Shield": { "default": { "type": "int", "value": 5 }, "snapshot": true }
-                }
-                """);
-            await using var source = new ItemKindDefinitionTestHost(folder.FullName);
-            using var first = Player(source, Match, "p1");
-            using var second = Player(source, Match, "p2");
-            var rules = $"/games/{Match}/rules";
-            using var lobby = await first.PostAsJsonAsync(rules + "/lobby", new[] { "p1", "p2" });
-            lobby.EnsureSuccessStatusCode();
-            using var proposal = await first.PutAsJsonAsync(rules, new
-            {
-                parameters = new Dictionary<string, object>
-                {
-                    ["Fleet.Starting"] = new { fleets = new { p1 = new[] { "fighter" }, p2 = new[] { "fighter" } } }
-                }
-            });
-            proposal.EnsureSuccessStatusCode();
-            foreach (var player in new[] { first, second })
-            {
-                using var approved = await player.PostAsync(rules + "/1/confirm", null);
-                approved.EnsureSuccessStatusCode();
-            }
-            using var started = await first.PostAsync(rules + "/1/start", null);
-            started.EnsureSuccessStatusCode();
-            var snapshot = await source.Game(Match).PauseAndSnapshot().WaitAsync(Timeout);
-            var items = JsonNode.Parse(snapshot)!["items"]!.AsArray();
-            Assert.Equal(2, items.Count);
-            Assert.All(items, item =>
-            {
-                Assert.Equal(5, item!["properties"]!["Shield"]!["value"]!.GetValue<int>());
-                Assert.Equal(20, item["properties"]!["Fuel"]!["value"]!.GetValue<int>());
-            });
-            var store = new MemorySnapshotStore(new());
-            store.Save(Match, snapshot);
-            await using var destination = new ItemKindDefinitionTestHost(folder.FullName);
-            using var restored = Player(destination, Match, "p1");
-            await destination.Runtime.Restore(store).WaitAsync(Timeout);
-            await destination.Game(Match).Enqueue(() => Assert.All(Items().GetSnapshot(), item =>
-            {
-                Assert.Equal(5, item.GetProperty("Shield"));
-                Assert.Equal(20, item.GetProperty("Fuel"));
-            })).WaitAsync(Timeout);
-        }
-        finally { folder.Delete(recursive: true); }
     }
 
     [Theory]

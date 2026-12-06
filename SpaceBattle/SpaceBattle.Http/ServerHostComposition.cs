@@ -1,13 +1,12 @@
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using SpaceBattle.Lib;
 
 namespace SpaceBattle.Http;
 
 internal static class ServerHostComposition
 {
-    public static void Configure(IServiceCollection services, IConfiguration configuration)
+    public static void Configure(IServiceCollection services)
     {
-        services.TryAddShared(provider => CreateApplication(provider, configuration));
+        services.TryAddShared(provider => CreateApplication(provider));
         services.TryAddShared<IServerApplication>(provider => provider.GetRequiredService<ServerApplication>());
         services.TryAddShared<IReadOnlyDictionary<string, IRemoteServer>>(_ => new Dictionary<string, IRemoteServer>());
         services.TryAddShared(provider =>
@@ -21,18 +20,12 @@ internal static class ServerHostComposition
         services.AddHostedService<ServerLifetime>();
     }
 
-    private static ServerApplication CreateApplication(IServiceProvider services, IConfiguration configuration)
+    private static ServerApplication CreateApplication(IServiceProvider services)
     {
         var options = services.GetRequiredService<ServerOptions>();
-        var pluginPaths = configuration.GetSection("Server:CommandPlugins").Get<string[]>() ?? [];
-        var plugins = CommandPluginLoader.Load(pluginPaths, options);
         return ServerComposition.Create(options,
             snapshots: services.GetService<ISnapshotStore>(),
-            configureCommands: () =>
-            {
-                GameRuleComposition.Install(services);
-                new RegisterIoCDependencyCommandPlugins(plugins, options.CommandTargets).Execute();
-            },
+            configureCommands: () => GameRuleComposition.Install(services),
             log: new ApplicationLog(services.GetRequiredService<ILogger<ApplicationLog>>()),
             modules: services.GetServices<IServerExtension>(),
             input: services.GetRequiredService<IGameInputFacade>(),

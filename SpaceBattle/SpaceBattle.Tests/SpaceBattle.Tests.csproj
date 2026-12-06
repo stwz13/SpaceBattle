@@ -5,7 +5,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <IsPackable>false</IsPackable>
-        <RunSettingsFilePath>$(MSBuildProjectDirectory)/LegacyHost.runsettings</RunSettingsFilePath>
+        <RunSettingsFilePath>$(MSBuildProjectDirectory)/Plugins.runsettings</RunSettingsFilePath>
     </PropertyGroup>
 
     <ItemGroup>
@@ -33,15 +33,35 @@
     <ItemGroup>
         <ProjectReference Include="..\SpaceBattle.Lib\SpaceBattle.Lib.csproj" />
         <ProjectReference Include="..\SpaceBattle.Http\SpaceBattle.Http.csproj" />
-        <ProjectReference Include="../Plugins/LegacyBattleHost/LegacyBattleHost.csproj" />
+        <ProjectReference Include="../Plugins/BattleContracts/BattleContracts.csproj" />
+        <ProjectReference Include="../Plugins/BattleLimitsPlugin/BattleLimitsPlugin.csproj" />
+        <ProjectReference Include="../Plugins/BattlePresentationHost/BattlePresentationHost.csproj" />
+        <ProjectReference Include="../Plugins/BattlePresentationPlugin/BattlePresentationPlugin.csproj" />
+        <ProjectReference Include="../Plugins/BattleRulesPlugin/BattleRulesPlugin.csproj" />
+        <ProjectReference Include="../Plugins/CollisionPlugin/CollisionPlugin.csproj" />
+        <ProjectReference Include="../Plugins/DamagePlugin/DamagePlugin.csproj" />
+        <ProjectReference Include="../Plugins/MovementPlugin/MovementPlugin.csproj" />
+        <ProjectReference Include="../Plugins/RefuelPlugin/RefuelPlugin.csproj" />
+        <ProjectReference Include="../Plugins/RotationPlugin/RotationPlugin.csproj" />
+        <ProjectReference Include="../Plugins/ShootingPlugin/ShootingPlugin.csproj" />
+        <ProjectReference Include="../Plugins/SingleStepPathsPlugin/SingleStepPathsPlugin.csproj" />
+        <ProjectReference Include="../Plugins/StartingFleetPlugin/StartingFleetPlugin.csproj" />
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="../PluginFixtures/TrainingPlugin/TrainingPlugin.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
         <ProjectReference Include="../Examples/RepairPlugin/RepairPlugin.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
         <ProjectReference Include="../Examples/MultiStepMovementPlugin/MultiStepMovementPlugin.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
         <ProjectReference Include="../PluginFixtures/TrainingBadgePlugin/TrainingBadgePlugin.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
         <ProjectReference Include="../PluginFixtures/TeleportMotionPlugin/TeleportMotionPlugin.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
         <ProjectReference Include="../Plugins/MeteorsPlugin/MeteorsPlugin.csproj" OutputItemType="CommandPluginFixture" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <None Remove="TestDoubles/ActionFixtures/**/*" />
+        <None Include="TestDoubles/ActionFixtures/*" Link="Config/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="TestDoubles/ActionFixtures/ItemKinds/*" Link="TestData/ItemKinds/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="../Plugins/StartingFleetPlugin/StartingFleets.json" Link="Config/StartingFleets.json" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
     <Target Name="CopyCommandPluginFixture" AfterTargets="Build">

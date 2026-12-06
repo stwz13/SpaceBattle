@@ -10,7 +10,7 @@ internal sealed class ReceiptProgramSubmission(IPlayerProgramGame game) : IHttpP
     {
         var order = await programs.ReadOrder(player, cancellationToken);
         if (order is not null && _game is ITrackedPlayerProgramGame tracked)
-            return BattleFeedbackEndpoints.Accepted(player.GameId, tracked.SendOrderWithReceipt(player, order));
+            return OrderFeedbackEndpoints.Accepted(player.GameId, tracked.SendOrderWithReceipt(player, order));
         return programs.Dispatch(player, order) ? Results.Accepted() : Results.NoContent();
     }
 }

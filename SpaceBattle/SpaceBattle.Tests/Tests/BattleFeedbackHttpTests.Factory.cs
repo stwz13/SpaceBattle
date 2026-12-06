@@ -19,18 +19,18 @@ public sealed partial class BattleFeedbackHttpTests
         public IBattleResultStore? Archive { get; init; }
         public Action<IServiceCollection>? RegisterProjections { get; init; }
         public IOrderFailureClassifier[] Classifiers { get; init; } = [];
-        public IActionConfigurationSource[] ActionSources { get; init; } = [];
-        public bool ReplaceActionSources { get; init; }
 
-        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureServices(services =>
+        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.WithBattlePackages().ConfigureServices((context, services) =>
         {
             services.AddShared(new OrderReceiptOptions { Capacity = 32, Retention = TimeSpan.FromMinutes(1) });
-            if (Archive is not null) services.AddShared(Archive);
+            if (Archive is not null)
+            {
+                services.AddShared(Archive);
+                new BattlePresentationHostModule().Configure(services, context.Configuration);
+            }
             services.AddShared<IPlayerProgramLanguage, TestLanguage>();
             RegisterProjections?.Invoke(services);
             foreach (var classifier in Classifiers) services.AddShared(classifier);
-            if (ReplaceActionSources) services.RemoveAll<IActionConfigurationSource>();
-            foreach (var source in ActionSources) services.AddShared(source);
             services.AddShared(new ServerOptions
             {
                 JwtSecret = AuthenticationTests.Secret,
@@ -38,7 +38,6 @@ public sealed partial class BattleFeedbackHttpTests
                 CommandTargets = new() { ["CreateItem"] = "id", [FleetOrderCommand.Name] = "id" },
                 Players = new[] { "p1", "p2" }.ToDictionary(player => player, _ =>
                     new PlayerAccessOptions { Commands = ["CreateItem", FleetOrderCommand.Name], Items = ["*"] }),
-                ItemKinds = new() { ["Ship"] = ["Owner", "Fuel", "Ammo", "Position", "Direction", "AngularVelocity"] },
             });
             RegisterErrorActions?.Invoke(services);
         });

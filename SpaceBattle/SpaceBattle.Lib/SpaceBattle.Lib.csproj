@@ -21,7 +21,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <InternalsVisibleTo Include="LegacyBattleHost" />
+
         <InternalsVisibleTo Include="BattleLimitsPlugin" />
         <InternalsVisibleTo Include="StartingFleetPlugin" />
         <InternalsVisibleTo Include="BattleRulesPlugin" />

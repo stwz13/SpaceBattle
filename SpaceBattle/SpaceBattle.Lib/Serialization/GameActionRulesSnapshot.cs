@@ -20,26 +20,20 @@ internal static class GameActionRulesSnapshot
         return section;
     }
 
-    public static void Enable(IReadOnlyList<string> participants, Action<JsonObject>? capture) =>
-        RegisterIoCDependencyGameSnapshotExtension.RegisterSave(Section, () =>
-        {
-            var section = Write(participants);
-            capture?.Invoke(section);
-            return section;
-        });
+    public static void Enable(IReadOnlyList<string> participants) =>
+        RegisterIoCDependencyGameSnapshotExtension.RegisterSave(Section, () => Write(participants));
 
-    internal static void RegisterRestore(Action<GameActionRules, IReadOnlyList<string>, JsonObject> restore,
-        bool supportsHistoricalState) =>
+    internal static void RegisterRestore(Action<GameActionRules, IReadOnlyList<string>> restore) =>
         RegisterIoCDependencyGameSnapshotExtension.RegisterRestore(Section, node =>
             node is JsonObject data ? new CallbackCommand(() =>
             {
                 var participants = data["fleetParticipants"]?.Deserialize<string[]>() ?? [];
-                if (!supportsHistoricalState && data.Any(field => field.Key != "fleetParticipants" && !RuleFields.Contains(field.Key)))
-                    throw new FormatException("This snapshot requires a rules compatibility module.");
+                if (data.Any(field => field.Key != "fleetParticipants" && !RuleFields.Contains(field.Key)))
+                    throw new FormatException("Unexpected fields in the game rules snapshot.");
                 var rules = new JsonObject();
                 foreach (var name in RuleFields)
                     if (data.TryGetPropertyValue(name, out var value)) rules[name] = value?.DeepClone();
                 var input = App.Ioc.Resolve<IGameInputFacade>(GameInputDependencies.Facade);
-                restore(GameInputCompatibility.ToRules(input.ReadRules(rules.ToJsonString())), participants, data.DeepClone().AsObject());
+                restore(GameInputCompatibility.ToRules(input.ReadRules(rules.ToJsonString())), participants);
             }) : throw new FormatException("Expected an action rules object."), priority: -2);
 }

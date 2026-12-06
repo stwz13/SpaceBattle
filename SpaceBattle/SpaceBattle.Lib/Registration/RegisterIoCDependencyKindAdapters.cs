@@ -18,7 +18,7 @@ internal sealed class RegisterIoCDependencyKindAdapters(Type view,
         var fallback = TransactionScopeBindings.Inherited().FirstOrDefault(scope => scope.ContainsKey(key))?[key];
         IoCRegistrar.Register(key, args =>
         {
-            if (args is [IGameItem item] && BattleItemProperties.Read<string>(item, SerializationDependencies.KindProperty) is { } kind
+            if (args is [IGameItem item] && GameItemProperties.Read<string>(item, SerializationDependencies.KindProperty) is { } kind
                 && adapters.TryGetValue(kind, out var adapter))
                 return adapter.Create(args);
             return fallback is not null ? fallback(args)

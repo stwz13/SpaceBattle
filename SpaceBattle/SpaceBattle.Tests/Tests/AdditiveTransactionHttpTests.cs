@@ -83,19 +83,9 @@ public sealed class AdditiveTransactionHttpTests
         using var second = Player(host, "p2");
         using var lobby = await first.PostAsJsonAsync(Rules + "/lobby", new[] { "p1", "p2" });
         lobby.EnsureSuccessStatusCode();
-        var burn = GeneratedNames.CommandDependency(typeof(BurnFuelCommand));
-        var rotate = GeneratedNames.CommandDependency(typeof(RotateCommand));
-        using var proposal = await first.PutAsJsonAsync(Rules, new
-        {
-            actions = new Dictionary<string, string[]>
-            {
-                ["Advance"] = ["Test.Advance", burn],
-                ["StartThenFail"] = [MovementDependencies.Start, burn],
-                ["Turn"] = [rotate],
-                ["Hit"] = ["Context.ApplyDamage", "Context.DestroyIfDead"]
-            },
+        using var proposal = await first.PutAsJsonAsync(Rules, CurrentBattleTestConfiguration.Rules(new {
             parameters = new Dictionary<string, bool> { ["Transactions.Enabled"] = enabled }
-        });
+        }, additionalPackages: ["test-transactions"]));
         proposal.EnsureSuccessStatusCode();
         using var firstConfirmation = await first.PostAsync(Rules + "/1/confirm", null);
         firstConfirmation.EnsureSuccessStatusCode();
@@ -119,13 +109,14 @@ public sealed class AdditiveTransactionHttpTests
             Assert.Equal(new Angle(1), atomic.GetProperty("Direction"));
             Assert.Equal(false, atomic.GetProperty("Destroyed"));
             var move = Ioc.Resolve<Lib.ICommand>("Commands.Action", "Advance", atomic);
-            Assert.Throws<KeyNotFoundException>(move.Execute);
+            if (enabled) Assert.Throws<KeyNotFoundException>(move.Execute);
+            else Assert.Throws<InvalidOperationException>(move.Execute);
             var startMoving = Ioc.Resolve<Lib.ICommand>("Commands.Action", "StartThenFail", atomic);
             Assert.Throws<KeyNotFoundException>(startMoving.Execute);
             string? json = null;
             Ioc.Resolve<Lib.ICommand>(SerializationDependencies.Snapshot, game.Game, (Action<string>)(value => json = value)).Execute();
             using var snapshot = JsonDocument.Parse(json!);
-            var battle = snapshot.RootElement.GetProperty("extensions").GetProperty("actionRules");
+            var battle = snapshot.RootElement.GetProperty("extensions").GetProperty("pluginState");
             var paths = battle.GetProperty("movementSegments");
             Assert.Equal(!enabled, paths.EnumerateArray().Any(path => path.GetProperty("ItemId").GetString() == "atomic"));
             Assert.Equal(!enabled, battle.GetProperty("activeMovement").EnumerateArray().Any(item => item.GetString() == "atomic"));
@@ -160,7 +151,8 @@ public sealed class AdditiveTransactionHttpTests
             ThreadCount = 1,
             RestoreOnStart = true,
             JwtSecret = AuthenticationTests.Secret,
-            ItemKinds = new() { ["Ship"] = ["Fuel"], ["Station"] = [] }
+            ItemKinds = new() { ["Ship"] = ["Fuel"], ["Station"] = [] },
+            ItemKindDefinitionsPath = ItemKindDefinitionTestHost.SampleKinds
         }, store);
 
         await server.Start().WaitAsync(Timeout);
@@ -213,7 +205,8 @@ public sealed class AdditiveTransactionHttpTests
             ["Speed"] = new { type = "int", value = 3 },
             ["AngularVelocity"] = new { type = "angle", value = 1 },
             ["Fuel"] = new { type = "int", value = 5 },
-            ["Health"] = new { type = "int", value = 3 }
+            ["Health"] = new { type = "int", value = 3 },
+            ["Destroyed"] = new { type = "bool", value = false }
         }
     };
 
@@ -221,18 +214,29 @@ public sealed class AdditiveTransactionHttpTests
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            builder.AllowLegacyRules();
+            builder.WithBattlePackages().WithTestPackage("test-transactions", registration =>
+            {
+                const string advance = "Plugins.Tests.Advance";
+                var burn = GeneratedNames.CommandDependency(typeof(BurnFuelCommand));
+                var rotate = GeneratedNames.CommandDependency(typeof(RotateCommand));
+                registration.RegisterCommand(advance, (game, args) =>
+                    new AdvanceCommand(game.Resolve<IMoving>(GeneratedNames.AdapterDependency(typeof(IMoving)), args)));
+                registration.RegisterAction(new GamePluginAction("Advance", [advance, burn], [advance, burn]));
+                registration.RegisterAction(new GamePluginAction("StartThenFail", [MovementDependencies.Start, burn], [MovementDependencies.Start, burn]));
+                registration.RegisterAction(new GamePluginAction("Turn", [rotate], [rotate]));
+                registration.RegisterAction(new GamePluginAction("Hit", ["Context.Hit"], ["Context.Hit"])
+                {
+                    ContextOrder = new FleetContextOrder("Hit", "Source", ["Target"])
+                });
+            });
             builder.UseSetting("Transactions:Enabled", enabled.ToString());
             builder.ConfigureServices(services =>
             {
-                services.AddShared(new RegisterIoCDependencyRuleCommand("Test.Advance", args =>
-                    new AdvanceCommand(Ioc.Resolve<IMoving>(GeneratedNames.AdapterDependency(typeof(IMoving)), args))));
                 services.AddShared(new ServerOptions
                 {
                     JwtSecret = AuthenticationTests.Secret,
                     AllowedCommands = ["CreateItem", FleetOrderCommand.Name],
                     CommandTargets = new() { ["CreateItem"] = "id", [FleetOrderCommand.Name] = "id" },
-                    ItemKinds = new() { ["Ship"] = ["Owner", "Position", "Direction", "Fuel", "Health"] },
                     Players = new[] { "p1", "p2" }.ToDictionary(player => player, _ =>
                         new PlayerAccessOptions { Commands = ["CreateItem", FleetOrderCommand.Name], Items = ["*"] })
                 });

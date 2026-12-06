@@ -143,11 +143,11 @@ public sealed partial class BattleFeedbackHttpTests
         Assert.Equal(HttpStatusCode.NotFound, oldReceipt.StatusCode);
     }
 
-    private static async Task<IManagedGameHost> Start(Factory factory, HttpClient first, HttpClient second)
+    private static async Task<IManagedGameHost> Start(Factory factory, HttpClient first, HttpClient second, object? rules = null)
     {
         using var lobby = await first.PostAsJsonAsync(Path + "/rules/lobby", new[] { "p1", "p2" });
         lobby.EnsureSuccessStatusCode();
-        using var proposal = await first.PutAsJsonAsync(Path + "/rules", new Dictionary<string, string[]>());
+        using var proposal = await first.PutAsJsonAsync(Path + "/rules", CurrentBattleTestConfiguration.Rules(rules));
         proposal.EnsureSuccessStatusCode();
         foreach (var client in new[] { first, second })
         {
@@ -177,6 +177,7 @@ public sealed partial class BattleFeedbackHttpTests
                     ["AngularVelocity"] = new { type = "angle", value = 1 },
                     ["Fuel"] = new { type = "int", value = 5 },
                     ["Ammo"] = new { type = "int", value = 2 },
+                    ["Speed"] = new { type = "int", value = 1 },
                 },
             },
         });

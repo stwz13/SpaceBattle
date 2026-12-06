@@ -14,7 +14,7 @@ namespace SpaceBattle.Tests;
 
 public sealed class GameRuleAdapterHttpTests
 {
-    private const string Step = "Extensions.ShareCharge";
+    private const string Step = "Plugins.Tests.ShareCharge";
     private const string Order = "ShareCharge";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
@@ -28,7 +28,24 @@ public sealed class GameRuleAdapterHttpTests
                 {"charge":{"view":"SpaceBattle.Tests.IExternalCharge","property":"Charge","type":"testCharge"}}
                 """);
             await using var root = new WebApplicationFactory<Program>();
-            await using var host = root.WithWebHostBuilder(builder => builder.AllowLegacyRules()
+            await using var host = root.WithWebHostBuilder(builder => builder.WithTestPackage("test-charge", registration =>
+                {
+                    const string charge = "Plugins.Tests.Charge";
+                    registration.RegisterItemKind(new GamePluginItemKind("Ship", ["Owner", "Received"], false));
+                    registration.RegisterGeneratedAdapters([typeof(IExternalCharge)],
+                        [new Dependency(typeof(IExternalCharge), nameof(IExternalCharge.Charge), charge)]);
+                    registration.RegisterRuleParameter(new GamePluginRule("objects.Ship", value => _ = value.GetProperty("charge").GetInt32()));
+                    registration.RegisterDependency(charge, (services, _) =>
+                        services.Resolve<System.Text.Json.JsonElement>(GamePluginRule.SettingsKey("objects.Ship")).GetProperty("charge").GetInt32());
+                    registration.RegisterCommand(Step, (game, args) => args is [ICommandContext context]
+                        ? new ShareChargeCommand(game.Resolve<IExternalCharge>(GeneratedNames.AdapterDependency(typeof(IExternalCharge)), context.GetItem("Source")),
+                            game.Resolve<IExternalChargeReceiver>(GeneratedNames.AdapterDependency(typeof(IExternalChargeReceiver)), context.GetItem("Target")))
+                        : throw new ArgumentException("A context is required."));
+                    registration.RegisterAction(new GamePluginAction(Order, [Step], [Step])
+                    {
+                        ContextOrder = new FleetContextOrder(Order, "Source", ["Target"])
+                    });
+                })
                 .ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
                     new Dictionary<string, string?> { ["GameRules:ObjectSchema"] = schema }))
                 .ConfigureServices(services => Configure(services)));
@@ -74,13 +91,9 @@ public sealed class GameRuleAdapterHttpTests
 
     private static void Configure(IServiceCollection services)
     {
-        services.AddGameRuleAdapter(RegisterIoCDependencyGameRuleAdapter.Generate<IExternalCharge>());
+        services.AddShared(new GameRuleSchemaView(typeof(IExternalCharge)));
         services.AddGameRuleAdapter(RegisterIoCDependencyGameRuleAdapter.Explicit<IExternalChargeReceiver>(item => new ExternalChargeReceiver(item)));
         services.AddShared<IGameObjectRuleValue>(GameObjectRuleValue<int>.Constant("testCharge", value => value.GetInt32()));
-        services.AddShared(new FleetContextOrder(Order, "Source", ["Target"]));
-        services.AddShared(new RegisterIoCDependencyRuleCommand(Step, args => args is [ICommandContext context]
-            ? new ShareChargeCommand(Adapt<IExternalCharge>(context.GetItem("Source")), Adapt<IExternalChargeReceiver>(context.GetItem("Target")))
-            : throw new ArgumentException("A context is required.")));
         services.AddShared(new ServerOptions
         {
             JwtSecret = AuthenticationTests.Secret,
@@ -102,7 +115,7 @@ public sealed class GameRuleAdapterHttpTests
         lobby.EnsureSuccessStatusCode();
         using var proposal = await first.PutAsJsonAsync(rules, new
         {
-            actions = new Dictionary<string, string[]> { [Order] = [Step] },
+            plugins = new[] { "test-charge" },
             parameters = new Dictionary<string, object> { ["objects.Ship"] = new { charge = amount } }
         });
         proposal.EnsureSuccessStatusCode();
@@ -159,5 +172,4 @@ public sealed class GameRuleAdapterHttpTests
         Assert.Equal(HttpStatusCode.Accepted, reply.StatusCode);
     }
 
-    private static T Adapt<T>(IGameItem item) => Ioc.Resolve<T>(GeneratedNames.AdapterDependency(typeof(T)), item);
 }

@@ -18,10 +18,9 @@ public sealed partial class MeteorFieldHttpTests
     {
         public string PluginStorage { get; } = storage ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(),
             "spacebattle-test-rule-library", Guid.NewGuid().ToString("N"));
-        public Action<string>? ObservePhase { get; init; }
         public IGameRuntime Runtime => Services.GetRequiredService<IServerApplication>().Runtime;
 
-        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureAppConfiguration((_, configuration) =>
+        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.WithBattlePackages().WithBattleClock(clock).ConfigureAppConfiguration((_, configuration) =>
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Server:GamePlugins:Storage"] = PluginStorage,
@@ -30,10 +29,6 @@ public sealed partial class MeteorFieldHttpTests
                     ?? """{"LeftX":-4,"RightX":4,"MinY":0,"MaxY":1,"MaxActive":2}""",
             })).ConfigureServices(services =>
         {
-            services.AddShared(clock);
-            if (ObservePhase is { } observe)
-                services.AddShared<IGameRuleParameter>(new GameClassParameter<int>("Tests.TickRule", value => value.GetInt32(), marker =>
-                    RegisterIoCDependencyGamePlugins.AddBuiltIn(new PhaseProbeMechanic("Tests.TickRule", marker, observe, () => marker))));
             services.AddShared(new ServerOptions
             {
                 JwtSecret = AuthenticationTests.Secret,
@@ -41,7 +36,6 @@ public sealed partial class MeteorFieldHttpTests
                 CommandTargets = new() { ["CreateItem"] = "id", [FleetOrderCommand.Name] = "id" },
                 Players = new[] { "p1", "p2" }.ToDictionary(player => player, _ =>
                     new PlayerAccessOptions { Commands = ["CreateItem", FleetOrderCommand.Name], Items = ["*"] }),
-                ItemKinds = new() { ["Ship"] = ["Owner", "Position", "Direction?", "AngularVelocity?"] },
             });
         });
     }

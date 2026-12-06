@@ -12,9 +12,12 @@ dotnet build SpaceBattle/Plugins/PluginLibraries.slnx -c Release
 
 Опубликуйте DLL через API библиотеки правил либо укажите пути в `Server:GamePlugins:Packages`. Используйте идентификаторы из шаблона.
 
+Пакеты космического боя используют общую сборку `BattleContracts.dll`. Укажите её путь в `Server:GamePlugins:SharedAssemblies:BattleContracts` на процессе, который загружает эти DLL. Загрузка общих контрактов идёт по настройке оператора. Для внешних DLL, собранных со старыми ссылками на контракты снарядов и боя в `SpaceBattle.Lib`, обновите ссылки и пересоберите пакеты.
+
 | Идентификатор | Сборка | Что предоставляет |
 |---|---|---|
 | `battle-v1` | `BattleRulesPlugin.dll` | Вид корабля, часы боя, макрокоманду тика, победу и ничью |
+| `battle-presentation-v1` | `BattlePresentationPlugin.dll` | Состояние, результат и данные для программы игрока в формате космического боя |
 | `movement-v1` | `MovementPlugin.dll` | Движение и расход топлива, запуск и остановку движения |
 | `single-step-v1` | `SingleStepPathsPlugin.dll` | Один отрезок движения за тик и формирование кадра коллизий |
 | `multi-step-v1` | `MultiStepMovementPlugin.dll` | Несколько последовательных отрезков за тик |
@@ -39,6 +42,10 @@ dotnet build SpaceBattle/Plugins/PluginLibraries.slnx -c Release
 
 Долгий тик использует общий механизм `GameTicks.Create` и `ICommandReceiver`. На паузе текущий запуск останавливается. При возобновлении и восстановлении создаётся продолжение с актуальным составом команд.
 
-## Прежние конфигурации и снимки
+Для архива результатов подключите `BattlePresentationHost.dll` через `Server:HostPlugins` и задайте `Server:BattleResultsPath`. Лимит шагов жизни снаряда принадлежит `ShootingPlugin.dll`. При необходимости передайте серверную настройку выбранного пакета, например `Server:GamePlugins:Settings:shooting-v1` со значением `{"maxTicks":500}`.
 
-Для партий старого формата соберите `LegacyBattleHost.dll` и подключите его через операторскую настройку `Server:HostPlugins`. Этот модуль загружается при запуске процесса, подключает прежние игровые регистрации и читает старые предметные поля `actionRules`. Для восстановления по новому формату нужны версии пакетов, указанные в снимке.
+[Проекции состояния, результата и хода](16-state-sections.md).
+
+## Восстановление партии
+
+Снимок хранит согласованные правила в `extensions.actionRules`, выбранные пакеты в `extensions.gamePlugins` и состояние механик в `extensions.pluginState`. На сервере восстановления должны быть доступны указанные в снимке пакеты. Для новых партий используйте JSON с явным списком пакетов, как в `StandardBattle.json`.

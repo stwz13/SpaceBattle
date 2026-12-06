@@ -17,7 +17,6 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
         var server = Ioc.Resolve<IServer>(ServerDependencies.Instance);
         new RegisterIoCDependencyGameTicks().Execute();
         RegisterIoCDependencyGamePlugins.RegisterStateRestore();
-        IoCRegistrar.Register(RegisterIoCDependencyGamePlugins.CanActivateMechanics, _ => (Func<bool>)(() => true));
         var rebalanceRouting = new RebalanceRouting();
         IoCRegistrar.Register(RuntimeServiceDependencies.RebalanceRoute, _ => rebalanceRouting);
         IMessageInterpreter interpreter = new IoCMessageInterpreter();
@@ -53,7 +52,6 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
                     var activation = Ioc.Resolve<Func<IManagedGameHost, IGameActivation>>(RuntimeServiceDependencies.ActivateGame)(host);
                     var mechanics = RegisterIoCDependencyGamePlugins.Current;
                     mechanics.Host = host;
-                    var canActivate = Ioc.Resolve<Func<bool>>(RegisterIoCDependencyGamePlugins.CanActivateMechanics);
                     var ticks = mechanics.RunsTick ? Ioc.Resolve<LongOperationCommands>(GameTickDependencies.Create,
                         new CommandReceiver(command =>
                         {
@@ -63,7 +61,7 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
                     if (ticks is not null) mechanics.StopTick = ticks.Stop.Execute;
                     host.Activation = new GameActivation(() =>
                     {
-                        if (canActivate() && (ticks is null || mechanics.CanRunTick())) mechanics.ActivateMechanics();
+                        if (ticks is null || mechanics.CanRunTick()) mechanics.ActivateMechanics();
                         try
                         {
                             activation.Activate();

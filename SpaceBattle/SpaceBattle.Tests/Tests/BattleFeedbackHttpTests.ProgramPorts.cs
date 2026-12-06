@@ -14,8 +14,11 @@ public sealed partial class BattleFeedbackHttpTests
         var turns = new Mock<IProgramTurnReader>();
         turns.Setup(reader => reader.ReadTurn(It.IsAny<PlayerIdentity>(), It.IsAny<CancellationToken>()))
             .Returns((PlayerIdentity player, CancellationToken _) =>
-                Task.FromResult(new ProgramTurn(player.GameId, player.PlayerId,
-                    [new ProgramShip("s1", "Ship", [0, 0], 0, 5, 2)])));
+                Task.FromResult(new ProgramTurn(player.GameId, player.PlayerId)
+                {
+                    Data = new() { ["ships"] = System.Text.Json.JsonSerializer.SerializeToElement(
+                        new[] { new ProgramShip("s1", "Ship", [0, 0], 0, 5, 2) }, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)) }
+                }));
         var orders = new Mock<IProgramOrderSender>();
         await using var factory = new Factory
         {

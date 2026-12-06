@@ -14,10 +14,12 @@
         <Using Include="Xunit" />
         <Reference Include="core"><HintPath>../Assemblies/core.dll</HintPath></Reference>
         <ProjectReference Include="../SpaceBattle.Http/SpaceBattle.Http.csproj" />
+        <ProjectReference Include="../Plugins/BattleContracts/BattleContracts.csproj" />
     </ItemGroup>
     <ItemGroup>
         <ProjectReference Include="../Plugins/StartingFleetPlugin/StartingFleetPlugin.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
         <ProjectReference Include="../Plugins/BattleLimitsPlugin/BattleLimitsPlugin.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
+        <ProjectReference Include="../Plugins/BattlePresentationPlugin/BattlePresentationPlugin.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
         <ProjectReference Include="../Plugins/BattleRulesPlugin/BattleRulesPlugin.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
         <ProjectReference Include="../Plugins/MovementPlugin/MovementPlugin.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
         <ProjectReference Include="../Plugins/SingleStepPathsPlugin/SingleStepPathsPlugin.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
@@ -27,7 +29,12 @@
         <ProjectReference Include="../Plugins/DamagePlugin/DamagePlugin.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
         <ProjectReference Include="../Plugins/CollisionPlugin/CollisionPlugin.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
         <ProjectReference Include="../Plugins/MeteorsPlugin/MeteorsPlugin.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
+        <ProjectReference Include="../PluginFixtures/TrainingPlugin/TrainingPlugin.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
         <ProjectReference Include="../Examples/MultiStepMovementPlugin/MultiStepMovementPlugin.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../PluginFixtures/ChessProbe/ChessProbe.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
     </ItemGroup>
 
     <Target Name="CopyCommandPluginFixture" AfterTargets="Build">

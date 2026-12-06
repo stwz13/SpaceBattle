@@ -31,16 +31,13 @@ internal static class GamePluginCompatibility
         }
     }
 
-    public static void ValidateKeys(
-        IEnumerable<GamePluginPackage> plugins, IEnumerable<GamePluginPackage> existing,
-        IEnumerable<string> inheritedKeys, IEnumerable<string> stockActions)
+    public static void ValidateKeys(IEnumerable<GamePluginPackage> plugins, IEnumerable<string> inheritedKeys)
     {
-        var baseline = existing.ToArray();
-        var keys = inheritedKeys.Concat(baseline.SelectMany(Keys)).ToHashSet(StringComparer.Ordinal);
-        var actions = stockActions.Concat(baseline.SelectMany(Actions)).ToHashSet(StringComparer.Ordinal);
-        var itemKinds = baseline.SelectMany(ItemKinds).ToHashSet(StringComparer.Ordinal);
-        var parameters = baseline.SelectMany(Parameters).ToHashSet(StringComparer.Ordinal);
-        var sections = baseline.SelectMany(package => package.SnapshotSections.Keys).ToHashSet(StringComparer.Ordinal);
+        var keys = inheritedKeys.ToHashSet(StringComparer.Ordinal);
+        var actions = new HashSet<string>(StringComparer.Ordinal);
+        var itemKinds = new HashSet<string>(StringComparer.Ordinal);
+        var parameters = new HashSet<string>(StringComparer.Ordinal);
+        var sections = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (var package in plugins)
         {

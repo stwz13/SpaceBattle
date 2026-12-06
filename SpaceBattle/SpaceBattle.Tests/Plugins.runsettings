@@ -1,0 +1,7 @@
+<RunSettings>
+  <RunConfiguration>
+    <EnvironmentVariables>
+      <Server__GamePlugins__SharedAssemblies__BattleContracts>BattleContracts.dll</Server__GamePlugins__SharedAssemblies__BattleContracts>
+    </EnvironmentVariables>
+  </RunConfiguration>
+</RunSettings>

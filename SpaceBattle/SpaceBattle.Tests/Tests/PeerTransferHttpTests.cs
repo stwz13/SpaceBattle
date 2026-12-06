@@ -274,6 +274,8 @@ public partial class PeerTransferHttpTests
                 ["Server:Players:p:Items:0"] = "*",
                 ["Server:SnapshotOnStop"] = "false",
                 ["Server:RestoreOnStart"] = "false",
+                ["Server:ItemKinds:Ship:0"] = "Owner",
+                ["Server:ItemKinds:Ship:1"] = "Fuel",
                 ["ServerTransfer:SharedKey"] = key,
                 ["ServerTransfer:RequestTimeout"] = "00:00:03",
                 ["ServerTransfer:RetryDelay"] = "00:00:00.020",

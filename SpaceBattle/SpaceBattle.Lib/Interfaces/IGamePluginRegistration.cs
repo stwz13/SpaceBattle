@@ -24,7 +24,6 @@ public interface IGamePluginRegistration
     void RegisterRuleParameter(GamePluginRule rule);
     void RegisterAction(GamePluginAction action);
     void RequireGameStart();
-    void SetTickPhases(params string[] phases);
     void RunTick(GamePluginMacro tick, Func<IGamePluginServices, object[]> arguments,
         Func<IGamePluginServices, bool>? shouldRun = null);
     void RequireCommand(GamePluginMacro command);

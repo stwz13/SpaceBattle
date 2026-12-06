@@ -130,10 +130,10 @@ public sealed class PlayerProgramsHttpTests
     {
         await using var host = new Factory();
         using var player = Player(host, "p1");
+        using var opponent = Player(host, "p2");
+        await Start(player, opponent);
         var server = host.Services.GetRequiredService<IServerApplication>();
-        var game = server.Runtime.Start(GameId);
-        await game.Execute(() =>
-            new RegisterIoCDependencyAuthorizedActions(new ReadAndRotatePolicy()).Execute()).WaitAsync(Timeout);
+        var game = Assert.IsAssignableFrom<IManagedGameHost>(server.Runtime.Find(GameId));
         await CreateShip(player, "s1", "p1");
         await game.Enqueue(() => { }).WaitAsync(Timeout);
         await Upload(player, "python", "print('null')", HttpStatusCode.NoContent);
@@ -166,9 +166,7 @@ public sealed class PlayerProgramsHttpTests
         await game.Resume().WaitAsync(Timeout);
 
         var state = JsonNode.Parse(snapshot)!;
-        var actionRules = state["extensions"]!["actionRules"]!.AsObject();
-        actionRules["battleProgress"] = JsonSerializer.SerializeToNode(new BattleProgress(true, true, "p2"));
-        actionRules.Remove("movementSegments");
+        state["extensions"]!["pluginState"]!["battleProgress"] = JsonSerializer.SerializeToNode(new BattleProgress(true, true, "p2"));
         var store = new MemorySnapshotStore(new());
         store.Save(GameId, state.ToJsonString());
         await using var destination = new Factory();
@@ -190,10 +188,7 @@ public sealed class PlayerProgramsHttpTests
         var path = $"/games/{GameId}/rules";
         using var lobby = await first.PostAsJsonAsync(path + "/lobby", new[] { "p1", "p2" });
         lobby.EnsureSuccessStatusCode();
-        using var proposal = await first.PutAsJsonAsync(path, new
-        {
-            parameters = new Dictionary<string, object> { ["objects.Ship"] = new { turnSteps = 2 } }
-        });
+        using var proposal = await first.PutAsJsonAsync(path, CurrentBattleTestConfiguration.Rules(new { availableActions = new[] { "Rotation" } }));
         proposal.EnsureSuccessStatusCode();
         using var c1 = await first.PostAsync(path + "/1/confirm", null);
         using var c2 = await second.PostAsync(path + "/1/confirm", null);
@@ -235,7 +230,10 @@ public sealed class PlayerProgramsHttpTests
                 {
                     ["Owner"] = new { type = "string", value = player },
                     ["Position"] = new { type = "vector", value = new[] { 0, 0 } },
-                    ["Direction"] = new { type = "angle", value = 0 }
+                    ["Direction"] = new { type = "angle", value = 0 },
+                    ["AngularVelocity"] = new { type = "angle", value = 2 },
+                    ["Speed"] = new { type = "int", value = 1 },
+                    ["Fuel"] = new { type = "int", value = 10 }
                 }
             }
         });
@@ -246,7 +244,7 @@ public sealed class PlayerProgramsHttpTests
     {
         public DockerDouble Engine { get; } = new();
 
-        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureServices(services =>
+        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.WithBattlePackages().ConfigureServices(services =>
         {
             services.AddShared<IProgramProcess>(Engine);
             services.AddShared(new ServerOptions
@@ -258,12 +256,6 @@ public sealed class PlayerProgramsHttpTests
                     new PlayerAccessOptions { Commands = ["CreateItem", FleetOrderCommand.Name], Items = ["*"] })
             });
         });
-    }
-
-    private sealed class ReadAndRotatePolicy : IAuthorizationPolicy
-    {
-        public bool IsAllowed(string subject, string action, IGameItem target) =>
-            action is FleetPermissions.ReadShipState or "Rotation" && Equals(target.GetProperty("Owner"), subject);
     }
 
     private sealed class DockerDouble : IProgramProcess

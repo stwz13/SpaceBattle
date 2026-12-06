@@ -2,6 +2,7 @@
   "actions": {},
   "plugins": [
     "battle-v1",
+    "battle-presentation-v1",
     "movement-v1",
     "single-step-v1",
     "rotation-v1",

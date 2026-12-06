@@ -17,7 +17,7 @@ public sealed class PluginComposedBattleHttpTests
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
     private static readonly Dictionary<string, string> Packages = new()
     {
-        ["battle"] = "BattleRulesPlugin", ["movement"] = "MovementPlugin", ["single"] = "SingleStepPathsPlugin",
+        ["battle"] = "BattleRulesPlugin", ["presentation"] = "BattlePresentationPlugin", ["movement"] = "MovementPlugin", ["single"] = "SingleStepPathsPlugin",
         ["multi"] = "MultiStepMovementPlugin", ["rotation"] = "RotationPlugin", ["shooting"] = "ShootingPlugin",
         ["refuel"] = "RefuelPlugin", ["collisions"] = "CollisionPlugin", ["damage"] = "DamagePlugin",
         ["meteors"] = "MeteorsPlugin", ["limits"] = "BattleLimitsPlugin", ["fleet"] = "StartingFleetPlugin"
@@ -27,9 +27,14 @@ public sealed class PluginComposedBattleHttpTests
     public void The_Host_And_Runtime_Have_No_Assembly_Reference_To_A_Mechanic()
     {
         var assemblies = new[] { typeof(Program).Assembly, typeof(IGamePlugin).Assembly };
-        var mechanics = Packages.Values.Append("LegacyBattleHost").ToHashSet(StringComparer.Ordinal);
+        var mechanics = Packages.Values.Append("LegacyBattleHost").Append("BattleContracts").Append("BattlePresentationHost").ToHashSet(StringComparer.Ordinal);
         Assert.DoesNotContain(assemblies.SelectMany(assembly => assembly.GetReferencedAssemblies()),
             reference => mechanics.Contains(reference.Name!));
+        Assert.Null(typeof(IGamePlugin).Assembly.GetType("SpaceBattle.Lib.IProjectileFactory"));
+        Assert.Null(typeof(IGamePlugin).Assembly.GetType("SpaceBattle.Lib.IProjectileLifecycle"));
+        Assert.Null(typeof(ServerOptions).GetProperty("ProjectileMaxTicks"));
+        Assert.Null(typeof(IGamePlugin).Assembly.GetType("SpaceBattle.Lib.ICommandPlugin"));
+        Assert.Null(typeof(IGamePluginRegistration).GetMethod("SetTickPhases"));
     }
 
     [Fact]
@@ -100,10 +105,25 @@ public sealed class PluginComposedBattleHttpTests
             Assert.Equal(new Angle(1), target.GetProperty("Direction"));
             orders.Create("p1", "Shooting", first).Execute();
             Assert.Equal(0, first.GetProperty("Ammo"));
+            game.Game.Paused = true;
+        }).WaitAsync(Timeout);
+        var playerIdentity = new PlayerIdentity("p1", "combat", CanTransfer: false);
+        var programTurns = host.Services.GetRequiredService<IProgramTurnReader>();
+        var turn = await programTurns.ReadTurn(playerIdentity, CancellationToken.None).WaitAsync(Timeout);
+        var ships = turn.Data["ships"].EnumerateArray().ToArray();
+        Assert.Contains(ships, ship => ship.GetProperty("id").GetString() == "attacker");
+        Assert.DoesNotContain(ships, ship => ship.GetProperty("id").GetString() == "target");
+        await game.Execute(() =>
+        {
             App.Ioc.Resolve<Lib.ICommand>(GameTickDependencies.Step).Execute();
-            Assert.Equal(true, target.GetProperty("Destroyed"));
+            Assert.Equal(true, Items().Get("target").GetProperty("Destroyed"));
             Assert.Equal("p1", BattleState.ReadOutcome()?.Winner);
         }).WaitAsync(Timeout);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => programTurns.ReadTurn(playerIdentity, CancellationToken.None));
+        var state = await player.GetFromJsonAsync<JsonElement>("/games/combat/state");
+        Assert.Equal("p1", state.GetProperty("progress").GetProperty("winner").GetString());
+        var result = await player.GetFromJsonAsync<JsonElement>("/games/combat/result");
+        Assert.Equal("p1", result.GetProperty("winner").GetString());
     }
 
     [Fact]
@@ -188,7 +208,7 @@ public sealed class PluginComposedBattleHttpTests
         Assert.Equal(HttpStatusCode.Created, lobby.StatusCode);
         using var proposed = await player.PutAsJsonAsync(route, new
         {
-            actions = new { }, plugins = new[] { "battle", "movement", paths, "rotation", "shooting", "refuel", "collisions", "damage" }
+            actions = new { }, plugins = new[] { "battle", "presentation", "movement", paths, "rotation", "shooting", "refuel", "collisions", "damage" }
         });
         Assert.True(proposed.IsSuccessStatusCode, await proposed.Content.ReadAsStringAsync());
         await Confirm(player, opponent, route + "/1");
@@ -230,6 +250,7 @@ public sealed class PluginComposedBattleHttpTests
             {
                 var settings = Packages.ToDictionary(entry => "Server:GamePlugins:Packages:" + entry.Key,
                     entry => (string?)("TestPlugins/" + entry.Value + ".dll"));
+                settings["Server:GamePlugins:SharedAssemblies:BattleContracts"] = typeof(BattleOutcome).Assembly.Location;
                 settings["Server:Games:0"] = scaffoldId;
                 settings["Server:SnapshotOnStop"] = "false";
                 settings["Server:BattleResultsPath"] = "";

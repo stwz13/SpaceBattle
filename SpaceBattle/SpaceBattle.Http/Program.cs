@@ -12,7 +12,7 @@ public partial class Program
         PlayerTokenEndpoints.Map(app);
         PeerTransferEndpoints.Map(app);
         GameRuleEndpoints.Map(app);
-        BattleResultEndpoints.Map(app);
+        GameProjectionEndpoints.Map(app);
         PlayerProgramEndpoints.Map(app);
         foreach (var routes in app.Services.GetServices<IHttpRouteModule>()) routes.Map(app);
         app.Run();

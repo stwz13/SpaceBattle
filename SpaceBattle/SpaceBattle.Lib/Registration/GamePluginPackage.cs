@@ -17,7 +17,6 @@ public sealed class GamePluginPackage
         Macros = new Dictionary<string, GamePluginMacro>(registration.Macros, StringComparer.Ordinal);
         MacroSteps = registration.MacroSteps.ToArray();
         Lifecycles = registration.Lifecycles.ToArray();
-        TickPhases = registration.TickPhases;
         Tick = registration.Tick;
         RequiredCommands = registration.RequiredCommands.ToArray();
         RequiredKeys = registration.RequiredKeys.ToArray();
@@ -32,7 +31,7 @@ public sealed class GamePluginPackage
         Initializers = registration.Initializers.ToArray();
         Rules = Array.AsReadOnly(registration.Rules.Values.ToArray());
         Actions = Array.AsReadOnly(registration.Actions.Values.ToArray());
-        RequiresGameStart = registration.RequiresGameStart || registration.TickPhases is not null || registration.Tick is not null;
+        RequiresGameStart = registration.RequiresGameStart || registration.Tick is not null;
     }
 
     public string Name { get; }
@@ -52,7 +51,6 @@ public sealed class GamePluginPackage
     internal IReadOnlyList<Action<IGamePluginServices>> Initializers { get; }
     public IReadOnlyList<GamePluginRule> Rules { get; }
     public IReadOnlyList<GamePluginAction> Actions { get; }
-    internal IReadOnlyList<string>? TickPhases { get; }
     internal IReadOnlyDictionary<string, Func<IGamePluginServices, object[], object>> DependenciesByKey { get; }
     internal delegate ICommand PropertyWriter(IGamePluginServices services, IGameItem item, object value, ICommand write);
     internal IReadOnlyDictionary<(Type View, string Property), PropertyWriter> PropertyWriters { get; }
@@ -80,7 +78,7 @@ public sealed class GamePluginPackage
         foreach (var plugin in modules) plugin.Configure(registration);
         if (registration.Commands.Count == 0 && registration.Services.Count == 0
             && registration.SnapshotSections.Count == 0 && registration.Lifecycles.Count == 0
-            && registration.TickPhases is null && registration.Macros.Count == 0
+            && registration.Macros.Count == 0
             && registration.ItemKinds.Count == 0 && registration.Rules.Count == 0 && registration.Actions.Count == 0
             && registration.Tick is null && registration.GeneratedViews.Count == 0
             && registration.DependenciesByKey.Count == 0 && registration.PropertyWriters.Count == 0
@@ -98,7 +96,6 @@ public sealed class GamePluginPackage
         public Dictionary<string, GamePluginMacro> Macros { get; } = new(StringComparer.Ordinal);
         public List<MacroStep> MacroSteps { get; } = [];
         public List<Func<IGamePluginServices, IGameMechanicLifecycle>> Lifecycles { get; } = [];
-        public IReadOnlyList<string>? TickPhases { get; private set; }
         public bool WaitForTick { get; private set; }
         public GamePluginTick? Tick { get; private set; }
         public List<GamePluginMacro> RequiredCommands { get; } = [];
@@ -290,14 +287,5 @@ public sealed class GamePluginPackage
 
         public void RequireGameStart() => RequiresGameStart = true;
 
-        public void SetTickPhases(params string[] phases)
-        {
-            ArgumentNullException.ThrowIfNull(phases);
-            if (TickPhases is not null)
-                throw new InvalidOperationException("The plugin defines the tick phase order more than once.");
-            if (phases.Any(phase => string.IsNullOrWhiteSpace(phase) || !GamePluginCommandKeys.Allows(phase)))
-                throw new ArgumentException("Tick phases must use extensible game command keys.", nameof(phases));
-            TickPhases = Array.AsReadOnly(phases.ToArray());
-        }
     }
 }

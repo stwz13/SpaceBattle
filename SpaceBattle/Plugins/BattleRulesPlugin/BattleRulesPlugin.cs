@@ -4,13 +4,16 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Plugins;
 
-public sealed class BattleRulesPlugin : IGamePlugin
+public sealed class BattleRulesPlugin(TimeProvider clock) : IGamePlugin
 {
+    private readonly TimeProvider _clock = clock ?? throw new ArgumentNullException(nameof(clock));
+
+    public BattleRulesPlugin() : this(TimeProvider.System) { }
+
     private static readonly GamePluginService<RuleDrivenBattleProgress> Progress =
         GamePluginService<RuleDrivenBattleProgress>.Declare("Plugins.Battle.Progress");
     private static readonly GamePluginService<IBattleShipClassifier> Ships = new(BattleMechanicDependencies.Ships);
     private static readonly GamePluginService<Func<BattleProgress?>> CurrentProgress = new("Battle.Progress");
-    private static readonly GamePluginService<Func<BattleOutcome?>> CurrentOutcome = new("Battle.Outcome");
 
     public void Configure(IGamePluginRegistration registration)
     {
@@ -19,16 +22,22 @@ public sealed class BattleRulesPlugin : IGamePlugin
         registration.RegisterService(Progress, CreateProgress);
         registration.RegisterInitialization(services => services.Resolve<RuleDrivenBattleProgress>(Progress.Key));
         registration.RegisterService(CurrentProgress, services => () => services.Resolve<RuleDrivenBattleProgress>(Progress.Key).Current);
-        registration.RegisterService(CurrentOutcome, services => () =>
+        registration.RegisterService(BattleMechanicDependencies.Outcome, services => () =>
         {
             var progress = services.Resolve<RuleDrivenBattleProgress>(Progress.Key).Current;
             return BattleOutcome.From(progress, failed: false);
         });
-        registration.RegisterService(BattleMechanicDependencies.Clock, _ => new BattleClock(TimeProvider.System, TimeSpan.Zero));
+        registration.RegisterService(GamePluginDependencies.OrdersEnabled, services =>
+            () => !services.Resolve<RuleDrivenBattleProgress>(Progress.Key).Current.IsFinished);
+        registration.RegisterService(BattleMechanicDependencies.Clock, _ => new BattleClock(_clock, TimeSpan.Zero));
         registration.RegisterLifecycle(services =>
         {
-            var clock = (BattleClock)services.Resolve<IBattleElapsed>(BattleMechanicDependencies.Clock.Key);
-            return new GameActivation(clock.Start, clock.Pause);
+            var clock = Clock(services);
+            return new GameActivation(() =>
+            {
+                if (services.Resolve<RuleDrivenBattleProgress>(Progress.Key).Current is { HasStarted: true, IsFinished: false })
+                    clock.Start();
+            }, clock.Pause);
         });
         registration.RegisterSnapshotSection("battleClock",
             services => JsonValue.Create(services.Resolve<IBattleElapsed>(BattleMechanicDependencies.Clock.Key).Elapsed),
@@ -36,7 +45,13 @@ public sealed class BattleRulesPlugin : IGamePlugin
                 .Restore(data.Deserialize<TimeSpan>()));
         registration.RegisterSnapshotSection("battleProgress",
             services => JsonSerializer.SerializeToNode(services.Resolve<RuleDrivenBattleProgress>(Progress.Key).Current),
-            (services, data) => services.Resolve<RuleDrivenBattleProgress>(Progress.Key).Restore(data.Deserialize<BattleProgress>()!));
+            (services, data) =>
+            {
+                var saved = data.Deserialize<BattleProgress>()!;
+                services.Resolve<RuleDrivenBattleProgress>(Progress.Key).Restore(saved);
+                if (saved is { HasStarted: true, IsFinished: false }) Clock(services).Start();
+                ReportCompletion(services, saved);
+            });
 
         registration.RegisterMacro(BattleMechanicDependencies.Tick);
         registration.RegisterMacro(BattleMechanicDependencies.BeforeMovementMacro);
@@ -59,18 +74,21 @@ public sealed class BattleRulesPlugin : IGamePlugin
                 var progress = Observe(services, (IReadOnlyCollection<IGameItem>)args[0]);
                 if (!progress.Current.IsFinished)
                     services.Resolve<ICommand>(BattleMechanicDependencies.ResolveDraw).Execute();
-                if (progress.Current.IsFinished)
-                {
-                    services.Resolve<ICommand>(GameTickDependencies.Stop).Execute();
-                    services.Resolve<IBattleExecutionPolicy>(BattleExecution.Policy).Complete(
-                        services.Resolve<IManagedGameHost>(GamePluginDependencies.Host), BattleOutcome.From(progress.Current, failed: false));
-                }
+                ReportCompletion(services, progress.Current);
             }), BattleMechanicDependencies.AfterCollisionsMacro.Key + ".Step", null);
         registration.RegisterCommand(BattleMechanicDependencies.Draw, (services, _) =>
             new CallbackCommand(services.Resolve<RuleDrivenBattleProgress>(Progress.Key).Draw));
         registration.RunTick(BattleMechanicDependencies.Tick, services =>
             [services.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage).GetSnapshot()],
             services => !services.Resolve<RuleDrivenBattleProgress>(Progress.Key).Current.IsFinished);
+    }
+
+    private static void ReportCompletion(IGamePluginServices services, BattleProgress progress)
+    {
+        if (!progress.IsFinished) return;
+        services.Resolve<ICommand>(GameTickDependencies.Stop).Execute();
+        BattleExecution.Current().Complete(services.Resolve<IManagedGameHost>(GamePluginDependencies.Host),
+            BattleOutcome.From(progress, failed: false));
     }
 
     private static RuleDrivenBattleProgress CreateProgress(IGamePluginServices services)
@@ -80,10 +98,15 @@ public sealed class BattleRulesPlugin : IGamePlugin
         return new RuleDrivenBattleProgress(new BattleProgressTracker(participants, null));
     }
 
+    private static BattleClock Clock(IGamePluginServices services) =>
+        (BattleClock)services.Resolve<IBattleElapsed>(BattleMechanicDependencies.Clock.Key);
+
     private static RuleDrivenBattleProgress Observe(IGamePluginServices services, IReadOnlyCollection<IGameItem> items)
     {
         var progress = services.Resolve<RuleDrivenBattleProgress>(Progress.Key);
+        var started = progress.Current.HasStarted;
         progress.Observe(items.Where(services.Resolve<IBattleShipClassifier>(Ships.Key).IsShip));
+        if (!started && progress.Current.HasStarted) Clock(services).Start();
         return progress;
     }
 
