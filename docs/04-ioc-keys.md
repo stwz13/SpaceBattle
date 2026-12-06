@@ -73,8 +73,10 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 |---|---|---|
 | `Collisions.<путь>` | – | `ICollisionIndex`; файловая регистрация лениво создаёт `CollisionTree`. Путь — к `*.collisions` без расширения, разделители → `.` (например `Collisions.Ship-Ship.0-0`) |
 | `Commands.Collision` | `string treeKey, IGameItem a, IGameItem b, Lib.ICommand onCollision` | `CollisionCommand` |
+| `Plugins.Collisions.PairDetector` | – | `ICollisionPairDetector` для двух объектов и их путей |
+| `Plugins.Collisions.FrameDetector` | – | `IFrameCollisionDetector` для отбора кандидатов и контактов кадра |
 
-Кто: `…Collisions(directory)`.
+Файловые ключи `Collisions.*` и `Commands.Collision` регистрирует `…Collisions(directory)`. Детекторы для кадра и пары регистрирует `CollisionPlugin`.
 
 ## F. Игра, сообщения, маршрутизация, сервер
 

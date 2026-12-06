@@ -1,6 +1,5 @@
 using Moq;
 using SpaceBattle.Lib;
-using Command = SpaceBattle.Lib.ICommand;
 
 namespace SpaceBattle.Tests;
 
@@ -27,25 +26,24 @@ public sealed class SpatialProjectileCollisionTests
         var detector = new Mock<IProjectileCollisionDetector>();
         var exact = new SegmentProjectileCollisionDetector();
         var pairs = new List<IGameItem[]>();
-        detector.Setup(value => value.FindContacts(It.IsAny<MovementSegment>(),
+        detector.Setup(value => value.FindContacts(It.IsAny<IGameItem>(), It.IsAny<MovementSegment>(),
                 It.IsAny<IEnumerable<(IGameItem Item, MovementSegment Path)>>()))
-            .Returns((MovementSegment projectile, IEnumerable<(IGameItem Item, MovementSegment Path)> targets) =>
+            .Returns((IGameItem _, MovementSegment projectile, IEnumerable<(IGameItem Item, MovementSegment Path)> targets) =>
             {
                 var candidates = targets.ToArray();
                 pairs.Add(candidates.Select(candidate => candidate.Item).ToArray());
                 return exact.FindContacts(projectile, candidates);
             });
-        var hits = new List<IGameItem>();
         Func<IGameItem, bool> isProjectile = item => ReferenceEquals(item, stationaryProjectile) || ReferenceEquals(item, crossingProjectile);
-        Func<IGameItem, IGameItem, Command> hit = (_, target) => new CallbackCommand(() => hits.Add(target));
-        var command = Assert.IsAssignableFrom<Command>(ExtensionDependencyBranchTests.CreateLib(typeof(SegmentProjectileCollisionDetector).Assembly, "CheckProjectileHitsCommand",
-            [frame, isProjectile, new BattleShipKindClassifier(["Ship"]), detector.Object, new SequentialProjectileHitOrder(), hit, true]));
+        var index = Assert.IsAssignableFrom<IFrameCollisionDetector>(ExtensionDependencyBranchTests.CreateLib(
+            typeof(SegmentProjectileCollisionDetector).Assembly, "IndexedFrameCollisionDetector", [detector.Object]));
 
-        command.Execute();
+        var contacts = index.FindContacts(frame, isProjectile, new BattleShipKindClassifier(["Ship"]).IsShip,
+            (_, _) => true).ToArray();
 
         Assert.Collection(pairs, candidates => Assert.Equal([movingShip], candidates),
             candidates => Assert.Equal([firstShip, secondShip], candidates));
-        Assert.Equal([movingShip, firstShip], hits);
+        Assert.Equal([movingShip, firstShip, secondShip], contacts.Select(contact => contact.Target));
     }
 
     private static IGameItem Item(string kind, string owner, int x, int y) => new GameItem(new Dictionary<string, object>

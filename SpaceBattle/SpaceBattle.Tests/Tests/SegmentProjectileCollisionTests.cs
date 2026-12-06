@@ -14,6 +14,26 @@ public sealed class SegmentProjectileCollisionTests
     }
 
     [Fact]
+    public void The_Collision_Assembly_Does_Not_Reference_Entity_Plugins()
+    {
+        var collisionAssembly = typeof(SegmentProjectileCollisionDetector).Assembly;
+        var mechanicAssemblies = new[] { "BattleRulesPlugin", "ShootingPlugin", "MeteorsPlugin", "DamagePlugin" };
+        Assert.DoesNotContain(collisionAssembly.GetReferencedAssemblies(),
+            reference => mechanicAssemblies.Contains(reference.Name));
+    }
+
+    [Fact]
+    public void Point_Contacts_Work_Across_The_Full_Coordinate_Range()
+    {
+        IProjectileCollisionDetector detector = new SegmentProjectileCollisionDetector();
+        var target = Item();
+        var projectile = Path(int.MinValue, 0, int.MaxValue, 0);
+        var opposing = Path(int.MaxValue, 0, int.MinValue, 0);
+
+        Assert.Equal(new ProjectileContact(target, 0.5m), Assert.Single(detector.FindContacts(projectile, [(target, opposing)])));
+    }
+
+    [Fact]
     public void Detector_Chooses_The_Earliest_Contact_Using_Both_Paths()
     {
         IProjectileCollisionDetector detector = new SegmentProjectileCollisionDetector();

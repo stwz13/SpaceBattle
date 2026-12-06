@@ -4,6 +4,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <IsPackable>false</IsPackable>
+        <CollisionPython Condition="'$(CollisionPython)' == ''">python</CollisionPython>
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="coverlet.collector" Version="6.0.4" />
@@ -41,5 +42,10 @@
         <Copy SourceFiles="@(CommandPluginFixture)" DestinationFolder="$(OutDir)TestPlugins" />
         <Copy SourceFiles="@(CommandPluginFixture->'%(RootDir)%(Directory)%(Filename).pdb')"
               DestinationFolder="$(OutDir)TestPlugins" />
+    </Target>
+    <Target Name="GenerateTestCollisionCatalog" AfterTargets="Build"
+            Inputs="../Plugins/CollisionPlugin/Tools/generate_collisions.py;Fixtures/ExtendedShip.collision-shapes.json"
+            Outputs="$(OutDir)extended-collision-trees.json">
+        <Exec Command="&quot;$(CollisionPython)&quot; ../Plugins/CollisionPlugin/Tools/generate_collisions.py --catalog --manifest Fixtures/ExtendedShip.collision-shapes.json --output &quot;$(OutDir)extended-collision-trees.json&quot;" />
     </Target>
 </Project>

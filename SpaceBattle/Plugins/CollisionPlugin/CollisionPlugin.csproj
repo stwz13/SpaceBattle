@@ -4,6 +4,19 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+  <PropertyGroup>
+    <CollisionPython Condition="'$(CollisionPython)' == ''">python</CollisionPython>
+    <CollisionCatalog>$(BaseIntermediateOutputPath)$(Configuration)/collision-trees.json</CollisionCatalog>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(CollisionCatalog)" LogicalName="SpaceBattle.CollisionTrees.json" />
+    <None Update="Tools/generate_collisions.py" CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="GenerateDefaultCollisionCatalog" BeforeTargets="PrepareForBuild"
+          Inputs="Tools/generate_collisions.py" Outputs="$(CollisionCatalog)">
+    <Exec Command="&quot;$(CollisionPython)&quot; Tools/generate_collisions.py --catalog --output &quot;$(CollisionCatalog)&quot;" />
+  </Target>
   <ItemGroup>
     <ProjectReference Include="../BattleContracts/BattleContracts.csproj" />
   </ItemGroup>
