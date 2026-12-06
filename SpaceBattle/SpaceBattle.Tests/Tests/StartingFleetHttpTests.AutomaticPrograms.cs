@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using SpaceBattle.Http;
 using SpaceBattle.Lib;
 using SpaceBattle.Plugins;
@@ -52,6 +53,52 @@ public sealed partial class StartingFleetHttpTests
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Contains("стартовые флоты", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true, false, "automatic-program-battle-v1")]
+    [InlineData(false, true, "Programs.Automatic")]
+    public async Task Automatic_Battle_Start_Requires_Both_The_Package_And_Setting(bool automatic, bool hasPackage, string missing)
+    {
+        await using var factory = AutomaticFactory(new AutomaticTestLanguage());
+        using var first = Player(factory, "p1");
+        using var second = Player(factory, "p2");
+        await OpenLobby(first);
+        var rules = automatic ? ProgramBattle : """{"parameters":{"Fleet.Starting":{"fleets":{"p1":["fighter"],"p2":["fighter"]}}}}""";
+        var revision = await Propose(first, rules, hasPackage ? ["automatic-program-battle-v1"] : []);
+        await Respond(first, $"{revision}/confirm", HttpStatusCode.NoContent);
+        await Respond(second, $"{revision}/confirm", HttpStatusCode.NoContent);
+
+        using var response = await first.PostAsync(Rules + $"/{revision}/start", null);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Contains(missing, await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_Host_Package_Is_Listed_And_Cannot_Be_Shadowed_By_A_Configured_Or_Uploaded_Dll()
+    {
+        const string package = "automatic-program-battle-v1";
+        const string token = "test-operator";
+        await using var configured = AutomaticFactory(new AutomaticTestLanguage());
+        await using var factory = configured.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, configuration) =>
+            configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Server:GamePlugins:AdminToken"] = token })));
+        using var client = factory.CreateClient();
+        using var listed = await client.GetAsync($"/rule-library/plugins/{package}");
+        Assert.Equal(HttpStatusCode.OK, listed.StatusCode);
+        var metadata = await listed.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(package, metadata.GetProperty("name").GetString());
+        Assert.True(metadata.GetProperty("requiresGameStart").GetBoolean());
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var upload = await client.PutAsync($"/rule-library/plugins/{package}", null);
+        Assert.Equal(HttpStatusCode.Conflict, upload.StatusCode);
+
+        var services = factory.Services;
+        var catalog = services.GetRequiredService<IGamePluginCatalog>();
+        services.GetRequiredService<IConfiguration>()[$"Server:GamePlugins:Packages:{package}"] = "another.dll";
+        Assert.Contains(package, Assert.Throws<InvalidOperationException>(() => catalog.Load(package)).Message,
+            StringComparison.Ordinal);
     }
 
     [Fact]

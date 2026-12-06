@@ -7,6 +7,36 @@ namespace SpaceBattle.Tests;
 public sealed partial class BattleResultHttpTests
 {
     [Fact]
+    public async Task Single_Step_Restore_Rejects_Two_Pending_Paths_For_The_Same_Item()
+    {
+        await using var source = new Factory();
+        using var first = Player(source, "p1");
+        using var second = Player(source, "p2");
+        await Start(first, second);
+        await Ship(first, "s1", "p1", 0);
+        await Ship(second, "s2", "p2", 100);
+        var game = Game(source);
+        await game.Enqueue(() =>
+        {
+            Tick();
+            Order("p1", "s1", "Movement");
+            game.Game.Paused = true;
+        }).WaitAsync(Timeout);
+
+        var store = new MemorySnapshotStore(new());
+        var snapshots = await source.Application.Runtime.SnapshotAndStop(store).WaitAsync(Timeout);
+        var saved = JsonNode.Parse(snapshots[GameId])!;
+        var paths = saved["extensions"]!["pluginState"]!["movementSegments"]!.AsArray();
+        paths.Add(Assert.Single(paths)!.DeepClone());
+        store.Save(GameId, saved.ToJsonString());
+
+        await using var destination = new Factory();
+        var error = await Assert.ThrowsAsync<FormatException>(() =>
+            destination.Application.Runtime.Restore(store).WaitAsync(Timeout));
+        Assert.Contains("one pending path per item", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_Host_Configured_Movement_Dll_Restores_All_Pending_Steps()
     {
         await using var host = MultiStepMovementHost();

@@ -108,7 +108,7 @@ public class GameRulesLobbyTests
                 Ioc.Resolve<Lib.ICommand>("Commands.Action", "Movement", ship).Execute();
                 Assert.Equal(new Vector(4, 2), ship.GetProperty("Position"));
             }).WaitAsync(TimeSpan.FromSeconds(10));
-            await standard.Execute(() => Assert.False(ScopeExecution.TryResolve<string[]>("Specs.Movement", out _)))
+            await standard.Execute(() => Assert.False(ScopeExecution.TryResolve<Lib.ICommand>(move, out _)))
                 .WaitAsync(TimeSpan.FromSeconds(10));
         }
         finally { await app.Stop().WaitAsync(TimeSpan.FromSeconds(10)); }

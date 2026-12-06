@@ -57,7 +57,8 @@ DOTNET_CLI_UI_LANGUAGE=en VSLANG=1033 dotnet test ...
 
 - Запускается **только на `pull_request`** (для любых веток). На `push` CI не запускается.
 - `ubuntu-latest`, `actions/setup-dotnet@v4` (`10.0.x`), кэш NuGet, `dotnet restore` / `build -c Release` по `SpaceBattle/SpaceBattle.slnx`, `dotnet test … --collect:"XPlat Code Coverage"`.
-- Отчёт покрытия: `irongut/CodeCoverageSummary` (пороги «70 90») и комментарий в PR. Пороги влияют на цвет отчёта, **сборку не валят**, но цель команды — выше 90 %.
+- Coverlet пишет отдельный отчёт OpenCover для каждого тестового проекта. ReportGenerator объединяет попадания по одним и тем же строкам и ветвям в общий Cobertura, чтобы CI учитывал каждую сборку один раз.
+- `irongut/CodeCoverageSummary` строит комментарий к PR по единому отчёту. Пороги «70 90» влияют на цвет отчёта, **сборку не валят**, но цель команды — выше 90 %.
 - Права: `contents: read`, `pull-requests: write`.
 - Бинарные `Assemblies/*.dll` лежат в репозитории (без них CI не соберётся).
 
