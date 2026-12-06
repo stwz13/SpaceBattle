@@ -220,6 +220,8 @@ public sealed partial class StartingFleetHttpTests
                 ["Server:Players:p1:Commands:0"] = "FleetOrder",
                 ["Server:Players:p1:Commands:1"] = "CreateItem",
                 ["Server:Players:p1:Items:0"] = "*",
+                ["Server:Players:p2:Commands:0"] = "FleetOrder",
+                ["Server:Players:p2:Items:0"] = "*",
                 ["GameRules:FleetCatalog"] = catalog,
             });
         }).ConfigureServices(services => compose?.Invoke(services));
