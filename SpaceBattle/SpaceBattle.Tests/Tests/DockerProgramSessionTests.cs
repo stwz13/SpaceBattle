@@ -51,6 +51,7 @@ public sealed class DockerProgramSessionTests
         Assert.All(docker.Calls.Where(call => call.Stage == "create"), call =>
         {
             foreach (var flag in new[] { "--network=none", "--ipc=none", "--read-only", "--cap-drop=ALL",
+                "--cap-add=DAC_OVERRIDE", "--cap-add=FOWNER",
                 "--security-opt=no-new-privileges", "--no-healthcheck", "--memory=128m", "--pids-limit=32" })
                 Assert.Contains(flag, call.Args);
         });
@@ -110,6 +111,21 @@ public sealed class DockerProgramSessionTests
     }
 
     [Fact]
+    public async Task Rejected_Create_Confirms_Absence_And_Recovers()
+    {
+        var docker = new Docker { CreateError = "Error response from daemon: invalid configuration" };
+        using var sandbox = new DockerPlayerProgramSandbox(docker, Settings, Limits);
+        await using var player = sandbox.Open(Launch, "duel", "p1");
+        docker.Handle = (call, _) => Task.FromResult(call.Stage is "create" or "rm" ? (1, "") : Success(call));
+
+        await Assert.ThrowsAsync<ProgramSandboxUnavailableException>(() => player.Run("source", Turn, default));
+        Assert.Equal(new[] { "image", "create", "rm", "container" }, docker.Calls.Select(call => call.Stage));
+
+        docker.Handle = (call, _) => Task.FromResult(Success(call));
+        Assert.Equal("null", await player.Run("source", Turn, default));
+    }
+
+    [Fact]
     public async Task Missing_Create_Acknowledgement_Requires_Positive_Removal_Before_Reuse()
     {
         var docker = new Docker();
@@ -124,9 +140,14 @@ public sealed class DockerProgramSessionTests
         await Assert.ThrowsAsync<ProgramSandboxUnavailableException>(() => session.Run("old", Turn, default));
         await Assert.ThrowsAsync<ProgramSandboxUnavailableException>(() => session.Run("new", Turn, default));
         Assert.Equal(new[] { "image", "create", "rm", "rm" }, docker.Calls.Select(call => call.Stage));
+        // Only this player is quarantined. No bot process could have started in the missing container.
+        docker.Handle = (call, _) => Task.FromResult(call.Stage == "rm" ? (1, "") : Success(call));
+        await using var other = sandbox.Open(Launch, "duel", "p2");
+        Assert.Equal("null", await other.Run("source", new ProgramTurn("duel", "p2"), default));
         docker.Handle = (call, _) => Task.FromResult(Success(call));
+        var previousCalls = docker.Calls.Count;
         Assert.Equal("null", await session.Run("new", Turn, default));
-        Assert.Equal(new[] { "rm", "image", "create" }, docker.Calls.Skip(4).Take(3).Select(call => call.Stage));
+        Assert.Equal(new[] { "rm", "image", "create" }, docker.Calls.Skip(previousCalls).Take(3).Select(call => call.Stage));
     }
 
     [Fact]
@@ -235,6 +256,7 @@ public sealed class DockerProgramSessionTests
     private sealed class Docker : IProgramProcess
     {
         public ConcurrentQueue<Call> Calls { get; } = new();
+        public string CreateError { get; init; } = "";
         public Func<Call, CancellationToken, Task<(int, string)>> Handle { get; set; } =
             (call, _) => Task.FromResult(Success(call));
         public Task<(int ExitCode, string Output)> Run(string executable, IEnumerable<string> arguments, string input,
@@ -243,6 +265,14 @@ public sealed class DockerProgramSessionTests
             var call = new Call(arguments.ToArray(), input, outputLimit);
             Calls.Enqueue(call);
             return Handle(call, cancellationToken);
+        }
+
+        public async Task<(int ExitCode, string Output, string Error)> RunWithError(string executable,
+            IEnumerable<string> arguments, string input, int outputLimit, CancellationToken cancellationToken)
+        {
+            var args = arguments.ToArray();
+            var (exitCode, output) = await Run(executable, args, input, outputLimit, cancellationToken);
+            return (exitCode, output, args[0] == "create" ? CreateError : "");
         }
     }
 }

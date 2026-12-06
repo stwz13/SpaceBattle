@@ -33,6 +33,7 @@ internal sealed class DockerProgramSession(IProgramProcess process, DockerProgra
     private readonly SemaphoreSlim _gate = new(1, 1);
     private bool _owned;
     private bool _holdsSlot;
+    private bool _executionMayBeActive;
     private bool _unacknowledged;
     private bool _ready;
     private bool _released;
@@ -51,10 +52,11 @@ internal sealed class DockerProgramSession(IProgramProcess process, DockerProgra
             await _gate.WaitAsync(token);
             try
             {
+                if (_owned && !_ready) await Remove();
                 if (!_holdsSlot && !slots.Wait(0)) throw new ProgramSandboxUnavailableException("All program slots are in use.");
                 _holdsSlot = true;
                 try { return await RunTurn(source, turn, token, timeout.Token); }
-                finally { if (!_owned || _ready) ReleaseSlot(); }
+                finally { if (!_executionMayBeActive) ReleaseSlot(); }
             }
             finally { _gate.Release(); }
         }
@@ -66,16 +68,17 @@ internal sealed class DockerProgramSession(IProgramProcess process, DockerProgra
 
     private async Task<string> RunTurn(string source, ProgramTurn turn, CancellationToken token, CancellationToken createDeadline)
     {
-        if (_owned && !_ready) await Remove();
         try
         {
             if (!_ready) await Start(token, createDeadline);
             var packet = JsonSerializer.Serialize(new { source, turn }, JsonSerializerOptions.Web);
+            _executionMayBeActive = true;
             var result = await process.Run(settings.Executable,
                 ["exec", "--interactive", "--user", $"{settings.UserId}:{settings.GroupId}", "--workdir", "/tmp",
                  _name, launch.EntryPoint, .. launch.Arguments], packet, limits.OutputBytes, token);
             if (result.ExitCode != 0) throw new PlayerProgramException("The player program did not complete successfully.");
             await RequireSuccess(["exec", "--user", "0:0", _name, "/bin/sh", "-c", CleanWorkspace], token, "verify turn cleanup");
+            _executionMayBeActive = false;
             token.ThrowIfCancellationRequested();
             return result.Output;
         }
@@ -99,14 +102,16 @@ internal sealed class DockerProgramSession(IProgramProcess process, DockerProgra
         _owned = true;
         _unacknowledged = true;
         // Ownership is recorded before sending create. Cancellation of a turn must not discard its acknowledgement.
-        var created = await Control(
+        var created = await process.RunWithError(settings.Executable,
             ["create", "--name", _name, "--pull=never", "--platform=linux", "--network=none", "--ipc=none",
              "--read-only", "--tmpfs", $"/tmp:rw,noexec,nosuid,nodev,size={settings.TmpfsMiB}m,mode=1777",
-             "--user=0:0", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--no-healthcheck",
+             "--user=0:0", "--cap-drop=ALL", "--cap-add=DAC_OVERRIDE", "--cap-add=FOWNER",
+             "--security-opt=no-new-privileges", "--no-healthcheck",
              $"--memory={settings.MemoryMiB}m", $"--memory-swap={settings.MemoryMiB}m",
              "--cpus", settings.Cpus.ToString(CultureInfo.InvariantCulture), $"--pids-limit={settings.ProcessLimit}",
-             "--log-driver=none", "--entrypoint=/bin/sleep", image, "infinity"], createDeadline);
-        _unacknowledged = created.ExitCode != 0;
+             "--log-driver=none", "--entrypoint=/bin/sleep", image, "infinity"], "", 1024, createDeadline);
+        _unacknowledged = created.ExitCode != 0
+            && !created.Error.StartsWith("Error response from daemon:", StringComparison.Ordinal);
         token.ThrowIfCancellationRequested();
         if (created.ExitCode != 0) throw Failure("create");
         await RequireSuccess(["start", _name], token);
@@ -142,6 +147,7 @@ internal sealed class DockerProgramSession(IProgramProcess process, DockerProgra
                 if (!string.IsNullOrWhiteSpace(listed)) throw Failure("rm");
             }
             _owned = false;
+            _executionMayBeActive = false;
         }
         catch (Exception error)
         {

@@ -23,6 +23,12 @@ public sealed class PlayerProgramProcessTests
         var result = await process.Run(shell, echo, "", 64, deadline.Token);
         Assert.Equal(0, result.ExitCode);
         Assert.Equal("player-program", result.Output.Trim());
+        var writeError = OperatingSystem.IsWindows()
+            ? new[] { "/d", "/c", "echo daemon-rejected 1>&2" }
+            : new[] { "-c", "printf daemon-rejected >&2" };
+        var diagnostic = await process.RunWithError(shell, writeError, "", 64, deadline.Token);
+        Assert.Equal("daemon-rejected", diagnostic.Error.Trim());
+        Assert.Empty(diagnostic.Output);
         await Assert.ThrowsAsync<PlayerProgramException>(() => process.Run(shell, echo, "", 4, deadline.Token));
         using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => process.Run(shell, sleep, "", 64, cancel.Token));
