@@ -35,6 +35,7 @@ public sealed class ShootingPlugin : IGamePlugin
             settingsValue.Deserialize<ShootingOptions>() ?? throw new ArgumentException("Expected shooting settings.");
         var factory = new ProjectileLifetimeFactory(options.MaxTicks);
         registration.RegisterService(Lifecycle, services => factory.Create(Storage(services)));
+        RegisterProjectileHits(registration);
         registration.RegisterMacroStep(BattleMechanicDependencies.MovementMacro, "Plugins.Shooting.Flight", (services, args) =>
             new CallbackCommand(() =>
             {
@@ -61,6 +62,29 @@ public sealed class ShootingPlugin : IGamePlugin
                 foreach (var item in Storage(services).GetSnapshot().Where(lifecycle.IsFlying))
                     if (ages.TryGetValue((string)item.GetProperty(SerializationDependencies.IdProperty), out var age))
                         lifecycle.RestoreAge(item, age);
+            });
+    }
+
+    private static void RegisterProjectileHits(IGamePluginRegistration registration)
+    {
+        registration.RequireDependency(CollisionDependencies.FrameDetector.Key);
+        registration.RequireDependency(BattleMechanicDependencies.Ships);
+        registration.RequireDependency("Context.Hit");
+        registration.RegisterMacroStep(BattleMechanicDependencies.CollisionFrameMacro, "Plugins.Collisions.ProjectileHits",
+            (services, args) =>
+            {
+                var lifecycle = services.Resolve<IProjectileLifecycle>(Lifecycle.Key);
+                return new CheckProjectileHitsCommand((WorldCollisionFrame)args[0], lifecycle,
+                    services.Resolve<IBattleShipClassifier>(BattleMechanicDependencies.Ships),
+                    services.Resolve<IFrameCollisionDetector>(CollisionDependencies.FrameDetector.Key),
+                    (source, target) => new MacroCommand([
+                        services.Resolve<ICommand>("Context.Hit", new CommandContext(new Dictionary<string, IGameItem>
+                        {
+                            ["Source"] = source,
+                            ["Target"] = target
+                        })),
+                        new CallbackCommand(() => lifecycle.Retire(source))
+                    ]));
             });
     }
 

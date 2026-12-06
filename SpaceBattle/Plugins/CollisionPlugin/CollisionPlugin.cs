@@ -9,29 +9,16 @@ public sealed class CollisionPlugin : IGamePlugin
     public void Configure(IGamePluginRegistration registration)
     {
         registration.RequireDependency(WorldCollisionDependencies.Check);
-        registration.RequireDependency(BattleMechanicDependencies.ProjectileLifecycle);
-        registration.RequireDependency(BattleMechanicDependencies.Ships);
-        registration.RequireDependency("Context.Hit");
-        registration.RegisterService(Detector, _ => new SegmentProjectileCollisionDetector());
+        var catalog = registration.ServerSettings.ValueKind == System.Text.Json.JsonValueKind.Undefined
+            ? GeneratedCollisionCatalog.Default : GeneratedCollisionCatalog.Load(registration.ServerSettings);
+        registration.RegisterService(CollisionDependencies.PairDetector, _ => catalog);
+        registration.RegisterService(Detector, _ => new SegmentProjectileCollisionDetector(catalog));
+        registration.RegisterService(CollisionDependencies.FrameDetector, services =>
+            new IndexedFrameCollisionDetector(services.Resolve<IProjectileCollisionDetector>(Detector.Key)));
         registration.RegisterMacro(BattleMechanicDependencies.CollisionFrameMacro);
         registration.RegisterMacroStep(BattleMechanicDependencies.CollisionsMacro, "Plugins.Collisions.Check", (services, args) =>
             services.Resolve<ICommand>(WorldCollisionDependencies.Check, args));
         registration.RegisterCommand(WorldCollisionDependencies.CheckFrame, (services, args) =>
             services.Resolve<ICommand>(BattleMechanicDependencies.CollisionFrame, args));
-        registration.RegisterMacroStep(BattleMechanicDependencies.CollisionFrameMacro, "Plugins.Collisions.ProjectileHits", (services, args) =>
-        {
-            var lifecycle = services.Resolve<IProjectileLifecycle>(BattleMechanicDependencies.ProjectileLifecycle);
-            return new CheckProjectileHitsCommand((WorldCollisionFrame)args[0], lifecycle.IsFlying,
-                services.Resolve<IBattleShipClassifier>(BattleMechanicDependencies.Ships),
-                services.Resolve<IProjectileCollisionDetector>(Detector.Key), new SequentialProjectileHitOrder(),
-                (source, target) => new MacroCommand([
-                    services.Resolve<ICommand>("Context.Hit", new CommandContext(new Dictionary<string, IGameItem>
-                    {
-                        ["Source"] = source,
-                        ["Target"] = target
-                    })),
-                    new CallbackCommand(() => lifecycle.Retire(source))
-                ]), useSweptPointBounds: true);
-        });
     }
 }

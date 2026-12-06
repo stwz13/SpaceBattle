@@ -127,6 +127,36 @@ public sealed class PluginComposedBattleHttpTests
     }
 
     [Fact]
+    public async Task A_Ship_Mask_Extends_The_Two_Grid_Search_And_The_Shot_Hits_The_Edge()
+    {
+        var catalog = Path.Combine(AppContext.BaseDirectory, "extended-collision-trees.json");
+        await using var host = new Factory(collisionCatalog: catalog);
+        using var player = host.Player("wide", "p1");
+        using var opponent = host.Player("wide", "p2");
+        await Start(player, opponent, "wide", "single");
+
+        var game = host.App.Runtime.Games.Single(game => game.Id == "wide");
+        await game.Execute(() =>
+        {
+            game.Game.Paused = true;
+            var creator = App.Ioc.Resolve<IItemCreator>(ItemDependencies.Creator);
+            var attacker = creator.Create("Ship", "attacker", Ship("p1", 0));
+            var properties = Ship("p2", 2);
+            properties["Position"] = new Vector(2, 1);
+            var target = creator.Create("Ship", "target", properties);
+            var orders = App.Ioc.Resolve<IAuthorizedActionFactory>(AuthorizationDependencies.Factory);
+            orders.Create("p1", "Shooting", attacker).Execute();
+
+            var pairs = App.Ioc.Resolve<ICollisionPairDetector>(CollisionDependencies.PairDetector.Key);
+            var source = new GameItem(new Dictionary<string, object>());
+            Assert.Equal(0.75m, pairs.FirstContact(source, new(new Vector(0, 0), new Vector(2, 0)),
+                target, new(new Vector(2, 1), new Vector(2, 1))));
+            App.Ioc.Resolve<Lib.ICommand>(GameTickDependencies.Step).Execute();
+            Assert.Equal(true, target.GetProperty("Destroyed"));
+        }).WaitAsync(Timeout);
+    }
+
+    [Fact]
     public async Task Starting_Fleet_And_Battle_Limits_Are_Provided_By_The_Selected_Dlls()
     {
         await using var host = new Factory();
@@ -241,7 +271,7 @@ public sealed class PluginComposedBattleHttpTests
         Assert.Equal(new Vector(acceptsTwo ? 2 : 1, 0), ship.GetProperty("Position"));
     }
 
-    private sealed class Factory(string scaffoldId = "unconfigured") : WebApplicationFactory<Program>
+    private sealed class Factory(string scaffoldId = "unconfigured", string? collisionCatalog = null) : WebApplicationFactory<Program>
     {
         public IServerApplication App => Services.GetRequiredService<IServerApplication>();
 
@@ -251,6 +281,8 @@ public sealed class PluginComposedBattleHttpTests
                 var settings = Packages.ToDictionary(entry => "Server:GamePlugins:Packages:" + entry.Key,
                     entry => (string?)("TestPlugins/" + entry.Value + ".dll"));
                 settings["Server:GamePlugins:SharedAssemblies:BattleContracts"] = typeof(BattleOutcome).Assembly.Location;
+                if (collisionCatalog is not null)
+                    settings["Server:GamePlugins:Settings:collisions"] = JsonSerializer.Serialize(new { catalogPath = collisionCatalog });
                 settings["Server:Games:0"] = scaffoldId;
                 settings["Server:SnapshotOnStop"] = "false";
                 settings["Server:BattleResultsPath"] = "";

@@ -25,8 +25,12 @@ Examples:
 """
 import argparse
 import itertools
+import json
+import os
+import subprocess
 import sys
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 Cell = tuple[int, int]
 
@@ -237,6 +241,63 @@ def generate(a: list[Cell], b: list[Cell], vmax: int, output: Path, header: list
     return len(vectors)
 
 
+def shape_versions(mask: list[str], rotations: int) -> list[tuple[Cell, ...]]:
+    if (not mask or len(mask) > 16 or not 1 <= len(mask[0]) <= 16
+            or any(len(row) != len(mask[0]) or set(row) - {"#", "."} for row in mask)):
+        raise ValueError("A shape needs a rectangular mask of at most 16 by 16 cells")
+    if rotations not in (1, 4):
+        raise ValueError("Specify 1 fixed orientation or 4 quarter-turn orientations")
+    cells = [(x, y) for y, row in enumerate(mask) for x, cell in enumerate(row) if cell == "#"]
+    if not cells:
+        raise ValueError("A shape must occupy at least one cell")
+    anchored = anchor(flip_y(cells), "center")
+    return [tuple(sorted(rotate_cells_90(anchored, -turn))) for turn in range(rotations)]
+
+
+def contact_tree(offsets: list[Cell], radius: int) -> list:
+    """Each node clips the relative segment against its bounds in doubled coordinates."""
+    xs, ys = zip(*offsets)
+    node = [2 * min(xs) - radius, 2 * min(ys) - radius,
+            2 * max(xs) + radius, 2 * max(ys) + radius]
+    if len(offsets) == 1:
+        return node
+    axis = 0 if max(xs) - min(xs) >= max(ys) - min(ys) else 1
+    ordered = sorted(offsets, key=lambda offset: offset[axis])
+    middle = len(ordered) // 2
+    return node + [contact_tree(ordered[:middle], radius), contact_tree(ordered[middle:], radius)]
+
+
+def compile_catalog(manifests: list[Path], destination: Path) -> None:
+    point = ((0, 0),)
+    versions = {point: 0}
+    kinds = {}
+    for path in manifests:
+        try:
+            for kind, declaration in json.loads(path.read_text(encoding="utf-8-sig")).items():
+                if not kind.strip() or kind in kinds:
+                    raise ValueError(f"Empty or duplicate collision kind: {kind!r}")
+                variants = shape_versions(declaration["mask"], declaration.get("rotations", 1))
+                kinds[kind] = [versions.setdefault(variant, len(versions)) for variant in variants]
+        except (ValueError, KeyError, TypeError, AttributeError) as error:
+            raise ValueError(f"{path}: {error}") from error
+
+    shapes = list(versions)
+    trees = [
+        [contact_tree(sorted(minkowski_difference(a, b)), 0 if a == b == point else 1) for b in shapes]
+        for a in shapes
+    ]
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with NamedTemporaryFile("w", encoding="utf-8", dir=destination.parent, delete=False) as output:
+            temporary = Path(output.name)
+            json.dump({"version": 1, "kinds": kinds, "trees": trees}, output, separators=(",", ":"))
+        temporary.replace(destination)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("shape_a", nargs="?", type=Path, help="shape of object A (.shape text mask or .png sprite)")
@@ -256,10 +317,39 @@ def main() -> None:
                         help="also save the masks as editable .shape files into DIR")
     parser.add_argument("-o", "--output", type=Path, help="output file, or directory with --all-rotations")
     parser.add_argument("--self-test", action="store_true", help="run built-in checks and exit")
+    parser.add_argument("--catalog", action="store_true", help="compile a catalog of contact trees")
+    parser.add_argument("--manifest", type=Path, action="append", default=[], help="collision shape manifest")
+    parser.add_argument("--plugin", type=Path, action="append", default=[],
+                        help="read a matching .collision-shapes.json next to this plugin DLL if present")
+    parser.add_argument("--package", default="collisions-v1", help="collision package identifier for --run")
+    parser.add_argument("--run", nargs=argparse.REMAINDER, help="start the server after generation")
     args = parser.parse_args()
 
     if args.self_test:
         self_test()
+        return
+    if args.catalog:
+        if args.output is None:
+            parser.error("--catalog requires --output")
+        if args.run == []:
+            parser.error("--run requires a server command")
+        try:
+            for plugin in args.plugin:
+                if not plugin.is_file():
+                    raise ValueError(f"Plugin DLL not found: {plugin}")
+            sidecars = (plugin.with_suffix(".collision-shapes.json") for plugin in args.plugin)
+            manifests = list(dict.fromkeys(path.resolve() for path in
+                                           [*args.manifest, *(path for path in sidecars if path.exists())]))
+            compile_catalog(manifests, args.output)
+        except (OSError, ValueError) as error:
+            parser.exit(1, f"{error}\n")
+        if args.run:
+            environment = os.environ.copy()
+            key = f"Server__GamePlugins__Settings__{args.package}"
+            settings = json.loads(environment.get(key, "{}"))
+            settings["catalogPath"] = str(args.output.resolve())
+            environment[key] = json.dumps(settings)
+            sys.exit(subprocess.call(args.run, env=environment))
         return
     if not args.shape_a or not args.shape_b:
         parser.error("two shapes are required (or use --self-test)")

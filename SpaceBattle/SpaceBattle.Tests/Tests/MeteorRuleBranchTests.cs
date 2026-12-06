@@ -43,8 +43,8 @@ public sealed class MeteorRuleBranchTests
         var frame = Assert.IsType<WorldCollisionFrame>(ExtensionDependencyBranchTests.CreateLib("WorldCollisionFrame",
             [items, new Dictionary<IGameItem, MovementSegment> { [swept] = sweptPath }]));
         var detector = new Mock<IProjectileCollisionDetector>();
-        detector.Setup(value => value.FirstHit(It.IsAny<MovementSegment>(), It.IsAny<IEnumerable<(IGameItem, MovementSegment)>>()))
-            .Returns((MovementSegment path, IEnumerable<(IGameItem, MovementSegment)> candidates) =>
+        detector.Setup(value => value.FirstHit(mine, It.IsAny<MovementSegment>(), It.IsAny<IEnumerable<(IGameItem, MovementSegment)>>()))
+            .Returns((IGameItem _, MovementSegment path, IEnumerable<(IGameItem, MovementSegment)> candidates) =>
             {
                 Assert.Equal(new MovementSegment(new Vector(0, 0), new Vector(0, 0)), path);
                 var byItem = candidates.ToDictionary(candidate => candidate.Item1, candidate => candidate.Item2);
@@ -58,7 +58,7 @@ public sealed class MeteorRuleBranchTests
             [policy, objects, motion, classifier, detector.Object, null, TimeSpan.Zero]);
 
         rule.GetType().GetMethod("Collide")!.Invoke(rule, [frame]);
-        detector.Verify(value => value.FirstHit(It.IsAny<MovementSegment>(), It.IsAny<IEnumerable<(IGameItem, MovementSegment)>>()), Times.Once);
+        detector.Verify(value => value.FirstHit(mine, It.IsAny<MovementSegment>(), It.IsAny<IEnumerable<(IGameItem, MovementSegment)>>()), Times.Once);
         storage.VerifyNoOtherCalls();
     }
 

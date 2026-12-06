@@ -29,7 +29,7 @@ internal sealed class MeteorField(MeteorSpawnPolicy policy, IMeteorObjects objec
             .ToArray();
         foreach (var meteor in frame.Items.Where(Meteor.IsActive))
         {
-            var target = _detector.FirstHit(frame.PathFor(meteor), candidates.Where(item => !BattleItemProperties.IsDestroyed(item))
+            var target = _detector.FirstHit(meteor, frame.PathFor(meteor), candidates.Where(item => !BattleItemProperties.IsDestroyed(item))
                 .Select(item => (item, frame.PathFor(item))));
             if (target is null) continue;
             target.SetProperty(nameof(IDestructible.Destroyed), true);

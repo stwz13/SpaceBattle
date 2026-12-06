@@ -73,7 +73,9 @@ BattlePresentationPlugin публикует проекции штатного б
 
 ### 3.6 Столкновения
 
-Файлы: `Collisions/{CollisionFile,CollisionOffset,CollisionTree}.cs`, `Commands/CollisionCommand.cs`, `Registration/RegisterIoCDependencyCollisions.cs`, `…CollisionContextCommand.cs`, `tools/collisions/*`.
+Штатная композиция использует `GeneratedCollisionCatalog` плагина коллизий. Каталог выбирает дерево по видам и ориентациям объектов, а дерево возвращает время первого контакта двух отрезков. Формы и запуск генератора описаны в [руководстве по плагинам](19-plugin-composed-battle.md#формы-объектов-и-подготовка-коллизий).
+
+Для файлов формата `*.collisions` в плагине также сохранены `CollisionFile`, `CollisionTree` и `RegisterIoCDependencyCollisions`.
 - Ошибка формата строки → `FormatException("Line N: expected 4 integers …")`. Каталог без таблиц → `DirectoryNotFoundException`. Несуществующее дерево → исключение IoC «not found».
 - Дерево строится лениво и кэшируется: повторный `Resolve` возвращает тот же объект.
 - Контекстная команда: двое по ролям + дерево + имя последствия (`ContextAction`).
@@ -95,9 +97,9 @@ BattlePresentationPlugin публикует проекции штатного б
 
 | `WorldMovementSegments` | Хранит фактические начальные и конечные позиции для одного интервала тика в скоупе игры. |
 | `CheckWorldCollisionsCommand` | Выбирает активные цели и источники из снимка объектов. Для каждой пары вызывает существующий `CollisionCommand` с относительным вектором пройденного участка. |
-| `CollisionPlugin` | Подключает проверку попаданий к макрокоманде тика. Механика движения передаёт кадр с путями объектов. |
+| `CollisionPlugin` | Подключает кадр путей объектов и предоставляет общий детектор контактов и отбор пар двумя сетками. |
 
-Фаза `World.AdvanceMovement` выполняет длительные шаги и полёт. Для каждого подшага `RegisterIoCDependencyWorldCollisionRules` передаёт всем правилам один `WorldCollisionFrame`. `IProjectileCollisionDetector.FindContacts` возвращает цели и времена контакта для одного снаряда. `IProjectileHitOrder` задаёт порядок кандидатов в кадре. `CheckProjectileHitsCommand` проверяет актуальность кандидата и разрешает одну попытку применения `Hit` на снаряд за подшаг. Штатный `Hit` уничтожает цель при нулевом здоровье.
+Фаза `World.AdvanceMovement` выполняет длительные шаги и полёт. Механика путей передаёт правилам `WorldCollisionFrame`. Правило из плагина стрельбы запрашивает контакты через `IFrameCollisionDetector`, проверяет актуальность кандидата и разрешает одну попытку применения `Hit` на снаряд за подшаг. Контакты одного источника идут по времени с сохранением порядка целей при равенстве. Штатный `Hit` уничтожает цель при нулевом здоровье.
 
 Действие последствия получает участников в ролях `Target` и `Source`. Фаза проверяет направленные пары разных объектов и пропускает уничтоженные объекты.
 
