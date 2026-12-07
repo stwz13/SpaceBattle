@@ -145,6 +145,61 @@ public sealed class LocalHostModulesHttpTests
         Assert.True(metrics.TryGetProperty("routes", out _));
     }
 
+    [Fact]
+    public async Task Only_Local_Pilots_With_A_Valid_Token_Can_Create_A_Duel()
+    {
+        await using var host = new Factory(enabled: true);
+        using var client = host.CreateClient();
+        const string route = "/local/games";
+        foreach (var header in new[] { null, "Basic dGVzdA==", "Bearer", "Bearer invalid" })
+        {
+            client.DefaultRequestHeaders.Remove("Authorization");
+            if (header is not null) client.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", header);
+            using var denied = await client.GetAsync(route);
+            Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
+            Assert.True(denied.Headers.CacheControl?.NoStore);
+        }
+        var issuer = host.Services.GetRequiredService<IPlayerTokenIssuer>();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", issuer.Issue("visitor", "demo").AccessToken);
+        using var forbidden = await client.PostAsJsonAsync(route, new { opponent = "p2" });
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+
+        client.DefaultRequestHeaders.Authorization = new("Bearer", issuer.Issue("p1", "demo").AccessToken);
+        using var available = await client.GetAsync(route);
+        Assert.Equal(HttpStatusCode.NoContent, available.StatusCode);
+        foreach (var opponent in new[] { null, " ", "p1", "unknown" })
+        {
+            using var invalid = await client.PostAsJsonAsync(route, new { opponent });
+            Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        }
+        using var created = await client.PostAsJsonAsync(route, new { opponent = " p2 " });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var lobby = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var game = lobby.GetProperty("gameId").GetString()!;
+        var access = host.Services.GetRequiredService<IPlayerGameAccess>();
+        Assert.True(await access.Allows("p1", game, default));
+        Assert.True(await access.Allows("p2", game, default));
+        Assert.False(await access.Allows("visitor", game, default));
+        Assert.False(await access.Allows("p2", "missing", default));
+    }
+
+    [Fact]
+    public async Task Login_Requires_Both_Credentials_Before_Creating_A_Local_Game()
+    {
+        await using var host = new Factory(enabled: true);
+        using var client = host.CreateClient();
+        using var available = await client.GetAsync(Create);
+        Assert.Equal(HttpStatusCode.NoContent, available.StatusCode);
+        foreach (var (login, password) in new[] { (" ", Password), ("alice", "") })
+        {
+            using var invalid = await client.PostAsJsonAsync(Create, new { login, password, opponent = "p2" });
+            Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        }
+    }
+
+    internal static WebApplicationFactory<Program> DashboardHost(string? key = null) =>
+        new Factory(enabled: true, dashboardAccessKey: key);
+
     private static readonly Dictionary<string, string> BattlePackages = new()
     {
         ["battle-v1"] = "BattleRulesPlugin",

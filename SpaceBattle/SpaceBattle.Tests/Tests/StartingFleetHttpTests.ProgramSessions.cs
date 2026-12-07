@@ -89,6 +89,40 @@ public sealed partial class StartingFleetHttpTests
         Assert.Equal(2, process.Removals);
     }
 
+    [Fact]
+    public async Task Restore_Rejects_Invalid_Frozen_Programs_Before_Opening_Any_Session()
+    {
+        var language = new SessionLanguage();
+        language.LateOrder.SetResult("null");
+        language.Release.SetResult();
+        await using var source = SessionFactory(language);
+        using var first = Player(source, "p1");
+        using var second = Player(source, "p2");
+        await StartSessionGame(first, second, ProgramBattle);
+        var saved = await source.Game.PauseAndSnapshot().WaitAsync(Timeout);
+        var destinationLanguage = new SessionLanguage();
+        await using var destination = SessionFactory(destinationLanguage);
+        using var ready = destination.CreateClient();
+        var target = destination.ServerApplication.Runtime;
+        foreach (var invalid in new[]
+        {
+            "{}", """{"p1":{},"other":{}}""",
+            """{"p1":null,"p2":{"language":"session-test","source":"ok"}}""",
+            """{"p1":{"language":" ","source":"ok"},"p2":{"language":"session-test","source":"ok"}}""",
+            """{"p1":{"language":"session-test","source":""},"p2":{"language":"session-test","source":"ok"}}"""
+        })
+        {
+            var state = JsonNode.Parse(saved)!;
+            state["extensions"]!["pluginState"]!["Programs.Automatic"] = JsonNode.Parse(invalid);
+            var store = new MemorySnapshotStore(new());
+            store.Save(GameId, state.ToJsonString());
+            var error = await Assert.ThrowsAsync<FormatException>(() => target.Restore(store).WaitAsync(Timeout));
+            Assert.Contains("roster", error.Message);
+            Assert.DoesNotContain(target.Games, host => host.Id == GameId);
+            Assert.Empty(destinationLanguage.Opened);
+        }
+    }
+
     private sealed class LanguageProcess : IProgramProcess
     {
         public int Creates { get; private set; }
