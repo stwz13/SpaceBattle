@@ -48,6 +48,12 @@ public sealed class DockerProgramSessionTests
             Assert.Equal("frozen", JsonSerializer.Deserialize<JsonElement>(call.Input).GetProperty("source").GetString());
         });
         Assert.Equal(9, docker.Calls.Count(call => call.Stage == "clean"));
+        Assert.All(docker.Calls.Where(call => call.Stage == "clean"), call =>
+        {
+            var shellScript = call.Args[^1];
+            Assert.Contains("\n", shellScript);
+            Assert.DoesNotContain("\r", shellScript);
+        });
         Assert.All(docker.Calls.Where(call => call.Stage == "create"), call =>
         {
             foreach (var flag in new[] { "--network=none", "--ipc=none", "--read-only", "--cap-drop=ALL",

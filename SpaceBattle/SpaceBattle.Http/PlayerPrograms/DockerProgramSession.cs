@@ -12,7 +12,7 @@ internal sealed class DockerProgramSession(IProgramProcess process, DockerProgra
 {
     // PID 1 is a trusted, single-threaded sleep with a different uid from the program. The verifier runs
     // in its own exec after the program exec exits. Any orphan (including a zombie) retires the container.
-    private const string CleanWorkspace = """
+    private static readonly string CleanWorkspace = """
         set -eu
         for pid in /proc/[0-9]*; do
             case "$pid" in /proc/1|/proc/$$) ;; *) exit 1 ;; esac
@@ -26,7 +26,7 @@ internal sealed class DockerProgramSession(IProgramProcess process, DockerProgra
                 [ ! -e "$entry" ] && [ ! -L "$entry" ] || exit 1
             done
         done
-        """;
+        """.ReplaceLineEndings("\n");
 
     private readonly string _name = "spacebattle-program-" + Guid.NewGuid().ToString("N");
     private readonly CancellationTokenSource _stop = new();
