@@ -111,6 +111,7 @@ public sealed partial class ManagedGameHost : IManagedGameHost
     {
         Task paused;
         string? json = null;
+        Task cleanup = Task.CompletedTask;
         lock (_gate)
         {
             if (_lifecycle.State != GameHostState.Running) throw new InvalidOperationException("The game is not running.");
@@ -120,10 +121,12 @@ public sealed partial class ManagedGameHost : IManagedGameHost
                 _game.Paused = true;
                 using var entered = _game.Scope.Enter();
                 Activation.Suspend();
+                cleanup = (Activation as IGameSuspensionCleanup)?.SuspensionCleanup ?? Task.CompletedTask;
                 _snapshot(_game, text => json = text).Execute();
             });
         }
         await paused.ConfigureAwait(false);
+        await cleanup.ConfigureAwait(false);
         return json!;
     }
 

@@ -23,8 +23,27 @@ public sealed class PlayerProgramProcessTests
         var result = await process.Run(shell, echo, "", 64, deadline.Token);
         Assert.Equal(0, result.ExitCode);
         Assert.Equal("player-program", result.Output.Trim());
+        var writeError = OperatingSystem.IsWindows()
+            ? new[] { "/d", "/c", "echo daemon-rejected 1>&2" }
+            : new[] { "-c", "printf daemon-rejected >&2" };
+        var diagnostics = Assert.IsAssignableFrom<IProgramProcessDiagnostics>(process);
+        var diagnostic = await diagnostics.RunWithError(shell, writeError, "", 64, deadline.Token);
+        Assert.Equal("daemon-rejected", diagnostic.Error.Trim());
+        Assert.Empty(diagnostic.Output);
+
+        var message = new string('x', 768);
+        var writeLongError = OperatingSystem.IsWindows()
+            ? new[] { "/d", "/c", $"echo {message} 1>&2" }
+            : new[] { "-c", $"printf {message} >&2" };
+        var bounded = await diagnostics.RunWithError(shell, writeLongError, "", 64, deadline.Token);
+        Assert.Equal(new string('x', 256), bounded.Error);
+        Assert.Empty(bounded.Output);
+
         await Assert.ThrowsAsync<PlayerProgramException>(() => process.Run(shell, echo, "", 4, deadline.Token));
         using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => process.Run(shell, sleep, "", 64, cancel.Token));
+        using var cancelDiagnostic = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            diagnostics.RunWithError(shell, sleep, "", 64, cancelDiagnostic.Token));
     }
 }

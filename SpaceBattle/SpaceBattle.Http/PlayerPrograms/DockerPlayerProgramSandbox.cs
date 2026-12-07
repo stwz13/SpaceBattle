@@ -35,6 +35,8 @@ public sealed class DockerPlayerProgramSandbox : IPlayerProgramSandbox, IDisposa
         _limits = limits;
     }
 
+    internal SemaphoreSlim Slots => _slots;
+
     public async Task<string> Run(ProgramContainerLaunch launch, string source, ProgramTurn turn, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

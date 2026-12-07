@@ -85,6 +85,7 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
                         }
                         finally { mechanics.SuspendMechanics(); }
                     });
+                    host.Activation = new GameActivationWithCleanup(host.Activation, () => mechanics.SuspensionCleanup);
                 }
                 return host;
             });
