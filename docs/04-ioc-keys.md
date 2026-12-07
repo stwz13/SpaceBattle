@@ -231,7 +231,13 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 | `GamePlugins.ItemCreation` (`GamePluginDependencies.ItemCreation`) | `Func<string, bool>` для допуска к созданию вида предмета игроком | Игровой пакет, скоуп партии |
 | `Plugins.Battle.Outcome` (`BattleMechanicDependencies.Outcome`) | `Func<BattleOutcome?>` | `BattleRulesPlugin`, скоуп партии |
 | `Plugins.Battle.Clock` (`BattleMechanicDependencies.Clock.Key`) | `IBattleElapsed` | `BattleRulesPlugin`, скоуп партии |
+| `Plugins.Battle.Rounds` | `IBattleRounds` с номером игрового шага и признаком пошагового режима | `BattleRulesPlugin`, скоуп партии |
+| `Plugins.Battle.RoundControl` | `IBattleRoundControl` для разрешения одного шага | `BattleRulesPlugin`, скоуп партии |
+| `Plugins.Battle.TurnDriven` | `Func<bool>` для объявления режима, в котором шаг должен быть разрешён | Пакет оркестрации раундов, скоуп партии |
 | `Plugins.AutomaticPrograms.Battle` | `AutomaticProgramBattle` для записи и восстановления программ | `AutomaticProgramBattleMechanic`, скоуп партии, без аргументов |
 | `Plugins.AutomaticPrograms.SessionBattle` | `SessionAutomaticProgramBattle` для тика и приостановки сеансов | `AutomaticProgramBattleMechanic`, скоуп партии, без аргументов |
+| `Plugins.AutomaticPrograms.HumanOrders` | Состояние приёма одного приказа человека на раунд | `AutomaticProgramBattleMechanic`, скоуп партии, без аргументов |
 
 Эти сервисы разрешаются без аргументов. Три проекции вызываются на потоке партии и получают аутентифицированного игрока. Для часов боя используйте типизированный ключ из `BattleContracts.dll`. [Проекции состояния, результата и хода](16-state-sections.md).
+
+`Battle.Maintenance` и `Battle.RoundOrders` выполняются перед шагом мира. Первая фаза обрабатывает прерывание, вторая проверяет готовность приказов и разрешает шаг. При отсутствии разрешения в пошаговом режиме фазы движения и коллизий пропускаются. Для записи позиции в конце шага используйте `Battle.Tick` после `Plugins.Battle.ResolveOutcome`.

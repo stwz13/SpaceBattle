@@ -14,6 +14,7 @@ internal sealed class BattleRecordingPlugin(BattleHistory history) : IGamePlugin
     public void Configure(IGamePluginRegistration registration)
     {
         registration.RequireDependency(GameProjections.State.Key);
+        registration.RequireDependency(BattleRoundDependencies.Rounds.Key);
         registration.RegisterService(Abort, _ => new BattleAbortRequest());
         registration.RegisterService(Capture, services =>
         {
@@ -22,12 +23,13 @@ internal sealed class BattleRecordingPlugin(BattleHistory history) : IGamePlugin
             var project = services.Resolve<Func<PlayerIdentity, System.Text.Json.Nodes.JsonObject?>>(GameProjections.State.Key);
             var identity = new PlayerIdentity(participants[0], game, false);
             var recording = history.Open(game, participants);
+            var rounds = services.Resolve<IBattleRounds>(BattleRoundDependencies.Rounds.Key);
             return () =>
             {
-                if (project(identity) is { } frame) recording.Add(frame);
+                if (project(identity) is { } frame) recording.Add(frame, rounds.IsTurnDriven ? rounds.Number : null);
             };
         });
-        registration.RegisterMacroStep(BattleMechanicDependencies.BeforeMovementMacro, "Plugins.BattleReplay.BeforeMovement",
+        registration.RegisterMacroStep(BattleRoundDependencies.Maintenance, "Plugins.BattleReplay.BeforeMovement",
             (services, _) => new CallbackCommand(() =>
             {
                 if (services.Resolve<BattleAbortRequest>(Abort.Key).Requested)

@@ -35,7 +35,9 @@ internal sealed class AutomaticProgramBattleRule(IPlayerProgramStore uploads)
 
     public void Initialize(JsonElement value, IReadOnlyList<string> participants)
     {
-        var programs = participants.ToDictionary(player => player, player => _uploads.Find(player), StringComparer.Ordinal);
+        var humans = ProgramSourcesRule.Humans(RegisterIoCDependencyGamePlugins.ReadConfiguration().Rules);
+        var programs = participants.Where(player => !humans.Contains(player, StringComparer.Ordinal))
+            .ToDictionary(player => player, player => _uploads.Find(player), StringComparer.Ordinal);
         var missing = programs.Where(pair => pair.Value is null).Select(pair => pair.Key).ToArray();
         if (missing.Length > 0) throw new InvalidOperationException($"Загрузите программы игроков: {string.Join(", ", missing)}.");
         Ioc.Resolve<AutomaticProgramBattle>(AutomaticProgramBattleMechanic.Battle.Key).RestorePrograms(

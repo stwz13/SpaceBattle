@@ -8,6 +8,22 @@ namespace SpaceBattle.Tests;
 public sealed class MeteorRuleBranchTests
 {
     [Fact]
+    public void Round_Meteor_Moves_One_Step_Regardless_Of_Elapsed_Time()
+    {
+        var region = CreatePlugin("MeteorRegion", [-4, 4, 0, 1, 2]);
+        var meteor = Item("Meteor", new Vector(0, 0));
+        meteor.SetProperty("Velocity", new Vector(3, 0));
+        Action<IGameItem, Vector> write = (item, position) => item.SetProperty("Position", position);
+        var motion = CreatePlugin("MeteorMotion", [region, write, true]);
+        var move = motion.GetType().GetMethod("Move")!;
+
+        move.Invoke(motion, [meteor, TimeSpan.FromSeconds(200)]);
+        Assert.Equal(new Vector(3, 0), meteor.GetProperty("Position"));
+        move.Invoke(motion, [meteor, TimeSpan.FromSeconds(200)]);
+        Assert.Equal(new Vector(4, 0), meteor.GetProperty("Position"));
+    }
+
+    [Fact]
     public void Meteor_Components_Reject_A_Missing_Dependency_Without_Publishing_An_Object()
     {
         var region = CreatePlugin("MeteorRegion", [-4, 4, 0, 1, 2]);

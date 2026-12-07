@@ -6,6 +6,7 @@ param(
     [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9-]{0,79}$')][string[]]$Game = @('duel', 'duel-2', 'duel-3'),
     [TimeSpan]$TurnInterval = '00:00:00.250',
     [switch]$Dashboard,
+    [switch]$AllowMixedOrders,
     [switch]$NoBuild
 )
 
@@ -54,7 +55,7 @@ $settings = @{
     Server__BattleResultsPath = $store
     Dashboard__Enabled = $Dashboard.IsPresent.ToString().ToLowerInvariant()
     LocalGames__Enabled = 'true'
-    PlayerPrograms__Automatic__Only = 'true'
+    PlayerPrograms__Automatic__Only = (!$AllowMixedOrders.IsPresent).ToString().ToLowerInvariant()
     PlayerPrograms__Automatic__TurnInterval = $TurnInterval.ToString('c')
     PlayerTokenIssuance__Lifetime = if ($env:PlayerTokenIssuance__Lifetime) { $env:PlayerTokenIssuance__Lifetime } else { '01:00:00' }
     LocalGames__Players__0 = 'p1'

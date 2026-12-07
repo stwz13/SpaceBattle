@@ -20,6 +20,8 @@ public static class ApiEndpoints
                 if (format is not null && !string.Equals(format, "json", StringComparison.OrdinalIgnoreCase))
                     payload = GameInputCompatibility.WriteJson(context.RequestServices.GetRequiredService<IGameInputFacade>()
                         .ReadDocument(payload, format));
+                foreach (var admission in context.RequestServices.GetServices<IHttpMessageAdmission>())
+                    if (admission.Receive(player, payload) is { } result) return result;
                 if (context.RequestServices.GetService<IHttpMessageSubmission>() is { } extension)
                     return extension.Receive(services.Receiver(player), player, payload);
                 services.Receiver(player).Receive(payload);
