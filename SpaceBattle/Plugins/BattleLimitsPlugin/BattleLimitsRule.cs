@@ -13,6 +13,15 @@ public sealed class BattleLimitsRule : GameClassParameter<BattleLimits>
 
     public BattleLimitsRule() : base(Parameter, Read, _ => { }) { }
 
-    private static BattleLimits Read(JsonElement value) =>
-        value.Deserialize<BattleLimits>(Json) ?? throw new JsonException("Expected battle limits.");
+    internal static BattleLimits Read(JsonElement value)
+    {
+        var limits = value.Deserialize<LimitInput>(Json) ?? throw new JsonException("Expected battle limits.");
+        if (limits is { BattleRounds: { } battle, ProjectileRounds: { } projectile, BattleSeconds: null, ProjectileSeconds: null })
+            return new BattleLimits(battle, projectile) { RoundBased = true };
+        if (limits is { BattleSeconds: { } battleSeconds, ProjectileSeconds: { } projectileSeconds, BattleRounds: null, ProjectileRounds: null })
+            return new BattleLimits(battleSeconds, projectileSeconds);
+        throw new ArgumentException("Battle.Limits requires battleRounds and projectileRounds, or both legacy seconds fields.");
+    }
+
+    private sealed record LimitInput(int? BattleSeconds, int? ProjectileSeconds, int? BattleRounds, int? ProjectileRounds);
 }

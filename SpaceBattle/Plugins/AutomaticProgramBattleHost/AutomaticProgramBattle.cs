@@ -3,7 +3,7 @@ namespace SpaceBattle.Plugins;
 
 internal sealed class AutomaticProgramBattle(string gameId, IReadOnlyList<string> participants,
     IPlayerProgramStore store, IProgramOrderFlow programs, TimeProvider clock, TimeSpan interval,
-    Action<string, Exception> report) : IGameMechanicLifecycle
+    Action<string, Exception> report, IBattleRoundControl rounds, IHumanRoundOrders humanOrders) : IGameMechanicLifecycle
 {
     private readonly PlayerIdentity[] _players = (participants ?? throw new ArgumentNullException(nameof(participants)))
         .Select(player => new PlayerIdentity(player, gameId, false)).ToArray();
@@ -11,6 +11,7 @@ internal sealed class AutomaticProgramBattle(string gameId, IReadOnlyList<string
     private readonly IProgramOrderFlow _programs = programs ?? throw new ArgumentNullException(nameof(programs));
     private readonly TimeProvider _clock = clock ?? throw new ArgumentNullException(nameof(clock));
     private readonly Action<string, Exception> _report = report ?? throw new ArgumentNullException(nameof(report));
+    private readonly IBattleRoundControl _rounds = rounds ?? throw new ArgumentNullException(nameof(rounds));
     private CancellationTokenSource? _active;
     private Task<ProgramOrder?[]>? _round;
     private DateTimeOffset _nextTurn;
@@ -30,6 +31,7 @@ internal sealed class AutomaticProgramBattle(string gameId, IReadOnlyList<string
         var round = _round;
         _round = null;
         active.Cancel();
+        humanOrders.Close();
         if (round is null) active.Dispose();
         else _ = DisposeAfter(round, active);
     }
@@ -41,32 +43,42 @@ internal sealed class AutomaticProgramBattle(string gameId, IReadOnlyList<string
         {
             if (!round.IsCompleted) return;
             _round = null;
+            humanOrders.Close();
             _nextTurn = _clock.GetUtcNow() + interval;
             if (round.IsCompletedSuccessfully) Dispatch(round.GetAwaiter().GetResult());
             else if (round.Exception is { } error) _report($"Automatic turn failed in {gameId}.", error);
+            _rounds.Release();
             return;
         }
         if (_clock.GetUtcNow() < _nextTurn) return;
         var token = active.Token;
+        humanOrders.Open();
         _round = Task.Run(() => Task.WhenAll(_players.Select(player => ReadOrder(player, token))), token);
     }
 
-    public IReadOnlyDictionary<string, PlayerProgram> SavePrograms() => _players.ToDictionary(player => player.PlayerId,
+    public IReadOnlyDictionary<string, PlayerProgram> SavePrograms() => Bots.ToDictionary(player => player.PlayerId,
         player => _store.Find(player.PlayerId) ?? throw new InvalidOperationException("The game has no frozen player program."),
         StringComparer.Ordinal);
 
     public void RestorePrograms(IReadOnlyDictionary<string, PlayerProgram> saved)
     {
-        if (saved.Count != _players.Length || _players.Any(player =>
+        if (saved.Count != Bots.Count() || Bots.Any(player =>
             !saved.TryGetValue(player.PlayerId, out var program) || program is null ||
             string.IsNullOrWhiteSpace(program.Language) || string.IsNullOrWhiteSpace(program.Source)))
             throw new FormatException("The saved programs do not match the game roster.");
         foreach (var (player, program) in saved) _store.Save(player, program);
     }
 
+    private IEnumerable<PlayerIdentity> Bots => _players.Where(player => !humanOrders.IsHuman(player.PlayerId));
+
     private async Task<ProgramOrder?> ReadOrder(PlayerIdentity player, CancellationToken token)
     {
-        try { return await _programs.ReadOrder(player, token).ConfigureAwait(false); }
+        try
+        {
+            return humanOrders.IsHuman(player.PlayerId)
+                ? await humanOrders.Read(player.PlayerId, token).ConfigureAwait(false)
+                : await _programs.ReadOrder(player, token).ConfigureAwait(false);
+        }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { return null; }
         catch (Exception error) when (error is PlayerProgramException or ProgramSandboxUnavailableException
             or InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)

@@ -12,4 +12,5 @@ public sealed class BattleLimits
 
     public int BattleSeconds { get; }
     public int ProjectileSeconds { get; }
+    internal bool RoundBased { get; init; }
 }

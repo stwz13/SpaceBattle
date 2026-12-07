@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 
 namespace SpaceBattle.Lib;
 
-internal sealed class BattleTiming(IProjectileLifecycle projectiles, BattleLimits? limits, IBattleElapsed clock)
+internal sealed class BattleTiming(IProjectileLifecycle projectiles, BattleLimits? limits, IBattleElapsed clock) : IBattleTiming
 {
     private readonly Dictionary<string, TimeSpan> _launches = new(StringComparer.Ordinal);
 

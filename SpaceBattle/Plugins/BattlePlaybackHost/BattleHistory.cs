@@ -40,15 +40,15 @@ internal sealed class BattleHistory
         public long LastUpdate => Volatile.Read(ref _last)?.Timestamp ?? _started;
         public bool Allows(string player) => players.Contains(player, StringComparer.Ordinal);
 
-        public void Add(JsonObject frame)
+        public void Add(JsonObject frame, long? round = null)
         {
             lock (_gate)
             {
-                if (_last is { } last && JsonNode.DeepEquals(last.Frame, frame)) return;
+                if (_last is { } last && last.Round == round && JsonNode.DeepEquals(last.Frame, frame)) return;
                 var size = Encoding.UTF8.GetByteCount(frame.ToJsonString()) + 64;
                 if (size > ByteLimit) return;
                 var at = Math.Max((long)Stopwatch.GetElapsedTime(_started).TotalMilliseconds, (_last?.At ?? -1) + 1);
-                var entry = new Entry((_last?.Step ?? 0) + 1, at, frame, size, Stopwatch.GetTimestamp());
+                var entry = new Entry((_last?.Step ?? 0) + 1, at, frame, size, Stopwatch.GetTimestamp(), round);
                 while (_frames.Count == FrameLimit || _bytes + size > ByteLimit)
                     _bytes -= _frames.Dequeue().Size;
                 _frames.Enqueue(entry);
@@ -68,6 +68,6 @@ internal sealed class BattleHistory
                 };
         }
 
-        private sealed record Entry(long Step, long At, JsonObject Frame, int Size, long Timestamp);
+        private sealed record Entry(long Step, long At, JsonObject Frame, int Size, long Timestamp, long? Round);
     }
 }

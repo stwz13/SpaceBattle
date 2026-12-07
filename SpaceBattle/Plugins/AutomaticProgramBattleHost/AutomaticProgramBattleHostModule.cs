@@ -11,6 +11,8 @@ public sealed class AutomaticProgramBattleHostModule : IHttpHostModule
         var interval = configuration.GetValue("PlayerPrograms:Automatic:TurnInterval", TimeSpan.FromSeconds(1));
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(interval, TimeSpan.Zero);
         services.TryAddShared<AutomaticProgramBattlePresence>();
+        services.AddShared<IGameRuleParameter>(new ProgramSourcesRule(configuration.GetValue<bool>("PlayerPrograms:Automatic:Only")));
+        services.AddShared<IHttpMessageAdmission, RoundHttpAdmission>();
         services.AddShared<IGameRuleParameter>(provider =>
             new AutomaticProgramBattleRule(provider.GetRequiredService<IPlayerProgramStore>()));
         services.AddShared(provider => GamePluginPackage.Prepare(AutomaticProgramBattleMechanic.Package,

@@ -2,7 +2,7 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Plugins;
 
-internal sealed class SessionAutomaticProgramOrders(IProgramOrderFlow orders, Action<string, Exception> report)
+internal sealed class SessionAutomaticProgramOrders(IProgramOrderFlow orders, RoundProgramOrderDispatcher dispatcher, Action<string, Exception> report)
     : IProgramOrderFlow
 {
     private readonly IProgramOrderFlow _orders = orders ?? throw new ArgumentNullException(nameof(orders));
@@ -25,5 +25,5 @@ internal sealed class SessionAutomaticProgramOrders(IProgramOrderFlow orders, Ac
         }
     }
 
-    public bool Dispatch(PlayerIdentity player, ProgramOrder? order) => _orders.Dispatch(player, order);
+    public bool Dispatch(PlayerIdentity player, ProgramOrder? order) => dispatcher.Dispatch(player, order);
 }

@@ -14,6 +14,7 @@ public sealed class BattleRulesPlugin(TimeProvider clock) : IGamePlugin
         GamePluginService<RuleDrivenBattleProgress>.Declare("Plugins.Battle.Progress");
     private static readonly GamePluginService<IBattleShipClassifier> Ships = new(BattleMechanicDependencies.Ships);
     private static readonly GamePluginService<Func<BattleProgress?>> CurrentProgress = new("Battle.Progress");
+    private static readonly GamePluginService<BattleRounds> RoundState = GamePluginService<BattleRounds>.Declare("Plugins.Battle.RoundState");
 
     public void Configure(IGamePluginRegistration registration)
     {
@@ -30,6 +31,12 @@ public sealed class BattleRulesPlugin(TimeProvider clock) : IGamePlugin
         registration.RegisterService(GamePluginDependencies.OrdersEnabled, services =>
             () => !services.Resolve<RuleDrivenBattleProgress>(Progress.Key).Current.IsFinished);
         registration.RegisterService(BattleMechanicDependencies.Clock, _ => new BattleClock(_clock, TimeSpan.Zero));
+        registration.RegisterService(RoundState, _ => new BattleRounds(
+            ScopeExecution.TryResolve<Func<bool>>(BattleRoundDependencies.TurnDriven.Key, out var turnDriven) && turnDriven()));
+        registration.RegisterService(BattleRoundDependencies.Rounds, Rounds);
+        registration.RegisterService(BattleRoundDependencies.Control, Rounds);
+        registration.RegisterSnapshotSection("battleRound", services => JsonValue.Create(Rounds(services).Number),
+            (services, data) => Rounds(services).Restore(data.GetValue<long>()));
         registration.RegisterLifecycle(services =>
         {
             var clock = Clock(services);
@@ -54,25 +61,31 @@ public sealed class BattleRulesPlugin(TimeProvider clock) : IGamePlugin
             });
 
         registration.RegisterMacro(BattleMechanicDependencies.Tick);
+        registration.RegisterMacro(BattleRoundDependencies.Maintenance);
+        registration.RegisterMacro(BattleRoundDependencies.Orders);
         registration.RegisterMacro(BattleMechanicDependencies.BeforeMovementMacro);
         registration.RegisterMacro(BattleMechanicDependencies.MovementMacro);
         registration.RegisterMacro(BattleMechanicDependencies.CollisionsMacro);
         registration.RegisterMacro(BattleMechanicDependencies.AfterCollisionsMacro);
         registration.RegisterMacro(BattleMechanicDependencies.ResolveDrawMacro);
-        registration.RegisterMacroStep(BattleMechanicDependencies.Tick, "Plugins.Battle.BeforeMovement", (services, args) =>
+        registration.RegisterMacroStep(BattleMechanicDependencies.Tick, "Plugins.Battle.PrepareRound", (services, args) =>
             new CallbackCommand(() =>
             {
-                Observe(services, (IReadOnlyCollection<IGameItem>)args[0]);
-                Execute(services, BattleMechanicDependencies.BeforeMovementMacro, args);
+                var progress = Observe(services, (IReadOnlyCollection<IGameItem>)args[0]);
+                Execute(services, BattleRoundDependencies.Maintenance, args);
+                // The tick's item snapshot precedes the orders. A new projectile joins movement next round.
+                Execute(services, BattleRoundDependencies.Orders, args);
+                Rounds(services).Begin(progress.Current is { HasStarted: true, IsFinished: false });
             }));
-        Link(registration, BattleMechanicDependencies.MovementMacro, "Plugins.Battle.BeforeMovement");
+        Link(registration, BattleMechanicDependencies.BeforeMovementMacro, "Plugins.Battle.PrepareRound");
+        Link(registration, BattleMechanicDependencies.MovementMacro, BattleMechanicDependencies.BeforeMovementMacro.Key + ".Step");
         Link(registration, BattleMechanicDependencies.CollisionsMacro, BattleMechanicDependencies.MovementMacro.Key + ".Step");
         Link(registration, BattleMechanicDependencies.AfterCollisionsMacro, BattleMechanicDependencies.CollisionsMacro.Key + ".Step");
         registration.RegisterMacroStep(BattleMechanicDependencies.Tick, "Plugins.Battle.ResolveOutcome", (services, args) =>
             new CallbackCommand(() =>
             {
                 var progress = Observe(services, (IReadOnlyCollection<IGameItem>)args[0]);
-                if (!progress.Current.IsFinished)
+                if (!progress.Current.IsFinished && Rounds(services).IsOpen)
                     services.Resolve<ICommand>(BattleMechanicDependencies.ResolveDraw).Execute();
                 ReportCompletion(services, progress.Current);
             }), BattleMechanicDependencies.AfterCollisionsMacro.Key + ".Step", null);
@@ -101,6 +114,8 @@ public sealed class BattleRulesPlugin(TimeProvider clock) : IGamePlugin
     private static BattleClock Clock(IGamePluginServices services) =>
         (BattleClock)services.Resolve<IBattleElapsed>(BattleMechanicDependencies.Clock.Key);
 
+    private static BattleRounds Rounds(IGamePluginServices services) => services.Resolve<BattleRounds>(RoundState.Key);
+
     private static RuleDrivenBattleProgress Observe(IGamePluginServices services, IReadOnlyCollection<IGameItem> items)
     {
         var progress = services.Resolve<RuleDrivenBattleProgress>(Progress.Key);
@@ -118,5 +133,8 @@ public sealed class BattleRulesPlugin(TimeProvider clock) : IGamePlugin
 
     private static void Link(IGamePluginRegistration registration, GamePluginMacro macro, string after) =>
         registration.RegisterMacroStep(BattleMechanicDependencies.Tick, macro.Key + ".Step", (services, args) =>
-            new CallbackCommand(() => Execute(services, macro, args)), after, null);
+            new CallbackCommand(() =>
+            {
+                if (Rounds(services).IsOpen) Execute(services, macro, args);
+            }), after, null);
 }

@@ -11,24 +11,33 @@ internal sealed class AutomaticProgramBattleMechanic(Func<IPlayerProgramStore, S
         GamePluginService<AutomaticProgramBattle>.Declare("Plugins.AutomaticPrograms.Battle");
     private static readonly GamePluginService<SessionAutomaticProgramBattle> SessionBattle =
         GamePluginService<SessionAutomaticProgramBattle>.Declare("Plugins.AutomaticPrograms.SessionBattle");
+    internal static readonly GamePluginService<HumanRoundOrders> HumanOrders =
+        GamePluginService<HumanRoundOrders>.Declare("Plugins.AutomaticPrograms.HumanOrders");
 
     public void Configure(IGamePluginRegistration registration)
     {
         registration.RequireGameStart();
+        registration.RequireDependency(BattleRoundDependencies.Control.Key);
+        registration.RegisterService(BattleRoundDependencies.TurnDriven, _ => () => true);
         registration.RegisterInitialization(_ =>
         {
             if (!AutomaticProgramBattleRule.IsEnabled(RegisterIoCDependencyGamePlugins.ReadConfiguration().Rules))
                 throw new InvalidOperationException("Для пакета automatic-program-battle-v1 задайте Programs.Automatic: true.");
         });
         registration.RegisterService(Battle, services => services.Resolve<SessionAutomaticProgramBattle>(SessionBattle.Key).Battle);
+        registration.RegisterService(HumanOrders, _ => new HumanRoundOrders(
+            ProgramSourcesRule.Humans(RegisterIoCDependencyGamePlugins.ReadConfiguration().Rules)));
         registration.RegisterService(SessionBattle, services =>
         {
             var gameId = services.Resolve<string>(GamePluginDependencies.GameId);
             var players = services.Resolve<IReadOnlyList<string>>(GamePluginDependencies.Participants);
             var store = new MemoryPlayerProgramStore();
             var sessions = bind(store);
+            var dispatcher = new RoundProgramOrderDispatcher(services.Resolve<IMessageInterpreter>(MessagePipelineDependencies.Interpreter));
             var battle = new AutomaticProgramBattle(gameId, players, store,
-                new SessionAutomaticProgramOrders(sessions, report), clock, interval, report);
+                new SessionAutomaticProgramOrders(sessions, dispatcher, report), clock, interval, report,
+                services.Resolve<IBattleRoundControl>(BattleRoundDependencies.Control.Key),
+                services.Resolve<HumanRoundOrders>(HumanOrders.Key));
             return new SessionAutomaticProgramBattle(battle, sessions, gameId, clock, interval, report);
         });
         registration.RegisterLifecycle(services =>
@@ -36,7 +45,7 @@ internal sealed class AutomaticProgramBattleMechanic(Func<IPlayerProgramStore, S
             onActivated();
             return services.Resolve<SessionAutomaticProgramBattle>(SessionBattle.Key);
         });
-        registration.RegisterMacroStep(BattleMechanicDependencies.AfterCollisionsMacro, "Plugins.AutomaticPrograms.Tick",
+        registration.RegisterMacroStep(BattleRoundDependencies.Orders, "Plugins.AutomaticPrograms.Tick",
             (services, _) => new CallbackCommand(services.Resolve<SessionAutomaticProgramBattle>(SessionBattle.Key).Tick));
         registration.RegisterSnapshotSection(AutomaticProgramBattleRule.Parameter,
             services => JsonSerializer.SerializeToNode(services.Resolve<AutomaticProgramBattle>(Battle.Key).SavePrograms(), JsonSerializerOptions.Web),

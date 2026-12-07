@@ -3,7 +3,8 @@ using SpaceBattle.Lib;
 namespace SpaceBattle.Meteors;
 
 internal sealed class MeteorField(MeteorSpawnPolicy policy, IMeteorObjects objects, IMeteorMotion motion,
-    IBattleShipClassifier ships, IProjectileCollisionDetector detector, MeteorFieldSnapshot? restored, TimeSpan elapsedAtActivation)
+    IBattleShipClassifier ships, IProjectileCollisionDetector detector, MeteorFieldSnapshot? restored,
+    TimeSpan elapsedAtActivation, bool roundBased)
 {
     private readonly MeteorSpawnPolicy _policy = policy ?? throw new ArgumentNullException(nameof(policy));
     private readonly IMeteorObjects _objects = objects ?? throw new ArgumentNullException(nameof(objects));
@@ -12,6 +13,10 @@ internal sealed class MeteorField(MeteorSpawnPolicy policy, IMeteorObjects objec
     private readonly IProjectileCollisionDetector _detector = detector ?? throw new ArgumentNullException(nameof(detector));
     private TimeSpan _nextSpawn = restored?.NextSpawn ?? elapsedAtActivation + policy.Interval;
     private long _spawnIndex = restored?.SpawnIndex ?? 0;
+
+    public MeteorField(MeteorSpawnPolicy policy, IMeteorObjects objects, IMeteorMotion motion, IBattleShipClassifier ships,
+        IProjectileCollisionDetector detector, MeteorFieldSnapshot? restored, TimeSpan elapsedAtActivation)
+        : this(policy, objects, motion, ships, detector, restored, elapsedAtActivation, false) { }
 
     public void Prepare(IReadOnlyCollection<IGameItem> items, TimeSpan elapsed)
     {
@@ -42,11 +47,11 @@ internal sealed class MeteorField(MeteorSpawnPolicy policy, IMeteorObjects objec
         foreach (var meteor in items.Where(Meteor.IsActive).Where(_motion.HasExited)) _objects.Remove(meteor);
     }
 
-    public MeteorFieldSnapshot Save() => new(_nextSpawn, _spawnIndex);
+    public MeteorFieldSnapshot Save() => new(_nextSpawn, _spawnIndex, roundBased);
 
     public void Restore(MeteorFieldSnapshot restored)
     {
-        _nextSpawn = restored.NextSpawn;
+        _nextSpawn = restored.RoundBased == roundBased ? restored.NextSpawn : elapsedAtActivation + _policy.Interval;
         _spawnIndex = restored.SpawnIndex;
     }
 }

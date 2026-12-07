@@ -5,4 +5,7 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Meteors;
 
-public sealed record MeteorRuleSettings(int IntervalSeconds, int Speed, int MaxActive);
+public sealed record MeteorRuleSettings(int IntervalSeconds, int Speed, int MaxActive)
+{
+    internal bool RoundBased { get; init; }
+}
