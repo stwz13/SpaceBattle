@@ -112,6 +112,8 @@ public sealed partial class StartingFleetHttpTests
     [InlineData("{\"fleets\":{\"p1\":[\"fighter\"],\"p2\":[\"fighter\"]},\"initial\":{\"tanker\":{\"FuelReserve\":20}}}")]
     [InlineData("{\"fleets\":{\"p1\":[\"fighter\"],\"p2\":[\"fighter\"]},\"initial\":{\"fighter\":{\"Fuel\":101}}}")]
     [InlineData("{\"fleets\":{\"p1\":[\"fighter\"],\"p2\":[\"fighter\"]},\"initial\":{\"fighter\":{\"Owner\":1}}}")]
+    [InlineData("{\"fleets\":{\"p1\":[\"fighter\",\"tanker\"],\"p2\":[\"fighter\"]},\"initial\":{\"fighter\":{\"Health\":0}}}")]
+    [InlineData("{\"fleets\":{\"p1\":[\"fighter\",\"tanker\"],\"p2\":[\"fighter\"]},\"initial\":{\"tanker\":{\"Health\":101}}}")]
     public async Task Invalid_Fleet_Does_Not_Replace_The_Previous_Proposal(string fleet)
     {
         await using var factory = new Factory();
