@@ -34,7 +34,6 @@ public sealed partial class ManagedGameHost : IManagedGameHost
         _transfer = GameHostTransferService.Create(_lifecycle, _gate, PauseAndSnapshot, ActivateBuffered);
     }
 
-    internal Func<Task> SuspensionCleanup { get; set; } = () => Task.CompletedTask;
     internal IGameActivation Activation { get; set; } = GameActivation.None;
     IGameActivation IManagedGameHost.Activation => Activation;
     public IManagedGame Game => _game;
@@ -122,7 +121,7 @@ public sealed partial class ManagedGameHost : IManagedGameHost
                 _game.Paused = true;
                 using var entered = _game.Scope.Enter();
                 Activation.Suspend();
-                cleanup = SuspensionCleanup();
+                cleanup = (Activation as IGameSuspensionCleanup)?.SuspensionCleanup ?? Task.CompletedTask;
                 _snapshot(_game, text => json = text).Execute();
             });
         }

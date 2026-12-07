@@ -4,7 +4,6 @@ namespace SpaceBattle.Plugins;
 internal sealed class AutomaticProgramBattle(string gameId, IReadOnlyList<string> participants,
     IPlayerProgramStore store, IProgramOrderFlow programs, TimeProvider clock, TimeSpan interval,
     Action<string, Exception> report) : IGameMechanicLifecycle
-    , IGameSuspensionCleanup
 {
     private readonly PlayerIdentity[] _players = (participants ?? throw new ArgumentNullException(nameof(participants)))
         .Select(player => new PlayerIdentity(player, gameId, false)).ToArray();
@@ -15,24 +14,6 @@ internal sealed class AutomaticProgramBattle(string gameId, IReadOnlyList<string
     private CancellationTokenSource? _active;
     private Task<ProgramOrder?[]>? _round;
     private DateTimeOffset _nextTurn;
-
-    public Task SuspensionCleanup { get; private set; } = Task.CompletedTask;
-
-    private Task CloseSessions()
-    {
-        return Task.Run(async () =>
-        {
-            try
-            {
-                if (_programs is IProgramSessionOwner owner) await owner.CloseSessions().ConfigureAwait(false);
-            }
-            catch (Exception error)
-            {
-                _report($"Could not release automatic program sessions in {gameId}.", error);
-                throw;
-            }
-        });
-    }
 
     public void Activate()
     {
@@ -49,7 +30,6 @@ internal sealed class AutomaticProgramBattle(string gameId, IReadOnlyList<string
         var round = _round;
         _round = null;
         active.Cancel();
-        if (SuspensionCleanup.IsCompleted) SuspensionCleanup = CloseSessions();
         if (round is null) active.Dispose();
         else _ = DisposeAfter(round, active);
     }
@@ -57,15 +37,6 @@ internal sealed class AutomaticProgramBattle(string gameId, IReadOnlyList<string
     public void Tick()
     {
         if (_active is not { } active) return;
-        if (!SuspensionCleanup.IsCompletedSuccessfully)
-        {
-            if (SuspensionCleanup.IsFaulted && _clock.GetUtcNow() >= _nextTurn)
-            {
-                _nextTurn = _clock.GetUtcNow() + interval;
-                SuspensionCleanup = CloseSessions();
-            }
-            return;
-        }
         if (_round is { } round)
         {
             if (!round.IsCompleted) return;
@@ -98,15 +69,9 @@ internal sealed class AutomaticProgramBattle(string gameId, IReadOnlyList<string
         try { return await _programs.ReadOrder(player, token).ConfigureAwait(false); }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { return null; }
         catch (Exception error) when (error is PlayerProgramException or ProgramSandboxUnavailableException
-            or OperationCanceledException
             or InvalidOperationException or UnauthorizedAccessException or KeyNotFoundException)
         {
             _report($"Player {player.PlayerId} skipped an automatic turn in {gameId}.", error);
-            return null;
-        }
-        catch (Exception error) when (error is not OutOfMemoryException)
-        {
-            _report($"Unexpected program runtime failure for {player.PlayerId} in {gameId}.", error);
             return null;
         }
     }

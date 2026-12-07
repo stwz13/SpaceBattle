@@ -5,8 +5,9 @@ namespace SpaceBattle.Lib;
 internal sealed class GameMechanicActivation
 {
     private readonly List<ActiveMechanic> _active = [];
+    private readonly GameSuspensionCleanup _cleanup = new();
     private bool _running;
-    public Task SuspensionCleanup { get; private set; } = Task.CompletedTask;
+    public Task SuspensionCleanup => _cleanup.Pending;
 
     public void Activate(IEnumerable<Func<IGamePluginServices, IGameMechanicLifecycle>> factories, IGamePluginServices services)
     {
@@ -83,8 +84,7 @@ internal sealed class GameMechanicActivation
             catch (Exception error) { failures.Add(error); }
             if (entry.Instance is IGameSuspensionCleanup cleanup) pending.Add(cleanup.SuspensionCleanup);
         }
-        if (!SuspensionCleanup.IsCompleted) pending.Add(SuspensionCleanup);
-        if (pending.Count > 0) SuspensionCleanup = Task.WhenAll(pending);
+        _cleanup.Collect(pending);
         return failures;
     }
 

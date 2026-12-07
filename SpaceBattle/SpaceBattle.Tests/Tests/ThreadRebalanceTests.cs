@@ -27,6 +27,13 @@ public class ThreadRebalanceTests
         var destination = fixture.Resolve<Func<IManagedGame, IServerThread?, IManagedGameHost>>(
             RuntimeServiceDependencies.HostFactory)(restored, target);
         var activation = new Mock<IGameActivation>();
+        var cleanupRead = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseCleanup = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        activation.As<IGameSuspensionCleanup>().SetupGet(value => value.SuspensionCleanup).Returns(() =>
+        {
+            cleanupRead.SetResult();
+            return releaseCleanup.Task;
+        });
         activation.Setup(value => value.Activate()).Callback(() =>
             Assert.Equal(restored.Id, Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Id));
         var substitute = new Mock<IManagedGameHost>(MockBehavior.Strict);
@@ -40,7 +47,15 @@ public class ThreadRebalanceTests
         Assert.Same(host, fixture.Runtime.Find("game"));
         Assert.Same(target, host.Thread);
 
-        await host.PauseAndSnapshot();
+        var snapshot = host.PauseAndSnapshot();
+        var timeout = TimeSpan.FromSeconds(10);
+        try
+        {
+            await cleanupRead.Task.WaitAsync(timeout);
+            Assert.False(snapshot.IsCompleted);
+        }
+        finally { releaseCleanup.TrySetResult(); }
+        await snapshot.WaitAsync(timeout);
         await host.Resume();
         activation.Verify(value => value.Suspend(), Times.Once);
         activation.Verify(value => value.Activate(), Times.Once);

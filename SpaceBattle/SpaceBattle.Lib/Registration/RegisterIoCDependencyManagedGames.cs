@@ -52,7 +52,6 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
                     var activation = Ioc.Resolve<Func<IManagedGameHost, IGameActivation>>(RuntimeServiceDependencies.ActivateGame)(host);
                     var mechanics = RegisterIoCDependencyGamePlugins.Current;
                     mechanics.Host = host;
-                    host.SuspensionCleanup = () => mechanics.SuspensionCleanup;
                     var ticks = mechanics.RunsTick ? Ioc.Resolve<LongOperationCommands>(GameTickDependencies.Create,
                         new CommandReceiver(command =>
                         {
@@ -86,6 +85,7 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
                         }
                         finally { mechanics.SuspendMechanics(); }
                     });
+                    host.Activation = new GameActivationWithCleanup(host.Activation, () => mechanics.SuspensionCleanup);
                 }
                 return host;
             });

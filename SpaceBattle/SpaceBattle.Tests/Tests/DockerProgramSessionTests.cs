@@ -20,7 +20,7 @@ public sealed class DockerProgramSessionTests
     public async Task Each_Player_And_Game_Reuses_Only_Its_Own_Container()
     {
         var docker = new Docker();
-        using var sandbox = new DockerPlayerProgramSandbox(docker, Settings, Limits);
+        using var sandbox = CreateSandbox(docker, Settings);
         foreach (var (game, player) in new[] { ("first", "p1"), ("first", "p2"), ("second", "p1") })
         {
             await using var session = sandbox.Open(Launch, game, player);
@@ -68,7 +68,7 @@ public sealed class DockerProgramSessionTests
     public async Task A_Faulted_Turn_Is_Replaced_After_Removal(string fault)
     {
         var docker = new Docker();
-        using var sandbox = new DockerPlayerProgramSandbox(docker, Settings, Limits);
+        using var sandbox = CreateSandbox(docker, Settings);
         await using var session = sandbox.Open(Launch, "duel", "p1");
         docker.Handle = (call, _) =>
         {
@@ -92,7 +92,7 @@ public sealed class DockerProgramSessionTests
     public async Task Timeout_Or_Cancellation_Stops_The_Executing_Program(bool cancel)
     {
         var docker = new Docker();
-        using var sandbox = new DockerPlayerProgramSandbox(docker, Settings with {ExecutionTimeout = TimeSpan.FromMilliseconds(200)}, Limits);
+        using var sandbox = CreateSandbox(docker, Settings with { ExecutionTimeout = TimeSpan.FromMilliseconds(200) });
         await using var session = sandbox.Open(Launch, "duel", "p1");
         using var request = new CancellationTokenSource();
         docker.Handle = async (call, token) =>
@@ -114,7 +114,7 @@ public sealed class DockerProgramSessionTests
     public async Task Rejected_Create_Confirms_Absence_And_Recovers()
     {
         var docker = new Docker { CreateError = "Error response from daemon: invalid configuration" };
-        using var sandbox = new DockerPlayerProgramSandbox(docker, Settings, Limits);
+        using var sandbox = CreateSandbox(docker, Settings);
         await using var player = sandbox.Open(Launch, "duel", "p1");
         docker.Handle = (call, _) => Task.FromResult(call.Stage is "create" or "rm" ? (1, "") : Success(call));
 
@@ -129,7 +129,7 @@ public sealed class DockerProgramSessionTests
     public async Task Missing_Create_Acknowledgement_Requires_Positive_Removal_Before_Reuse()
     {
         var docker = new Docker();
-        using var sandbox = new DockerPlayerProgramSandbox(docker, Settings, Limits);
+        using var sandbox = CreateSandbox(docker, Settings);
         await using var session = sandbox.Open(Launch, "duel", "p1");
         docker.Handle = (call, _) => call.Stage switch
         {
@@ -154,7 +154,7 @@ public sealed class DockerProgramSessionTests
     public async Task Removal_Is_Retried_And_Confirmed_When_The_Container_Disappears()
     {
         var docker = new Docker();
-        using var sandbox = new DockerPlayerProgramSandbox(docker, Settings, Limits);
+        using var sandbox = CreateSandbox(docker, Settings);
         var session = sandbox.Open(Launch, "duel", "p1");
         await session.Run("source", Turn, default);
         var listed = "container-id";
@@ -176,7 +176,7 @@ public sealed class DockerProgramSessionTests
         var docker = new Docker();
         using var host = new DockerProgramSessionHost();
         await host.StartAsync(default);
-        using var sandbox = new DockerPlayerProgramSandbox(docker, Settings, Limits, host, NullLogger<DockerPlayerProgramSandbox>.Instance);
+        using var sandbox = CreateSandbox(docker, Settings, host);
         var idle = sandbox.Open(Launch, "other", "p1");
         await idle.Run("frozen", new ProgramTurn("other", "p1"), default);
         var active = sandbox.Open(Launch, "duel", "p1");
@@ -210,7 +210,7 @@ public sealed class DockerProgramSessionTests
     {
         using var host = new DockerProgramSessionHost();
         var docker = new Docker();
-        using var sandbox = new DockerPlayerProgramSandbox(docker, Settings, Limits, host, NullLogger<DockerPlayerProgramSandbox>.Instance);
+        using var sandbox = CreateSandbox(docker, Settings, host);
         var session = sandbox.Open(Launch, "duel", "p1");
         await session.Run("code", Turn, default);
         var attempts = 0;
@@ -225,7 +225,7 @@ public sealed class DockerProgramSessionTests
     {
         using var host = new DockerProgramSessionHost();
         var docker = new Docker();
-        using var sandbox = new DockerPlayerProgramSandbox(docker, Settings, Limits, host, NullLogger<DockerPlayerProgramSandbox>.Instance);
+        using var sandbox = CreateSandbox(docker, Settings, host);
         await host.StartAsync(default);
         var session = sandbox.Open(Launch, "duel", "p1");
         await Assert.ThrowsAsync<ArgumentException>(() => session.Run("code", new ProgramTurn("wrong", "p1"), default));
@@ -253,7 +253,12 @@ public sealed class DockerProgramSessionTests
     {
         public string Stage => Args[0] == "exec" ? Args.Contains("--interactive") ? "run" : "clean" : Args[0];
     }
-    private sealed class Docker : IProgramProcess
+    private static DockerSessionProgramSandbox CreateSandbox(Docker docker, DockerProgramSettings settings,
+        DockerProgramSessionHost? host = null) =>
+        new(docker, settings, Limits, host ?? new DockerProgramSessionHost(),
+            NullLogger<DockerSessionProgramSandbox>.Instance);
+
+    private sealed class Docker : IProgramProcessDiagnostics
     {
         public ConcurrentQueue<Call> Calls { get; } = new();
         public string CreateError { get; init; } = "";

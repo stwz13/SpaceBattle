@@ -15,7 +15,7 @@ public sealed class AutomaticProgramBattleHostModule : IHttpHostModule
             new AutomaticProgramBattleRule(provider.GetRequiredService<IPlayerProgramStore>()));
         services.AddShared(provider => GamePluginPackage.Prepare(AutomaticProgramBattleMechanic.Package,
         [
-            new AutomaticProgramBattleMechanic(store => new PlayerProgramService(store,
+            new AutomaticProgramBattleMechanic(store => new SessionProgramOrderFlow(store,
                 new PlayerProgramSessions(provider.GetRequiredService<DockerProgramSettings>().ExecutionTimeout),
                 provider.GetServices<IPlayerProgramLanguage>(), provider.GetRequiredService<IPlayerProgramGame>(),
                 provider.GetRequiredService<IPlayerProgramLimits>(), provider.GetRequiredService<IProgramOrderReader>()),

@@ -3,12 +3,14 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Plugins;
 
-internal sealed class AutomaticProgramBattleMechanic(Func<IPlayerProgramStore, IProgramOrderFlow> bind,
+internal sealed class AutomaticProgramBattleMechanic(Func<IPlayerProgramStore, SessionProgramOrderFlow> bind,
     TimeProvider clock, TimeSpan interval, Action<string, Exception> report, Action onActivated) : IGamePlugin
 {
     internal const string Package = "automatic-program-battle-v1";
     internal static readonly GamePluginService<AutomaticProgramBattle> Battle =
         GamePluginService<AutomaticProgramBattle>.Declare("Plugins.AutomaticPrograms.Battle");
+    private static readonly GamePluginService<SessionAutomaticProgramBattle> SessionBattle =
+        GamePluginService<SessionAutomaticProgramBattle>.Declare("Plugins.AutomaticPrograms.SessionBattle");
 
     public void Configure(IGamePluginRegistration registration)
     {
@@ -18,20 +20,24 @@ internal sealed class AutomaticProgramBattleMechanic(Func<IPlayerProgramStore, I
             if (!AutomaticProgramBattleRule.IsEnabled(RegisterIoCDependencyGamePlugins.ReadConfiguration().Rules))
                 throw new InvalidOperationException("Для пакета automatic-program-battle-v1 задайте Programs.Automatic: true.");
         });
-        registration.RegisterService(Battle, services =>
+        registration.RegisterService(Battle, services => services.Resolve<SessionAutomaticProgramBattle>(SessionBattle.Key).Battle);
+        registration.RegisterService(SessionBattle, services =>
         {
             var gameId = services.Resolve<string>(GamePluginDependencies.GameId);
             var players = services.Resolve<IReadOnlyList<string>>(GamePluginDependencies.Participants);
             var store = new MemoryPlayerProgramStore();
-            return new AutomaticProgramBattle(gameId, players, store, bind(store), clock, interval, report);
+            var sessions = bind(store);
+            var battle = new AutomaticProgramBattle(gameId, players, store,
+                new SessionAutomaticProgramOrders(sessions, report), clock, interval, report);
+            return new SessionAutomaticProgramBattle(battle, sessions, gameId, clock, interval, report);
         });
         registration.RegisterLifecycle(services =>
         {
             onActivated();
-            return services.Resolve<AutomaticProgramBattle>(Battle.Key);
+            return services.Resolve<SessionAutomaticProgramBattle>(SessionBattle.Key);
         });
         registration.RegisterMacroStep(BattleMechanicDependencies.AfterCollisionsMacro, "Plugins.AutomaticPrograms.Tick",
-            (services, _) => new CallbackCommand(services.Resolve<AutomaticProgramBattle>(Battle.Key).Tick));
+            (services, _) => new CallbackCommand(services.Resolve<SessionAutomaticProgramBattle>(SessionBattle.Key).Tick));
         registration.RegisterSnapshotSection(AutomaticProgramBattleRule.Parameter,
             services => JsonSerializer.SerializeToNode(services.Resolve<AutomaticProgramBattle>(Battle.Key).SavePrograms(), JsonSerializerOptions.Web),
             (services, node) => services.Resolve<AutomaticProgramBattle>(Battle.Key).RestorePrograms(

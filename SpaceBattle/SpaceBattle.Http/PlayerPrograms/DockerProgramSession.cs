@@ -102,20 +102,29 @@ internal sealed class DockerProgramSession(IProgramProcess process, DockerProgra
         _owned = true;
         _unacknowledged = true;
         // Ownership is recorded before sending create. Cancellation of a turn must not discard its acknowledgement.
-        var created = await process.RunWithError(settings.Executable,
+        var created = await RunCreate(
             ["create", "--name", _name, "--pull=never", "--platform=linux", "--network=none", "--ipc=none",
              "--read-only", "--tmpfs", $"/tmp:rw,noexec,nosuid,nodev,size={settings.TmpfsMiB}m,mode=1777",
              "--user=0:0", "--cap-drop=ALL", "--cap-add=DAC_OVERRIDE", "--cap-add=FOWNER",
              "--security-opt=no-new-privileges", "--no-healthcheck",
              $"--memory={settings.MemoryMiB}m", $"--memory-swap={settings.MemoryMiB}m",
              "--cpus", settings.Cpus.ToString(CultureInfo.InvariantCulture), $"--pids-limit={settings.ProcessLimit}",
-             "--log-driver=none", "--entrypoint=/bin/sleep", image, "infinity"], "", 1024, createDeadline);
+             "--log-driver=none", "--entrypoint=/bin/sleep", image, "infinity"], createDeadline);
         _unacknowledged = created.ExitCode != 0
             && !created.Error.StartsWith("Error response from daemon:", StringComparison.Ordinal);
         token.ThrowIfCancellationRequested();
         if (created.ExitCode != 0) throw Failure("create");
         await RequireSuccess(["start", _name], token);
         _ready = true;
+    }
+
+    private async Task<(int ExitCode, string Output, string Error)> RunCreate(string[] arguments,
+        CancellationToken cancellationToken)
+    {
+        if (process is IProgramProcessDiagnostics diagnostics)
+            return await diagnostics.RunWithError(settings.Executable, arguments, "", 1024, cancellationToken);
+        var (exitCode, output) = await process.Run(settings.Executable, arguments, "", 1024, cancellationToken);
+        return (exitCode, output, "");
     }
 
     private async Task<string> RequireSuccess(string[] arguments, CancellationToken token, string? stage = null)

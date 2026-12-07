@@ -3,7 +3,6 @@ using System.Text;
 namespace SpaceBattle.Lib;
 
 public sealed class PlayerProgramService : IProgramOrderFlow
-    , IProgramSessionOwner
 {
     private readonly IPlayerProgramStore _store;
     private readonly IReadOnlyDictionary<string, IPlayerProgramLanguage> _languages;
@@ -28,17 +27,6 @@ public sealed class PlayerProgramService : IProgramOrderFlow
         _limits = limits;
         _orders = orders ?? throw new ArgumentNullException(nameof(orders));
     }
-
-    private readonly PlayerProgramSessions? _sessions;
-
-    public PlayerProgramService(IPlayerProgramStore store, PlayerProgramSessions sessions,
-        IEnumerable<IPlayerProgramLanguage> languages, IPlayerProgramGame game, IPlayerProgramLimits limits, IProgramOrderReader orders)
-        : this(store, languages.Select((sessions ?? throw new ArgumentNullException(nameof(sessions))).Bind), game, limits, orders)
-    {
-        _sessions = sessions;
-    }
-
-    Task IProgramSessionOwner.CloseSessions() => _sessions?.CloseSessions() ?? Task.CompletedTask;
 
     public IEnumerable<string> Languages => _languages.Keys.Order(StringComparer.Ordinal);
 
@@ -67,8 +55,6 @@ public sealed class PlayerProgramService : IProgramOrderFlow
         var program = _store.Find(player.PlayerId) ?? throw new KeyNotFoundException("No player program uploaded.");
         if (!_languages.TryGetValue(program.Language, out var language))
             throw new ProgramSandboxUnavailableException("The saved program language is unavailable.");
-        using var deadline = _sessions?.StartTurn(cancellationToken);
-        if (deadline is not null) cancellationToken = deadline.Token;
         var turn = await _game.ReadTurn(player, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         var result = await language.Run(program.Source, turn, cancellationToken).ConfigureAwait(false);

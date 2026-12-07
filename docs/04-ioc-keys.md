@@ -231,5 +231,7 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 | `GamePlugins.ItemCreation` (`GamePluginDependencies.ItemCreation`) | `Func<string, bool>` для допуска к созданию вида предмета игроком | Игровой пакет, скоуп партии |
 | `Plugins.Battle.Outcome` (`BattleMechanicDependencies.Outcome`) | `Func<BattleOutcome?>` | `BattleRulesPlugin`, скоуп партии |
 | `Plugins.Battle.Clock` (`BattleMechanicDependencies.Clock.Key`) | `IBattleElapsed` | `BattleRulesPlugin`, скоуп партии |
+| `Plugins.AutomaticPrograms.Battle` | `AutomaticProgramBattle` для записи и восстановления программ | `AutomaticProgramBattleMechanic`, скоуп партии, без аргументов |
+| `Plugins.AutomaticPrograms.SessionBattle` | `SessionAutomaticProgramBattle` для тика и приостановки сеансов | `AutomaticProgramBattleMechanic`, скоуп партии, без аргументов |
 
 Эти сервисы разрешаются без аргументов. Три проекции вызываются на потоке партии и получают аутентифицированного игрока. Для часов боя используйте типизированный ключ из `BattleContracts.dll`. [Проекции состояния, результата и хода](16-state-sections.md).

@@ -8,13 +8,6 @@ internal sealed class ProgramProcess(TimeSpan drainTimeout) : IProgramProcess
     public async Task<(int ExitCode, string Output)> Run(string executable, IEnumerable<string> arguments, string input,
         int outputLimit, CancellationToken cancellationToken)
     {
-        var (exitCode, output, _) = await RunWithError(executable, arguments, input, outputLimit, cancellationToken);
-        return (exitCode, output);
-    }
-
-    public async Task<(int ExitCode, string Output, string Error)> RunWithError(string executable,
-        IEnumerable<string> arguments, string input, int outputLimit, CancellationToken cancellationToken)
-    {
         cancellationToken.ThrowIfCancellationRequested();
         var start = new ProcessStartInfo(executable)
         {
@@ -28,12 +21,12 @@ internal sealed class ProgramProcess(TimeSpan drainTimeout) : IProgramProcess
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         using var process = Process.Start(start) ?? throw new InvalidOperationException("The container client could not start.");
         var write = Write(process, input, cancellationToken);
-        var errors = ReadError(process.StandardError.BaseStream, cancellationToken);
+        var errors = process.StandardError.BaseStream.CopyToAsync(Stream.Null, cancellationToken);
         try
         {
             var output = await BoundedProgramInput.Read(process.StandardOutput.BaseStream, outputLimit, cancellationToken);
             await Task.WhenAll(write, errors, process.WaitForExitAsync(cancellationToken));
-            return (process.ExitCode, output, await errors);
+            return (process.ExitCode, output);
         }
         finally
         {
@@ -46,15 +39,6 @@ internal sealed class ProgramProcess(TimeSpan drainTimeout) : IProgramProcess
             await Task.WhenAny(drain, Task.Delay(drainTimeout));
             _ = drain.Exception;
         }
-    }
-
-    private static async Task<string> ReadError(Stream stream, CancellationToken cancellationToken)
-    {
-        // Keep only the diagnostic prefix while letting the child write any amount to stderr.
-        var prefix = new byte[256];
-        var size = await stream.ReadAtLeastAsync(prefix, prefix.Length, false, cancellationToken);
-        await stream.CopyToAsync(Stream.Null, cancellationToken);
-        return Encoding.UTF8.GetString(prefix, 0, size);
     }
 
     private static async Task Write(Process process, string input, CancellationToken cancellationToken)

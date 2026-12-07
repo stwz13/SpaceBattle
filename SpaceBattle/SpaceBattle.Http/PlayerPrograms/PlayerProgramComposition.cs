@@ -21,7 +21,7 @@ internal static class PlayerProgramComposition
         services.TryAddShared(_ => Required<DockerProgramSettings>(settings, "Docker"));
         foreach (var key in settings.GetSection("Languages").Get<string[]>() ?? [])
         {
-            services.AddShared<IPlayerProgramLanguage>(provider => ContainerProgramLanguage.Create(
+            services.AddShared<IPlayerProgramLanguage>(provider => SessionContainerLanguage.Create(
                 Required<ContainerLanguageSettings>(settings, key),
                 provider.GetRequiredService<IPlayerProgramSandbox>()));
         }
@@ -34,10 +34,10 @@ internal static class PlayerProgramComposition
             provider.GetRequiredService<IProgramOrderSender>()));
         services.TryAddShared<IPlayerProgramGame>(provider => provider.GetRequiredService<PlayerProgramGame>());
         services.TryAddShared<IProgramProcess>(provider =>
-            new ProgramProcess(provider.GetRequiredService<DockerProgramSettings>().StreamDrainTimeout));
+            new DiagnosticProgramProcess(provider.GetRequiredService<DockerProgramSettings>().StreamDrainTimeout));
         services.TryAddShared<DockerProgramSessionHost>();
         services.AddHostedService(provider => provider.GetRequiredService<DockerProgramSessionHost>());
-        services.TryAddShared<IPlayerProgramSandbox, DockerPlayerProgramSandbox>();
+        services.TryAddShared<IPlayerProgramSandbox, DockerSessionProgramSandbox>();
         services.TryAddShared<IProgramOrderReader, JsonProgramOrderReader>();
         services.TryAddShared<PlayerProgramService>();
         services.TryAddShared<IProgramOrderFlow>(provider => provider.GetRequiredService<PlayerProgramService>());
