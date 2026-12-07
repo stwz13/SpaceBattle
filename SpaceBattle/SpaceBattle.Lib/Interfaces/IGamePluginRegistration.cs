@@ -22,6 +22,7 @@ public interface IGamePluginRegistration
     void RegisterItemProperties(string kind, params string[] properties);
     void RegisterInitialization(Action<IGamePluginServices> initialize);
     void RegisterRuleParameter(GamePluginRule rule);
+    void RegisterInitialProperty(GamePluginInitialProperty property) => throw new NotSupportedException();
     void RegisterAction(GamePluginAction action);
     void RequireGameStart();
     void RunTick(GamePluginMacro tick, Func<IGamePluginServices, object[]> arguments,

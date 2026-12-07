@@ -30,6 +30,7 @@ public sealed class GamePluginPackage
         ItemProperties = registration.ItemProperties.ToArray();
         Initializers = registration.Initializers.ToArray();
         Rules = Array.AsReadOnly(registration.Rules.Values.ToArray());
+        InitialProperties = Array.AsReadOnly(registration.InitialProperties.ToArray());
         Actions = Array.AsReadOnly(registration.Actions.Values.ToArray());
         RequiresGameStart = registration.RequiresGameStart || registration.Tick is not null;
     }
@@ -50,6 +51,7 @@ public sealed class GamePluginPackage
     internal IReadOnlyList<(string Kind, string Property)> ItemProperties { get; }
     internal IReadOnlyList<Action<IGamePluginServices>> Initializers { get; }
     public IReadOnlyList<GamePluginRule> Rules { get; }
+    public IReadOnlyList<GamePluginInitialProperty> InitialProperties { get; }
     public IReadOnlyList<GamePluginAction> Actions { get; }
     internal IReadOnlyDictionary<string, Func<IGamePluginServices, object[], object>> DependenciesByKey { get; }
     internal delegate ICommand PropertyWriter(IGamePluginServices services, IGameItem item, object value, ICommand write);
@@ -82,7 +84,7 @@ public sealed class GamePluginPackage
             && registration.ItemKinds.Count == 0 && registration.Rules.Count == 0 && registration.Actions.Count == 0
             && registration.Tick is null && registration.GeneratedViews.Count == 0
             && registration.DependenciesByKey.Count == 0 && registration.PropertyWriters.Count == 0
-            && registration.ItemProperties.Count == 0 && registration.Initializers.Count == 0)
+            && registration.ItemProperties.Count == 0 && registration.Initializers.Count == 0 && registration.InitialProperties.Count == 0)
             throw new InvalidOperationException($"Game plugin '{name}' declares no changes.");
         return new GamePluginPackage(name, registration, dependencies);
     }
@@ -180,6 +182,7 @@ public sealed class GamePluginPackage
         public List<(string Kind, string Property)> ItemProperties { get; } = [];
         public List<Action<IGamePluginServices>> Initializers { get; } = [];
         public Dictionary<string, GamePluginRule> Rules { get; } = new(StringComparer.Ordinal);
+        public List<GamePluginInitialProperty> InitialProperties { get; } = [];
         public Dictionary<string, GamePluginAction> Actions { get; } = new(StringComparer.Ordinal);
         public bool RequiresGameStart { get; private set; }
 
@@ -268,6 +271,13 @@ public sealed class GamePluginPackage
             ArgumentNullException.ThrowIfNull(rule);
             if (rule.Defaults.ValueKind != JsonValueKind.Undefined) rule.Validate(rule.Defaults);
             Add(Rules, rule.Name, rule);
+        }
+
+        public void RegisterInitialProperty(GamePluginInitialProperty property)
+        {
+            ArgumentNullException.ThrowIfNull(property);
+            InitialProperties.Add(property);
+            RequireGameStart();
         }
 
         public void RegisterAction(GamePluginAction action)

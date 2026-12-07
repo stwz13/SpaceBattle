@@ -21,10 +21,10 @@ public sealed class BattleLimitsPlugin : IGamePlugin
         registration.RequireDependency(BattleMechanicDependencies.ProjectileLifecycle);
         registration.RequireDependency(BattleMechanicDependencies.Clock.Key);
         registration.RequireDependency(BattleRoundDependencies.Rounds.Key);
-        registration.RegisterRuleParameter(new GamePluginRule(parameter.Name,
+        registration.RegisterRuleParameter(new GamePluginRule(parameter.Name, BattleLimitsRule.Schema,
             defaults.RoundBased
                 ? JsonSerializer.SerializeToElement(new { battleRounds = defaults.BattleSeconds, projectileRounds = defaults.ProjectileSeconds })
-                : JsonSerializer.SerializeToElement(defaults, SettingsJson), parameter.Validate));
+                : JsonSerializer.SerializeToElement(defaults, SettingsJson), value => BattleLimitsRule.ReadValidated(value)));
         new BattleLimitsMechanic(parameter, () => defaults).Configure(registration);
     }
 }

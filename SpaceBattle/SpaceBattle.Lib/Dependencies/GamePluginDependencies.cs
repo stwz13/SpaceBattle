@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public static class GamePluginDependencies
+public static partial class GamePluginDependencies
 {
     public const string GameId = "GamePlugins.GameId";
     public const string Participants = "GamePlugins.Participants";

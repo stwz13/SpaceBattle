@@ -16,11 +16,15 @@ internal sealed partial class IntegerStartingFleetValueType : IStartingFleetValu
 
     public object Read(JsonElement value, JsonElement constraint)
     {
-        var limits = constraint.Deserialize<Bounds>(Json);
-        if (limits is null || limits.Min < 0 || limits.Min > limits.Max ||
-            value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var number) ||
-            number < limits.Min || number > limits.Max)
-            throw new ArgumentException("An initial integer is outside the allowed range.");
-        return number;
+        Describe("initial integer", constraint).Validate(value, "initial integer");
+        return value.GetInt32();
+    }
+
+    internal static RuleParameterSchema Describe(string label, JsonElement constraint)
+    {
+        var limits = constraint.Deserialize<Bounds>(Json)
+            ?? throw new ArgumentException("Expected bounds for an initial integer.");
+        if (limits.Min < 0) throw new ArgumentException("An initial integer cannot have a negative lower bound.");
+        return RuleParameterSchema.Integer(label, limits.Min, limits.Max);
     }
 }

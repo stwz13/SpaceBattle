@@ -4,6 +4,13 @@ namespace SpaceBattle.Lib;
 
 public sealed class ProjectileSettingsRule : GameObjectRuleParameter<ProjectileSettingsRule.Settings>
 {
+    internal static RuleParameterSchema Schema { get; } = RuleParameterSchema.Object("Снаряды",
+        new Dictionary<string, RuleParameterSchema>
+        {
+            ["speed"] = RuleParameterSchema.Integer("Скорость снаряда", minimum: 0) with { Required = true, Unit = "клеток за шаг" },
+            ["damage"] = RuleParameterSchema.Integer("Урон снаряда", minimum: 0) with { Required = true, Unit = "HP" }
+        }) with { Description = "Для переопределения укажите оба поля. Без переопределения действуют свойства корабля." };
+
     public sealed record Settings(int Speed, int Damage);
 
     public ProjectileSettingsRule() : base("Shooting.Projectile", string.Empty, Read, [
@@ -13,17 +20,8 @@ public sealed class ProjectileSettingsRule : GameObjectRuleParameter<ProjectileS
 
     private static Settings Read(JsonElement value)
     {
-        if (value.ValueKind != JsonValueKind.Object ||
-            value.EnumerateObject().Any(p => p.Name is not ("speed" or "damage")))
-            throw new ArgumentException("Shooting.Projectile expects an object containing speed and damage.");
-        return new Settings(Number(value, "speed"), Number(value, "damage"));
-    }
-
-    private static int Number(JsonElement value, string name)
-    {
-        if (value.TryGetProperty(name, out var field) && field.ValueKind == JsonValueKind.Number &&
-            field.TryGetInt32(out var number) && number >= 0) return number;
-        throw new ArgumentException($"Shooting.Projectile.{name} must be a nonnegative integer.");
+        Schema.Validate(value, "Shooting.Projectile");
+        return new Settings(value.GetProperty("speed").GetInt32(), value.GetProperty("damage").GetInt32());
     }
 
 }

@@ -15,12 +15,14 @@ public sealed class StartingFleetCatalog
     private readonly Catalog _catalog;
     private readonly HashSet<string> _battleKinds;
     private readonly IReadOnlyDictionary<string, IStartingFleetValueType> _valueTypes;
+    private readonly StartingFleetOptions _options;
 
     private StartingFleetCatalog(Catalog catalog, IEnumerable<string> battleKinds, IEnumerable<IStartingFleetValueType> valueTypes)
     {
         _catalog = catalog;
         _battleKinds = battleKinds.ToHashSet(StringComparer.Ordinal);
         _valueTypes = valueTypes.Prepend(new IntegerStartingFleetValueType()).ToDictionary(type => type.Tag, StringComparer.Ordinal);
+        _options = new StartingFleetOptions(_valueTypes);
         if (catalog.MaxSize < 1 || catalog.Spawns is not { Length: 2 } || catalog.Templates is not { Count: > 0 }
             || catalog.Spawns.Any(spawn => spawn is null || spawn.Step == 0 ||
                 spawn.Y + (catalog.MaxSize - 1L) * spawn.Step is < int.MinValue or > int.MaxValue)
@@ -78,7 +80,7 @@ public sealed class StartingFleetCatalog
         new(JsonSerializer.Deserialize<Catalog>(json, Json)
             ?? throw new JsonException("Expected a starting fleet catalog."), battleKinds, valueTypes);
 
-    internal Selection Read(JsonElement value)
+    internal Selection Read(JsonElement value, GamePluginRuleContext? context = null)
     {
         var settings = value.Deserialize<SelectionInput>(Json);
         if (settings?.Fleets is not { Count: 2 } || settings.Fleets.Keys.Any(string.IsNullOrWhiteSpace))
@@ -98,19 +100,36 @@ public sealed class StartingFleetCatalog
         {
             if (!selected.Contains(name) || properties is null)
                 throw new ArgumentException($"Unknown initial settings for template '{name}'.");
-            var template = Find(name);
-            var adjustable = template.Adjustable ?? [];
+            var fields = _options.For(Find(name), context);
             var decoded = new Dictionary<string, object>(StringComparer.Ordinal);
             foreach (var (property, supplied) in properties)
             {
-                if (!adjustable.TryGetValue(property, out var constraint))
-                    throw new ArgumentException($"An initial setting is outside the allowed range for '{name}'.");
-                var tag = template.Properties[property].GetProperty("type").GetString()!;
-                decoded.Add(property, _valueTypes[tag].Read(supplied, constraint));
+                if (!fields.TryGetValue(property, out var field))
+                    throw new ArgumentException($"Starting property '{name}.{property}' is not adjustable in this game.");
+                decoded.Add(property, field.Read(supplied, $"initial.{name}.{property}"));
             }
             initial.Add(name, decoded);
         }
         return new Selection(settings.Fleets, initial);
+    }
+
+    internal Dictionary<string, RuleParameterSchema> DescribeInitial(JsonElement selection, GamePluginRuleContext context)
+    {
+        var result = new Dictionary<string, RuleParameterSchema>(StringComparer.Ordinal);
+        if (selection.ValueKind != JsonValueKind.Object || !selection.TryGetProperty("fleets", out var fleets)
+            || fleets.ValueKind != JsonValueKind.Object) return result;
+
+        var names = fleets.EnumerateObject().Where(fleet => fleet.Value.ValueKind == JsonValueKind.Array)
+            .SelectMany(fleet => fleet.Value.EnumerateArray()).Where(item => item.ValueKind == JsonValueKind.String)
+            .Select(item => item.GetString()!).Distinct(StringComparer.Ordinal);
+        foreach (var name in names)
+        {
+            if (!_catalog.Templates.TryGetValue(name, out var template)) continue;
+            var fields = _options.For(template, context);
+            if (fields.Count > 0)
+                result.Add(name, RuleParameterSchema.Object(name, fields.ToDictionary(pair => pair.Key, pair => pair.Value.Schema, StringComparer.Ordinal)));
+        }
+        return result;
     }
 
     internal Template Find(string name) => !string.IsNullOrWhiteSpace(name) && _catalog.Templates.TryGetValue(name, out var template)

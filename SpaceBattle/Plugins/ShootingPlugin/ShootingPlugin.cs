@@ -20,7 +20,7 @@ public sealed class ShootingPlugin : IGamePlugin
             (IGameItem)args[0]));
         registration.RegisterGeneratedCommands(typeof(ShootCommand));
         var settings = new ProjectileSettingsRule();
-        registration.RegisterRuleParameter(new GamePluginRule(settings.Name, settings.Validate));
+        registration.RegisterRuleParameter(new GamePluginRule(settings.Name, ProjectileSettingsRule.Schema));
         var adaptation = ShootingDependencies.All;
         var speed = Property(registration, nameof(IShooting.ProjectileSpeed), settings, parameters => parameters.Speed);
         var damage = Property(registration, nameof(IShooting.ProjectileDamage), settings, parameters => parameters.Damage);

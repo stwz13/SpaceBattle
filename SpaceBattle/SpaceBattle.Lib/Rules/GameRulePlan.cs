@@ -12,6 +12,7 @@ public sealed class GameRulePlan
     }
 
     public GameActionRules Rules { get; }
+    internal GamePluginRuleContext Context { get; init; } = GamePluginRuleContext.Empty;
     internal GamePluginPackage[] Packages { get; }
     internal IReadOnlyDictionary<string, IReadOnlyList<string>> Actions { get; }
     internal IReadOnlySet<string> AvailableActions { get; }

@@ -17,7 +17,7 @@ public sealed class MovementPlugin : IGamePlugin
         registration.RegisterGeneratedCommands(typeof(MoveCommand), typeof(CheckFuelCommand), typeof(BurnFuelCommand));
         registration.RegisterGeneratedAdapters([], [new Dependency(typeof(IMoving), nameof(IMoving.Velocity), Velocity)]);
         var speed = new ShipSpeedRule();
-        registration.RegisterRuleParameter(new GamePluginRule(speed.Name, speed.Validate));
+        registration.RegisterRuleParameter(new GamePluginRule(speed.Name, ShipSpeedRule.Schema));
         registration.RegisterDependency(Velocity, (services, args) =>
         {
             var item = (IGameItem)args[0];

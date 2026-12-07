@@ -20,11 +20,26 @@ internal sealed class RuleLibraryEndpoints : IHttpRouteModule
                     plugin.Dependencies,
                     actions = plugin.Actions,
                     itemKinds = plugin.ItemKinds.Select(kind => new { kind.Name, kind.ServerManaged }),
-                    rules = plugin.Rules.Select(rule => new { rule.Name, rule.Defaults }),
+                    rules = plugin.Rules.Select(rule => rule.Description()),
                 }));
             }));
+        routes.MapPost("/describe", Describe);
         routes.MapPut("/plugins/{package}", Publish);
     }
+
+    private static Task<IResult> Describe(HttpContext context, GameRuleLibrary library, IGameInputFacade input) =>
+        GameRequestDispatch.Run(context, async () =>
+        {
+            using var body = new StreamReader(context.Request.Body);
+            try
+            {
+                var normalized = input.ReadRules(await body.ReadToEndAsync(context.RequestAborted), GameInputHttp.Format(context.Request.ContentType));
+                var rules = GameInputCompatibility.ToRules(normalized);
+                return Results.Ok(new { rules = library.Describe(rules) });
+            }
+            catch (ArgumentException error) { return Results.BadRequest(new { error = error.Message }); }
+            catch (InvalidOperationException error) { return Results.Conflict(new { error = error.Message }); }
+        });
 
     private static async Task<IResult> Publish(string package, HttpContext context,
         [FromServices] GamePluginLoader loader, [FromServices] IConfiguration configuration)

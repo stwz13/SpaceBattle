@@ -222,11 +222,13 @@ internal sealed class GamePluginScope(GameScope game) : IGameScope
         }
 
         var parameters = (plan?.Rules ?? _rules)?.Parameters;
+        var context = plan is not null && packages.SequenceEqual(plan.Packages) ? plan.Context : new GamePluginRuleContext(packages);
+        IoCRegistrar.Register(GamePluginDependencies.RuleContext, _ => context);
         foreach (var rule in packages.SelectMany(package => package.Rules))
         {
             var value = parameters is not null && parameters.TryGetValue(rule.Name, out var configured)
                 ? configured : rule.Defaults;
-            if (value.ValueKind != JsonValueKind.Undefined) rule.Validate(value);
+            rule.ValidateIn(value, context);
             IoCRegistrar.Register(GamePluginRule.SettingsKey(rule.Name), _ => value);
         }
 

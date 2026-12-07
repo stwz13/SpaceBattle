@@ -229,6 +229,7 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 | `GameProjections.Result` | `Func<PlayerIdentity, JsonObject?>` для `/games/{id}/result` | Игровой пакет через `RegisterService`, скоуп партии |
 | `GameProjections.ProgramTurn` | `Func<PlayerIdentity, JsonObject?>` для входных данных программы игрока | Игровой пакет через `RegisterService`, скоуп партии |
 | `GamePlugins.ItemCreation` (`GamePluginDependencies.ItemCreation`) | `Func<string, bool>` для допуска к созданию вида предмета игроком | Игровой пакет, скоуп партии |
+| `GamePlugins.RuleContext` (`GamePluginDependencies.RuleContext`) | `GamePluginRuleContext` с декларациями начальных свойств выбранных пакетов | `GamePluginScope`, до запуска инициализаторов партии |
 | `Plugins.Battle.Outcome` (`BattleMechanicDependencies.Outcome`) | `Func<BattleOutcome?>` | `BattleRulesPlugin`, скоуп партии |
 | `Plugins.Battle.Clock` (`BattleMechanicDependencies.Clock.Key`) | `IBattleElapsed` | `BattleRulesPlugin`, скоуп партии |
 | `Plugins.Battle.Rounds` | `IBattleRounds` с номером игрового шага и признаком пошагового режима | `BattleRulesPlugin`, скоуп партии |

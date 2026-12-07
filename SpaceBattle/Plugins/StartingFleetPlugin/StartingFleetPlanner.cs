@@ -3,16 +3,30 @@ using System.Text.Json.Nodes;
 
 namespace SpaceBattle.Lib;
 
-public sealed class StartingFleetPlanner(StartingFleetCatalog catalog) : IStartingFleetPlanner
+public sealed class StartingFleetPlanner : IComposedStartingFleetPlanner
 {
-    private readonly StartingFleetCatalog _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
+    private readonly StartingFleetCatalog _catalog;
+    private readonly GamePluginRuleContext? _context;
 
-    public void Validate(JsonElement value) => _ = _catalog.Read(value);
+    public StartingFleetPlanner(StartingFleetCatalog catalog) : this(catalog, null) { }
+
+    private StartingFleetPlanner(StartingFleetCatalog catalog, GamePluginRuleContext? context)
+    {
+        _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
+        _context = context;
+    }
+
+    public IStartingFleetPlanner For(GamePluginRuleContext context) => new StartingFleetPlanner(_catalog, context);
+
+    public IReadOnlyDictionary<string, RuleParameterSchema> DescribeInitial(JsonElement selection, GamePluginRuleContext context) =>
+        _catalog.DescribeInitial(selection, context);
+
+    public void Validate(JsonElement value) => _ = _catalog.Read(value, _context);
 
     public void ValidateRoster(JsonElement value, IReadOnlyList<string> participants) => ReadForRoster(value, participants);
 
     public IEnumerable<KeyValuePair<string, IEnumerable<string>>> Schemas(JsonElement value) =>
-        _catalog.Schemas(_catalog.Read(value));
+        _catalog.Schemas(_catalog.Read(value, _context));
 
     public IReadOnlyList<StartingFleetItem> Build(JsonElement value, IReadOnlyList<string> participants, IValueCodec values)
     {
@@ -24,7 +38,7 @@ public sealed class StartingFleetPlanner(StartingFleetCatalog catalog) : IStarti
     private StartingFleetCatalog.Selection ReadForRoster(JsonElement value, IReadOnlyList<string> participants)
     {
         ArgumentNullException.ThrowIfNull(participants);
-        var settings = _catalog.Read(value);
+        var settings = _catalog.Read(value, _context);
         if (!participants.ToHashSet(StringComparer.Ordinal).SetEquals(settings.Fleets.Keys))
             throw new ArgumentException("Starting fleets must match the lobby participants.");
         return settings;

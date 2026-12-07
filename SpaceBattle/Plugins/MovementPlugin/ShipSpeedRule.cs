@@ -4,6 +4,9 @@ namespace SpaceBattle.Lib;
 
 public sealed class ShipSpeedRule : GameObjectRuleParameter<int>
 {
+    internal static RuleParameterSchema Schema { get; } = RuleParameterSchema.Integer("Скорость корабля", minimum: 0)
+        with { Unit = "клеток за шаг", Description = "При пустом поле действует скорость из свойств корабля." };
+
     public ShipSpeedRule() : base("Ship.Speed", "Ship", ReadSpeed, [Velocity], legacy: true) { }
 
     private static GameObjectRuleProperty<int> Velocity { get; } =
@@ -12,8 +15,7 @@ public sealed class ShipSpeedRule : GameObjectRuleParameter<int>
 
     private static int ReadSpeed(JsonElement value)
     {
-        if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var speed) || speed < 0)
-            throw new ArgumentException("Ship speed must be a nonnegative integer.");
-        return speed;
+        Schema.Validate(value, "Ship.Speed");
+        return value.GetInt32();
     }
 }

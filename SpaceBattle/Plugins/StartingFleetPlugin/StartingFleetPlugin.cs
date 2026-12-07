@@ -5,7 +5,7 @@ namespace SpaceBattle.Plugins;
 
 public sealed class StartingFleetPlugin(IStartingFleetPlanner planner) : IGamePlugin
 {
-    private const string Parameter = "Fleet.Starting";
+    private static readonly string Settings = GamePluginRule.SettingsKey(StartingFleetRule.Name);
 
     private readonly IStartingFleetPlanner _planner = planner ?? throw new ArgumentNullException(nameof(planner));
 
@@ -20,18 +20,16 @@ public sealed class StartingFleetPlugin(IStartingFleetPlanner planner) : IGamePl
 
     public void Configure(IGamePluginRegistration registration)
     {
-        registration.RegisterRuleParameter(new GamePluginRule(Parameter, JsonSerializer.SerializeToElement<object?>(null), value =>
-        {
-            if (value.ValueKind != JsonValueKind.Null) _planner.Validate(value);
-        }));
+        registration.RegisterRuleParameter(StartingFleetRule.Create(_planner));
         registration.RegisterService(GamePluginDependencies.ItemCreation, services => _ =>
-            services.Resolve<JsonElement>(GamePluginRule.SettingsKey(Parameter)).ValueKind == JsonValueKind.Null);
+            services.Resolve<JsonElement>(Settings).ValueKind == JsonValueKind.Null);
         registration.RegisterInitialization(services =>
         {
-            var selection = services.Resolve<JsonElement>(GamePluginRule.SettingsKey(Parameter));
+            var selection = services.Resolve<JsonElement>(Settings);
             if (selection.ValueKind == JsonValueKind.Null) return;
             var participants = services.Resolve<IReadOnlyList<string>>(GamePluginDependencies.Participants);
-            var items = _planner.Build(selection, participants, services.Resolve<IValueCodec>(SerializationDependencies.Codec));
+            var planner = StartingFleetRule.For(_planner, services.Resolve<GamePluginRuleContext>(GamePluginDependencies.RuleContext));
+            var items = planner.Build(selection, participants, services.Resolve<IValueCodec>(SerializationDependencies.Codec));
             new CreateStartingFleetsCommand(services.Resolve<IItemCreator>(ItemDependencies.Creator), items).Execute();
         });
     }

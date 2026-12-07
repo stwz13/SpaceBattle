@@ -9,6 +9,8 @@ public sealed class DamagePlugin : IGamePlugin
         registration.RegisterService(GamePluginDependencies.ActorAdmission, _ => ValidateActor);
         registration.RegisterItemProperties("Ship", "Health?", "Destroyed?");
         registration.RegisterItemProperties("Tanker", "Health?", "Destroyed?");
+        registration.RegisterInitialProperty(new GamePluginInitialProperty(nameof(IDamageTarget.Health), ["Ship", "Tanker"],
+            RuleParameterSchema.Integer("Начальное здоровье", minimum: 1, maximum: 100) with { Unit = "HP" }));
         registration.RegisterGeneratedAdapters([typeof(IDamageTarget), typeof(IDamageSource)], []);
         registration.RegisterGeneratedCommands(typeof(DestroyIfDeadCommand));
         registration.RegisterCommand("Context.ApplyDamage", (services, args) =>
