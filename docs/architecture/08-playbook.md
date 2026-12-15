@@ -146,3 +146,9 @@ dotnet test SpaceBattle/SpaceBattle.slnx -c Release --collect:"XPlat Code Covera
 ```
 
 Основной набор — `SpaceBattle.Tests`. `SpaceBattle.PluginTests` собирает плагины в отдельные DLL и проверяет их подключение к хосту, взаимодействие и восстановление. CI собирает решение, проверяет оба тестовых проекта, объединяет OpenCover и публикует Cobertura-сводку. Процент из отчёта относится к конкретному запуску CI и зависит от измеряемого набора. [CI](../../.github/workflows/ci.yml) · [PluginTests](../../SpaceBattle/SpaceBattle.PluginTests/PluginComposedBattleHttpTests.cs)
+
+## Повтор восстановления набора игр
+
+При сбое активации `GameSnapshotService.Restore` ждёт все начатые операции. Затем он останавливает успешно активированные этой попыткой хосты, приостанавливает механики на их игровых потоках, ждёт очистку и убирает регистрации. После успешной компенсации повторите восстановление исходного набора. При ошибке очистки изучите обе причины в `AggregateException`.
+
+Компенсация относится к регистрации игр. Успешно запущенная игра может быть видна до отказа другой игры. Внешние эффекты не откатываются. [Регрессионные тесты](../../SpaceBattle/SpaceBattle.Tests/Tests/SnapshotRestoreRecoveryTests.cs)
