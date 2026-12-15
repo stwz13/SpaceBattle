@@ -7,7 +7,8 @@ public sealed class MeteorsPlugin : IGamePlugin
 {
     private const string Parameter = "Battle.Meteors";
     private static readonly GamePluginService<MeteorField> Field = GamePluginService<MeteorField>.Declare("Plugins.Meteors.Field");
-    private static readonly GamePluginService<Func<TimeSpan>> Clock = GamePluginService<Func<TimeSpan>>.Declare("Plugins.Meteors.Clock");
+    private static readonly GamePluginService<IMeteorSchedule> Schedule =
+        GamePluginService<IMeteorSchedule>.Declare("Plugins.Meteors.Schedule");
     private static readonly string PositionSetter =
         GeneratedNames.PropertyDependency(typeof(IMoving), typeof(IMoving).GetProperty(nameof(IMoving.Position))!) + ".Set";
 
@@ -23,19 +24,18 @@ public sealed class MeteorsPlugin : IGamePlugin
         registration.RegisterItemKind(new GamePluginItemKind(Meteor.Kind, Meteor.Properties, serverManaged: true));
         registration.RegisterRuleParameter(new GamePluginRule(Parameter, defaults, value => MeteorRule.Read(value, region)));
         registration.RegisterService(Field, services => Create(services, region));
-        registration.RegisterService(Clock, services =>
+        registration.RegisterService(Schedule, services =>
         {
             var rounds = services.Resolve<IBattleRounds>(BattleRoundDependencies.Rounds.Key);
             var settings = MeteorRule.Read(services.Resolve<JsonElement>(GamePluginRule.SettingsKey(Parameter)), region);
-            // Reuse the serialized timeline, where one unit represents one completed game step.
-            if (UsesRounds(rounds, settings)) return () => TimeSpan.FromSeconds(rounds.Number);
-            var clock = services.Resolve<IBattleElapsed>(BattleMechanicDependencies.Clock.Key);
-            return () => clock.Elapsed;
+            if (UsesRounds(rounds, settings)) return new RoundMeteorSchedule(rounds, settings.Interval);
+            return new ElapsedMeteorSchedule(services.Resolve<IBattleElapsed>(BattleMechanicDependencies.Clock.Key),
+                settings.Interval);
         });
         registration.RegisterLifecycle(services => new FieldActivation(() => services.Resolve<MeteorField>(Field.Key)));
         registration.RegisterMacroStep(BattleMechanicDependencies.BeforeMovementMacro, "Plugins.Meteors.Move",
             (services, args) => new CallbackCommand(() => services.Resolve<MeteorField>(Field.Key).Prepare(
-                (IReadOnlyCollection<IGameItem>)args[0], Elapsed(services))));
+                (IReadOnlyCollection<IGameItem>)args[0])));
         registration.RegisterMacroStep(BattleMechanicDependencies.CollisionFrameMacro, "Plugins.Meteors.Collide",
             (services, args) => new CallbackCommand(() => services.Resolve<MeteorField>(Field.Key).Collide((WorldCollisionFrame)args[0])));
         registration.RegisterMacroStep(BattleMechanicDependencies.AfterCollisionsMacro, "Plugins.Meteors.Retire",
@@ -46,8 +46,6 @@ public sealed class MeteorsPlugin : IGamePlugin
             (services, data) => services.Resolve<MeteorField>(Field.Key).Restore(data.Deserialize<MeteorFieldSnapshot>()!));
     }
 
-    private static TimeSpan Elapsed(IGamePluginServices services) => services.Resolve<Func<TimeSpan>>(Clock.Key)();
-
     private static bool UsesRounds(IBattleRounds rounds, MeteorRuleSettings settings) =>
         rounds.IsTurnDriven || settings.RoundBased;
 
@@ -55,19 +53,19 @@ public sealed class MeteorsPlugin : IGamePlugin
     {
         var settings = MeteorRule.Read(services.Resolve<JsonElement>(GamePluginRule.SettingsKey(Parameter)), region);
         var roundBased = UsesRounds(services.Resolve<IBattleRounds>(BattleRoundDependencies.Rounds.Key), settings);
-        var policy = new MeteorSpawnPolicy(TimeSpan.FromSeconds(settings.IntervalSeconds), settings.Speed, settings.MaxActive, region);
+        var policy = new MeteorSpawnPolicy(settings.Speed, settings.MaxActive, region);
         var objects = new MeteorObjects(policy, services.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage),
             (id, properties) => services.Resolve<IGameItem>(ItemDependencies.Create, Meteor.Kind, id, properties));
         var motion = new MeteorMotion(region,
             (item, position) => services.Resolve<ICommand>(PositionSetter, item, position).Execute(), roundBased);
         return new MeteorField(policy, objects, motion,
             services.Resolve<IBattleShipClassifier>(BattleMechanicDependencies.Ships),
-            services.Resolve<IProjectileCollisionDetector>(BattleMechanicDependencies.CollisionDetector), null, Elapsed(services), roundBased);
+            services.Resolve<IProjectileCollisionDetector>(BattleMechanicDependencies.CollisionDetector), services.Resolve<IMeteorSchedule>(Schedule.Key));
     }
 
     private sealed class FieldActivation(Func<MeteorField> field) : IGameMechanicLifecycle
     {
-        public void Activate() => field();
+        public void Activate() => field().Activate();
         public void Suspend() { }
     }
 }

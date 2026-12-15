@@ -4,6 +4,6 @@ namespace SpaceBattle.Meteors;
 
 internal interface IMeteorObjects
 {
-    void Spawn(TimeSpan elapsed, long index);
+    void Spawn(long timestamp, long index);
     void Remove(IGameItem item);
 }

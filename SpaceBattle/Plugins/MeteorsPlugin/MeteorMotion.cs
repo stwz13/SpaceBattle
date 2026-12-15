@@ -9,20 +9,20 @@ internal sealed class MeteorMotion(MeteorRegion region, Action<IGameItem, Vector
 
     public MeteorMotion(MeteorRegion region, Action<IGameItem, Vector> writePosition) : this(region, writePosition, false) { }
 
-    public void Move(IGameItem item, TimeSpan elapsed)
+    public void Move(IGameItem item, long timestamp)
     {
         var position = (Vector)item.GetProperty(nameof(IMoving.Position));
         var velocity = (Vector)item.GetProperty(nameof(IMoving.Velocity));
         var endX = roundBased ? (int)Math.Clamp((long)position.Coordinates[0] + velocity.Coordinates[0], _region.LeftX, _region.RightX)
-            : PositionAtElapsedTime(item, velocity, elapsed);
+            : PositionAtElapsedTime(item, velocity, timestamp);
         if (endX == position.Coordinates[0]) return;
         _writePosition(item, new Vector(endX, position.Coordinates[1]));
     }
 
-    private int PositionAtElapsedTime(IGameItem item, Vector velocity, TimeSpan elapsed)
+    private int PositionAtElapsedTime(IGameItem item, Vector velocity, long timestamp)
     {
         var spawnX = (int)item.GetProperty(Meteor.SpawnX);
-        var age = elapsed - TimeSpan.FromTicks((long)item.GetProperty(Meteor.SpawnTicks));
+        var age = TimeSpan.FromTicks(timestamp) - TimeSpan.FromTicks((long)item.GetProperty(Meteor.SpawnTicks));
         var seconds = Math.Max(0, age.TotalSeconds);
         var distance = (int)Math.Min(_region.Width, Math.Floor(Math.Abs(velocity.Coordinates[0]) * seconds));
         return spawnX + Math.Sign(velocity.Coordinates[0]) * distance;
