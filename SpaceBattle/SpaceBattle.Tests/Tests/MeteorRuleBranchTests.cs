@@ -17,9 +17,9 @@ public sealed class MeteorRuleBranchTests
         var motion = CreatePlugin("MeteorMotion", [region, write, true]);
         var move = motion.GetType().GetMethod("Move")!;
 
-        move.Invoke(motion, [meteor, TimeSpan.FromSeconds(200)]);
+        move.Invoke(motion, [meteor, 200L]);
         Assert.Equal(new Vector(3, 0), meteor.GetProperty("Position"));
-        move.Invoke(motion, [meteor, TimeSpan.FromSeconds(200)]);
+        move.Invoke(motion, [meteor, 200L]);
         Assert.Equal(new Vector(4, 0), meteor.GetProperty("Position"));
     }
 
@@ -27,7 +27,7 @@ public sealed class MeteorRuleBranchTests
     public void Meteor_Components_Reject_A_Missing_Dependency_Without_Publishing_An_Object()
     {
         var region = CreatePlugin("MeteorRegion", [-4, 4, 0, 1, 2]);
-        var policy = CreatePlugin("MeteorSpawnPolicy", [TimeSpan.FromSeconds(2), 2, 2, region]);
+        var policy = CreatePlugin("MeteorSpawnPolicy", [2, 2, region]);
         var storage = new Mock<IGameItemStorage>(MockBehavior.Strict);
         Action<string, IReadOnlyDictionary<string, object>> create = (_, _) => throw new InvalidOperationException("Unexpected spawn");
         Action<IGameItem, Vector> writePosition = (_, _) => throw new InvalidOperationException("Unexpected movement");
@@ -36,7 +36,7 @@ public sealed class MeteorRuleBranchTests
         var objects = CreatePlugin("MeteorObjects", [policy, storage.Object, create]);
         var motion = CreatePlugin("MeteorMotion", [region, writePosition]);
         VerifyPluginGuards("MeteorField", [policy, objects, motion,
-            Mock.Of<IBattleShipClassifier>(), Mock.Of<IProjectileCollisionDetector>(), null, TimeSpan.Zero], "policy", "objects", "motion", "ships", "detector");
+            Mock.Of<IBattleShipClassifier>(), Mock.Of<IProjectileCollisionDetector>(), new RoundMeteorSchedule(Mock.Of<IBattleRounds>(), 2)], "policy", "objects", "motion", "ships", "detector", "schedule");
         storage.VerifyNoOtherCalls();
     }
 
@@ -44,7 +44,7 @@ public sealed class MeteorRuleBranchTests
     public void A_Meteor_Collides_Only_With_Operational_Ships_That_Have_A_Valid_Path()
     {
         var region = CreatePlugin("MeteorRegion", [-4, 4, 0, 1, 2]);
-        var policy = CreatePlugin("MeteorSpawnPolicy", [TimeSpan.FromSeconds(2), 2, 2, region]);
+        var policy = CreatePlugin("MeteorSpawnPolicy", [2, 2, region]);
         var storage = new Mock<IGameItemStorage>(MockBehavior.Strict);
         var objects = CreatePlugin("MeteorObjects",
             [policy, storage.Object, (Action<string, IReadOnlyDictionary<string, object>>)((_, _) => { })]);
@@ -71,7 +71,7 @@ public sealed class MeteorRuleBranchTests
             });
         var classifier = Mock.Of<IBattleShipClassifier>(value => value.IsShip(It.IsAny<IGameItem>()) == true);
         var rule = CreatePlugin("MeteorField",
-            [policy, objects, motion, classifier, detector.Object, null, TimeSpan.Zero]);
+            [policy, objects, motion, classifier, detector.Object, new RoundMeteorSchedule(Mock.Of<IBattleRounds>(), 2)]);
 
         rule.GetType().GetMethod("Collide")!.Invoke(rule, [frame]);
         detector.Verify(value => value.FirstHit(mine, It.IsAny<MovementSegment>(), It.IsAny<IEnumerable<(IGameItem, MovementSegment)>>()), Times.Once);

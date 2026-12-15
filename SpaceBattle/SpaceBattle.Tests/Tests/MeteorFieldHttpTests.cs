@@ -23,6 +23,20 @@ public sealed partial class MeteorFieldHttpTests
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     [Fact]
+    public async Task Round_Spawns_And_Impact_Do_Not_Require_Clock_Advance()
+    {
+        await using var factory = new Factory(new TestClock());
+        using var first = Player(factory, "p1");
+        using var second = Player(factory, "p2");
+        await Publish(factory);
+        await Start(first, second, 2, rounds: true);
+        await Ship(first, "s1", "p1", 0, 10);
+        await Ship(second, "s2", "p2", 0, 0);
+        await Eventually(async () => (await Observe(first)).Progress == new BattleOutcome(true, true, "p1"));
+        Assert.True((await Observe(first)).Items.Single(item => item.Id == "s2").Destroyed);
+    }
+
+    [Fact]
     public async Task A_Full_Field_Skips_Spawns_And_The_Next_Slot_Survives_Restore()
     {
         var clock = new TestClock();
@@ -112,6 +126,8 @@ public sealed partial class MeteorFieldHttpTests
     }
 
     [Theory]
+    [InlineData("""{"intervalRounds":2,"intervalSeconds":1,"speed":1,"maxActive":1}""")]
+    [InlineData("""{"intervalRounds":0,"speed":1,"maxActive":1}""")]
     [InlineData("null")]
     [InlineData("{\"intervalSeconds\":0,\"speed\":2,\"maxActive\":1}")]
     [InlineData("{\"intervalSeconds\":2,\"speed\":-1,\"maxActive\":1}")]
@@ -153,10 +169,12 @@ public sealed partial class MeteorFieldHttpTests
         return await admin.PutAsync($"/rule-library/plugins/{Package}", body);
     }
 
-    private static async Task Start(HttpClient first, HttpClient second, int maxActive)
+    private static async Task Start(HttpClient first, HttpClient second, int maxActive, bool rounds = false)
     {
         await Lobby(first);
-        var parameters = new Dictionary<string, object> { ["Battle.Meteors"] = new { intervalSeconds = 2, speed = 2, maxActive } };
+        var parameters = new Dictionary<string, object> { ["Battle.Meteors"] = rounds
+            ? new { intervalRounds = 2, speed = 2, maxActive }
+            : new { intervalSeconds = 2, speed = 2, maxActive } };
         using var proposal = await first.PutAsJsonAsync(Rules, CurrentBattleTestConfiguration.Rules(new { plugins = new[] { Package },
             actions = new Dictionary<string, string[]> { ["Rotation"] = ["Commands.SpaceBattle_Lib_RotateCommand", "Commands.SpaceBattle_Lib_RotateCommand"] },
             availableActions = new[] { "Rotation" }, parameters }));

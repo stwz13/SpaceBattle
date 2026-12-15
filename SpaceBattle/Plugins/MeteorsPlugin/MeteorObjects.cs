@@ -9,7 +9,7 @@ internal sealed class MeteorObjects(MeteorSpawnPolicy policy, IGameItemStorage s
     private readonly IGameItemStorage _storage = storage ?? throw new ArgumentNullException(nameof(storage));
     private readonly Action<string, IReadOnlyDictionary<string, object>> _create = create ?? throw new ArgumentNullException(nameof(create));
 
-    public void Spawn(TimeSpan elapsed, long index)
+    public void Spawn(long timestamp, long index)
     {
         var region = _policy.Region;
         var fromLeft = index % 2 == 0;
@@ -23,7 +23,7 @@ internal sealed class MeteorObjects(MeteorSpawnPolicy policy, IGameItemStorage s
             [nameof(IRotating.Direction)] = new Angle(fromLeft ? 0 : Angle.Denominator / 2),
             [nameof(IDestructible.Destroyed)] = false,
             [Meteor.SpawnX] = x,
-            [Meteor.SpawnTicks] = elapsed.Ticks,
+            [Meteor.SpawnTicks] = timestamp,
         });
     }
 

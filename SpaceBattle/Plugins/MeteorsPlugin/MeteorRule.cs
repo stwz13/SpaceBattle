@@ -21,7 +21,7 @@ internal static class MeteorRule
         {
             RoundBased = input.IntervalRounds.HasValue
         };
-        if (settings.IntervalSeconds < 1 || settings.Speed < 1 || settings.MaxActive < 1 || settings.MaxActive > region.MaxActive)
+        if (settings.Interval < 1 || settings.Speed < 1 || settings.MaxActive < 1 || settings.MaxActive > region.MaxActive)
             throw new ArgumentException("Meteor interval, speed and count must be positive, and count must respect the server limit.");
         return settings;
     }

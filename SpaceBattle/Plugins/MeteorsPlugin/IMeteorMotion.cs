@@ -4,6 +4,6 @@ namespace SpaceBattle.Meteors;
 
 internal interface IMeteorMotion
 {
-    void Move(IGameItem item, TimeSpan elapsed);
+    void Move(IGameItem item, long timestamp);
     bool HasExited(IGameItem item);
 }
