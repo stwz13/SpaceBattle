@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-internal sealed class BattleProgressTracker : IBattleProgressTracker
+internal sealed class BattleProgressTracker : IRestorableBattleProgressTracker
 {
     private readonly IReadOnlyList<string> _players;
     public BattleProgress Current { get; private set; }
@@ -12,7 +12,7 @@ internal sealed class BattleProgressTracker : IBattleProgressTracker
         Current = restored ?? new BattleProgress(false, false, null);
     }
 
-    internal void Restore(BattleProgress progress) => Current = progress;
+    public void Restore(BattleProgress progress) => Current = progress ?? throw new ArgumentNullException(nameof(progress));
 
     public void Observe(IEnumerable<IGameItem> ships)
     {

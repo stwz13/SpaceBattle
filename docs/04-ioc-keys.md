@@ -229,6 +229,7 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 | `GameProjections.Result` | `Func<PlayerIdentity, JsonObject?>` для `/games/{id}/result` | Игровой пакет через `RegisterService`, скоуп партии |
 | `GameProjections.ProgramTurn` | `Func<PlayerIdentity, JsonObject?>` для входных данных программы игрока | Игровой пакет через `RegisterService`, скоуп партии |
 | `GamePlugins.ItemCreation` (`GamePluginDependencies.ItemCreation`) | `Func<string, bool>` для допуска к созданию вида предмета игроком | Игровой пакет, скоуп партии |
+| `Plugins.Battle.VictoryTracker` (`VictoryDependencies.Tracker.Key`) | Необязательный `IRestorableBattleProgressTracker` без аргументов | Один пакет условий победы, скоуп партии. Регистрируется до инициализации `battle-v1` |
 | `Plugins.Battle.Outcome` (`BattleMechanicDependencies.Outcome`) | `Func<BattleOutcome?>` | `BattleRulesPlugin`, скоуп партии |
 | `Plugins.Battle.Clock` (`BattleMechanicDependencies.Clock.Key`) | `IBattleElapsed`. В режиме программ возвращает нулевую длительность, для игровых механик используйте `ISimulationClock` | `BattleClockModule`, скоуп партии |
 | `Plugins.Battle.ClockControl` | Внутренний `IBattleClock` без аргументов для запуска, паузы и восстановления часов | `BattleClockModule`, скоуп партии. Общий экземпляр с `Plugins.Battle.Clock` |
