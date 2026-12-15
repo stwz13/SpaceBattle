@@ -31,8 +31,8 @@ public sealed class MovementPlugin : IGamePlugin
         registration.RegisterService(Movement, services => new WorldMovement([], (action, item) =>
             services.Resolve<ICommand>("Commands.Action", action, item), run =>
                 services.Resolve<IErrorRecovery>(ErrorDependencies.Recovery, services.Resolve<string>(GamePluginDependencies.GameId)).Execute(run)));
-        registration.RequireDependency(MovementDependencies.HasPendingPath.Key);
-        registration.RequireDependency(MovementDependencies.WritePosition);
+        registration.RequireDependency(MovementDependencies.HasPendingPath);
+        registration.RequireDependency<ICommand>(MovementDependencies.WritePosition);
         registration.RegisterPropertyWriter<IMoving>(nameof(IMoving.Position), (services, item, value, write) =>
             services.Resolve<ICommand>(MovementDependencies.WritePosition, item, value, write));
         RegisterToggle(registration, "StartMovement", MovementDependencies.Start, true);

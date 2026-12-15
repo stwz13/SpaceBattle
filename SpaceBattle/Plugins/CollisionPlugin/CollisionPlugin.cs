@@ -8,7 +8,7 @@ public sealed class CollisionPlugin : IGamePlugin
 
     public void Configure(IGamePluginRegistration registration)
     {
-        registration.RequireDependency(WorldCollisionDependencies.Check);
+        registration.RequireDependency<ICommand>(WorldCollisionDependencies.Check);
         var catalog = registration.ServerSettings.ValueKind == System.Text.Json.JsonValueKind.Undefined
             ? GeneratedCollisionCatalog.Default : GeneratedCollisionCatalog.Load(registration.ServerSettings);
         registration.RegisterService(CollisionDependencies.PairDetector, _ => catalog);

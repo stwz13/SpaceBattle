@@ -17,7 +17,7 @@ internal sealed class AutomaticProgramBattleMechanic(Func<IPlayerProgramStore, S
     public void Configure(IGamePluginRegistration registration)
     {
         registration.RequireGameStart();
-        registration.RequireDependency(BattleRoundDependencies.Control.Key);
+        registration.RequireDependency(BattleRoundDependencies.Control);
         registration.RegisterService(BattleRoundDependencies.TurnDriven, _ => () => true);
         registration.RegisterInitialization(_ =>
         {

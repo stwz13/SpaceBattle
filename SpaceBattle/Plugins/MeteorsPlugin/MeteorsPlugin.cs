@@ -19,7 +19,7 @@ public sealed class MeteorsPlugin : IGamePlugin
             : registration.ServerSettings.Deserialize<MeteorFieldOptions>() ?? throw new ArgumentException("Expected field options.");
         var region = options.Read();
         var defaults = JsonSerializer.SerializeToElement(new { intervalSeconds = 2, speed = 2, maxActive = Math.Min(2, region.MaxActive) });
-        registration.RequireDependency(BattleRoundDependencies.Rounds.Key);
+        registration.RequireDependency(BattleRoundDependencies.Rounds);
         registration.RegisterItemKind(new GamePluginItemKind(Meteor.Kind, Meteor.Properties, serverManaged: true));
         registration.RegisterRuleParameter(new GamePluginRule(Parameter, defaults, value => MeteorRule.Read(value, region)));
         registration.RegisterService(Field, services => Create(services, region));
