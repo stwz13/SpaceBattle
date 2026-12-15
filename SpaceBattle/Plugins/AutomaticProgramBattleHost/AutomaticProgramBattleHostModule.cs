@@ -8,7 +8,8 @@ public sealed class AutomaticProgramBattleHostModule : IHttpHostModule
 {
     public void Configure(IServiceCollection services, IConfiguration configuration)
     {
-        var interval = configuration.GetValue("PlayerPrograms:Automatic:TurnInterval", TimeSpan.FromSeconds(1));
+        var interval = configuration.GetValue<TimeSpan?>("PlayerPrograms:Automatic:CleanupRetryInterval")
+            ?? configuration.GetValue("PlayerPrograms:Automatic:TurnInterval", TimeSpan.FromSeconds(1));
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(interval, TimeSpan.Zero);
         services.TryAddShared<AutomaticProgramBattlePresence>();
         services.AddShared<IGameRuleParameter>(new ProgramSourcesRule(configuration.GetValue<bool>("PlayerPrograms:Automatic:Only")));

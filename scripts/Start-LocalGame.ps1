@@ -4,7 +4,7 @@ param(
     [switch]$Https,
     [ValidateNotNullOrEmpty()]
     [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9-]{0,79}$')][string[]]$Game = @('duel', 'duel-2', 'duel-3'),
-    [TimeSpan]$TurnInterval = '00:00:00.250',
+    [Alias('TurnInterval')][TimeSpan]$CleanupRetryInterval = '00:00:00.250',
     [switch]$Dashboard,
     [switch]$AllowMixedOrders,
     [switch]$NoBuild
@@ -14,10 +14,14 @@ $ErrorActionPreference = 'Stop'
 if (-not [System.Net.IPAddress]::IsLoopback($ListenAddress) -and -not $Https) {
     throw 'Для приёма соединений с другого устройства запустите HTTPS и настройте сертификат сервера.'
 }
-if (!$PSBoundParameters.ContainsKey('TurnInterval') -and $env:PlayerPrograms__Automatic__TurnInterval) {
-    $TurnInterval = [TimeSpan]::Parse($env:PlayerPrograms__Automatic__TurnInterval)
+if (!$PSBoundParameters.ContainsKey('CleanupRetryInterval')) {
+    if ($env:PlayerPrograms__Automatic__CleanupRetryInterval) {
+        $CleanupRetryInterval = [TimeSpan]::Parse($env:PlayerPrograms__Automatic__CleanupRetryInterval)
+    } elseif ($env:PlayerPrograms__Automatic__TurnInterval) {
+        $CleanupRetryInterval = [TimeSpan]::Parse($env:PlayerPrograms__Automatic__TurnInterval)
+    }
 }
-if ($TurnInterval -le [TimeSpan]::Zero) { throw 'Пауза между раундами должна быть больше нуля.' }
+if ($CleanupRetryInterval -le [TimeSpan]::Zero) { throw 'Интервал повторной очистки должен быть больше нуля.' }
 $server = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $serverProject = Join-Path $server 'SpaceBattle/SpaceBattle.Http'
 $project = Join-Path $serverProject 'SpaceBattle.Http.csproj'
@@ -56,7 +60,7 @@ $settings = @{
     Dashboard__Enabled = $Dashboard.IsPresent.ToString().ToLowerInvariant()
     LocalGames__Enabled = 'true'
     PlayerPrograms__Automatic__Only = (!$AllowMixedOrders.IsPresent).ToString().ToLowerInvariant()
-    PlayerPrograms__Automatic__TurnInterval = $TurnInterval.ToString('c')
+    PlayerPrograms__Automatic__CleanupRetryInterval = $CleanupRetryInterval.ToString('c')
     PlayerTokenIssuance__Lifetime = if ($env:PlayerTokenIssuance__Lifetime) { $env:PlayerTokenIssuance__Lifetime } else { '01:00:00' }
     LocalGames__Players__0 = 'p1'
     LocalGames__Players__1 = 'p2'
