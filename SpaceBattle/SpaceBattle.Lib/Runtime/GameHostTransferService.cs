@@ -11,6 +11,7 @@ public sealed class GameHostTransferService(IGameHostLifecycle lifecycle, object
     private int _limit;
     private IRemoteServer? _remote;
     private bool _confirming;
+    private bool _recovering;
 
     internal static IGameHostTransfer Create(IGameHostLifecycle lifecycle, object gate,
         Func<Task<string>> pause, Func<IReadOnlyCollection<IMessage>, Task> resume) =>
@@ -30,7 +31,7 @@ public sealed class GameHostTransferService(IGameHostLifecycle lifecycle, object
                 return true;
             }
             if (_lifecycle.State != GameHostState.Moving || _buffer is null) return false;
-            if (_confirming) throw new ServerOverloadedException("The game transfer is being committed.");
+            if (_confirming || _recovering) throw new ServerOverloadedException("The game transfer is being committed.");
             if (_buffer.Count >= _limit) throw new ServerOverloadedException("The transfer buffer is full.");
             _buffer.Add(message);
             return true;
@@ -62,22 +63,18 @@ public sealed class GameHostTransferService(IGameHostLifecycle lifecycle, object
             _lifecycle.MarkMoved();
         }, requireBuffer: true).GetAwaiter().GetResult();
     }
-    public Task Cancel()
+    public Task Cancel() => Confirm(_resume, () =>
     {
-        lock (_gate)
-        {
-            EnsureNotConfirming();
-            var resumed = _resume(_buffer?.ToArray() ?? []);
-            _buffer = null;
-            _lifecycle.Resume();
-            return resumed;
-        }
-    }
+        _lifecycle.Resume();
+        _recovering = false;
+    }, recovering: true);
+
     public void CompleteRelocation()
     {
         lock (_gate)
         {
             EnsureNotConfirming();
+            if (_recovering || _lifecycle.State != GameHostState.Moving) throw new InvalidOperationException("No relocation in progress.");
             _buffer = null;
             _lifecycle.Resume();
         }
@@ -104,17 +101,24 @@ public sealed class GameHostTransferService(IGameHostLifecycle lifecycle, object
         });
     }
 
-    private async Task Confirm(Func<IReadOnlyCollection<IMessage>, Task> confirm, Action publish, bool requireBuffer = false)
+    private Task Confirm(Func<IReadOnlyCollection<IMessage>, Task> confirm, Action publish, bool requireBuffer = false, bool recovering = false)
     {
         IReadOnlyCollection<IMessage> buffered;
         lock (_gate)
         {
             EnsureNotConfirming();
-            if (_lifecycle.State != GameHostState.Moving || (requireBuffer && _buffer is null))
+            if ((_recovering && !recovering) || _lifecycle.State != GameHostState.Moving || (requireBuffer && _buffer is null))
                 throw new InvalidOperationException("The game has no active transfer.");
             buffered = _buffer?.ToArray() ?? [];
+            _recovering = recovering;
             _confirming = true;
         }
+        return FinishConfirmation(confirm, publish, buffered);
+    }
+
+    private async Task FinishConfirmation(Func<IReadOnlyCollection<IMessage>, Task> confirm,
+        Action publish, IReadOnlyCollection<IMessage> buffered)
+    {
         try
         {
             await confirm(buffered).ConfigureAwait(false);
