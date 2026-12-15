@@ -35,7 +35,7 @@ internal sealed class AutomaticProgramBattleMechanic(Func<IPlayerProgramStore, S
             var sessions = bind(store);
             var dispatcher = new RoundProgramOrderDispatcher(services.Resolve<IMessageInterpreter>(MessagePipelineDependencies.Interpreter));
             var battle = new AutomaticProgramBattle(gameId, players, store,
-                new SessionAutomaticProgramOrders(sessions, dispatcher, report), clock, interval, report,
+                new SessionAutomaticProgramOrders(sessions, dispatcher, report), report,
                 services.Resolve<IBattleRoundControl>(BattleRoundDependencies.Control.Key),
                 services.Resolve<HumanRoundOrders>(HumanOrders.Key));
             return new SessionAutomaticProgramBattle(battle, sessions, gameId, clock, interval, report);

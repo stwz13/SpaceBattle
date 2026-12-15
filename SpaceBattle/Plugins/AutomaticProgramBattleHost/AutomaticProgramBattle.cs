@@ -2,26 +2,23 @@ using SpaceBattle.Lib;
 namespace SpaceBattle.Plugins;
 
 internal sealed class AutomaticProgramBattle(string gameId, IReadOnlyList<string> participants,
-    IPlayerProgramStore store, IProgramOrderFlow programs, TimeProvider clock, TimeSpan interval,
+    IPlayerProgramStore store, IProgramOrderFlow programs,
     Action<string, Exception> report, IBattleRoundControl rounds, IHumanRoundOrders humanOrders) : IGameMechanicLifecycle
 {
     private readonly PlayerIdentity[] _players = (participants ?? throw new ArgumentNullException(nameof(participants)))
         .Select(player => new PlayerIdentity(player, gameId, false)).ToArray();
     private readonly IPlayerProgramStore _store = store ?? throw new ArgumentNullException(nameof(store));
     private readonly IProgramOrderFlow _programs = programs ?? throw new ArgumentNullException(nameof(programs));
-    private readonly TimeProvider _clock = clock ?? throw new ArgumentNullException(nameof(clock));
     private readonly Action<string, Exception> _report = report ?? throw new ArgumentNullException(nameof(report));
     private readonly IBattleRoundControl _rounds = rounds ?? throw new ArgumentNullException(nameof(rounds));
     private CancellationTokenSource? _active;
     private Task<ProgramOrder?[]>? _round;
-    private DateTimeOffset _nextTurn;
 
     public void Activate()
     {
         if (_active is not null) return;
         _ = SavePrograms();
         _active = new CancellationTokenSource();
-        _nextTurn = _clock.GetUtcNow();
     }
 
     public void Suspend()
@@ -44,13 +41,11 @@ internal sealed class AutomaticProgramBattle(string gameId, IReadOnlyList<string
             if (!round.IsCompleted) return;
             _round = null;
             humanOrders.Close();
-            _nextTurn = _clock.GetUtcNow() + interval;
             if (round.IsCompletedSuccessfully) Dispatch(round.GetAwaiter().GetResult());
             else if (round.Exception is { } error) _report($"Automatic turn failed in {gameId}.", error);
             _rounds.Release();
             return;
         }
-        if (_clock.GetUtcNow() < _nextTurn) return;
         var token = active.Token;
         humanOrders.Open();
         _round = Task.Run(() => Task.WhenAll(_players.Select(player => ReadOrder(player, token))), token);

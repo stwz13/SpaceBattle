@@ -21,7 +21,7 @@ internal sealed class SessionAutomaticProgramBattle(AutomaticProgramBattle battl
         if (_active) return;
         Battle.Activate();
         _active = true;
-        _retryAfter = _clock.GetUtcNow();
+        _retryAfter = default;
     }
 
     public void Suspend()
@@ -35,14 +35,14 @@ internal sealed class SessionAutomaticProgramBattle(AutomaticProgramBattle battl
     public void Tick()
     {
         if (!_active) return;
-        var now = _clock.GetUtcNow();
-        if (now < _retryAfter) return;
         if (SuspensionCleanup.IsCompletedSuccessfully)
         {
             Battle.Tick();
             return;
         }
         if (!SuspensionCleanup.IsFaulted) return;
+        var now = _clock.GetUtcNow();
+        if (now < _retryAfter) return;
         _retryAfter = now + interval;
         SuspensionCleanup = CloseSessions();
     }
