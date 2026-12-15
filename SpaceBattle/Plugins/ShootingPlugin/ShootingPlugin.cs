@@ -78,11 +78,12 @@ public sealed class ShootingPlugin : IGamePlugin
                     services.Resolve<IBattleShipClassifier>(BattleMechanicDependencies.Ships),
                     services.Resolve<IFrameCollisionDetector>(CollisionDependencies.FrameDetector.Key),
                     (source, target) => new MacroCommand([
-                        services.Resolve<ICommand>("Context.Hit", new CommandContext(new Dictionary<string, IGameItem>
+                        new CallbackCommand(() => services.ExecuteAction(() =>
+                            services.Resolve<ICommand>("Context.Hit", new CommandContext(new Dictionary<string, IGameItem>
                         {
                             ["Source"] = source,
                             ["Target"] = target
-                        })),
+                        })).Execute())),
                         new CallbackCommand(() => lifecycle.Retire(source))
                     ]));
             });

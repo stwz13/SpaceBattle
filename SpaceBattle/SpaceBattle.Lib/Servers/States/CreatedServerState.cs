@@ -8,9 +8,9 @@ internal sealed class CreatedServerState : OpenServerState
 
     public override void Start(IServerContext server)
     {
-        server.Become(RunningServerState.Instance);
         server.SpawnInitialThreads();
         server.RunThreads();
+        server.Become(RunningServerState.Instance);
     }
 
     public override IServerThread AddThread(IServerContext server) => server.Spawn();

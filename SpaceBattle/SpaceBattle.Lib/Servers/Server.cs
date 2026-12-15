@@ -90,10 +90,22 @@ public class Server : IServer, IServerContext, IServerThreadMembership
 
     public void Start()
     {
+        Exception failure;
+        Task cleanupTask;
         lock (_gate)
         {
-            _state.Start(this);
+            try { _state.Start(this); return; }
+            catch (Exception error) when (_state == CreatedServerState.Instance)
+            {
+                _state = ClosedServerState.Instance;
+                failure = error;
+                try { cleanupTask = _topology.AbortStartup(); }
+                catch (Exception cleanup) { throw new AggregateException(error, cleanup); }
+            }
         }
+        try { cleanupTask.GetAwaiter().GetResult(); }
+        catch (Exception cleanup) { throw new AggregateException(failure, cleanup); }
+        System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
     }
 
     public IServerThread AddThread()

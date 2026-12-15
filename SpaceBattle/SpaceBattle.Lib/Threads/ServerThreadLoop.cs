@@ -37,7 +37,10 @@ public sealed class ServerThreadLoop : IServerThreadLoop
         }
         else
         {
-            _executor.Receive(_inbox.Take());
+            ICommand next;
+            try { next = _inbox.Take(); }
+            catch (InvalidOperationException) when (!IsRunning) { return; }
+            if (IsRunning) _executor.Receive(next);
         }
     }
 
