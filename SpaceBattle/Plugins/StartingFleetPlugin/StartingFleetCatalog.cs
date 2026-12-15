@@ -98,19 +98,25 @@ public sealed class StartingFleetCatalog
         {
             if (!selected.Contains(name) || properties is null)
                 throw new ArgumentException($"Unknown initial settings for template '{name}'.");
-            var template = Find(name);
-            var adjustable = template.Adjustable ?? [];
-            var decoded = new Dictionary<string, object>(StringComparer.Ordinal);
-            foreach (var (property, supplied) in properties)
-            {
-                if (!adjustable.TryGetValue(property, out var constraint))
-                    throw new ArgumentException($"An initial setting is outside the allowed range for '{name}'.");
-                var tag = template.Properties[property].GetProperty("type").GetString()!;
-                decoded.Add(property, _valueTypes[tag].Read(supplied, constraint));
-            }
-            initial.Add(name, decoded);
+            initial.Add(name, Decode(name, properties));
         }
-        return new Selection(settings.Fleets, initial);
+        var overrides = FleetSlotSettings.Read(settings.Overrides, settings.Fleets, Decode);
+        return new Selection(settings.Fleets, initial, overrides);
+    }
+
+    private Dictionary<string, object> Decode(string name, Dictionary<string, JsonElement> properties)
+    {
+        var template = Find(name);
+        var adjustable = template.Adjustable ?? [];
+        var decoded = new Dictionary<string, object>(StringComparer.Ordinal);
+        foreach (var (property, supplied) in properties)
+        {
+            if (!adjustable.TryGetValue(property, out var constraint))
+                throw new ArgumentException($"An initial setting is outside the allowed range for '{name}'.");
+            var tag = template.Properties[property].GetProperty("type").GetString()!;
+            decoded.Add(property, _valueTypes[tag].Read(supplied, constraint));
+        }
+        return decoded;
     }
 
     internal Template Find(string name) => !string.IsNullOrWhiteSpace(name) && _catalog.Templates.TryGetValue(name, out var template)
@@ -122,8 +128,10 @@ public sealed class StartingFleetCatalog
         selection.Fleets.Values.SelectMany(fleet => fleet).Select(Find).DistinctBy(template => template.Kind)
             .Select(template => KeyValuePair.Create(template.Kind, template.Properties.Keys.Concat(Managed)));
 
-    internal sealed record Selection(Dictionary<string, string[]> Fleets, Dictionary<string, Dictionary<string, object>> Initial);
-    private sealed record SelectionInput(Dictionary<string, string[]> Fleets, Dictionary<string, Dictionary<string, JsonElement>>? Initial);
+    internal sealed record Selection(Dictionary<string, string[]> Fleets, Dictionary<string, Dictionary<string, object>> Initial,
+        IReadOnlyDictionary<(string Player, int Slot), Dictionary<string, object>> Overrides);
+    private sealed record SelectionInput(Dictionary<string, string[]> Fleets, Dictionary<string, Dictionary<string, JsonElement>>? Initial,
+        FleetSlotSettings[]? Overrides);
     internal sealed record Template(string Kind, Dictionary<string, JsonElement> Properties, Dictionary<string, JsonElement>? Adjustable);
     internal sealed record Spawn(int X, int Y, int Step, int Direction);
     private sealed record Catalog(int MaxSize, Spawn[] Spawns, Dictionary<string, Template> Templates);

@@ -36,7 +36,9 @@ public sealed class StartingFleetPlanner(StartingFleetCatalog catalog) : IStarti
         var template = _catalog.Find(name);
         var properties = template.Properties.ToDictionary(pair => pair.Key, pair => values.Decode(JsonNode.Parse(pair.Value.GetRawText())!),
             StringComparer.Ordinal);
-        if (selection.Initial.TryGetValue(name, out var overrides))
+        if (selection.Initial.TryGetValue(name, out var initial))
+            foreach (var (key, value) in initial) properties[key] = value;
+        if (selection.Overrides.TryGetValue((player, slot + 1), out var overrides))
             foreach (var (key, value) in overrides) properties[key] = value;
         var spawn = _catalog.Seat(seat);
         properties.Add(StartingFleetCatalog.Owner, player);
