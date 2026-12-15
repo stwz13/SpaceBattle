@@ -108,7 +108,9 @@ public sealed class BattleRulesPlugin(TimeProvider clock) : IGamePlugin
     {
         var participants = services.Resolve<IReadOnlyList<string>>(GamePluginDependencies.Participants);
         if (participants.Count != 2) throw new ArgumentException("Battle rules require two participants.");
-        return new RuleDrivenBattleProgress(new BattleProgressTracker(participants, null));
+        var tracker = ScopeExecution.TryResolve<IRestorableBattleProgressTracker>(VictoryDependencies.Tracker.Key, out var selected)
+            ? selected : new BattleProgressTracker(participants, null);
+        return new RuleDrivenBattleProgress(tracker);
     }
 
     private static BattleClock Clock(IGamePluginServices services) =>

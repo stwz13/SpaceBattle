@@ -1,21 +1,25 @@
 namespace SpaceBattle.Lib;
 
-internal sealed class RuleDrivenBattleProgress(IBattleProgressTracker tracker) : IBattleProgressTracker
+internal sealed class RuleDrivenBattleProgress(IRestorableBattleProgressTracker tracker) : IRestorableBattleProgressTracker
 {
+    private readonly IRestorableBattleProgressTracker _tracker = tracker ?? throw new ArgumentNullException(nameof(tracker));
     private BattleProgress? _ruleOutcome;
-    public BattleProgress Current => _ruleOutcome ?? tracker.Current;
+    public BattleProgress Current => _ruleOutcome ?? _tracker.Current;
 
     public void Observe(IEnumerable<IGameItem> ships)
     {
-        if (_ruleOutcome is null)
-            tracker.Observe(ships);
+        if (!Current.IsFinished) _tracker.Observe(ships);
     }
 
-    internal void Restore(BattleProgress progress)
+    public void Restore(BattleProgress progress)
     {
-        if (tracker is BattleProgressTracker restored) restored.Restore(progress);
+        ArgumentNullException.ThrowIfNull(progress);
+        _tracker.Restore(progress);
         _ruleOutcome = progress.IsFinished ? progress : null;
     }
 
-    public void Draw() => _ruleOutcome = new BattleProgress(true, true, null);
+    public void Draw()
+    {
+        if (!Current.IsFinished) _ruleOutcome = new BattleProgress(true, true, null);
+    }
 }
