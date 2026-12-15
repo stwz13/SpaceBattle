@@ -78,8 +78,8 @@ public class ServerThread : IServerThread, ICommand
     public void HardStop()
     {
         Interlocked.Exchange(ref _closing, 1);
-        _inboxIn.CompleteAdding();
         _processing.StopImmediately();
+        _inboxIn.CompleteAdding();
     }
 
     public void SoftStop()
