@@ -9,6 +9,7 @@ public interface IServerThreadTopology
     IServerThread Spawn();
     IServerThread SpawnAndRun();
     void RunAll();
+    Task AbortStartup() => Shutdown(thread => thread.HardStop());
     void StopThread(IServerThread thread);
     Task Shutdown(Action<IServerThread> send);
     ServerThreadMember BeginRemoval(string id);
