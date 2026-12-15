@@ -19,6 +19,7 @@ public sealed class RegisterIoCDependencyActionTransactions : ICommand
         var stop = new StopGameErrorAction(Ioc.Resolve<IManagedGameRegistry>(RuntimeServiceDependencies.Registry));
         var transaction = new ActionTransactionScope(_effects, () => stop.Apply(battle.Id));
         Ioc.Resolve<ItemInsertionUndoBinding>(TransactionScopeBindings.ItemInsertionUndo).Enable(transaction.CurrentUndo);
+        IoCRegistrar.Register(TransactionScopeBindings.ExecuteAction, _ => (Action<Action>)transaction.Execute);
         var inherited = TransactionScopeBindings.Inherited().ToArray();
         var composers = new[] { "Commands.Action", CommandContextDependencies.Action }
             .Select(key => (Key: key, Compose: inherited.First(bindings => bindings.ContainsKey(key))[key]))
