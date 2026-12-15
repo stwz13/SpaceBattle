@@ -31,7 +31,7 @@ public sealed partial class ManagedGameHost : IManagedGameHost
         _enqueue = enqueue ?? throw new ArgumentNullException(nameof(enqueue));
         _wake = wake ?? throw new ArgumentNullException(nameof(wake));
         _lifecycle = lifecycle ?? throw new ArgumentNullException(nameof(lifecycle));
-        _transfer = GameHostTransferService.Create(_lifecycle, _gate, PauseAndSnapshot, ActivateBuffered);
+        _transfer = GameHostTransferService.Create(_lifecycle, _gate, PauseAndSnapshot, ResumeBuffered);
     }
 
     internal IGameActivation Activation { get; set; } = GameActivation.None;

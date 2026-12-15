@@ -10,6 +10,21 @@ public sealed partial class ManagedGameHost
 
     public Task ActivateAsync(IReadOnlyCollection<IMessage> messages) => ActivateBuffered(messages);
 
+    // A failed activation may have already posted part of the frozen buffer.
+    private int _postedDuringRecovery;
+
+    private Task ResumeBuffered(IReadOnlyCollection<IMessage> messages) =>
+        RunOnThread(_thread, () =>
+        {
+            foreach (var message in messages.Skip(_postedDuringRecovery))
+            {
+                _post(_runner, message).Execute();
+                _postedDuringRecovery++;
+            }
+            ActivateCurrentGame();
+            _postedDuringRecovery = 0;
+        });
+
     private Task ActivateBuffered(IReadOnlyCollection<IMessage> messages)
     {
         ArgumentNullException.ThrowIfNull(messages);
