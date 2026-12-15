@@ -7,6 +7,11 @@ public static class GameRulesJson
     public static GameActionRules Read(JsonElement body)
     {
         if (body.ValueKind != JsonValueKind.Object) throw new JsonException("Expected a rules object.");
+        if (body.TryGetProperty("schemaVersion", out var version) && version.ValueKind != JsonValueKind.Array)
+        {
+            try { return GameInputCompatibility.ToRules(GameInputFacade.Default.ReadRules(body.GetRawText())); }
+            catch (FormatException error) { throw new JsonException(error.Message, error); }
+        }
         var hasActions = body.TryGetProperty("actions", out var actions);
         var hasParameters = body.TryGetProperty("parameters", out var parameters);
         if (body.TryGetProperty("plugins", out _) || body.TryGetProperty("availableActions", out _))
