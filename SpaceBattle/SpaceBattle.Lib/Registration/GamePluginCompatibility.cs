@@ -33,19 +33,31 @@ internal static class GamePluginCompatibility
 
     public static void ValidateKeys(IEnumerable<GamePluginPackage> plugins, IEnumerable<string> inheritedKeys)
     {
+        var packages = plugins.ToArray();
         var keys = inheritedKeys.ToHashSet(StringComparer.Ordinal);
         var actions = new HashSet<string>(StringComparer.Ordinal);
         var itemKinds = new HashSet<string>(StringComparer.Ordinal);
         var parameters = new HashSet<string>(StringComparer.Ordinal);
         var sections = new HashSet<string>(StringComparer.Ordinal);
 
-        foreach (var package in plugins)
+        foreach (var package in packages)
         {
             Check(keys, Keys(package), package.Name, "IoC key");
             Check(actions, Actions(package), package.Name, "player action");
             Check(itemKinds, ItemKinds(package), package.Name, "item kind");
             Check(parameters, Parameters(package), package.Name, "rule parameter");
             Check(sections, package.SnapshotSections.Keys, package.Name, "snapshot section");
+        }
+        var providers = packages.SelectMany(package => package.CommandKeys
+            .Select(key => KeyValuePair.Create(key, typeof(ICommand)))
+            .Concat(package.Services.Select(pair => KeyValuePair.Create(pair.Key, pair.Value.ProvidedType)))
+            .Concat(package.DependencyTypes)).ToDictionary();
+        foreach (var (key, expected) in packages.SelectMany(package => package.Requirements))
+        {
+            if (!providers.TryGetValue(key, out var provided))
+                throw new InvalidOperationException($"No plugin provides required dependency '{key}'.");
+            if (!expected.IsAssignableFrom(provided))
+                throw new InvalidOperationException($"Dependency '{key}' requires {expected}, provider declares {provided}.");
         }
     }
 

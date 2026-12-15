@@ -18,9 +18,9 @@ public sealed class BattleLimitsPlugin : IGamePlugin
             ? new BattleLimits(600, 30)
             : BattleLimitsRule.Read(registration.ServerSettings);
         var parameter = new BattleLimitsRule();
-        registration.RequireDependency(BattleMechanicDependencies.ProjectileLifecycle);
-        registration.RequireDependency(BattleMechanicDependencies.Clock.Key);
-        registration.RequireDependency(BattleRoundDependencies.Rounds.Key);
+        registration.RequireDependency<IProjectileLifecycle>(BattleMechanicDependencies.ProjectileLifecycle);
+        registration.RequireDependency(BattleMechanicDependencies.Clock);
+        registration.RequireDependency(BattleRoundDependencies.Rounds);
         registration.RegisterRuleParameter(new GamePluginRule(parameter.Name,
             defaults.RoundBased
                 ? JsonSerializer.SerializeToElement(new { battleRounds = defaults.BattleSeconds, projectileRounds = defaults.ProjectileSeconds })

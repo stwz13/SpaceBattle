@@ -28,8 +28,8 @@ public sealed class ShootingPlugin : IGamePlugin
         var key = GeneratedNames.CommandDependency(typeof(ShootCommand));
         registration.RegisterAction(new GamePluginAction("Shooting", [key], [key], fixedSequence: true));
 
-        registration.RequireDependency(MovementDependencies.Move);
-        registration.RequireDependency(MovementDependencies.HasPendingPath.Key);
+        registration.RequireDependency<ICommand>(MovementDependencies.Move);
+        registration.RequireDependency(MovementDependencies.HasPendingPath);
         var settingsValue = registration.ServerSettings;
         var options = settingsValue.ValueKind == JsonValueKind.Undefined ? new ShootingOptions() :
             settingsValue.Deserialize<ShootingOptions>() ?? throw new ArgumentException("Expected shooting settings.");
@@ -67,9 +67,9 @@ public sealed class ShootingPlugin : IGamePlugin
 
     private static void RegisterProjectileHits(IGamePluginRegistration registration)
     {
-        registration.RequireDependency(CollisionDependencies.FrameDetector.Key);
-        registration.RequireDependency(BattleMechanicDependencies.Ships);
-        registration.RequireDependency("Context.Hit");
+        registration.RequireDependency(CollisionDependencies.FrameDetector);
+        registration.RequireDependency<IBattleShipClassifier>(BattleMechanicDependencies.Ships);
+        registration.RequireDependency<ICommand>("Context.Hit");
         registration.RegisterMacroStep(BattleMechanicDependencies.CollisionFrameMacro, "Plugins.Collisions.ProjectileHits",
             (services, args) =>
             {

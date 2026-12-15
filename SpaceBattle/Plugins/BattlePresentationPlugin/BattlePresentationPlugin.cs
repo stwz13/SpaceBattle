@@ -9,8 +9,8 @@ public sealed class BattlePresentationPlugin : IGamePlugin
     public void Configure(IGamePluginRegistration registration)
     {
         ArgumentNullException.ThrowIfNull(registration);
-        registration.RequireDependency(BattleMechanicDependencies.Ships);
-        registration.RequireDependency(BattleMechanicDependencies.Outcome.Key);
+        registration.RequireDependency<IBattleShipClassifier>(BattleMechanicDependencies.Ships);
+        registration.RequireDependency(BattleMechanicDependencies.Outcome);
         registration.RegisterService(GameProjections.State, services => _ => JsonSerializer.SerializeToNode(
             BattlePresentation.State(Storage(services), ReadOutcome(services)), BattlePresentation.Json)!.AsObject());
         registration.RegisterService(GameProjections.Result, services => _ =>
