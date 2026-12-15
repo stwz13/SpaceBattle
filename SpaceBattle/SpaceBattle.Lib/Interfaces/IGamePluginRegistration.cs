@@ -15,6 +15,9 @@ public interface IGamePluginRegistration
     void RegisterMacroStep(GamePluginMacro macro, string key, Func<IGamePluginServices, object[], ICommand> create,
         string? after, string? before);
     void RequireDependency(string key);
+    void RequireDependency<T>(string key) where T : notnull => RequireDependency(key);
+    void RequireDependency<T>(GamePluginService<T> service) where T : class =>
+        RequireDependency<T>(service.Key);
 
     void RegisterLifecycle(Func<IGamePluginServices, IGameMechanicLifecycle> create);
     void ActivateAfterTick();

@@ -97,3 +97,17 @@ python ./plugins/Tools/generate_collisions.py --catalog -o ./data/collision-tree
 ## Восстановление партии
 
 Снимок хранит согласованные правила в `extensions.actionRules`, выбранные пакеты в `extensions.gamePlugins` и состояние механик в `extensions.pluginState`. На сервере восстановления должны быть доступны указанные в снимке пакеты. Для новых партий используйте JSON с явным списком пакетов, как в `StandardBattle.json`.
+
+## Контракт поставщика и потребителя
+
+Публикуйте общий ключ в сборке контрактов. Поставщик объявляет возвращаемый тип, потребитель передаёт типизированный ключ целиком.
+
+```csharp
+var key = GamePluginService<IDisposable>.Declare("Plugins.Example.Resource");
+// В поставщике
+registration.RegisterService(key, _ => new MemoryStream());
+// В потребителе
+registration.RequireDependency(key);
+```
+
+Для зависимости с аргументами используйте `RequireDependency<T>(string key)`. Для команды укажите `ICommand`. При подготовке плана и сборке скоупа сервер проверяет наличие поставщика и `expected.IsAssignableFrom(provided)` без вызова фабрик. Подтип подходит, объявленный `object` для ожидаемого `string` отклоняется. Прежняя перегрузка `RequireDependency(string)` проверяет только имя. Для ранней проверки расширение нужно перевести на типизированную перегрузку и пересобрать. [Регрессионные тесты](../SpaceBattle/SpaceBattle.Tests/Tests/PluginDependencyContractTests.cs)

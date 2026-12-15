@@ -13,8 +13,8 @@ internal sealed class BattleRecordingPlugin(BattleHistory history) : IGamePlugin
 
     public void Configure(IGamePluginRegistration registration)
     {
-        registration.RequireDependency(GameProjections.State.Key);
-        registration.RequireDependency(BattleRoundDependencies.Rounds.Key);
+        registration.RequireDependency(GameProjections.State);
+        registration.RequireDependency(BattleRoundDependencies.Rounds);
         registration.RegisterService(Abort, _ => new BattleAbortRequest());
         registration.RegisterService(Capture, services =>
         {

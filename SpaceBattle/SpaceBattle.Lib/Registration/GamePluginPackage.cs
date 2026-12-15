@@ -20,6 +20,8 @@ public sealed class GamePluginPackage
         Tick = registration.Tick;
         RequiredCommands = registration.RequiredCommands.ToArray();
         RequiredKeys = registration.RequiredKeys.ToArray();
+        Requirements = registration.Requirements.ToArray();
+        DependencyTypes = new Dictionary<string, Type>(registration.DependencyTypes);
         GeneratedCommands = registration.GeneratedCommands.ToArray();
         GeneratedViews = registration.GeneratedViews.ToArray();
         GeneratedProperties = registration.GeneratedProperties.ToArray();
@@ -57,6 +59,8 @@ public sealed class GamePluginPackage
     internal bool WaitForTick { get; }
     internal GamePluginTick? Tick { get; }
     internal IReadOnlyList<GamePluginMacro> RequiredCommands { get; }
+    internal IReadOnlyList<(string Key, Type Type)> Requirements { get; }
+    internal IReadOnlyDictionary<string, Type> DependencyTypes { get; }
     internal IReadOnlyList<string> RequiredKeys { get; }
     internal IReadOnlyList<(Type Command, Type Interface)> GeneratedCommands { get; }
     internal IReadOnlyList<Type> GeneratedViews { get; }
@@ -65,7 +69,7 @@ public sealed class GamePluginPackage
     internal sealed record GamePluginTick(GamePluginMacro Macro, Func<IGamePluginServices, object[]> Arguments,
         Func<IGamePluginServices, bool> ShouldRun);
 
-    internal sealed record ServiceFactory(bool Shared, Func<IGamePluginServices, object> Create);
+    internal sealed record ServiceFactory(Type ProvidedType, bool Shared, Func<IGamePluginServices, object> Create);
 
     public static GamePluginPackage Prepare(string name, IEnumerable<IGamePlugin> plugins, JsonElement settings = default)
     {
@@ -101,6 +105,15 @@ public sealed class GamePluginPackage
         public List<GamePluginMacro> RequiredCommands { get; } = [];
         public List<string> RequiredKeys { get; } = [];
 
+        public List<(string Key, Type Type)> Requirements { get; } = [];
+        public Dictionary<string, Type> DependencyTypes { get; } = new(StringComparer.Ordinal);
+
+        public void RequireDependency<T>(string key) where T : notnull
+        {
+            RequireDependency(key);
+            Requirements.Add((key, typeof(T)));
+        }
+
         public void RequireDependency(string key)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(key);
@@ -119,6 +132,7 @@ public sealed class GamePluginPackage
             if (!key.StartsWith("Plugins.", StringComparison.Ordinal) || key.Length == "Plugins.".Length || key != key.Trim())
                 throw new ArgumentException("Expected a dependency in the Plugins namespace.", nameof(key));
             Add(DependenciesByKey, key, (services, args) => resolve(services, args));
+            DependencyTypes.Add(key, typeof(T));
         }
 
         public void RegisterPropertyWriter<TView>(string property,
@@ -197,7 +211,7 @@ public sealed class GamePluginPackage
         {
             ArgumentNullException.ThrowIfNull(service);
             ArgumentNullException.ThrowIfNull(create);
-            if (!Services.TryAdd(service.Key, new ServiceFactory(service.Shared, services => create(services)
+            if (!Services.TryAdd(service.Key, new ServiceFactory(typeof(T), service.Shared, services => create(services)
                 ?? throw new InvalidOperationException($"The plugin returned no service for '{service.Key}'."))))
                 throw new InvalidOperationException($"The plugin registers service '{service.Key}' more than once.");
         }
