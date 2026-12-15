@@ -7,9 +7,16 @@ public sealed class GameInputFacade : IGameInputFacade
     public static IGameInputFacade Default { get; } = new GameInputFacade([new JsonGameInputReader()]);
     private readonly IReadOnlyDictionary<string, IGameInputFormatReader> _readers;
 
-    public GameInputFacade(IEnumerable<IGameInputFormatReader> readers)
+    private readonly IReadOnlyDictionary<int, IGameRulesSchema> _schemas;
+
+    public GameInputFacade(IEnumerable<IGameInputFormatReader> readers) : this(readers, [], []) { }
+
+    public GameInputFacade(IEnumerable<IGameInputFormatReader> readers, IEnumerable<IGameRulesSchema> schemas,
+        IEnumerable<IGameRuleSection> sections)
     {
         ArgumentNullException.ThrowIfNull(readers);
+        ArgumentNullException.ThrowIfNull(schemas);
+        _schemas = schemas.Append(new GameRulesSchemaV1(sections)).ToDictionary(schema => schema.Version);
         _readers = readers.ToDictionary(reader => reader.Format, StringComparer.OrdinalIgnoreCase);
     }
 
@@ -25,6 +32,14 @@ public sealed class GameInputFacade : IGameInputFacade
     public GameRulesInput ReadRules(string content, string? format = null)
     {
         var root = ReadDocument(content, format);
+        // A list here can be a legacy action literally named "schemaVersion".
+        if (root.TryGetValue("schemaVersion", out var version) && version is not IReadOnlyList<object?>)
+        {
+            var number = Integer(version, "schemaVersion");
+            if (number is null || !_schemas.TryGetValue(number.Value, out var schema))
+                throw new FormatException("Unsupported game rules schema version.");
+            root = schema.Normalize(root);
+        }
         if (!root.ContainsKey("plugins") && !root.ContainsKey("availableActions")
             && root.GetValueOrDefault("actions") is not IReadOnlyDictionary<string, object?>
             && root.GetValueOrDefault("parameters") is not IReadOnlyDictionary<string, object?>)
@@ -66,18 +81,18 @@ public sealed class GameInputFacade : IGameInputFacade
     private static ItemFieldInput Field(IReadOnlyDictionary<string, object?> values)
     {
         var fields = values.ToDictionary(field => field.Key, field => field.Value, StringComparer.OrdinalIgnoreCase);
-        return new(fields.GetValueOrDefault("default"), Flag(fields, "required"), Flag(fields, "snapshot"), Minimum(fields.GetValueOrDefault("minimum")));
+        return new(fields.GetValueOrDefault("default"), Flag(fields, "required"), Flag(fields, "snapshot"), Integer(fields.GetValueOrDefault("minimum"), "minimum"));
     }
 
     private static bool Flag(IReadOnlyDictionary<string, object?> fields, string name) =>
         fields.TryGetValue(name, out var value) ? value is bool flag ? flag : throw new FormatException($"'{name}' must be a boolean.") : false;
 
-    private static int? Minimum(object? value) => value switch
+    private static int? Integer(object? value, string name) => value switch
     {
         null => null,
         int integer => integer,
         GameInputNumber number when int.TryParse(number.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) => parsed,
-        _ => throw new FormatException("'minimum' must be an integer.")
+        _ => throw new FormatException($"'{name}' must be an integer.")
     };
 
     private static string[] Names(object? value) => Array(value).Select(entry =>
