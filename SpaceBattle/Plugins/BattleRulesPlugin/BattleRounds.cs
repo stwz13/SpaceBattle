@@ -2,26 +2,39 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Plugins;
 
-internal sealed class BattleRounds(bool turnDriven) : IBattleRounds, IBattleRoundControl
+internal sealed class BattleRounds : IBattleRounds, IBattleRoundControl, ISimulationClock
 {
     private bool _ready;
 
-    public long Number { get; private set; }
-    public bool IsTurnDriven { get; } = turnDriven;
-    public bool IsOpen { get; private set; }
+    public BattleRounds(bool turnDriven, int ticksPerRound)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(ticksPerRound);
+        TicksPerRound = ticksPerRound;
+        IsTurnDriven = turnDriven;
+    }
 
-    public void Release() => _ready = true;
+    public long Tick { get; private set; }
+    public int TicksPerRound { get; }
+    public int TickInRound => Tick == 0 ? 0 : (int)((Tick - 1) % TicksPerRound) + 1;
+    public long Number => Tick == 0 ? 0 : (Tick - 1) / TicksPerRound + 1;
+    public bool IsTurnDriven { get; }
+    public bool IsOpen { get; private set; }
+    public bool AtBoundary => Tick % TicksPerRound == 0;
+
+    public void Release() => _ready = AtBoundary;
 
     public void Begin(bool active)
     {
-        IsOpen = active && (!IsTurnDriven || _ready);
+        IsOpen = active && (!AtBoundary || !IsTurnDriven || _ready);
         _ready = false;
-        if (IsOpen) Number++;
+        if (IsOpen) Tick = checked(Tick + 1);
     }
 
-    public void Restore(long number)
+    public void Restore(long tick)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(number);
-        Number = number;
+        ArgumentOutOfRangeException.ThrowIfNegative(tick);
+        Tick = tick;
+        IsOpen = false;
+        _ready = false;
     }
 }

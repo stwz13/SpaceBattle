@@ -31,12 +31,15 @@ public sealed class BattleRulesPlugin(TimeProvider clock) : IGamePlugin
         registration.RegisterService(GamePluginDependencies.OrdersEnabled, services =>
             () => !services.Resolve<RuleDrivenBattleProgress>(Progress.Key).Current.IsFinished);
         registration.RegisterService(BattleMechanicDependencies.Clock, _ => new BattleClock(_clock, TimeSpan.Zero));
-        registration.RegisterService(RoundState, _ => new BattleRounds(
-            ScopeExecution.TryResolve<Func<bool>>(BattleRoundDependencies.TurnDriven.Key, out var turnDriven) && turnDriven()));
+        registration.RegisterRuleParameter(SimulationRule.Definition);
+        registration.RegisterService(SimulationDependencies.Clock, Rounds);
+        registration.RegisterService(RoundState, services => new BattleRounds(
+            ScopeExecution.TryResolve<Func<bool>>(BattleRoundDependencies.TurnDriven.Key, out var turnDriven) && turnDriven(),
+            SimulationRule.Resolve(services)));
         registration.RegisterService(BattleRoundDependencies.Rounds, Rounds);
         registration.RegisterService(BattleRoundDependencies.Control, Rounds);
-        registration.RegisterSnapshotSection("battleRound", services => JsonValue.Create(Rounds(services).Number),
-            (services, data) => Rounds(services).Restore(data.GetValue<long>()));
+        registration.RegisterSnapshotSection("battleRound", services => BattleRoundSnapshot.Save(Rounds(services)),
+            (services, data) => BattleRoundSnapshot.Restore(Rounds(services), data));
         registration.RegisterLifecycle(services =>
         {
             var clock = Clock(services);
@@ -73,8 +76,8 @@ public sealed class BattleRulesPlugin(TimeProvider clock) : IGamePlugin
             {
                 var progress = Observe(services, (IReadOnlyCollection<IGameItem>)args[0]);
                 Execute(services, BattleRoundDependencies.Maintenance, args);
-                // The tick's item snapshot precedes the orders. A new projectile joins movement next round.
-                Execute(services, BattleRoundDependencies.Orders, args);
+                // The tick's item snapshot precedes the orders. A new projectile joins movement next tick.
+                if (Rounds(services).AtBoundary) Execute(services, BattleRoundDependencies.Orders, args);
                 Rounds(services).Begin(progress.Current is { HasStarted: true, IsFinished: false });
             }));
         Link(registration, BattleMechanicDependencies.BeforeMovementMacro, "Plugins.Battle.PrepareRound");
@@ -85,7 +88,7 @@ public sealed class BattleRulesPlugin(TimeProvider clock) : IGamePlugin
             new CallbackCommand(() =>
             {
                 var progress = Observe(services, (IReadOnlyCollection<IGameItem>)args[0]);
-                if (!progress.Current.IsFinished && Rounds(services).IsOpen)
+                if (!progress.Current.IsFinished && Rounds(services) is { IsOpen: true, AtBoundary: true })
                     services.Resolve<ICommand>(BattleMechanicDependencies.ResolveDraw).Execute();
                 ReportCompletion(services, progress.Current);
             }), BattleMechanicDependencies.AfterCollisionsMacro.Key + ".Step", null);
