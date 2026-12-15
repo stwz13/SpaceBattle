@@ -266,13 +266,6 @@ internal sealed class GamePluginScope(GameScope game) : IGameScope
 
     private sealed class Services : IGamePluginServices
     {
-        public void ExecuteAction(Action execute)
-        {
-            if (ScopeExecution.TryResolve<Action<Action>>(TransactionScopeBindings.ExecuteAction, out var run))
-                run(execute);
-            else execute();
-        }
-
         public ITransactionUndo? Undo => Ioc.Resolve<Func<ITransactionUndo?>>(TransactionScopeBindings.Undo)();
         public T Resolve<T>(string key, params object[] arguments) => Ioc.Resolve<T>(key, arguments);
     }
