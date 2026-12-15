@@ -54,9 +54,40 @@ public sealed class GameSnapshotService(IServer server, IManagedGameRegistry reg
             var games = SnapshotSets.Read(store, SelectGameIds).Select(_restore).ToArray();
             if (games.Select(game => game.Id).Distinct().Count() != games.Length || games.Any(game => _registry.Contains(game.Id)))
                 throw new ArgumentException("The snapshot contains an existing game.");
-            await Task.WhenAll(games.Select(async game =>
-                await _starter.StartCoreAsync(game).ConfigureAwait(false))).ConfigureAwait(false);
+            var starts = games.Select(async game =>
+                await _starter.StartCoreAsync(game).ConfigureAwait(false)).ToArray();
+            try { await Task.WhenAll(starts).ConfigureAwait(false); }
+            catch (Exception failure)
+            {
+                var rollback = Task.WhenAll(starts.Select((start, index) =>
+                    UndoStart(games[index], start)));
+                try { await rollback.ConfigureAwait(false); }
+                catch (Exception cleanup)
+                {
+                    throw new AggregateException("Restore and cleanup failed.", failure, rollback.Exception ?? cleanup);
+                }
+                throw;
+            }
         }
         finally { _lifecycle.Release(); }
+    }
+
+    private async Task UndoStart(IManagedGame game, Task<IManagedGameHost> start)
+    {
+        if (!start.IsCompletedSuccessfully) return;
+        var host = await start.ConfigureAwait(false);
+        if (!_registry.Contains(game.Id) || !ReferenceEquals(_registry.FindManaged(game.Id), host)) return;
+        host.MarkStopped();
+        try
+        {
+            await host.Execute(() =>
+            {
+                game.Paused = true;
+                host.Activation.Suspend();
+            }).ConfigureAwait(false);
+            if (host.Activation is IGameSuspensionCleanup cleanup)
+                await cleanup.SuspensionCleanup.ConfigureAwait(false);
+        }
+        finally { _registry.Remove(game.Id); }
     }
 }
