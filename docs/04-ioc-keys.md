@@ -230,7 +230,8 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 | `GameProjections.ProgramTurn` | `Func<PlayerIdentity, JsonObject?>` для входных данных программы игрока | Игровой пакет через `RegisterService`, скоуп партии |
 | `GamePlugins.ItemCreation` (`GamePluginDependencies.ItemCreation`) | `Func<string, bool>` для допуска к созданию вида предмета игроком | Игровой пакет, скоуп партии |
 | `Plugins.Battle.Outcome` (`BattleMechanicDependencies.Outcome`) | `Func<BattleOutcome?>` | `BattleRulesPlugin`, скоуп партии |
-| `Plugins.Battle.Clock` (`BattleMechanicDependencies.Clock.Key`) | `IBattleElapsed` | `BattleRulesPlugin`, скоуп партии |
+| `Plugins.Battle.Clock` (`BattleMechanicDependencies.Clock.Key`) | `IBattleElapsed`. В режиме программ возвращает нулевую длительность, для игровых механик используйте `ISimulationClock` | `BattleClockModule`, скоуп партии |
+| `Plugins.Battle.ClockControl` | Внутренний `IBattleClock` без аргументов для запуска, паузы и восстановления часов | `BattleClockModule`, скоуп партии. Общий экземпляр с `Plugins.Battle.Clock` |
 | `Plugins.Battle.Rounds` | `IBattleRounds` с номером раунда и признаком пошагового режима | `BattleRulesPlugin`, скоуп партии |
 | `Plugins.Battle.SimulationClock` (`SimulationDependencies.Clock.Key`) | `ISimulationClock` для чтения номера тика, позиции и размера раунда | `BattleRulesPlugin`, скоуп партии, без аргументов |
 | `GamePlugins.Parameters.Simulation.TicksPerRound` | `JsonElement` с положительным целым числом, по умолчанию 1 | `GamePluginScope` при подключении правила из `BattleRulesPlugin`, скоуп партии, без аргументов |

@@ -58,8 +58,10 @@ public sealed partial class StartingFleetHttpTests
         }).WaitAsync(deadline.Token);
     }
 
-    [Fact]
-    public async Task Restore_Finishes_The_Interrupted_Round_Before_Requesting_Orders()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Restore_Finishes_The_Interrupted_Round_Before_Requesting_Orders(bool legacyClock)
     {
         var original = new RoundPhysicsLanguage();
         await using var source = SessionFactory(original);
@@ -71,6 +73,9 @@ public sealed partial class StartingFleetHttpTests
         using var deadline = new CancellationTokenSource(Timeout);
         await original.NextReply(deadline.Token);
         var saved = JsonNode.Parse(await source.Game.PauseAndSnapshot().WaitAsync(deadline.Token))!;
+        var state = saved["extensions"]!["pluginState"]!.AsObject();
+        Assert.False(state.ContainsKey("battleClock"));
+        if (legacyClock) state["battleClock"] = "04:00:00";
         // Model the boundary after a no-op first step without racing the server thread.
         var round = saved["extensions"]!["pluginState"]!["battleRound"]!;
         Assert.Equal(3, round["ticksPerRound"]!.GetValue<int>());
@@ -85,6 +90,7 @@ public sealed partial class StartingFleetHttpTests
         await resumed.NextReply(deadline.Token);
         await destination.Game.Execute(() =>
         {
+            Assert.Equal(TimeSpan.Zero, Ioc.Resolve<IBattleElapsed>(BattleMechanicDependencies.Clock.Key).Elapsed);
             Assert.Equal(3, Ioc.Resolve<ISimulationClock>(SimulationDependencies.Clock.Key).Tick);
             Assert.Equal(1, Ioc.Resolve<IBattleRounds>(BattleRoundDependencies.Rounds.Key).Number);
         }).WaitAsync(deadline.Token);
