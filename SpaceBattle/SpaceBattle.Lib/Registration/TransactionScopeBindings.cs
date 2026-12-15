@@ -5,6 +5,7 @@ namespace SpaceBattle.Lib;
 internal static class TransactionScopeBindings
 {
     internal const string CurrentScope = "IoC.Scope.Current";
+    internal const string ExecuteAction = "Transactions.ExecuteAction";
     internal const string Undo = "Transactions.Undo";
     internal const string ItemInsertionUndo = "Transactions.ItemInsertionUndo";
     private const string ParentScope = "IoC.Scope.Parent";
