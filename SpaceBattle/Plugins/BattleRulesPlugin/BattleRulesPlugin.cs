@@ -30,33 +30,23 @@ public sealed class BattleRulesPlugin(TimeProvider clock) : IGamePlugin
         });
         registration.RegisterService(GamePluginDependencies.OrdersEnabled, services =>
             () => !services.Resolve<RuleDrivenBattleProgress>(Progress.Key).Current.IsFinished);
-        registration.RegisterService(BattleMechanicDependencies.Clock, _ => new BattleClock(_clock, TimeSpan.Zero));
-        registration.RegisterService(RoundState, _ => new BattleRounds(
-            ScopeExecution.TryResolve<Func<bool>>(BattleRoundDependencies.TurnDriven.Key, out var turnDriven) && turnDriven()));
+        new BattleClockModule(_clock).Configure(registration);
+        registration.RegisterRuleParameter(SimulationRule.Definition);
+        registration.RegisterService(SimulationDependencies.Clock, Rounds);
+        registration.RegisterService(RoundState, services => new BattleRounds(
+            ScopeExecution.TryResolve<Func<bool>>(BattleRoundDependencies.TurnDriven.Key, out var turnDriven) && turnDriven(),
+            SimulationRule.Resolve(services)));
         registration.RegisterService(BattleRoundDependencies.Rounds, Rounds);
         registration.RegisterService(BattleRoundDependencies.Control, Rounds);
-        registration.RegisterSnapshotSection("battleRound", services => JsonValue.Create(Rounds(services).Number),
-            (services, data) => Rounds(services).Restore(data.GetValue<long>()));
-        registration.RegisterLifecycle(services =>
-        {
-            var clock = Clock(services);
-            return new GameActivation(() =>
-            {
-                if (services.Resolve<RuleDrivenBattleProgress>(Progress.Key).Current is { HasStarted: true, IsFinished: false })
-                    clock.Start();
-            }, clock.Pause);
-        });
-        registration.RegisterSnapshotSection("battleClock",
-            services => JsonValue.Create(services.Resolve<IBattleElapsed>(BattleMechanicDependencies.Clock.Key).Elapsed),
-            (services, data) => ((BattleClock)services.Resolve<IBattleElapsed>(BattleMechanicDependencies.Clock.Key))
-                .Restore(data.Deserialize<TimeSpan>()));
+        registration.RegisterSnapshotSection("battleRound", services => BattleRoundSnapshot.Save(Rounds(services)),
+            (services, data) => BattleRoundSnapshot.Restore(Rounds(services), data));
         registration.RegisterSnapshotSection("battleProgress",
             services => JsonSerializer.SerializeToNode(services.Resolve<RuleDrivenBattleProgress>(Progress.Key).Current),
             (services, data) =>
             {
                 var saved = data.Deserialize<BattleProgress>()!;
                 services.Resolve<RuleDrivenBattleProgress>(Progress.Key).Restore(saved);
-                if (saved is { HasStarted: true, IsFinished: false }) Clock(services).Start();
+                if (saved is { HasStarted: true, IsFinished: false }) BattleClockModule.Start(services);
                 ReportCompletion(services, saved);
             });
 
@@ -73,8 +63,8 @@ public sealed class BattleRulesPlugin(TimeProvider clock) : IGamePlugin
             {
                 var progress = Observe(services, (IReadOnlyCollection<IGameItem>)args[0]);
                 Execute(services, BattleRoundDependencies.Maintenance, args);
-                // The tick's item snapshot precedes the orders. A new projectile joins movement next round.
-                Execute(services, BattleRoundDependencies.Orders, args);
+                // The tick's item snapshot precedes the orders. A new projectile joins movement next tick.
+                if (Rounds(services).AtBoundary) Execute(services, BattleRoundDependencies.Orders, args);
                 Rounds(services).Begin(progress.Current is { HasStarted: true, IsFinished: false });
             }));
         Link(registration, BattleMechanicDependencies.BeforeMovementMacro, "Plugins.Battle.PrepareRound");
@@ -85,7 +75,7 @@ public sealed class BattleRulesPlugin(TimeProvider clock) : IGamePlugin
             new CallbackCommand(() =>
             {
                 var progress = Observe(services, (IReadOnlyCollection<IGameItem>)args[0]);
-                if (!progress.Current.IsFinished && Rounds(services).IsOpen)
+                if (!progress.Current.IsFinished && Rounds(services) is { IsOpen: true, AtBoundary: true })
                     services.Resolve<ICommand>(BattleMechanicDependencies.ResolveDraw).Execute();
                 ReportCompletion(services, progress.Current);
             }), BattleMechanicDependencies.AfterCollisionsMacro.Key + ".Step", null);
@@ -111,9 +101,6 @@ public sealed class BattleRulesPlugin(TimeProvider clock) : IGamePlugin
         return new RuleDrivenBattleProgress(new BattleProgressTracker(participants, null));
     }
 
-    private static BattleClock Clock(IGamePluginServices services) =>
-        (BattleClock)services.Resolve<IBattleElapsed>(BattleMechanicDependencies.Clock.Key);
-
     private static BattleRounds Rounds(IGamePluginServices services) => services.Resolve<BattleRounds>(RoundState.Key);
 
     private static RuleDrivenBattleProgress Observe(IGamePluginServices services, IReadOnlyCollection<IGameItem> items)
@@ -121,7 +108,7 @@ public sealed class BattleRulesPlugin(TimeProvider clock) : IGamePlugin
         var progress = services.Resolve<RuleDrivenBattleProgress>(Progress.Key);
         var started = progress.Current.HasStarted;
         progress.Observe(items.Where(services.Resolve<IBattleShipClassifier>(Ships.Key).IsShip));
-        if (!started && progress.Current.HasStarted) Clock(services).Start();
+        if (!started && progress.Current.HasStarted) BattleClockModule.Start(services);
         return progress;
     }
 
