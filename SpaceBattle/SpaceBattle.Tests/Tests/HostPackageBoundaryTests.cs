@@ -1,5 +1,8 @@
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using SpaceBattle.Http;
 
 namespace SpaceBattle.Tests;
@@ -9,6 +12,8 @@ public sealed class HostPackageBoundaryTests
     [Theory]
     [InlineData("Projections", "/games/demo/state", "GET", HttpStatusCode.Unauthorized)]
     [InlineData("Projections", "/games/demo/result", "GET", HttpStatusCode.Unauthorized)]
+    [InlineData("PeerTransfer", "/games/demo/transfer", "POST", HttpStatusCode.Unauthorized)]
+    [InlineData("PeerTransfer", "/internal/game-transfers/messages", "POST", HttpStatusCode.Unauthorized)]
     [InlineData("PlayerTokens", "/auth/player-token", "POST", HttpStatusCode.BadRequest)]
     [InlineData("PlayerPrograms", "/programs/languages", "GET", HttpStatusCode.OK)]
     public async Task Routes_Are_Optional_And_Messages_Stay_Protected(
@@ -36,6 +41,29 @@ public sealed class HostPackageBoundaryTests
         finally { File.Delete(path); }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Transfer_Cleanup_Is_Registered_Once_After_Server_Only_When_Enabled(bool enabled)
+    {
+        var config = new ConfigurationManager();
+        config["Server:Modules:PeerTransfer"] = enabled.ToString();
+        if (enabled) config["Server:HostPlugins:duplicate"] = typeof(PeerTransferHostModule).Assembly.Location;
+        var services = new ServiceCollection();
+        HostComposition.Configure(services, config);
+        var hosted = services.Where(service => service.ServiceType == typeof(IHostedService))
+            .Select(service => service.ImplementationType).ToList();
+        var cleanup = hosted.Where(type => type?.Assembly == typeof(PeerTransferHostModule).Assembly);
+        if (!enabled)
+        {
+            Assert.Empty(cleanup);
+            return;
+        }
+        var serverIndex = hosted.IndexOf(typeof(ServerLifetime));
+        Assert.True(serverIndex >= 0);
+        Assert.True(hosted.IndexOf(Assert.Single(cleanup)) > serverIndex);
+    }
+
     [Fact]
     public async Task Program_Api_Without_Docker_Still_Lists_Languages()
     {
@@ -52,6 +80,7 @@ public sealed class HostPackageBoundaryTests
     }
 
     [Theory]
+    [InlineData("PeerTransferHost")]
     [InlineData("GameProjectionHost")]
     [InlineData("PlayerTokenHost")]
     [InlineData("PlayerProgramHost")]

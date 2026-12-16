@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="Plugins/GameProjectionHost/GameProjectionHost.csproj" />
+  <Project Path="Plugins/PeerTransferHost/PeerTransferHost.csproj" />
   <Project Path="Plugins/DockerProgramHost/DockerProgramHost.csproj" />
   <Project Path="Plugins/PlayerProgramHost/PlayerProgramHost.csproj" />
   <Project Path="Plugins/PlayerTokenHost/PlayerTokenHost.csproj" />

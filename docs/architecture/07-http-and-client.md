@@ -59,7 +59,7 @@
 | `413` / `415` | Допустимый размер запроса и JSON-тип содержимого |
 | `502` / `503` | Связь между узлами, подтверждение операции и занятость сервера |
 
-[Операторский маршрут](../../SpaceBattle/SpaceBattle.Http/PeerTransfer/OperatorTransferEndpoints.cs) · [Защита](../../SpaceBattle/SpaceBattle.Http/PeerTransfer/OperatorTransferAccess.cs) · [Жизненный цикл переноса](06-persistence.md)
+[Операторский маршрут](../../SpaceBattle/Plugins/PeerTransferHost/OperatorTransferEndpoints.cs) · [Защита](../../SpaceBattle/Plugins/PeerTransferHost/OperatorTransferAccess.cs) · [Жизненный цикл переноса](06-persistence.md)
 
 ## Управление остановкой
 

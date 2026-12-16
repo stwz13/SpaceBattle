@@ -1,47 +1,12 @@
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using SpaceBattle.Lib;
 
 namespace SpaceBattle.Http;
 
-internal sealed class PeerTransferOptions
+public sealed class PeerTransferHostModule : IHttpServerLifecycleModule
 {
-    public string SharedKey { get; set; } = string.Empty;
-    public Dictionary<string, string> Peers { get; set; } = new(StringComparer.Ordinal);
-    public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(10);
-    public TimeSpan RetryDelay { get; set; } = TimeSpan.FromSeconds(1);
-    public TimeSpan PreparedLifetime { get; set; } = TimeSpan.FromSeconds(60);
-
-    public static bool IsPeerAddress(string value) => Uri.TryCreate(value, UriKind.Absolute, out var uri)
-        && (uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback))
-        && string.IsNullOrEmpty(uri.UserInfo) && uri.AbsolutePath == "/"
-        && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment);
-}
-
-internal interface IPeerTransferKey
-{
-    bool Accepts(string authorization);
-}
-
-internal sealed class PeerTransferKey(PeerTransferOptions options) : IPeerTransferKey
-{
-    private readonly byte[] _expected = Digest(options.SharedKey);
-
-    public bool Accepts(string authorization)
-    {
-        const string bearer = "Bearer ";
-        return options.SharedKey.Length > 0 && authorization.StartsWith(bearer, StringComparison.OrdinalIgnoreCase)
-            && CryptographicOperations.FixedTimeEquals(_expected, Digest(authorization[bearer.Length..]));
-    }
-
-    private static byte[] Digest(string value) => SHA256.HashData(Encoding.UTF8.GetBytes(value));
-}
-
-internal static class PeerTransferComposition
-{
-    public static void Configure(IServiceCollection services, IConfiguration configuration)
+    public void Configure(IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<PeerTransferOptions>().Bind(configuration.GetSection("ServerTransfer"))
             .Validate(options => options.SharedKey.Length == 0 ? options.Peers.Count == 0
@@ -53,7 +18,8 @@ internal static class PeerTransferComposition
                 && options.PreparedLifetime > options.RequestTimeout, "Invalid server transfer timeouts.")
             .ValidateOnStart();
         services.TryAddShared(provider => provider.GetRequiredService<IOptions<PeerTransferOptions>>().Value);
-        services.TryAddShared(TimeProvider.System);
+        services.TryAddEnumerable(SharedServices.Describe<IHttpRouteModule, PeerTransferEndpoints>());
+        services.TryAddEnumerable(SharedServices.Describe<IHttpRouteModule, PlayerTransferEndpoints>());
         services.TryAddShared<IPeerTransferKey, PeerTransferKey>();
         services.TryAddShared(provider => new IncomingTransfers(
             () => provider.GetRequiredService<IServerApplication>().Runtime,
@@ -78,6 +44,6 @@ internal static class PeerTransferComposition
         });
     }
 
-    public static void AddExpiryService(IServiceCollection services) =>
+    public void RegisterAfterServer(IServiceCollection services) =>
         services.AddHostedService<TransferExpiryService>();
 }

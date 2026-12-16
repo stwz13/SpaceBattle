@@ -6,11 +6,12 @@ internal static class HttpHostModules
 {
     private const string Prefix = "SpaceBattle.HostPackage.";
 
-    public static void Configure(IServiceCollection services, IConfiguration configuration)
+    public static IEnumerable<IHttpServerLifecycleModule> Configure(IServiceCollection services, IConfiguration configuration)
     {
         var modules = Packages(configuration).SelectMany(package => Discover(package.Name, package.Path))
             .Distinct().Select(type => (IHttpHostModule)Activator.CreateInstance(type)!).ToArray();
         foreach (var module in modules) module.Configure(services, configuration);
+        return modules.OfType<IHttpServerLifecycleModule>();
     }
 
     private static IEnumerable<(string Name, string Path)> Packages(IConfiguration configuration)

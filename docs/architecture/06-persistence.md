@@ -67,7 +67,7 @@ sequenceDiagram
 3. Источник отправляет `commit` с накопленными сообщениями. Назначение восстанавливает очередь и принимает сообщения. После подтверждения источник держит запись `Moved` и пересылает последующие сообщения.
 4. До подтверждения и при возможности безопасного отката операция отменяет подготовку и возвращает сообщения источнику. Для заброшенных подготовок у получателя работает срок жизни. Когда ответ потерян, один только HTTP-код обрыва не говорит, завершилось ли применение. Состояние следует проверить на обоих серверах.
 
-[Координатор](../../SpaceBattle/SpaceBattle.Lib/Runtime/GameTransferService.cs) · [Буфер и фиксация](../../SpaceBattle/SpaceBattle.Lib/Runtime/GameHostTransferService.cs) · [Входящие переносы](../../SpaceBattle/SpaceBattle.Http/PeerTransfer/IncomingTransfers.cs) · [Протокол HTTP](../../SpaceBattle/SpaceBattle.Http/PeerTransfer/PeerTransferEndpoints.cs)
+[Координатор](../../SpaceBattle/SpaceBattle.Lib/Runtime/GameTransferService.cs) · [Буфер и фиксация](../../SpaceBattle/SpaceBattle.Lib/Runtime/GameHostTransferService.cs) · [Входящие переносы](../../SpaceBattle/Plugins/PeerTransferHost/IncomingTransfers.cs) · [Протокол HTTP](../../SpaceBattle/Plugins/PeerTransferHost/PeerTransferEndpoints.cs)
 
 ## Что понадобится на получателе
 
@@ -80,7 +80,7 @@ sequenceDiagram
 | Настроенный допуск игрока и действующий для получателя JWT | Учетные записи, ключи подписи и допуски HTTP задаются на уровне хоста |
 | Настроенный клиентский адрес получателя | Маршруты состояния и результата читают локальную игру, а форвардинг предназначен для сообщений |
 
-`ServerTransfer:SharedKey` одинаков на обоих серверах. `ServerTransfer:OperatorToken` относится к операторскому маршруту источника. ID и пароль игрока, первоначальная сохранённая программа в глобальном хранилище, конфигурация операторских секретов и готовые файлы архива принадлежат конкретному процессу или установке. Планируйте доступ к перенесённой партии отдельно от её следующих игровых тиков. [Настройка транспорта](../../SpaceBattle/SpaceBattle.Http/PeerTransfer/PeerTransferComposition.cs) · [Операторский маршрут](../../SpaceBattle/SpaceBattle.Http/PeerTransfer/OperatorTransferEndpoints.cs)
+`ServerTransfer:SharedKey` одинаков на обоих серверах. `ServerTransfer:OperatorToken` относится к операторскому маршруту источника. ID и пароль игрока, первоначальная сохранённая программа в глобальном хранилище, конфигурация операторских секретов и готовые файлы архива принадлежат конкретному процессу или установке. Планируйте доступ к перенесённой партии отдельно от её следующих игровых тиков. [Настройка транспорта](../../SpaceBattle/Plugins/PeerTransferHost/PeerTransferHostModule.cs) · [Операторский маршрут](../../SpaceBattle/Plugins/PeerTransferHost/OperatorTransferEndpoints.cs)
 
 ## Отмена переноса
 
