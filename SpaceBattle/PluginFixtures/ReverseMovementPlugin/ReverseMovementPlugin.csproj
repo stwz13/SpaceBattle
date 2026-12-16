@@ -8,4 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="../../SpaceBattle.Lib/SpaceBattle.Lib.csproj" Private="false" ExcludeAssets="runtime" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Plugins/Geometry.GameValues/Geometry.GameValues.csproj" />
+  </ItemGroup>
 </Project>

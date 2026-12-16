@@ -20,8 +20,10 @@ public sealed class GameObjectRuleSchema : IGameObjectRuleSchema
         ArgumentNullException.ThrowIfNull(input);
         var fields = JsonSerializer.Deserialize<Dictionary<string, Definition>>(GameInputCompatibility.WriteJson(GameInputFile.Read(path, input)), JsonSerializerOptions.Web)
             ?? throw new FormatException("Expected an object rule schema.");
-        var converters = BuiltInValues().Concat(additionalValues ?? []).ToDictionary(value => value.Name, StringComparer.Ordinal);
-        var views = typeof(GameObjectRuleSchema).Assembly.GetExportedTypes().Concat(additionalViews ?? [])
+        var converters = BuiltInValues().Concat(GameValueModules.Installed.SelectMany(module => module.RuleValues))
+            .Concat(additionalValues ?? []).ToDictionary(value => value.Name, StringComparer.Ordinal);
+        var views = typeof(GameObjectRuleSchema).Assembly.GetExportedTypes()
+            .Concat(GameValueModules.Installed.SelectMany(module => module.Views)).Concat(additionalViews ?? [])
             .Where(InterfaceInspector.IsAdaptable).Distinct().ToDictionary(view => view.FullName!, StringComparer.Ordinal);
         var dependencies = new HashSet<string>(StringComparer.Ordinal);
         var resolved = new Dictionary<string, Field>(StringComparer.Ordinal);
@@ -85,12 +87,6 @@ public sealed class GameObjectRuleSchema : IGameObjectRuleSchema
     private static IGameObjectRuleValue[] BuiltInValues() =>
     [
         GameObjectRuleValue<int>.Constant("integer", value => value.GetInt32()),
-        GameObjectRuleValue<Angle>.Constant("angleSteps", value => new Angle(value.GetInt32())),
-        new GameObjectRuleValue<Vector>("speed", value =>
-        {
-            var speed = value.GetInt32();
-            return item => VelocityCalculation.FromSpeedAndDirection(speed, (Angle)item.GetProperty("Direction"));
-        })
     ];
 
     private sealed record Definition(string View, string Property, string Type, int? Min);

@@ -39,11 +39,7 @@ public class RegisterIoCDependencyGameSnapshot : ICommand
         new RegisterIoCDependencyValueType<double>("double", value => JsonValue.Create(value), node => node.GetValue<double>()).Execute();
         new RegisterIoCDependencyValueType<bool>("bool", value => JsonValue.Create(value), node => node.GetValue<bool>()).Execute();
         new RegisterIoCDependencyValueType<string>("string", value => JsonValue.Create(value)!, node => node.GetValue<string>()).Execute();
-        new RegisterIoCDependencyValueType<Angle>("angle", value => JsonValue.Create(value.Numerator),
-            node => new Angle(node.GetValue<int>())).Execute();
-        new RegisterIoCDependencyValueType<Vector>("vector",
-            value => new JsonArray(value.Coordinates.Select(coordinate => (JsonNode?)JsonValue.Create(coordinate)).ToArray()),
-            node => new Vector(node.AsArray().Select(coordinate => coordinate!.GetValue<int>()).ToArray())).Execute();
+        foreach (var module in GameValueModules.Installed) module.Register(codec);
         Func<JsonObject, string> write = Writer is { } writer
             ? new SnapshotDocumentFormat(writer, Input).Write : snapshot => snapshot.ToJsonString();
         Register(SerializationDependencies.Snapshot, args => args is [IGame game, Action<string> sink]
@@ -60,6 +56,7 @@ public class RegisterIoCDependencyGameSnapshot : ICommand
                 throw new ArgumentException("A restore requires the serialized game.");
             }
             var snapshot = Input.ReadSnapshot(payload);
+            codec.RequireReaders(snapshot.Items);
             var game = Ioc.Resolve<IGame>(GameDependencies.Create, snapshot.GameId);
             List<ICommand> restoreSteps =
             [

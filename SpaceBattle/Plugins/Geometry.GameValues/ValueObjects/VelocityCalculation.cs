@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-internal static class VelocityCalculation
+public static class VelocityCalculation
 {
     public static Vector FromSpeedAndDirection(int speed, Angle direction)
     {

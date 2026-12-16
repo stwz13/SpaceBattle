@@ -32,6 +32,16 @@ public class JsonValueCodec : IValueCodec, IValueCodecRegistry
             : throw new NotSupportedException($"A value of type {value.GetType().Name} cannot be serialized.");
     }
 
+    internal void RequireReaders(IEnumerable<GameItemInput> items)
+    {
+        foreach (var field in items.SelectMany(item => item.Properties.Values))
+        {
+            var type = GameInputCompatibility.ToNode(field)?["type"]?.GetValue<string>();
+            if (type is null || !_readers.ContainsKey(type))
+                throw new FormatException($"Unknown serialized value type '{type}'.");
+        }
+    }
+
     public object Decode(JsonNode node)
     {
         ArgumentNullException.ThrowIfNull(node);
