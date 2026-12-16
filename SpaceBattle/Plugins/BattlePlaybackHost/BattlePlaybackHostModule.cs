@@ -9,8 +9,16 @@ public sealed class BattlePlaybackHostModule : IHttpHostModule
     {
         services.AddShared<BattleHistory>();
         services.AddShared<BattleEventStream>();
+        if (configuration.GetValue<bool>("Server:BattleEvents:Metrics"))
+        {
+            services.AddShared<BattleEventMetrics>();
+            services.AddShared<IBattleObserver>(provider => provider.GetRequiredService<BattleEventMetrics>());
+        }
+        services.AddShared(provider => GamePluginPackage.Prepare("battle-events-v1",
+            [new BattleAbortPlugin(), new BattleEventsPlugin(provider.GetRequiredService<BattleEventStream>())]));
         services.AddShared(provider => GamePluginPackage.Prepare(BattleRecordingPlugin.Package,
-            [new BattleRecordingPlugin(provider.GetRequiredService<BattleHistory>(), provider.GetRequiredService<BattleEventStream>())]));
+            [new BattleAbortPlugin(), new BattleRecordingPlugin(provider.GetRequiredService<BattleHistory>()),
+                new BattleEventsPlugin(provider.GetRequiredService<BattleEventStream>())]));
         services.AddShared<IHttpRouteModule, BattlePlaybackRoutes>();
     }
 }

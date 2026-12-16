@@ -37,4 +37,65 @@ public sealed class BattleEventTests
         await done.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal([(3L, 0), (4L, 0), (4L, 1)], events.Select(e => (e.Tick, e.Sequence)));
     }
+
+    [Fact]
+    public async Task A_Hung_Observer_Cannot_Block_Other_Observers_Or_Shutdown()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var arrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stream = new BattleEventStream([
+            new RecordingObserver((_, _) =>
+            {
+                entered.TrySetResult();
+                return release.Task;
+            }),
+            new RecordingObserver((value, _) =>
+            {
+                if (value.Finished) arrived.TrySetResult();
+                return Task.CompletedTask;
+            })], NullLogger<BattleEventStream>.Instance);
+        var timeout = TimeSpan.FromSeconds(5);
+        try
+        {
+            stream.Publish(new BattleEvent("demo", 0, 0, false));
+            await entered.Task.WaitAsync(timeout);
+            foreach (var tick in Enumerable.Range(1, 300))
+                stream.Publish(new BattleEvent("demo", tick, 0, false));
+            stream.Publish(new BattleEvent("demo", 300, 1, true));
+            await arrived.Task.WaitAsync(timeout);
+            Assert.True(stream.Dropped >= 45);
+            await stream.DisposeAsync().AsTask().WaitAsync(timeout);
+        }
+        finally { release.TrySetResult(); }
+    }
+
+    [Fact]
+    public async Task Shutdown_Is_Bounded_When_A_Synchronous_Observer_Ignores_Cancellation()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var returned = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var gate = new ManualResetEvent(false);
+        var stream = new BattleEventStream([
+            new RecordingObserver((_, _) =>
+            {
+                entered.TrySetResult();
+                gate.WaitOne(TimeSpan.FromSeconds(15));
+                returned.TrySetResult();
+                return Task.CompletedTask;
+            })], NullLogger<BattleEventStream>.Instance);
+        var timeout = TimeSpan.FromSeconds(5);
+        try
+        {
+            stream.Publish(new BattleEvent("demo", 0, 0, false));
+            await entered.Task.WaitAsync(timeout);
+            await stream.DisposeAsync().AsTask().WaitAsync(timeout);
+            Assert.False(returned.Task.IsCompleted);
+        }
+        finally
+        {
+            gate.Set();
+            await returned.Task.WaitAsync(timeout);
+        }
+    }
 }
