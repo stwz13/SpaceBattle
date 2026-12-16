@@ -258,6 +258,13 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 
 Ключи `GamePlugins.Build.Before.<имя>` и `GamePlugins.Build.After.<имя>` регистрирует `RegisterIoCDependencyPluginBuildStep` в родительской области. Без аргументов возвращают `IGamePluginBuildStep` для одной сборки. Фабрики вызываются в области кандидата по порядку имён внутри соответствующей фазы. [Порядок и ограничения](19-plugin-composed-battle.md#этапы-сборки-игровой-конфигурации).
 
+
 ## Замена проверки токена
 
 Ключи Auth.Validator и Messages.Authenticate регистрирует RegisterIoCDependencyPlayerAuthentication в области сервера при установке политик безопасности. Первый возвращает переданный IPlayerTokenValidator без аргументов, второй принимает IMessage и PlayerIdentity и возвращает IAuthenticatedMessage только для совпадающей партии. Прежняя регистрация RegisterIoCDependencyJwtAuthentication делегирует этой команде после создания адаптера.
+
+### Версионные разделы снимка
+
+Для новых разделов модуль создаёт SnapshotSection("score", 2, required: true). RegisterSave(Func<JsonNode>) вызывается в скоупе игры и добавляет запись в Serialization.ExtensionWriters. RegisterRestore(Func<int, JsonNode, ICommand>) регистрирует в скоупе сервера стратегию Serialization.RestoreExtension.$section:score. Аргумент стратегии — JSON оболочки, результат — команда модуля для восстановления. Подключите читатель до вызова Restore. При повторном сохранении читатель должен заново установить запись в скоупе восстановленной игры.
+
+В extensions ключи с префиксом $section: зарезервированы для оболочек с положительной целой version, логическим required и непустым в смысле null значением data. Читатель получает сохранённую версию и данные. Миграции и отказ от неподдерживаемой версии определяет модуль. Без читателя обязательная секция прерывает восстановление, необязательная пропускается и исчезает при следующем сохранении. Повреждённая оболочка отклоняется в обоих случаях. Для прежних имён сохраняется прямой формат RegisterIoCDependencyGameSnapshotExtension.
