@@ -2,9 +2,12 @@ namespace SpaceBattle.Lib;
 
 public sealed class RegisterIoCDependencyServerSecurity(ServerOptions options) : ICommand
 {
+    internal IPlayerTokenValidator? Validator { get; init; }
+
     public void Execute()
     {
-        new RegisterIoCDependencyJwtAuthentication(options.JwtIssuer, options.JwtAudience, options.JwtSecret).Execute();
+        if (Validator is not null) new RegisterIoCDependencyPlayerAuthentication(Validator).Execute();
+        else new RegisterIoCDependencyJwtAuthentication(options.JwtIssuer, options.JwtAudience, options.JwtSecret).Execute();
         new RegisterIoCDependencyCommandWhitelist(options.AllowedCommands).Execute();
         new RegisterIoCDependencyAccessRules().Execute();
     }

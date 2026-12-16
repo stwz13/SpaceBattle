@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../SpaceBattle.Lib/SpaceBattle.Lib.csproj" />
+        <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.23.0" />
+    </ItemGroup>
+</Project>

@@ -21,8 +21,7 @@ public sealed class RuntimeBoundaryTests
             Assert.Equal(["SpaceBattle.Lib"], references);
             Check(Path.Combine(AppContext.BaseDirectory, "TestPlugins", package + ".dll"), ["SpaceBattle.Lib"]);
         }
-        Check(typeof(IGamePlugin).Assembly.Location, ["netstandard", "core", "scopes", "Microsoft.CodeAnalysis", "Microsoft.CodeAnalysis.CSharp",
-            "Microsoft.IdentityModel.JsonWebTokens", "Microsoft.IdentityModel.Tokens"]);
+        Check(typeof(IGamePlugin).Assembly.Location, ["netstandard", "core", "scopes", "Microsoft.CodeAnalysis", "Microsoft.CodeAnalysis.CSharp"]);
         var host = typeof(HostComposition).Assembly;
         foreach (var package in host.GetCustomAttributes<AssemblyMetadataAttribute>()
                      .Where(a => a.Key.StartsWith("SpaceBattle.HostPackage.", StringComparison.Ordinal)))

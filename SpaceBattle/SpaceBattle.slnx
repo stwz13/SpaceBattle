@@ -2,6 +2,7 @@
   <Project Path="Plugins/OrderFeedbackHost/OrderFeedbackHost.csproj" />
   <Project Path="Plugins/ServerStopHost/ServerStopHost.csproj" />
   <Project Path="Plugins/RuleLibraryHost/RuleLibraryHost.csproj" />
+  <Project Path="Plugins/JwtPlayerAdapter/JwtPlayerAdapter.csproj" />
   <Project Path="Plugins/GameProjectionHost/GameProjectionHost.csproj" />
   <Project Path="Plugins/GameLobbyPlugin/GameLobbyPlugin.csproj" />
   <Project Path="Plugins/GameLobbyHost/GameLobbyHost.csproj" />
