@@ -24,5 +24,6 @@
   <Project Path="BattlePresentationHost/BattlePresentationHost.csproj" />
   <Project Path="BattlePlaybackHost/BattlePlaybackHost.csproj" />
   <Project Path="LocalGamesHost/LocalGamesHost.csproj" />
+  <Project Path="ObjectPoolHost/ObjectPoolHost.csproj" />
   <Project Path="ServerDashboard/ServerDashboard.csproj" />
 </Solution>

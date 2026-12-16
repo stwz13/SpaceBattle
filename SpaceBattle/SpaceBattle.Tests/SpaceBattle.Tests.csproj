@@ -42,6 +42,7 @@
         <ProjectReference Include="../Plugins/CollisionPlugin/CollisionPlugin.csproj" />
         <ProjectReference Include="../Plugins/DamagePlugin/DamagePlugin.csproj" />
         <ProjectReference Include="../Plugins/MovementPlugin/MovementPlugin.csproj" />
+        <ProjectReference Include="../Plugins/ObjectPoolHost/ObjectPoolHost.csproj" />
         <ProjectReference Include="../Plugins/RefuelPlugin/RefuelPlugin.csproj" />
         <ProjectReference Include="../Plugins/RotationPlugin/RotationPlugin.csproj" />
         <ProjectReference Include="../Plugins/ShootingPlugin/ShootingPlugin.csproj" />
