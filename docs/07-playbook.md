@@ -429,6 +429,22 @@ Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:5000/games/demo/transfer' 
 | `RetryDelay` | `00:00:01` | пауза между попытками получить решение |
 | `PreparedLifetime` | `00:01:00` | время ожидания подтверждения у получателя, больше `RequestTimeout` |
 
+
 ### Повтор переноса при потере ответа
 
 Если сервер вернул 502 при переносе и партия осталась в Moving, восстановите связь и повторите тот же запрос в ту же цель. Пока исход не установлен, сохраните оба процесса и конфигурацию узлов. Получатель сообщит о состоявшейся фиксации или подтвердит отмену. После отмены проверьте, что партия снова в Running на источнике. Подробности в [описании блокировок](architecture/11-concurrency.md).
+
+## Проверка автономной поставки
+
+Из корня репозитория выберите два новых каталога. В PowerShell выполните
+
+~~~powershell
+dotnet build SpaceBattle/SpaceBattle.slnx -c Release
+dotnet publish SpaceBattle/SpaceBattle.Http -c Release --no-build -p:IsTransformWebConfigDisabled=true -o artifacts/full
+dotnet publish SpaceBattle/SpaceBattle.Http -c Release -p:PortableGames=true -p:IsTransformWebConfigDisabled=true -o artifacts/portable
+python SpaceBattle/SpaceBattle.PluginTests/check_game_profiles.py artifacts/portable artifacts/full SpaceBattle/SpaceBattle.PluginTests/bin/Release/net10.0
+~~~
+
+Для отдельной поставки достаточно третьей команды. Она собирает HTTP-хост с JWT-адаптером, лобби, библиотекой правил и проекциями. При запуске задайте Server__Profile=portable и собственный Server__JwtSecret. Ключ Server__GamePlugins__Packages__lamp задаёт путь к LampProbe.dll. Пример конфигурации команды Toggle, прав на объект switch и согласования правил показан в check_game_profiles.py. Для своего пакета замените DLL и описание правил. Изменять Program и регистрацию серверных команд не требуется.
+
+Сценарий создаёт отдельные каталоги для счётчика, шахмат, лампы и боя. Он проверяет физический состав переносимой поставки и зависимости из deps.json, реальные сообщения и проекции первых трёх игр, а также согласование боевых правил и запуск партии. Пакеты для проверки берутся из каталога тестов. Для боевой партии дополнительно копируются BattleContracts и Geometry.GameValues. Исполнение боя до результата проверяет PluginComposedBattleHttpTests. Без PortableGames сохраняется штатная публикация. Профиль minimal отключает пакеты HTTP, а portable оставляет интерфейс для загрузки игр.

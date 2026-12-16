@@ -29,7 +29,7 @@ def verify(url, path, method, expected):
 def run(published, folder, minimal):
     excluded = [name + ".dll" for name in PACKAGES] if minimal else []
     shutil.copytree(published, folder, ignore=shutil.ignore_patterns(*excluded))
-    for fixture in ("CounterProbe", "ChessProbe"):
+    for fixture in ("CounterProbe", "ChessProbe", "LampProbe"):
         if list(folder.rglob(fixture + ".dll")):
             raise AssertionError(f"Test assembly in host publication: {fixture}")
     for name in PACKAGES:
