@@ -11,6 +11,7 @@ internal sealed class MeteorField(MeteorSpawnPolicy policy, IMeteorObjects objec
     private readonly IBattleShipClassifier _ships = ships ?? throw new ArgumentNullException(nameof(ships));
     private readonly IProjectileCollisionDetector _detector = detector ?? throw new ArgumentNullException(nameof(detector));
     private readonly IMeteorSchedule _schedule = schedule ?? throw new ArgumentNullException(nameof(schedule));
+    public required Func<IGameItem, IGameItem, ICommand> Contact { private get; init; }
     private long? _nextSpawn;
     private long _spawnIndex;
 
@@ -36,8 +37,7 @@ internal sealed class MeteorField(MeteorSpawnPolicy policy, IMeteorObjects objec
             var target = _detector.FirstHit(meteor, frame.PathFor(meteor), candidates.Where(item => !BattleItemProperties.IsDestroyed(item))
                 .Select(item => (item, frame.PathFor(item))));
             if (target is null) continue;
-            target.SetProperty(nameof(IDestructible.Destroyed), true);
-            _objects.Remove(meteor);
+            Contact(meteor, target).Execute();
         }
     }
 

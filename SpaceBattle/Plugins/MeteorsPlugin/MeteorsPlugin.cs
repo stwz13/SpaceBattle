@@ -60,7 +60,16 @@ public sealed class MeteorsPlugin : IGamePlugin
             (item, position) => services.Resolve<ICommand>(PositionSetter, item, position).Execute(), roundBased);
         return new MeteorField(policy, objects, motion,
             services.Resolve<IBattleShipClassifier>(BattleMechanicDependencies.Ships),
-            services.Resolve<IProjectileCollisionDetector>(BattleMechanicDependencies.CollisionDetector), services.Resolve<IMeteorSchedule>(Schedule.Key));
+            services.Resolve<IProjectileCollisionDetector>(BattleMechanicDependencies.CollisionDetector), services.Resolve<IMeteorSchedule>(Schedule.Key))
+        {
+            Contact = (meteor, target) => RegisterIoCDependencyCollisionReactions.Contact(services, meteor, target,
+                () => new CallbackCommand(() =>
+                {
+                    var previous = BattleItemProperties.IsDestroyed(target);
+                    services.Undo?.Record(() => target.SetProperty(nameof(IDestructible.Destroyed), previous));
+                    target.SetProperty(nameof(IDestructible.Destroyed), true);
+                }), () => objects.Remove(meteor))
+        };
     }
 
     private sealed class FieldActivation(Func<MeteorField> field) : IGameMechanicLifecycle
