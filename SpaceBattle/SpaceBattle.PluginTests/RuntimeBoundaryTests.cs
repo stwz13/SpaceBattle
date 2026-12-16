@@ -13,7 +13,7 @@ public sealed class RuntimeBoundaryTests
     public void Independent_Packages_And_Runtime_Reference_Only_Allowed_Projects()
     {
         var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../.."));
-        foreach (var package in new[] { "ChessProbe", "CounterProbe" })
+        foreach (var package in new[] { "ChessProbe", "CounterProbe", "LampProbe" })
         {
             var project = Path.Combine(root, "PluginFixtures", package, package + ".csproj");
             var references = XDocument.Load(project).Descendants("ProjectReference")
@@ -32,6 +32,20 @@ public sealed class RuntimeBoundaryTests
             Assert.Contains(assembly.GetExportedTypes(), type => !type.IsAbstract && typeof(IHttpHostModule).IsAssignableFrom(type));
             Assert.DoesNotContain(assembly.GetReferencedAssemblies(), target => target.Name == host.GetName().Name);
         }
+    }
+
+    [Fact]
+    public void Library_Has_No_Project_Dependencies_Or_New_Friends()
+    {
+        var library = typeof(IGamePlugin).Assembly;
+        var project = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "../../../../SpaceBattle.Lib/SpaceBattle.Lib.csproj"));
+        Assert.Empty(project.Descendants("ProjectReference"));
+        var allowed = new[] { "BattleLimitsPlugin", "StartingFleetPlugin", "BattleRulesPlugin", "MovementPlugin",
+            "SingleStepPathsPlugin", "RotationPlugin", "ShootingPlugin", "RefuelPlugin", "DamagePlugin", "CollisionPlugin" };
+        foreach (var friend in library.GetCustomAttributes<System.Runtime.CompilerServices.InternalsVisibleToAttribute>())
+            Assert.Contains(friend.AssemblyName, allowed);
+        Assert.Null(library.GetType("SpaceBattle.Lib.Vector"));
+        Assert.Null(library.GetType("SpaceBattle.Lib.JwtPlayerTokenValidator"));
     }
 
     [Fact]

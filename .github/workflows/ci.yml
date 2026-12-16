@@ -54,6 +54,11 @@ jobs:
             --verbosity normal \
             -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
 
+      - name: Verify portable games and combat in clean directories
+        run: |
+          dotnet publish SpaceBattle/SpaceBattle.Http -c Release -p:PortableGames=true -p:IsTransformWebConfigDisabled=true -o "$RUNNER_TEMP/portable-games"
+          python SpaceBattle/SpaceBattle.PluginTests/check_game_profiles.py "$RUNNER_TEMP/portable-games" "$RUNNER_TEMP/spacebattle-host" SpaceBattle/SpaceBattle.PluginTests/bin/Release/net10.0
+
       - name: Merge coverage from all test projects
         run: |
           dotnet tool install dotnet-reportgenerator-globaltool --version 5.5.11 --tool-path "$RUNNER_TEMP/coverage-tools"

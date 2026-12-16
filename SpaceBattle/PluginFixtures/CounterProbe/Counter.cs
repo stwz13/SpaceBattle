@@ -26,6 +26,8 @@ public sealed class Counter : IGamePlugin
                 checked { services.Resolve<State>(Value.Key).Count++; }
             });
         });
+        registration.RegisterService(GameProjections.State, s => _ =>
+            new JsonObject { ["count"] = s.Resolve<State>(Value.Key).Count });
         registration.RegisterSnapshotSection("counter", s => JsonValue.Create(s.Resolve<State>(Value.Key).Count),
             (s, node) => s.Resolve<State>(Value.Key).Count = node.GetValue<int>());
     }
