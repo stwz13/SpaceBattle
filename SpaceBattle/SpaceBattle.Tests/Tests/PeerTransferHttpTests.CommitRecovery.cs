@@ -139,6 +139,69 @@ public partial class PeerTransferHttpTests
         Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Unanswered_Commit_Freezes_Source_Until_Retry_Resolves_Ownership(bool activated)
+    {
+        await using var target = new Host("other");
+        var attempts = 0;
+        var preparations = 0;
+        var prepared = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var proceed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var source = new Host("demo", () => new PeerHandler(target.Server.CreateHandler(),
+            async (request, response) =>
+            {
+                if (response.StatusCode == HttpStatusCode.Created)
+                {
+                    Interlocked.Increment(ref preparations);
+                    prepared.TrySetResult();
+                    await proceed.Task.WaitAsync(Timeout);
+                }
+                if (activated && request.RequestUri!.AbsolutePath.EndsWith("/commit", StringComparison.Ordinal)
+                    && Interlocked.Increment(ref attempts) <= 3)
+                {
+                    response.Dispose();
+                    throw new HttpRequestException("Commit acknowledgement lost.");
+                }
+                return response;
+            }, request => !activated && request.RequestUri!.AbsolutePath.EndsWith("/commit", StringComparison.Ordinal)
+                ? Interlocked.Increment(ref attempts) <= 3 ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.BadRequest
+                : null));
+        using var client = source.CreateClient();
+        var original = (IManagedGameHost)source.Runtime.Find("demo");
+        var transfer = StartTransfer(client);
+        try
+        {
+            await prepared.Task.WaitAsync(Timeout);
+            await CreateShip(client, "in-transit", 23);
+        }
+        finally { proceed.TrySetResult(); }
+        using var failed = await transfer.WaitAsync(Timeout);
+        Assert.Equal(HttpStatusCode.BadGateway, failed.StatusCode);
+        Assert.Equal(3, attempts);
+        Assert.Equal(GameHostState.Moving, original.State);
+        Assert.Throws<ServerOverloadedException>(() => original.Send(RuntimeFixture.Message("demo", 1)));
+        Assert.False(source.Runtime.Remove("demo"));
+        await Assert.ThrowsAsync<ServerOverloadedException>(() => original.Resume().WaitAsync(Timeout));
+        Assert.Throws<ServerOverloadedException>(() => { _ = original.Execute(() => { }); });
+        Assert.Throws<ServerOverloadedException>(() => { _ = original.ActivateAsync([]); });
+        await Assert.ThrowsAsync<ServerOverloadedException>(() => source.Runtime.Rebalance().WaitAsync(Timeout));
+        await Assert.ThrowsAsync<ServerOverloadedException>(() => source.Runtime.AddThread().WaitAsync(Timeout));
+        await Assert.ThrowsAsync<ServerOverloadedException>(() =>
+            source.Runtime.SnapshotAndStop(new MemorySnapshotStore(new())).WaitAsync(Timeout));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => original.CancelTransfer().WaitAsync(Timeout));
+        await Assert.ThrowsAsync<TransferConflictException>(() =>
+            source.Runtime.Transfer("demo", Moq.Mock.Of<IRemoteServer>()).WaitAsync(Timeout));
+        using var retry = await StartTransfer(client).WaitAsync(Timeout);
+        Assert.Equal(activated ? HttpStatusCode.NoContent : HttpStatusCode.BadGateway, retry.StatusCode);
+        Assert.Equal(1, preparations);
+        Assert.Equal(activated ? GameHostState.Moved : GameHostState.Running, original.State);
+        Assert.Equal(activated, target.Runtime.Games.Any(game => game.Id == "demo"));
+        var owner = activated ? (IManagedGameHost)target.Runtime.Find("demo") : original;
+        await owner.Enqueue(() => Assert.Equal(23, Fuel("in-transit"))).WaitAsync(Timeout);
+    }
+
     [Fact]
     public async Task Sender_Retries_Commit_After_A_Temporary_Peer_Failure()
     {

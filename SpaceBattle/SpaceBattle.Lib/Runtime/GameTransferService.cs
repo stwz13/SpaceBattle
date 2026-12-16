@@ -18,6 +18,9 @@ public sealed class GameTransferService(IServerAvailability server, IManagedGame
         ArrivalFactory ?? throw new ArgumentNullException(nameof(ArrivalFactory));
     private readonly Func<IRemoteServer> _self = Self ?? throw new ArgumentNullException(nameof(Self));
 
+    // Only accessed under the topology semaphore. Keep the original peer session across HTTP retries.
+    private readonly Dictionary<string, (IManagedGameHost Host, IGameArrival Arrival, IRemoteServer Peer)> _pending = new(StringComparer.Ordinal);
+
     public void Send(IMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);
@@ -34,10 +37,26 @@ public sealed class GameTransferService(IServerAvailability server, IManagedGame
         IGameArrival? arrival = null;
         try
         {
-            source = _registry.FindManaged(id);
-            var snapshot = await source.BeginTransfer(_transferBuffer(), TransferBufferLimit).ConfigureAwait(false);
-            arrival = await destination.Receive(snapshot).ConfigureAwait(false);
+            if (_pending.TryGetValue(id, out var pending))
+            {
+                if (!ReferenceEquals(destination, pending.Peer))
+                    throw new TransferConflictException();
+                source = pending.Host;
+                arrival = pending.Arrival;
+                _pending.Remove(id);
+            }
+            else
+            {
+                source = _registry.FindManaged(id);
+                var snapshot = await source.BeginTransfer(_transferBuffer(), TransferBufferLimit).ConfigureAwait(false);
+                arrival = await destination.Receive(snapshot).ConfigureAwait(false);
+            }
             source.CommitTransfer(arrival, destination);
+        }
+        catch (TransferOutcomeUnknownException) when (source is not null && arrival is not null)
+        {
+            _pending[id] = (source, arrival, destination);
+            throw;
         }
         catch (Exception transferError)
         {

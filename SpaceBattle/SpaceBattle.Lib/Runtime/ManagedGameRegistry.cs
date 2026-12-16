@@ -48,7 +48,11 @@ public sealed class ManagedGameRegistry : IManagedGameRegistry
 
     public bool Remove(string id)
     {
-        lock (_activating) return !_activating.Contains(id) && _hosts.TryRemove(id, out _);
+        lock (_activating)
+        {
+            if (_hosts.TryGetValue(id, out var host) && host is ITransferGuard { Frozen: true }) return false;
+            return !_activating.Contains(id) && _hosts.TryRemove(id, out _);
+        }
     }
 
     public async Task RegisterAfterActivation(string id, IManagedGameHost host, Func<Task> activate)

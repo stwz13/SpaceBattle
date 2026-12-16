@@ -16,7 +16,7 @@ public sealed class GameSnapshotService(IServer server, IManagedGameRegistry reg
         await _lifecycle.WaitAsync().ConfigureAwait(false);
         try
         {
-            var games = _registry.Games.Where(game => game.State == GameHostState.Running).ToArray();
+            var games = ITransferGuard.RequireResolved(_registry.Games).Where(game => game.State == GameHostState.Running).ToArray();
             return await SaveAndStop(store, games).ConfigureAwait(false);
         }
         finally { _lifecycle.Release(); }
