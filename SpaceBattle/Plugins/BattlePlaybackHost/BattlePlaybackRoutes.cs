@@ -37,7 +37,7 @@ internal sealed class BattlePlaybackRoutes(BattleHistory history) : IHttpRouteMo
             || !participants.Contains(player.PlayerId, StringComparer.Ordinal))
             return Results.StatusCode(StatusCodes.Status403Forbidden);
         if (!ScopeExecution.TryResolve<Func<BattleOutcome?>>(BattleMechanicDependencies.Outcome.Key, out var outcome)
-            || !ScopeExecution.TryResolve<BattleAbortRequest>(BattleRecordingPlugin.Abort.Key, out var request))
+            || !ScopeExecution.TryResolve<BattleAbortRequest>(BattleAbortPlugin.Abort.Key, out var request))
             return Results.NotFound();
         if (outcome() is not { HasStarted: true, IsFinished: false })
             return Results.Conflict(new { error = "Прервать можно только активный бой." });

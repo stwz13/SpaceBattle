@@ -21,8 +21,10 @@ public sealed class LocalHostModulesHttpTests
     private const string Password = "test account password";
     private const string Create = "/local/games/from-login";
 
-    [Fact]
-    public async Task Configured_Host_Modules_Expose_Their_Apis_On_The_Standard_Host()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Configured_Host_Modules_Expose_Their_Apis_On_The_Standard_Host(bool replayEnabled)
     {
         await using var host = new Factory(enabled: true);
         using var alice = host.CreateClient();
@@ -59,7 +61,7 @@ public sealed class LocalHostModulesHttpTests
         var rules = $"/games/{game}/rules";
         using var proposed = await alice.PutAsJsonAsync(rules, new
         {
-            plugins = BattlePackages.Keys.Append("battle-replay-v1").ToArray(),
+            plugins = BattlePackages.Keys.Append(replayEnabled ? "battle-replay-v1" : "battle-events-v1").ToArray(),
             parameters = new Dictionary<string, object>
             {
                 ["Fleet.Starting"] = new { fleets = new { p1 = new[] { "fighter" }, p2 = new[] { "fighter" } } }
@@ -74,6 +76,19 @@ public sealed class LocalHostModulesHttpTests
         Assert.Equal(HttpStatusCode.NoContent, started.StatusCode);
 
         var replay = $"/games/{game}/replay";
+        if (!replayEnabled)
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            var metrics = host.Services.GetRequiredService<BattleEventMetrics>();
+            while (metrics.ObservedTicks == 0) await Task.Delay(10, timeout.Token);
+            using var missing = await alice.GetAsync(replay, timeout.Token);
+            Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+            using var stop = await bob.PostAsync($"/games/{game}/abort", null, timeout.Token);
+            Assert.Equal(HttpStatusCode.Accepted, stop.StatusCode);
+            while (metrics.ObservedFinishes == 0) await Task.Delay(10, timeout.Token);
+            Assert.Equal(1, metrics.ObservedFinishes);
+            return;
+        }
         var opening = await ReadRecording(alice, replay, finished: false);
         Assert.Equal(2, opening.GetProperty("items").GetArrayLength());
 
@@ -250,6 +265,7 @@ public sealed class LocalHostModulesHttpTests
         {
             if (_enabled)
             {
+                builder.UseSetting("Server:BattleEvents:Metrics", "true");
                 builder.UseSetting("LocalGames:Enabled", "true");
                 builder.UseSetting("Server:HostPlugins:LocalGames", typeof(LocalGamesHostModule).Assembly.Location);
                 builder.UseSetting("Server:HostPlugins:Playback", typeof(BattlePlaybackHostModule).Assembly.Location);

@@ -4,6 +4,9 @@ namespace SpaceBattle.Plugins.BattlePlayback;
 
 public sealed class BattleEventStream : IAsyncDisposable
 {
+    private long _dropped;
+    public long Dropped => Interlocked.Read(ref _dropped);
+
     private readonly CancellationTokenSource _stop = new();
     private readonly List<Channel<BattleEvent>> _channels = [];
     private readonly List<Task> _workers = [];
@@ -18,7 +21,7 @@ public sealed class BattleEventStream : IAsyncDisposable
             {
                 SingleReader = true,
                 FullMode = BoundedChannelFullMode.DropOldest
-            });
+            }, _ => Interlocked.Increment(ref _dropped));
             _channels.Add(queue);
             _workers.Add(Deliver(queue.Reader, observer, logger, _stop.Token));
         }
@@ -35,17 +38,23 @@ public sealed class BattleEventStream : IAsyncDisposable
         await foreach (var value in reader.ReadAllAsync().ConfigureAwait(false))
         {
             if (token.IsCancellationRequested) return;
-            try { await observer.Observe(value, token).ConfigureAwait(false); }
+            try { await observer.Observe(value, token).WaitAsync(token).ConfigureAwait(false); }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
-            catch (Exception error) { logger.LogWarning(error, "Battle observer failed at tick {Tick}", value.Tick); }
+            catch (Exception) { logger.LogWarning("Battle observer failed at tick {Tick}", value.Tick); }
         }
     }
 
     public async ValueTask DisposeAsync()
     {
         foreach (var queue in _channels) queue.Writer.TryComplete();
-        await _stop.CancelAsync().ConfigureAwait(false);
-        await Task.WhenAll(_workers).ConfigureAwait(false);
+        var shutdown = Task.WhenAll(_workers.Append(_stop.CancelAsync()));
+        try { await shutdown.WaitAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(false); }
+        catch (TimeoutException)
+        {
+            // A synchronous callback can ignore cancellation. Release its source after it returns.
+            _ = shutdown.ContinueWith(_ => _stop.Dispose(), TaskScheduler.Default);
+            return;
+        }
         _stop.Dispose();
     }
 }
