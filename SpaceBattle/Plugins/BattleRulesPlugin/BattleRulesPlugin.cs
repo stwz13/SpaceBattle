@@ -12,8 +12,10 @@ public sealed class BattleRulesPlugin(TimeProvider clock) : IGamePlugin
 
     private static readonly GamePluginService<RuleDrivenBattleProgress> Progress =
         GamePluginService<RuleDrivenBattleProgress>.Declare("Plugins.Battle.Progress");
-    private static readonly GamePluginService<IBattleShipClassifier> Ships = new(BattleMechanicDependencies.Ships);
-    private static readonly GamePluginService<Func<BattleProgress?>> CurrentProgress = new("Battle.Progress");
+    private static readonly GamePluginService<IBattleShipClassifier> Ships =
+        GamePluginService<IBattleShipClassifier>.DeclareTransient(BattleMechanicDependencies.Ships);
+    private static readonly GamePluginService<Func<BattleProgress?>> CurrentProgress =
+        GamePluginService<Func<BattleProgress?>>.DeclareTransient("Battle.Progress");
     private static readonly GamePluginService<BattleRounds> RoundState = GamePluginService<BattleRounds>.Declare("Plugins.Battle.RoundState");
 
     public void Configure(IGamePluginRegistration registration)

@@ -4,7 +4,8 @@ namespace SpaceBattle.Plugins;
 
 public sealed class CollisionPlugin : IGamePlugin
 {
-    private static readonly GamePluginService<IProjectileCollisionDetector> Detector = new(BattleMechanicDependencies.CollisionDetector);
+    private static readonly GamePluginService<IProjectileCollisionDetector> Detector =
+        GamePluginService<IProjectileCollisionDetector>.DeclareTransient(BattleMechanicDependencies.CollisionDetector);
 
     public void Configure(IGamePluginRegistration registration)
     {

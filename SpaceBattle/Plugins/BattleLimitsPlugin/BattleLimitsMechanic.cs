@@ -1,10 +1,8 @@
-using System.Text.Json;
-
 namespace SpaceBattle.Lib;
 
-internal sealed class BattleLimitsMechanic(BattleLimitsRule parameter, Func<BattleLimits?> defaults) : IGamePlugin
+internal sealed class BattleLimitsMechanic(IGameParameterReader<BattleLimits> parameter, Func<BattleLimits?> defaults) : IGamePlugin
 {
-    private readonly BattleLimitsRule _parameter = parameter ?? throw new ArgumentNullException(nameof(parameter));
+    private readonly IGameParameterReader<BattleLimits> _parameter = parameter ?? throw new ArgumentNullException(nameof(parameter));
     private readonly Func<BattleLimits?> _defaults = defaults ?? throw new ArgumentNullException(nameof(defaults));
     private static readonly GamePluginService<IBattleTiming> Timing = GamePluginService<IBattleTiming>.Declare("Plugins.BattleLimits.Timing");
 
@@ -27,8 +25,7 @@ internal sealed class BattleLimitsMechanic(BattleLimitsRule parameter, Func<Batt
 
     private IBattleTiming Create(IGamePluginServices services)
     {
-        var values = services.Resolve<IReadOnlyDictionary<string, JsonElement>>(RegisterIoCDependencyRuleCommand.RuleValuesDependency);
-        var limits = values.TryGetValue(_parameter.Name, out var configured) ? _parameter.Decode(configured) : _defaults();
+        var limits = services.ReadParameter(_parameter, _defaults);
         var projectiles = services.Resolve<IProjectileLifecycle>(BattleMechanicDependencies.ProjectileLifecycle);
         var rounds = services.Resolve<IBattleRounds>(BattleRoundDependencies.Rounds.Key);
         return limits is not null && (limits.RoundBased || rounds.IsTurnDriven)
