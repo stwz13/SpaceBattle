@@ -56,8 +56,7 @@ public sealed class MeteorRuleBranchTests
         var disabled = Item("Ship", new Vector(1, 0), destroyed: true);
         var items = new IGameItem[] { mine, swept, stationary, invalid, disabled };
         var sweptPath = new MovementSegment(new Vector(-1, 0), new Vector(1, 0));
-        var frame = Assert.IsType<WorldCollisionFrame>(ExtensionDependencyBranchTests.CreateLib("WorldCollisionFrame",
-            [items, new Dictionary<IGameItem, MovementSegment> { [swept] = sweptPath }]));
+        var frame = new WorldCollisionFrame(items, new Dictionary<IGameItem, MovementSegment> { [swept] = sweptPath });
         var detector = new Mock<IProjectileCollisionDetector>();
         detector.Setup(value => value.FirstHit(mine, It.IsAny<MovementSegment>(), It.IsAny<IEnumerable<(IGameItem, MovementSegment)>>()))
             .Returns((IGameItem _, MovementSegment path, IEnumerable<(IGameItem, MovementSegment)> candidates) =>

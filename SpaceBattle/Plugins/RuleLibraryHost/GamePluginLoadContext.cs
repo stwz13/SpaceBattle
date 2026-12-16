@@ -14,7 +14,7 @@ internal sealed class GamePluginLoadContext(string path, bool collectible = fals
     {
         if (name.Name == Contract.GetName().Name)
             return Contract;
-        if (name.Name is "core" or "scopes")
+        if (name.Name is "core" or "scopes" || name.Name?.EndsWith(".GameValues", StringComparison.Ordinal) == true)
             return Default.LoadFromAssemblyName(name);
 
         if (shared?.Invoke(name) is { } contract) return contract;

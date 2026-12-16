@@ -9,4 +9,7 @@
 
     <Reference Include="core"><HintPath>../../Assemblies/core.dll</HintPath></Reference>
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Plugins/Geometry.GameValues/Geometry.GameValues.csproj" />
+  </ItemGroup>
 </Project>

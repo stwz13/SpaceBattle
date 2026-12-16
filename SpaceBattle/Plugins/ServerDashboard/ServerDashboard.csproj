@@ -16,4 +16,7 @@
     <Using Include="Microsoft.Extensions.Hosting" />
     <Using Include="Microsoft.Extensions.Logging" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Plugins/Geometry.GameValues/Geometry.GameValues.csproj" />
+  </ItemGroup>
 </Project>
