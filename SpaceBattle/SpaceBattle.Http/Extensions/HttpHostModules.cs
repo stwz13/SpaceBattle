@@ -6,12 +6,30 @@ internal static class HttpHostModules
 {
     private const string Prefix = "SpaceBattle.HostPackage.";
 
-    public static IEnumerable<IHttpServerLifecycleModule> Configure(IServiceCollection services, IConfiguration configuration)
+    public static void Configure(IServiceCollection services, IConfiguration configuration, Action registerServer)
     {
-        var modules = Packages(configuration).SelectMany(package => Discover(package.Name, package.Path))
-            .Distinct().Select(type => (IHttpHostModule)Activator.CreateInstance(type)!).ToArray();
-        foreach (var module in modules) module.Configure(services, configuration);
-        return modules.OfType<IHttpServerLifecycleModule>();
+        var types = HostProfileReader.Read(configuration, Packages(configuration)).SelectMany(package => Discover(package.Name, package.Path))
+            .Distinct().ToArray();
+        var modules = new List<IHttpHostModule>();
+        var initial = services.ToArray();
+        try
+        {
+            foreach (var type in types)
+            {
+                var module = (IHttpHostModule)Activator.CreateInstance(type)!;
+                modules.Add(module);
+                module.Configure(services, configuration);
+            }
+            registerServer();
+            foreach (var lifecycle in modules.OfType<IHttpServerLifecycleModule>()) lifecycle.RegisterAfterServer(services);
+        }
+        catch
+        {
+            services.Clear();
+            foreach (var descriptor in initial) services.Add(descriptor);
+            foreach (var resource in modules.OfType<IDisposable>().Reverse()) resource.Dispose();
+            throw;
+        }
     }
 
     private static IEnumerable<(string Name, string Path)> Packages(IConfiguration configuration)
