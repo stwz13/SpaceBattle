@@ -3,9 +3,9 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Http;
 
-internal static class GameProjectionEndpoints
+internal sealed class GameProjectionEndpoints : IHttpRouteModule
 {
-    public static void Map(WebApplication app)
+    public void Map(WebApplication app)
     {
         app.MapGet("/games/{id}/state", (HttpContext context, string id, IServerApplication server) =>
             Read(context, id, server, GameProjections.State));
