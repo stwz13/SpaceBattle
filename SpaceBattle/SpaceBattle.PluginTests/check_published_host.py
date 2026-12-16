@@ -29,6 +29,9 @@ def verify(url, path, method, expected):
 def run(published, folder, minimal):
     excluded = [name + ".dll" for name in PACKAGES] if minimal else []
     shutil.copytree(published, folder, ignore=shutil.ignore_patterns(*excluded))
+    for fixture in ("CounterProbe", "ChessProbe"):
+        if list(folder.rglob(fixture + ".dll")):
+            raise AssertionError(f"Test assembly in host publication: {fixture}")
     for name in PACKAGES:
         if (folder / (name + ".dll")).is_file() == minimal:
             raise AssertionError(f"Incorrect package set for {name}, minimal={minimal}")
