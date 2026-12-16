@@ -7,7 +7,9 @@ internal static partial class GameRuleComposition
 {
     public static void RegisterServices(IServiceCollection services, IConfiguration configuration)
     {
-        services.TryAddShared(provider => new GameRuleLibrary(provider.GetRequiredService<IGamePluginCatalog>()));
+        var limits = (configuration.GetSection("GameRules:Limits").Get<GameRuleLimits>() ?? new GameRuleLimits()).Checked();
+        services.TryAddShared(provider => new GameRuleLibrary(provider.GetRequiredService<IGamePluginCatalog>(),
+            limits, provider.GetServices<IGameRuleCheck>()));
         if (configuration["GameRules:ObjectSchema"] is { } schema)
         {
             services.TryAddShared(provider => GameRuleAdapterServices.LoadSchema(provider, schema));
