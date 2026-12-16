@@ -11,6 +11,7 @@ Server:HostPlugins содержит именованные пути к дове�
 | Переменная | Сборка | Что пропадает при отключении |
 |---|---|---|
 | Server__Modules__Projections | GameProjectionHost.dll | GET /games/{game}/state и /result |
+| Server__Modules__PlayerTokens | PlayerTokenHost.dll | POST /auth/player-token. Проверка уже выданных JWT остаётся в сервере. |
 
 ## Как добавить модуль
 
