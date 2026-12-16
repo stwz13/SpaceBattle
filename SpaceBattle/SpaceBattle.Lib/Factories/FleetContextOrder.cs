@@ -1,3 +1,5 @@
+using OrderArguments = (string Actor, System.Collections.Generic.IReadOnlyDictionary<string, string> Roles);
+
 namespace SpaceBattle.Lib;
 
 public sealed class FleetContextOrder
@@ -15,8 +17,12 @@ public sealed class FleetContextOrder
         Action = action;
         ActorRole = actorRole;
         OtherRoles = Array.AsReadOnly(roles);
+        Binding = new RoleAction<OrderArguments>(roles.Select(role =>
+            new ActionRole<OrderArguments>(role, action, args => args.Roles[role]))
+            .Prepend(new ActionRole<OrderArguments>(actorRole, action, args => args.Actor)));
     }
 
+    internal RoleAction<OrderArguments> Binding { get; }
     public string Action { get; }
     public string ActorRole { get; }
     public IReadOnlyList<string> OtherRoles { get; }

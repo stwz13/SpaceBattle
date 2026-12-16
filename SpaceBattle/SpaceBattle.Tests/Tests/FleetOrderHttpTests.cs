@@ -45,6 +45,17 @@ public sealed class FleetOrderHttpTests
         var game = Game(host);
         await game.Enqueue(() => Assert.Equal(5, Items().GetSnapshot().Count)).WaitAsync(Timeout);
 
+        await Send(first, "InspectPair", new { id = "tanker", destination = "c" });
+        await Send(first, "InspectPair", new { id = "tanker", destination = "" });
+        await Send(first, "InspectPair", new { id = "tanker", destination = "a" });
+        await game.Enqueue(() =>
+        {
+            Assert.Equal(["a"], host.Inspections);
+            Assert.Equal(60, Items().Get("tanker").GetProperty("FuelReserve"));
+            Assert.Throws<UnauthorizedAccessException>(() => Ioc.Resolve<Lib.ICommand>(
+                MessageDependencies.CommandKey("InspectPair"), new Message(GameId, "InspectPair", default)));
+        }).WaitAsync(Timeout);
+
         await Send(first, FleetOrderCommand.Name, new { id = "a", action = "DoubleMove" });
         await Send(first, FleetOrderCommand.Name, new { id = "b", action = "Rotation" });
         await Send(second, FleetOrderCommand.Name, new { id = "a", action = "Rotation", playerId = "p1" });
@@ -142,10 +153,17 @@ public sealed class FleetOrderHttpTests
 
     private sealed class Factory : WebApplicationFactory<Program>
     {
+        public List<string> Inspections { get; } = [];
         public IServerApplication Application => Services.GetRequiredService<IServerApplication>();
 
         protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.WithBattlePackages().WithTestPackage("test-orders", registration =>
         {
+            registration.RegisterRoleCommand("InspectPair",
+            [
+                new("origin", "Refuel", args => args.GetProperty("id").GetString()!),
+                new("destination", "SupportRefuel", args => args.GetProperty("destination").GetString()!)
+            ], (_, context, _) => new CallbackCommand(() =>
+                Inspections.Add((string)context.GetItem("destination").GetProperty("Id"))));
             var move = GeneratedNames.CommandDependency(typeof(MoveCommand));
             registration.RegisterAction(new GamePluginAction("DoubleMove", [move, move], [move]));
             registration.RegisterAction(new GamePluginAction("SupportRefuel", ["Context.Refuel"], ["Context.Refuel"])
@@ -157,10 +175,10 @@ public sealed class FleetOrderHttpTests
             services.AddShared(new ServerOptions
             {
                 JwtSecret = AuthenticationTests.Secret,
-                AllowedCommands = ["CreateItem", FleetOrderCommand.Name],
-                CommandTargets = new() { ["CreateItem"] = "id", [FleetOrderCommand.Name] = "id" },
+                AllowedCommands = ["CreateItem", FleetOrderCommand.Name, "InspectPair"],
+                CommandTargets = new() { ["CreateItem"] = "id", [FleetOrderCommand.Name] = "id", ["InspectPair"] = "id" },
                 Players = new[] { "p1", "p2", "guest" }.ToDictionary(player => player, _ =>
-                    new PlayerAccessOptions { Commands = ["CreateItem", FleetOrderCommand.Name], Items = ["*"] }),
+                    new PlayerAccessOptions { Commands = ["CreateItem", FleetOrderCommand.Name, "InspectPair"], Items = ["*"] }),
             });
         });
     }
