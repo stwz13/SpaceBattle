@@ -10,10 +10,13 @@ public sealed class GameHostTransferService(IGameHostLifecycle lifecycle, object
     private List<IMessage>? _buffer;
     private int _limit;
     private IRemoteServer? _remote;
+    private IGameArrival? _uncertain;
     private bool _confirming;
     private bool _recovering;
 
-    internal static IGameHostTransfer Create(IGameHostLifecycle lifecycle, object gate,
+    internal bool Frozen { get { lock (_gate) return _buffer is not null || _confirming; } }
+
+    internal static GameHostTransferService Create(IGameHostLifecycle lifecycle, object gate,
         Func<Task<string>> pause, Func<IReadOnlyCollection<IMessage>, Task> resume) =>
         new GameHostTransferService(lifecycle, gate, pause, resume);
 
@@ -31,7 +34,7 @@ public sealed class GameHostTransferService(IGameHostLifecycle lifecycle, object
                 return true;
             }
             if (_lifecycle.State != GameHostState.Moving || _buffer is null) return false;
-            if (_confirming || _recovering) throw new ServerOverloadedException("The game transfer is being committed.");
+            if (_uncertain is not null || _confirming || _recovering) throw new ServerOverloadedException("The game transfer is being committed.");
             if (_buffer.Count >= _limit) throw new ServerOverloadedException("The transfer buffer is full.");
             _buffer.Add(message);
             return true;
@@ -55,13 +58,24 @@ public sealed class GameHostTransferService(IGameHostLifecycle lifecycle, object
         ArgumentNullException.ThrowIfNull(remote);
         Confirm(buffered =>
         {
-            arrival.Commit(buffered);
+            try { arrival.Commit(buffered); }
+            catch (TransferOutcomeUnknownException)
+            {
+                lock (_gate) _uncertain = arrival;
+                throw;
+            }
+            catch
+            {
+                lock (_gate) _uncertain = null;
+                throw;
+            }
             return Task.CompletedTask;
         }, () =>
         {
+            _uncertain = null;
             _remote = remote;
             _lifecycle.MarkMoved();
-        }, requireBuffer: true).GetAwaiter().GetResult();
+        }, requireBuffer: true, retry: arrival).GetAwaiter().GetResult();
     }
     public Task Cancel() => Confirm(_resume, () =>
     {
@@ -74,7 +88,7 @@ public sealed class GameHostTransferService(IGameHostLifecycle lifecycle, object
         lock (_gate)
         {
             EnsureNotConfirming();
-            if (_recovering || _lifecycle.State != GameHostState.Moving) throw new InvalidOperationException("No relocation in progress.");
+            if (_uncertain is not null || _recovering || _lifecycle.State != GameHostState.Moving) throw new InvalidOperationException("No relocation in progress.");
             _buffer = null;
             _lifecycle.Resume();
         }
@@ -101,12 +115,14 @@ public sealed class GameHostTransferService(IGameHostLifecycle lifecycle, object
         });
     }
 
-    private Task Confirm(Func<IReadOnlyCollection<IMessage>, Task> confirm, Action publish, bool requireBuffer = false, bool recovering = false)
+    private Task Confirm(Func<IReadOnlyCollection<IMessage>, Task> confirm, Action publish, bool requireBuffer = false, bool recovering = false, IGameArrival? retry = null)
     {
         IReadOnlyCollection<IMessage> buffered;
         lock (_gate)
         {
             EnsureNotConfirming();
+            if (_uncertain is not null && !ReferenceEquals(retry, _uncertain))
+                throw new InvalidOperationException("The original commit must be resolved first.");
             if ((_recovering && !recovering) || _lifecycle.State != GameHostState.Moving || (requireBuffer && _buffer is null))
                 throw new InvalidOperationException("The game has no active transfer.");
             buffered = _buffer?.ToArray() ?? [];

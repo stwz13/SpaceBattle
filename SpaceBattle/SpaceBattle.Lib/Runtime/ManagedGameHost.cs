@@ -2,7 +2,7 @@ namespace SpaceBattle.Lib;
 
 
 /// <summary>A stable address for a game. All queue access is confined to its owning thread.</summary>
-public sealed partial class ManagedGameHost : IManagedGameHost
+public sealed partial class ManagedGameHost : IManagedGameHost, ITransferGuard
 {
     private IManagedGame _game;
     private IServerThread _thread;
@@ -14,7 +14,7 @@ public sealed partial class ManagedGameHost : IManagedGameHost
     private readonly Func<IGameRunner, IServerThread, Action, Task> _enqueue;
     private readonly Action<IGameRunner> _wake;
     private readonly IGameHostLifecycle _lifecycle;
-    private readonly IGameHostTransfer _transfer;
+    private readonly GameHostTransferService _transfer;
 
     public ManagedGameHost(IManagedGame game, IServerThread thread, IGameRunner runner, object gate,
         Func<IGameRunner, IMessage, ICommand> post, Func<IServerThread, Action, Task> invoke,
@@ -55,11 +55,19 @@ public sealed partial class ManagedGameHost : IManagedGameHost
         }
     }
 
+    bool ITransferGuard.Frozen => _transfer.Frozen;
+
+    private void RequireMutable()
+    {
+        if (_transfer.Frozen) throw new ServerOverloadedException("The transfer has not been resolved.");
+    }
+
     public Task Execute(Action action)
     {
         ArgumentNullException.ThrowIfNull(action);
         lock (_gate)
         {
+            RequireMutable();
             var game = _game;
             return _invoke(_thread, () =>
             {
@@ -79,7 +87,16 @@ public sealed partial class ManagedGameHost : IManagedGameHost
         }
     }
 
-    public Task Wake() => RunOnThread(Thread, ActivateCurrentGame);
+    public Task Wake()
+    {
+        lock (_gate)
+        {
+            RequireMutable();
+            if (_lifecycle.State is GameHostState.Moved or GameHostState.Stopped)
+                throw new InvalidOperationException("The game no longer belongs to this host.");
+            return RunOnThread(_thread, ActivateCurrentGame);
+        }
+    }
 
     private Task RunOnThread(IServerThread thread, Action action)
     {

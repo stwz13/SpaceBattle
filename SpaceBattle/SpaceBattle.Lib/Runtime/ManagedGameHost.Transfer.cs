@@ -28,6 +28,7 @@ public sealed partial class ManagedGameHost
     private Task ActivateBuffered(IReadOnlyCollection<IMessage> messages)
     {
         ArgumentNullException.ThrowIfNull(messages);
+        RequireMutable();
         var commands = messages.Select(message => _post(_runner, message)).ToArray();
         return RunOnThread(_thread, () =>
         {

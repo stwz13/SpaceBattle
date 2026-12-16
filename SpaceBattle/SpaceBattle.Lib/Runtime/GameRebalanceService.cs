@@ -18,8 +18,9 @@ public sealed class GameRebalanceService(IServerThreads server, IManagedGameRegi
         await _lifecycle.WaitAsync().ConfigureAwait(false);
         try
         {
+            var hosts = ITransferGuard.RequireResolved(_registry.Games);
             var thread = _server.AddThread();
-            await RebalanceCore().ConfigureAwait(false);
+            await RelocateAll(hosts).ConfigureAwait(false);
             return thread;
         }
         finally { _lifecycle.Release(); }
@@ -32,11 +33,14 @@ public sealed class GameRebalanceService(IServerThreads server, IManagedGameRegi
         finally { _lifecycle.Release(); }
     }
 
-    public Task RebalanceCore() => Task.WhenAll(_registry.Games
-        .Where(host => host.State == GameHostState.Running)
-        .Select(host => (Host: host, Target: _route(host.Id)))
-        .Where(pair => !ReferenceEquals(pair.Host.Thread, pair.Target))
-        .Select(pair => Relocate(pair.Host, pair.Target)));
+    public Task RebalanceCore() => RelocateAll(ITransferGuard.RequireResolved(_registry.Games));
+
+    private Task RelocateAll(IEnumerable<IManagedGameHost> hosts) =>
+        Task.WhenAll(hosts
+            .Where(host => host.State == GameHostState.Running)
+            .Select(host => (Host: host, Target: _route(host.Id)))
+            .Where(pair => !ReferenceEquals(pair.Host.Thread, pair.Target))
+            .Select(pair => Relocate(pair.Host, pair.Target)));
 
     private async Task Relocate(IManagedGameHost host, IServerThread target)
     {

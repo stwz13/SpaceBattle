@@ -54,7 +54,8 @@ internal sealed class HttpGameArrival(IPeerTransferConnection connection, string
 
     private async Task<bool> Confirm(PeerMessage[] messages)
     {
-        while (true)
+        const int attempts = 3;
+        for (var attempt = 1; attempt <= attempts; attempt++)
         {
             try
             {
@@ -71,8 +72,9 @@ internal sealed class HttpGameArrival(IPeerTransferConnection connection, string
             }
             catch (IOException) { }
             // A missing acknowledgement cannot prove the game was not activated.
-            await Task.Delay(retryDelay).ConfigureAwait(false);
+            if (attempt < attempts) await Task.Delay(retryDelay).ConfigureAwait(false);
         }
+        throw new TransferOutcomeUnknownException();
     }
 
     private async Task AbortPeer()
