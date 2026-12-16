@@ -8,6 +8,25 @@ public class ArchitectureConstraintsTests
         Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "SpaceBattle.Lib"));
 
     [Fact]
+    public void Plugins_And_Contracts_Do_Not_Reference_The_Executable()
+    {
+        var root = Path.GetFullPath(Path.Combine(LibraryDirectory, ".."));
+        var projects = Directory.EnumerateFiles(Path.Combine(root, "Plugins"), "*.csproj", SearchOption.AllDirectories)
+            .Append(Path.Combine(root, "SpaceBattle.Http.Contracts", "SpaceBattle.Http.Contracts.csproj"))
+            .Append(Path.Combine(root, "SpaceBattle.Lib", "SpaceBattle.Lib.csproj"));
+        foreach (var project in projects)
+        {
+            var references = System.Xml.Linq.XDocument.Load(project).Descendants("ProjectReference");
+            foreach (var reference in references)
+            {
+                var path = (string?)reference.Attribute("Include");
+                Assert.False(path?.EndsWith("SpaceBattle.Http.csproj", StringComparison.OrdinalIgnoreCase) == true,
+                    $"{project} references the executable through {path}");
+            }
+        }
+    }
+
+    [Fact]
     public void Subject_Code_Has_No_Direct_IoC_Access()
     {
         foreach (var folder in new[] { "Commands", "ValueObjects", "Threads", "Receivers", "Processors", "Behaviours", "Queues" }

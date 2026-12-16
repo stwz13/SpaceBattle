@@ -3,7 +3,7 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Http;
 
-public sealed class GameRuleRooms(Func<string, IEnumerable<string>, IGameRulesRoom> createRoom) : IGameRuleRooms
+public sealed class GameRuleRooms(Func<string, IEnumerable<string>, IGameRulesRoom> createRoom) : IGameRuleRooms, IGameRoomCleanup
 {
     private readonly Func<string, IEnumerable<string>, IGameRulesRoom> _createRoom =
         createRoom ?? throw new ArgumentNullException(nameof(createRoom));

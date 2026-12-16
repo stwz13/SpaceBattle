@@ -32,6 +32,7 @@ internal static partial class GameRuleComposition
         });
         services.TryAddShared(provider => new GameRuleRooms(
             provider.GetRequiredService<Func<string, IEnumerable<string>, IGameRulesRoom>>()));
+        services.TryAddShared<IGameRoomCleanup>(provider => provider.GetRequiredService<GameRuleRooms>());
         services.TryAddShared<IGameRuleRooms>(provider => provider.GetRequiredService<GameRuleRooms>());
     }
 

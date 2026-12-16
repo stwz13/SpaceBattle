@@ -6,7 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <ProjectReference Include="../../SpaceBattle.Http/SpaceBattle.Http.csproj" />
+    <ProjectReference Include="../../SpaceBattle.Http.Contracts/SpaceBattle.Http.Contracts.csproj" />
     <Using Include="Microsoft.AspNetCore.Builder" />
     <Using Include="Microsoft.AspNetCore.Http" />
     <Using Include="Microsoft.Extensions.Configuration" />

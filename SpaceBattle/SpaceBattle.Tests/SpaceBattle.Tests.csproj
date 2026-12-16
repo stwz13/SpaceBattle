@@ -71,6 +71,9 @@
     </Target>
 
     <ItemGroup>
+        <ProjectReference Include="../Plugins/GameProjectionHost/GameProjectionHost.csproj" />
+        <ProjectReference Include="../Plugins/PlayerTokenHost/PlayerTokenHost.csproj" />
+        <ProjectReference Include="../Plugins/PlayerProgramHost/PlayerProgramHost.csproj" />
         <ProjectReference Include="../Plugins/DockerProgramHost/DockerProgramHost.csproj" />
     </ItemGroup>
 </Project>
