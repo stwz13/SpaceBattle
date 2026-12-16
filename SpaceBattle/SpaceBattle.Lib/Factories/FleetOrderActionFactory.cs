@@ -44,21 +44,14 @@ internal sealed class FleetOrderActionFactory : IFleetOrderActionFactory
         if (roles.Count != schema.OtherRoles.Count || schema.OtherRoles.Any(role => !roles.ContainsKey(role)))
             throw new MessageFormatException($"Action '{action}' expects these additional roles: {string.Join(", ", schema.OtherRoles)}.");
 
-        var participants = new Dictionary<string, IGameItem>(StringComparer.Ordinal)
+        IGameItem Resolve(string role, string id)
         {
-            [schema.ActorRole] = OperationalActor(actor)
-        };
-        foreach (var role in schema.OtherRoles)
-        {
-            var id = roles[role];
+            if (role == schema.ActorRole) return OperationalActor(id);
             _permissions.Check(player, id);
-            participants.Add(role, _items.Get(id));
+            return _items.Get(id);
         }
 
-        return new AuthorizedActionCommand(
-            () => participants.Values.All(item => _policy.IsAllowed(player, action, item)),
-            () => _compose(action, new CommandContext(participants)),
-            () => throw new UnauthorizedAccessException("The requested action is not permitted for all participants."));
+        return schema.Binding.Bind(player, (actor, roles), Resolve, _policy, context => _compose(action, context));
     }
 
     private IGameItem OperationalActor(string id)
