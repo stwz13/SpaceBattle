@@ -257,3 +257,7 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 ### Этапы сборки пакетов
 
 Ключи `GamePlugins.Build.Before.<имя>` и `GamePlugins.Build.After.<имя>` регистрирует `RegisterIoCDependencyPluginBuildStep` в родительской области. Без аргументов возвращают `IGamePluginBuildStep` для одной сборки. Фабрики вызываются в области кандидата по порядку имён внутри соответствующей фазы. [Порядок и ограничения](19-plugin-composed-battle.md#этапы-сборки-игровой-конфигурации).
+
+## Замена проверки токена
+
+Ключи Auth.Validator и Messages.Authenticate регистрирует RegisterIoCDependencyPlayerAuthentication в области сервера при установке политик безопасности. Первый возвращает переданный IPlayerTokenValidator без аргументов, второй принимает IMessage и PlayerIdentity и возвращает IAuthenticatedMessage только для совпадающей партии. Прежняя регистрация RegisterIoCDependencyJwtAuthentication делегирует этой команде после создания адаптера.

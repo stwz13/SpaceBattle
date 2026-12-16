@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
 
+    <ProjectReference Include="../Plugins/JwtPlayerAdapter/JwtPlayerAdapter.csproj" />
     <ProjectReference Include="../SpaceBattle.Lib/SpaceBattle.Lib.csproj" />
     <ProjectReference Include="../SpaceBattle.Http.Contracts/SpaceBattle.Http.Contracts.csproj" />
   </ItemGroup>
