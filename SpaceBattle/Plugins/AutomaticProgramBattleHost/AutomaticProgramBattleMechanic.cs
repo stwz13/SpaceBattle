@@ -4,7 +4,7 @@ using SpaceBattle.Lib;
 namespace SpaceBattle.Plugins;
 
 internal sealed class AutomaticProgramBattleMechanic(Func<IPlayerProgramStore, SessionProgramOrderFlow> bind,
-    TimeProvider clock, TimeSpan interval, Action<string, Exception> report, Action onActivated) : IGamePlugin
+    TimeProvider clock, TimeSpan interval, Action<string, Exception> report, Action onActivated, IOrderSourceFactory sources) : IGamePlugin
 {
     internal const string Package = "automatic-program-battle-v1";
     internal static readonly GamePluginService<AutomaticProgramBattle> Battle =
@@ -37,7 +37,7 @@ internal sealed class AutomaticProgramBattleMechanic(Func<IPlayerProgramStore, S
             var battle = new AutomaticProgramBattle(gameId, players, store,
                 new SessionAutomaticProgramOrders(sessions, dispatcher, report), report,
                 services.Resolve<IBattleRoundControl>(BattleRoundDependencies.Control.Key),
-                services.Resolve<HumanRoundOrders>(HumanOrders.Key));
+                services.Resolve<HumanRoundOrders>(HumanOrders.Key), sources);
             return new SessionAutomaticProgramBattle(battle, sessions, gameId, clock, interval, report);
         });
         registration.RegisterLifecycle(services =>
