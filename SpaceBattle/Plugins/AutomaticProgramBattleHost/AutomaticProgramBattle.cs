@@ -3,7 +3,7 @@ namespace SpaceBattle.Plugins;
 
 internal sealed class AutomaticProgramBattle(string gameId, IReadOnlyList<string> participants,
     IPlayerProgramStore store, IProgramOrderFlow programs,
-    Action<string, Exception> report, IBattleRoundControl rounds, IHumanRoundOrders humanOrders) : IGameMechanicLifecycle
+    Action<string, Exception> report, IBattleRoundControl rounds, IHumanRoundOrders humanOrders, IOrderSourceFactory sources) : IGameMechanicLifecycle
 {
     private readonly PlayerIdentity[] _players = (participants ?? throw new ArgumentNullException(nameof(participants)))
         .Select(player => new PlayerIdentity(player, gameId, false)).ToArray();
@@ -11,6 +11,7 @@ internal sealed class AutomaticProgramBattle(string gameId, IReadOnlyList<string
     private readonly IProgramOrderFlow _programs = programs ?? throw new ArgumentNullException(nameof(programs));
     private readonly Action<string, Exception> _report = report ?? throw new ArgumentNullException(nameof(report));
     private readonly IBattleRoundControl _rounds = rounds ?? throw new ArgumentNullException(nameof(rounds));
+    private readonly RoundOrderSources _sources = new(humanOrders, sources.Create(gameId, programs));
     private CancellationTokenSource? _active;
     private Task<ProgramOrder?[]>? _round;
 
@@ -70,9 +71,7 @@ internal sealed class AutomaticProgramBattle(string gameId, IReadOnlyList<string
     {
         try
         {
-            return humanOrders.IsHuman(player.PlayerId)
-                ? await humanOrders.Read(player.PlayerId, token).ConfigureAwait(false)
-                : await _programs.ReadOrder(player, token).ConfigureAwait(false);
+            return await _sources.For(player).Read(player, token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { return null; }
         catch (Exception error) when (error is PlayerProgramException or ProgramSandboxUnavailableException
