@@ -3,7 +3,7 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Http;
 
-internal static class GameRequestDispatch
+public static class GameRequestDispatch
 {
     public static async Task<IResult> Run(HttpContext context, Func<Task<IResult>> action)
     {

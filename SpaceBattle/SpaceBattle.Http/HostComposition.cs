@@ -7,6 +7,7 @@ public static class HostComposition
 {
     public static void Configure(IServiceCollection services, IConfiguration configuration)
     {
+        HttpHostModules.Configure(services, configuration);
         services.TryAddShared(_ => ServerConfigurationOptions.Read(configuration.GetSection("Server")));
         services.TryAddEnumerable(SharedServices.Describe<IGameInputFormatReader, JsonGameInputReader>());
         services.TryAddShared<IGameInputFacade, GameInputFacade>();

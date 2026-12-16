@@ -1,0 +1,6 @@
+<Project>
+  <ItemGroup>
+    <HostPackage Include="GameProjectionHost" />
+    <AssemblyMetadata Include="SpaceBattle.HostPackage.Projections" Value="GameProjectionHost.dll" />
+  </ItemGroup>
+</Project>
