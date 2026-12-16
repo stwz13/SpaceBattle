@@ -10,6 +10,7 @@ Server:HostPlugins содержит именованные пути к дове�
 
 | Переменная | Сборка | Что пропадает при отключении |
 |---|---|---|
+| Server__Modules__PeerTransfer | PeerTransferHost.dll | POST /games/{id}/transfer, /operations/transfers, /internal/game-transfers и фоновая очистка подготовок |
 | Server__Modules__Projections | GameProjectionHost.dll | GET /games/{game}/state и /result |
 | Server__Modules__PlayerTokens | PlayerTokenHost.dll | POST /auth/player-token. Проверка уже выданных JWT остаётся в сервере. |
 | Server__Modules__PlayerPrograms | PlayerProgramHost.dll | Список языков, загрузка программы и исполнение хода. Отключает также штатную загрузку DockerProgramHost. |
@@ -18,6 +19,14 @@ Server:HostPlugins содержит именованные пути к дове�
 В HostPackage.props запись SpaceBattle.HostRequires.Docker задаёт обязательный переключатель PlayerPrograms. Проверяются непосредственно перечисленные переключатели штатного пакета. Для внешних модулей зависимости обеспечивает профиль запуска. Если используются автоматические бои, оставьте API программ и поставщика языков включёнными. Альтернативный поставщик для автоматического боя регистрирует IProgramSessionLimits и языки IPlayerProgramSessionLanguage. Отключение Docker не включает запуск загруженного кода на машине сервера.
 
 При прямом использовании DockerPlayerProgramSandbox, DockerSessionProgramSandbox или DockerProgramSessionHost из стороннего проекта добавьте ссылку на DockerProgramHost и пересоберите проект. Общие интерфейсы песочницы и процесса доступны через SpaceBattle.Http.Contracts.
+
+## Перенос партии и остановка сервера
+
+`PeerTransferHostModule` регистрирует сетевой адаптер `HttpRemoteServer` для `IRemoteServer`, обработчики протокола, маршрут игрока и проверку параметров `ServerTransfer`. Операторские маршруты регистрирует второй модуль той же DLL. Если сторонний проект напрямую использовал класс `OperatorTransferHostingStartup`, ему нужна ссылка на `PeerTransferHost` и пересборка. Отдельно подключать этот класс в штатном приложении не требуется.
+
+Для фоновой работы, которая должна завершиться до выключения игрового сервера, модуль реализует `IHttpServerLifecycleModule`. Обычные зависимости регистрируются в `Configure`. После регистрации `ServerLifetime` хост вызывает `RegisterAfterServer` на том же экземпляре модуля. При стандартной последовательной остановке .NET вызывает службы в обратном порядке. Сначала `TransferExpiryService` отменяет незавершённые подготовки, затем останавливается сервер. Обычным модулям достаточно `IHttpHostModule`.
+
+Для запуска без сетевого переноса установите `Server__Modules__PeerTransfer=false` и уберите явную запись DLL из `Server:HostPlugins`, если она есть. Секция `ServerTransfer` при этом не используется штатным пакетом. Внутренний контракт переноса и перераспределение игр между потоками остаются доступны. См. [настройку двух процессов](07-playbook.md).
 
 ## Как добавить модуль
 
@@ -46,4 +55,4 @@ dotnet publish SpaceBattle/SpaceBattle.Http -c Release --no-build -p:IsTransform
 python SpaceBattle/SpaceBattle.PluginTests/check_published_host.py ./published-host
 ~~~
 
-Проверка создаёт две временные копии поставки. Первая содержит все четыре пакета. Во второй нет их DLL и выключены Projections, PlayerTokens и PlayerPrograms. В обоих процессах POST /messages без токена должен возвращать 401. Во втором процессе отключённые маршруты должны возвращать 404. Этот тест не проверяет развёртывание под IIS и реальный запуск контейнеров.
+Проверка создаёт две временные копии поставки. Первая содержит все пять пакетов. Во второй нет их DLL и выключены Projections, PlayerTokens, PlayerPrograms и PeerTransfer. В обоих процессах POST /messages без токена должен возвращать 401. Во втором процессе отключённые маршруты должны возвращать 404. Этот тест не проверяет развёртывание под IIS и реальный запуск контейнеров.

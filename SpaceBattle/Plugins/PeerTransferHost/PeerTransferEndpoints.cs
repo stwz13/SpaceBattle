@@ -4,9 +4,9 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Http;
 
-internal static class PeerTransferEndpoints
+internal sealed class PeerTransferEndpoints : IHttpRouteModule
 {
-    public static void Map(WebApplication app)
+    public void Map(WebApplication app)
     {
         var routes = app.MapGroup(PeerTransferRoutes.Root);
         routes.AddEndpointFilter(Dispatch);

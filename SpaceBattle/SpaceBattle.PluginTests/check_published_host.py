@@ -11,7 +11,7 @@ import tempfile
 import time
 from urllib import error, request
 
-PACKAGES = ("PlayerProgramHost", "PlayerTokenHost", "GameProjectionHost", "DockerProgramHost")
+PACKAGES = ("PlayerProgramHost", "PlayerTokenHost", "GameProjectionHost", "DockerProgramHost", "PeerTransferHost")
 
 
 def verify(url, path, method, expected):
@@ -37,10 +37,11 @@ def run(published, folder, minimal):
         port = reservation.getsockname()[1]
     url = f"http://127.0.0.1:{port}"
     env = dict(os.environ, ASPNETCORE_URLS=url, Server__JwtSecret=secrets.token_hex(40),
+               ServerTransfer__OperatorToken=secrets.token_hex(32),
                Server__SnapshotOnStop="false", Server__RestoreOnStart="false")
     if minimal:
         # Docker follows the PlayerPrograms prerequisite without its own switch.
-        for feature in ("Projections", "PlayerTokens", "PlayerPrograms"):
+        for feature in ("Projections", "PlayerTokens", "PlayerPrograms", "PeerTransfer"):
             env["Server__Modules__" + feature] = "false"
     host = subprocess.Popen(["dotnet", "SpaceBattle.Http.dll"], cwd=folder, env=env)
     try:
@@ -56,6 +57,9 @@ def run(published, folder, minimal):
             except OSError:
                 time.sleep(0.1)
         verify(url, "/messages", "POST", 401)
+        verify(url, "/games/demo/transfer", "POST", 404 if minimal else 401)
+        verify(url, "/operations/transfers", "GET", 404 if minimal else 401)
+        verify(url, "/internal/game-transfers/messages", "POST", 404 if minimal else 401)
         verify(url, "/games/demo/state", "GET", 404 if minimal else 401)
         verify(url, "/games/demo/result", "GET", 404 if minimal else 401)
         verify(url, "/programs/languages", "GET", 404 if minimal else 200)
