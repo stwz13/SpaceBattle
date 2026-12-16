@@ -9,7 +9,12 @@ public class GameObjectRuleParameter<TSettings> : GameClassParameter<TSettings>
         params GameObjectRuleProperty<TSettings>[] properties)
         : this(GameRuleParameterNames.ForObject(kind), kind, read, properties, legacy: false) { }
 
-    internal GameObjectRuleParameter(string name, string kind, Func<JsonElement, TSettings> read,
+    /// <summary>A named fallback for older rule documents. Explicit per-kind settings take precedence.</summary>
+    protected GameObjectRuleParameter(string name, string kind, Func<JsonElement, TSettings> read,
+        GameObjectRuleProperty<TSettings>[] properties)
+        : this(name, kind, read, properties, legacy: true) { }
+
+    private GameObjectRuleParameter(string name, string kind, Func<JsonElement, TSettings> read,
         GameObjectRuleProperty<TSettings>[] properties, bool legacy)
         : base(name, read, Bind(kind, properties, legacy)) { }
 

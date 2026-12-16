@@ -1,10 +1,11 @@
 namespace SpaceBattle.Lib;
 
-internal sealed class TransactionalGameItemStorage(IGameItemStorage storage, Func<ITransactionUndo?> undo) : IGameItemStorage
+internal sealed class TransactionalGameItemStorage(IGameItemStorage storage, Func<ITransactionUndo?> undo) : IGameItemStorage, IInsertionJournal
 {
     private readonly IGameItemStorage _storage = storage ?? throw new ArgumentNullException(nameof(storage));
     private readonly Func<ITransactionUndo?> _undo = undo ?? throw new ArgumentNullException(nameof(undo));
-    internal bool IsRecording => _undo() is not null;
+    public bool RecordsInsertionsFor(ITransactionUndo transaction) =>
+        transaction is not null && ReferenceEquals(_undo(), transaction);
 
     public void Add(string id, IGameItem item)
     {

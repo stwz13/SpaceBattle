@@ -9,7 +9,7 @@ public sealed class ProjectileSettingsRule : GameObjectRuleParameter<ProjectileS
     public ProjectileSettingsRule() : base("Shooting.Projectile", string.Empty, Read, [
         GameObjectRuleProperty<Settings>.For<IShooting, int>(nameof(IShooting.ProjectileSpeed), (settings, _) => settings.Speed),
         GameObjectRuleProperty<Settings>.For<IShooting, int>(nameof(IShooting.ProjectileDamage), (settings, _) => settings.Damage)
-    ], legacy: true) { }
+    ]) { }
 
     private static Settings Read(JsonElement value)
     {

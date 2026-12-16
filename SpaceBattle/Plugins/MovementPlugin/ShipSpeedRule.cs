@@ -4,7 +4,7 @@ namespace SpaceBattle.Lib;
 
 public sealed class ShipSpeedRule : GameObjectRuleParameter<int>
 {
-    public ShipSpeedRule() : base("Ship.Speed", "Ship", ReadSpeed, [Velocity], legacy: true) { }
+    public ShipSpeedRule() : base("Ship.Speed", "Ship", ReadSpeed, [Velocity]) { }
 
     private static GameObjectRuleProperty<int> Velocity { get; } =
         GameObjectRuleProperty<int>.For<IMoving, Vector>(nameof(IMoving.Velocity), (speed, item) =>

@@ -7,7 +7,8 @@ namespace SpaceBattle.Plugins;
 
 public sealed class ShootingPlugin : IGamePlugin
 {
-    private static readonly GamePluginService<IProjectileLifecycle> Lifecycle = new(BattleMechanicDependencies.ProjectileLifecycle, shared: true);
+    private static readonly GamePluginService<IProjectileLifecycle> Lifecycle =
+        GamePluginService<IProjectileLifecycle>.Declare(BattleMechanicDependencies.ProjectileLifecycle);
 
     private static readonly GamePluginService<IGameObjectIds> Ids =
         GamePluginService<IGameObjectIds>.Declare("Plugins.Projectile.Ids");
@@ -97,7 +98,7 @@ public sealed class ShootingPlugin : IGamePlugin
         public int MaxTicks { get; init; } = ProjectileLifetimeFactory.DefaultMaxTicks;
     }
 
-    private static Dependency Property(IGamePluginRegistration registration, string name, ProjectileSettingsRule rule,
+    private static Dependency Property(IGamePluginRegistration registration, string name, IGameParameterReader<ProjectileSettingsRule.Settings> rule,
         Func<ProjectileSettingsRule.Settings, int> read)
     {
         var key = "Plugins.Shooting." + name;
@@ -105,7 +106,7 @@ public sealed class ShootingPlugin : IGamePlugin
         {
             var configured = services.Resolve<JsonElement>(GamePluginRule.SettingsKey(rule.Name));
             return configured.ValueKind == JsonValueKind.Undefined
-                ? (int)((IGameItem)args[0]).GetProperty(name) : read(rule.Decode(configured));
+                ? (int)((IGameItem)args[0]).GetProperty(name) : read(rule.ReadValue(configured));
         });
         return new Dependency(typeof(IShooting), name, key);
     }
