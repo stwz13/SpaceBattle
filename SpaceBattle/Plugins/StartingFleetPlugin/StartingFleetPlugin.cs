@@ -15,7 +15,7 @@ public sealed class StartingFleetPlugin(IStartingFleetPlanner planner) : IGamePl
     {
         using var stream = typeof(StartingFleetPlugin).Assembly.GetManifestResourceStream("StartingFleets.json")!;
         using var reader = new StreamReader(stream);
-        return new StartingFleetPlanner(StartingFleetCatalog.Parse(reader.ReadToEnd(), ["Ship", "Tanker"], []));
+        return new StartingFleetPlanner(StartingFleetCatalog.Embedded(reader.ReadToEnd()));
     }
 
     public void Configure(IGamePluginRegistration registration)

@@ -1,11 +1,15 @@
 using System.Text.Json;
-using System.Text.Json.Nodes;
+using System.Collections.ObjectModel;
 
 namespace SpaceBattle.Lib;
 
-public sealed class StartingFleetPlanner(StartingFleetCatalog catalog) : IStartingFleetPlanner
+public sealed class StartingFleetPlanner(StartingFleetCatalog catalog, IFleetPrototypeFactory prototypes) : IStartingFleetPlanner
 {
     private readonly StartingFleetCatalog _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
+
+    private readonly IFleetPrototypeFactory _prototypes = prototypes ?? throw new ArgumentNullException(nameof(prototypes));
+
+    public StartingFleetPlanner(StartingFleetCatalog catalog) : this(catalog, new FleetPrototypeFactory()) { }
 
     public void Validate(JsonElement value) => _ = _catalog.Read(value);
 
@@ -34,8 +38,7 @@ public sealed class StartingFleetPlanner(StartingFleetCatalog catalog) : IStarti
         string player, int seat, int slot, IValueCodec values)
     {
         var template = _catalog.Find(name);
-        var properties = template.Properties.ToDictionary(pair => pair.Key, pair => values.Decode(JsonNode.Parse(pair.Value.GetRawText())!),
-            StringComparer.Ordinal);
+        var properties = _prototypes.Instantiate(template.Kind, new ReadOnlyDictionary<string, JsonElement>(template.Properties), values);
         if (selection.Initial.TryGetValue(name, out var initial))
             foreach (var (key, value) in initial) properties[key] = value;
         if (selection.Overrides.TryGetValue((player, slot + 1), out var overrides))
@@ -45,6 +48,6 @@ public sealed class StartingFleetPlanner(StartingFleetCatalog catalog) : IStarti
         properties.Add(StartingFleetCatalog.Position, new Vector(spawn.X, checked((int)(spawn.Y + (long)slot * spawn.Step))));
         properties.Add(StartingFleetCatalog.Direction, new Angle(spawn.Direction));
         properties.Add(StartingFleetCatalog.Destroyed, false);
-        return new StartingFleetItem(template.Kind, $"fleet-{seat + 1}-{slot + 1}", properties);
+        return new StartingFleetItem(template.Kind, $"fleet-{seat + 1}-{slot + 1}", new ReadOnlyDictionary<string, object>(properties));
     }
 }
