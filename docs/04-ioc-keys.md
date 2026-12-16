@@ -253,3 +253,7 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 ## Расписание метеоритов
 
 Внутренний ключ `Plugins.Meteors.Schedule` без аргументов возвращает `IMeteorSchedule` в скоупе партии. Его регистрирует `MeteorsPlugin` при подключении пакета. Для автоматической партии или явного `intervalRounds` используется `IBattleRounds`. Старый режим использует `IBattleElapsed`. При активации поле планирует первое появление, а при восстановлении сохраняет ранее назначенный срок. [Формат настроек и снимка](14-meteors.md).
+
+### Этапы сборки пакетов
+
+Ключи `GamePlugins.Build.Before.<имя>` и `GamePlugins.Build.After.<имя>` регистрирует `RegisterIoCDependencyPluginBuildStep` в родительской области. Без аргументов возвращают `IGamePluginBuildStep` для одной сборки. Фабрики вызываются в области кандидата по порядку имён внутри соответствующей фазы. [Порядок и ограничения](19-plugin-composed-battle.md#этапы-сборки-игровой-конфигурации).
