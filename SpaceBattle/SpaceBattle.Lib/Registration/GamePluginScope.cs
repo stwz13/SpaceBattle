@@ -84,6 +84,11 @@ internal sealed class GamePluginScope(GameScope game, IGamePluginConfigurationBu
 
     public void CompleteTick()
     {
+        foreach (var key in _active.TickListeners)
+        {
+            try { _services.Resolve<ICommittedTickListener>(key).OnCommittedTick(); }
+            catch (Exception error) { System.Diagnostics.Trace.TraceError("Tick listener {0} failed: {1}", key, error); }
+        }
         if (_pending is not { } candidate) return;
         Publish(candidate);
         _pending = null;

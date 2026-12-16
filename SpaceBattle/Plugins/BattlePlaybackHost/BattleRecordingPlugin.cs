@@ -4,7 +4,7 @@ namespace SpaceBattle.Plugins.BattlePlayback;
 
 [DependsOn("battle-v1")]
 [DependsOn("battle-presentation-v1")]
-internal sealed class BattleRecordingPlugin(BattleHistory history) : IGamePlugin
+internal sealed class BattleRecordingPlugin(BattleHistory history, BattleEventStream stream) : IGamePlugin
 {
     public const string Package = "battle-replay-v1";
     private static readonly GamePluginService<Action> Capture = GamePluginService<Action>.Declare("Plugins.BattleReplay.Capture");
@@ -13,6 +13,16 @@ internal sealed class BattleRecordingPlugin(BattleHistory history) : IGamePlugin
 
     public void Configure(IGamePluginRegistration registration)
     {
+        var cursor = GamePluginService<BattleEventCursor>.Declare("Plugins.BattleReplay.Cursor");
+        registration.RequireDependency(SimulationDependencies.Clock);
+        registration.RequireDependency(BattleMechanicDependencies.Outcome);
+        registration.RegisterService(cursor, services => new BattleEventCursor(
+            services.Resolve<string>(GamePluginDependencies.GameId),
+            services.Resolve<ISimulationClock>(SimulationDependencies.Clock.Key),
+            services.Resolve<Func<BattleOutcome?>>(BattleMechanicDependencies.Outcome.Key), stream));
+        registration.RegisterSnapshotSection("battleEventCursor",
+            services => services.Resolve<BattleEventCursor>(cursor.Key).Save(),
+            (services, data) => services.Resolve<BattleEventCursor>(cursor.Key).Restore(data));
         registration.RequireDependency(GameProjections.State);
         registration.RequireDependency(BattleRoundDependencies.Rounds);
         registration.RegisterService(Abort, _ => new BattleAbortRequest());
