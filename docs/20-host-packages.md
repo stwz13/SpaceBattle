@@ -10,6 +10,9 @@ Server:HostPlugins содержит именованные пути к дове�
 
 | Переменная | Сборка | Что пропадает при отключении |
 |---|---|---|
+| Server__Modules__RuleLibrary | RuleLibraryHost.dll | /rule-library, публикация и активация игровых пакетов, регистрация восстановления пакетов |
+| Server__Modules__ServerStop | ServerStopHost.dll | /operations/server/stop/soft и /hard, проверка оператора и остановка |
+| Server__Modules__OrderFeedback | OrderFeedbackHost.dll | /games/{id}/orders/{orderId}, квитанции сообщений и программ |
 | Server__Modules__Lobby | GameLobbyHost.dll и GameLobbyPlugin.dll | Лобби, предложения, подтверждения, запуск, предварительный просмотр и /rules/live |
 | Server__Modules__PeerTransfer | PeerTransferHost.dll | POST /games/{id}/transfer, /operations/transfers, /internal/game-transfers и фоновая очистка подготовок |
 | Server__Modules__Projections | GameProjectionHost.dll | GET /games/{game}/state и /result |
@@ -72,8 +75,12 @@ RuntimeBoundaryTests проверяет прямые ссылки тестовы
 
 ## Именованные профили HTTP
 
-Переменная Server__Profile выбирает описание из Server:Profiles в appsettings.json. Без неё сохраняется прежняя загрузка HostPlugins и штатных пакетов. minimal не выбирает ни одной DLL из HostPackage, demo подключает лобби, проекции и выдачу токенов, full выбирает весь штатный набор. Профиль управляет модулями HTTP. Он не исключает типы из SpaceBattle.Lib и не меняет состав publish.
+Переменная Server__Profile выбирает описание из Server:Profiles в appsettings.json. Без неё сохраняется прежняя загрузка HostPlugins и штатных пакетов. minimal не выбирает ни одной DLL из HostPackage, demo подключает библиотеку правил, лобби, проекции и выдачу токенов, full выбирает весь штатный набор. Профиль управляет модулями HTTP. Он не исключает типы из SpaceBattle.Lib и не меняет состав publish.
 
 В Server:Profiles:<имя>:Modules ключ задаёт имя пакета. Для внешней сборки укажите Path, для штатной достаточно пустого объекта. Массив Provides задаёт дополнительные уникальные имена возможностей, Requires перечисляет обязательные имена. Например, для Docker укажите Requires со значением ["PlayerPrograms"]. В выбранном профиле перечислите и поставщика, и потребителя. Путь можно получить из Server:HostPlugins или из включённых штатных пакетов. Явный Path имеет приоритет.
 
 Перед созданием модулей хост проверяет граф зависимостей и типы DLL. Поставщик регистрируется раньше потребителей. Повтор одного типа через несколько путей не повторяет Configure. Если настройка завершается исключением, хост восстанавливает исходный список служб и вызывает Dispose у созданных модулей в обратном порядке. Долгоживущие ресурсы создавайте фабриками DI. Удаление Server__Profile возвращает штатный режим.
+
+При отключённом RuleLibrary хост использует пустой каталог, если не зарегистрирован собственный IGamePluginCatalog. Для партий со снимками игровых пакетов оставьте RuleLibrary включённым. При отключении OrderFeedback базовый POST /messages по-прежнему требует авторизации и принимает сообщения без квитанции. Отключение ServerStop не влияет на стандартную остановку приложения.
+
+Прямые пользователи GamePluginHostingStartup, ServerStopHostingStartup и OrderFeedbackHostingStartup должны подключить соответствующую DLL и вызвать Configure с коллекцией служб и конфигурацией. Хост находит эти модули автоматически. Для IHttpMessageSubmission и IOrderReceiptSelection добавлено перенаправление типов в SpaceBattle.Http.Contracts.

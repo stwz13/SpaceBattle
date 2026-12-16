@@ -1,13 +1,11 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using SpaceBattle.Lib;
 
-[assembly: HostingStartup(typeof(SpaceBattle.Http.OrderFeedbackHostingStartup))]
-
 namespace SpaceBattle.Http;
 
-public sealed class OrderFeedbackHostingStartup : IHostingStartup
+public sealed class OrderFeedbackHostingStartup : IHttpHostModule
 {
-    public void Configure(IWebHostBuilder builder) => builder.ConfigureServices(services =>
+    public void Configure(IServiceCollection services, IConfiguration configuration)
     {
         services.TryAddShared(provider =>
         {
@@ -24,5 +22,5 @@ public sealed class OrderFeedbackHostingStartup : IHostingStartup
         services.TryAddShared<IHttpProgramOrderSubmission>(provider =>
             new ReceiptProgramSubmission(provider.GetRequiredService<IPlayerProgramGame>()));
         services.TryAddEnumerable(SharedServices.Describe<IHttpRouteModule, OrderFeedbackEndpoints>());
-    });
+    }
 }

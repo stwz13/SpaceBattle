@@ -73,6 +73,9 @@
 
     <ItemGroup>
         <ProjectReference Include="../Plugins/GameLobbyHost/GameLobbyHost.csproj" />
+        <ProjectReference Include="../Plugins/OrderFeedbackHost/OrderFeedbackHost.csproj" />
+        <ProjectReference Include="../Plugins/RuleLibraryHost/RuleLibraryHost.csproj" />
+        <ProjectReference Include="../Plugins/ServerStopHost/ServerStopHost.csproj" />
         <ProjectReference Include="../Plugins/PeerTransferHost/PeerTransferHost.csproj" />
         <ProjectReference Include="../Plugins/GameProjectionHost/GameProjectionHost.csproj" />
         <ProjectReference Include="../Plugins/PlayerTokenHost/PlayerTokenHost.csproj" />

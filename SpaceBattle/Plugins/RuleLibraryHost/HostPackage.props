@@ -1,0 +1,6 @@
+<Project>
+  <ItemGroup>
+    <HostPackage Include="RuleLibraryHost" />
+    <AssemblyMetadata Include="SpaceBattle.HostPackage.RuleLibrary" Value="RuleLibraryHost.dll" />
+  </ItemGroup>
+</Project>

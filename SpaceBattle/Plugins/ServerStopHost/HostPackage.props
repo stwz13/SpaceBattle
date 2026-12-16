@@ -1,0 +1,6 @@
+<Project>
+  <ItemGroup>
+    <HostPackage Include="ServerStopHost" />
+    <AssemblyMetadata Include="SpaceBattle.HostPackage.ServerStop" Value="ServerStopHost.dll" />
+  </ItemGroup>
+</Project>

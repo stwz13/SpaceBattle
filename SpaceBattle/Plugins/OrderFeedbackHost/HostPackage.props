@@ -1,0 +1,6 @@
+<Project>
+  <ItemGroup>
+    <HostPackage Include="OrderFeedbackHost" />
+    <AssemblyMetadata Include="SpaceBattle.HostPackage.OrderFeedback" Value="OrderFeedbackHost.dll" />
+  </ItemGroup>
+</Project>

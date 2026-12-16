@@ -17,3 +17,5 @@ using SpaceBattle.Http;
 [assembly: TypeForwardedTo(typeof(IHttpMessageAdmission))]
 [assembly: TypeForwardedTo(typeof(IGameRuleRooms))]
 [assembly: TypeForwardedTo(typeof(HttpGameServices))]
+[assembly: TypeForwardedTo(typeof(IHttpMessageSubmission))]
+[assembly: TypeForwardedTo(typeof(IOrderReceiptSelection))]

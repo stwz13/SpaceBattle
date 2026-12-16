@@ -11,7 +11,7 @@ import tempfile
 import time
 from urllib import error, request
 
-PACKAGES = ("PlayerProgramHost", "PlayerTokenHost", "GameProjectionHost", "DockerProgramHost", "PeerTransferHost",
+PACKAGES = ("OrderFeedbackHost", "ServerStopHost", "RuleLibraryHost", "PlayerProgramHost", "PlayerTokenHost", "GameProjectionHost", "DockerProgramHost", "PeerTransferHost",
             "GameLobbyHost", "GameLobbyPlugin")
 
 
@@ -41,11 +41,11 @@ def run(published, folder, minimal):
         port = reservation.getsockname()[1]
     url = f"http://127.0.0.1:{port}"
     env = dict(os.environ, ASPNETCORE_URLS=url, Server__JwtSecret=secrets.token_hex(40),
-               ServerTransfer__OperatorToken=secrets.token_hex(32),
+               Server__Shutdown__OperatorToken=secrets.token_hex(32), ServerTransfer__OperatorToken=secrets.token_hex(32),
                Server__SnapshotOnStop="false", Server__RestoreOnStart="false")
     if minimal:
         # Docker follows the PlayerPrograms prerequisite without its own switch.
-        for feature in ("Projections", "PlayerTokens", "PlayerPrograms", "PeerTransfer", "Lobby"):
+        for feature in ("OrderFeedback", "ServerStop", "RuleLibrary", "Projections", "PlayerTokens", "PlayerPrograms", "PeerTransfer", "Lobby"):
             env["Server__Modules__" + feature] = "false"
     host = subprocess.Popen(["dotnet", "SpaceBattle.Http.dll"], cwd=folder, env=env)
     try:
@@ -64,7 +64,9 @@ def run(published, folder, minimal):
         verify(url, "/games/demo/rules/lobby", "POST", 404 if minimal else 401)
         verify(url, "/games/demo/rules/1/preview", "GET", 404 if minimal else 401)
         verify(url, "/games/demo/rules/live", "GET", 404 if minimal else 401)
-        verify(url, "/rule-library", "GET", 200)
+        verify(url, "/rule-library", "GET", 404 if minimal else 200)
+        verify(url, "/games/demo/orders/11111111-1111-1111-1111-111111111111", "GET", 404 if minimal else 401)
+        verify(url, "/operations/server/stop/soft", "POST", 404 if minimal else 401)
         verify(url, "/games/demo/transfer", "POST", 404 if minimal else 401)
         verify(url, "/operations/transfers", "GET", 404 if minimal else 401)
         verify(url, "/internal/game-transfers/messages", "POST", 404 if minimal else 401)

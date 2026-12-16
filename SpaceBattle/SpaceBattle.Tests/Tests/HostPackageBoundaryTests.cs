@@ -18,6 +18,8 @@ public sealed class HostPackageBoundaryTests
     [InlineData("Lobby", "/games/demo/rules", "GET", HttpStatusCode.Unauthorized)]
     [InlineData("Lobby", "/games/demo/rules/1/preview", "GET", HttpStatusCode.Unauthorized)]
     [InlineData("Lobby", "/games/demo/rules/live", "GET", HttpStatusCode.Unauthorized)]
+    [InlineData("RuleLibrary", "/rule-library", "GET", HttpStatusCode.OK)]
+    [InlineData("OrderFeedback", "/games/demo/orders/11111111-1111-1111-1111-111111111111", "GET", HttpStatusCode.Unauthorized)]
     [InlineData("PlayerTokens", "/auth/player-token", "POST", HttpStatusCode.BadRequest)]
     [InlineData("PlayerPrograms", "/programs/languages", "GET", HttpStatusCode.OK)]
     public async Task Routes_Are_Optional_And_Messages_Stay_Protected(
@@ -83,7 +85,22 @@ public sealed class HostPackageBoundaryTests
         finally { File.Delete(path); }
     }
 
+    [Fact]
+    public void Disabled_Library_Provides_An_Empty_Catalog_And_Rejects_Unknown_Packages()
+    {
+        var config = new ConfigurationManager { ["Server:Modules:RuleLibrary"] = "false" };
+        var services = new ServiceCollection();
+        HostComposition.Configure(services, config);
+        using var provider = services.BuildServiceProvider();
+        var catalog = provider.GetRequiredService<SpaceBattle.Lib.IGamePluginCatalog>();
+        Assert.Empty(catalog.Names);
+        Assert.Throws<KeyNotFoundException>(() => catalog.Load("missing"));
+    }
+
     [Theory]
+    [InlineData("ServerStopHost")]
+    [InlineData("OrderFeedbackHost")]
+    [InlineData("RuleLibraryHost")]
     [InlineData("GameLobbyHost")]
     [InlineData("PeerTransferHost")]
     [InlineData("GameProjectionHost")]
