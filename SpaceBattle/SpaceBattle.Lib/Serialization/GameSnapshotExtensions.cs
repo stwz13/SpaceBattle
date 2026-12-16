@@ -22,7 +22,8 @@ internal static class GameSnapshotExtensions
         using var scope = managed.Scope.Enter();
         IoCRegistrar.Register(SerializationDependencies.AfterRestoreItems, _ => afterItems);
         var registered = TransactionScopeBindings.Inherited().SelectMany(scope => scope.Keys).ToHashSet(StringComparer.Ordinal);
-        foreach (var extension in extensions.OrderBy(section => Priority(section.Key, registered)).ToArray())
+        foreach (var extension in extensions.Where(section => SnapshotSection.CanRead(section, registered))
+                     .OrderBy(section => Priority(section.Key, registered)).ToArray())
             Ioc.Resolve<ICommand>(RestoreKey(extension.Key), extension.Value!).Execute();
     }
 
