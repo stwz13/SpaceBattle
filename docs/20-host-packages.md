@@ -12,6 +12,12 @@ Server:HostPlugins содержит именованные пути к дове�
 |---|---|---|
 | Server__Modules__Projections | GameProjectionHost.dll | GET /games/{game}/state и /result |
 | Server__Modules__PlayerTokens | PlayerTokenHost.dll | POST /auth/player-token. Проверка уже выданных JWT остаётся в сервере. |
+| Server__Modules__PlayerPrograms | PlayerProgramHost.dll | Список языков, загрузка программы и исполнение хода. Отключает также штатную загрузку DockerProgramHost. |
+| Server__Modules__Docker | DockerProgramHost.dll | Контейнерные языки и фоновая служба контейнеров. Без других поставщиков GET /programs/languages возвращает пустой массив. |
+
+В HostPackage.props запись SpaceBattle.HostRequires.Docker задаёт обязательный переключатель PlayerPrograms. Проверяются непосредственно перечисленные переключатели штатного пакета. Для внешних модулей зависимости обеспечивает профиль запуска. Если используются автоматические бои, оставьте API программ и поставщика языков включёнными. Альтернативный поставщик для автоматического боя регистрирует IProgramSessionLimits и языки IPlayerProgramSessionLanguage. Отключение Docker не включает запуск загруженного кода на машине сервера.
+
+При прямом использовании DockerPlayerProgramSandbox, DockerSessionProgramSandbox или DockerProgramSessionHost из стороннего проекта добавьте ссылку на DockerProgramHost и пересоберите проект. Общие интерфейсы песочницы и процесса доступны через SpaceBattle.Http.Contracts.
 
 ## Как добавить модуль
 

@@ -70,4 +70,7 @@
               DestinationFolder="$(OutDir)TestPlugins" />
     </Target>
 
+    <ItemGroup>
+        <ProjectReference Include="../Plugins/DockerProgramHost/DockerProgramHost.csproj" />
+    </ItemGroup>
 </Project>

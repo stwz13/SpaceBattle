@@ -3,7 +3,7 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Http;
 
-internal static class BoundedProgramInput
+public static class BoundedProgramInput
 {
     public static async Task<string> Read(Stream input, int limit, CancellationToken cancellationToken)
     {

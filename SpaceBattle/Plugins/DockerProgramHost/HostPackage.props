@@ -1,0 +1,9 @@
+<Project>
+  <ItemGroup>
+    <AssemblyMetadata Include="SpaceBattle.HostRequires.Docker" Value="PlayerPrograms" />
+    <HostPackage Include="DockerProgramHost" />
+    <AssemblyMetadata Include="SpaceBattle.HostPackage.Docker" Value="DockerProgramHost.dll" />
+    <Content Include="../Plugins/DockerProgramHost/Bootstraps/*" Link="PlayerPrograms/Bootstraps/%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

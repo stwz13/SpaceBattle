@@ -10,6 +10,7 @@ public sealed class HostPackageBoundaryTests
     [InlineData("Projections", "/games/demo/state", "GET", HttpStatusCode.Unauthorized)]
     [InlineData("Projections", "/games/demo/result", "GET", HttpStatusCode.Unauthorized)]
     [InlineData("PlayerTokens", "/auth/player-token", "POST", HttpStatusCode.BadRequest)]
+    [InlineData("PlayerPrograms", "/programs/languages", "GET", HttpStatusCode.OK)]
     public async Task Routes_Are_Optional_And_Messages_Stay_Protected(
         string module, string route, string method, HttpStatusCode expected)
     {
@@ -35,9 +36,26 @@ public sealed class HostPackageBoundaryTests
         finally { File.Delete(path); }
     }
 
+    [Fact]
+    public async Task Program_Api_Without_Docker_Still_Lists_Languages()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        try
+        {
+            await using var standard = new ServerHostTests.ConfiguredFactory(path);
+            await using var host = standard.WithWebHostBuilder(builder => builder.UseSetting("Server:Modules:Docker", "false"));
+            using var client = host.CreateClient();
+            Assert.Equal("[]", await client.GetStringAsync("/programs/languages"));
+            Assert.Null(host.Services.GetService(typeof(IPlayerProgramSandbox)));
+        }
+        finally { File.Delete(path); }
+    }
+
     [Theory]
     [InlineData("GameProjectionHost")]
     [InlineData("PlayerTokenHost")]
+    [InlineData("PlayerProgramHost")]
+    [InlineData("DockerProgramHost")]
     public void Packages_And_Host_Only_Share_Contracts(string package)
     {
         var host = typeof(Program).Assembly;

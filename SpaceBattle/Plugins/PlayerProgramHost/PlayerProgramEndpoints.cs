@@ -2,9 +2,9 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Http;
 
-internal static class PlayerProgramEndpoints
+internal sealed class PlayerProgramEndpoints : IHttpRouteModule
 {
-    public static void Map(WebApplication app)
+    public void Map(WebApplication app)
     {
         app.MapGet("/programs/languages", (PlayerProgramService programs) => Results.Ok(programs.Languages));
         app.MapPut("/players/me/program/{language}", Upload);
