@@ -13,7 +13,6 @@ public static class HostComposition
         services.TryAddShared<IGameInputFacade, GameInputFacade>();
 
         PeerTransferComposition.Configure(services, configuration);
-        PlayerTokenComposition.Configure(services, configuration);
         PlayerProgramComposition.Configure(services, configuration);
         GameRuleComposition.RegisterServices(services, configuration);
         ServerHostComposition.Configure(services);

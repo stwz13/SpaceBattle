@@ -2,9 +2,9 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Http;
 
-internal static class PlayerTokenEndpoints
+internal sealed class PlayerTokenEndpoints : IHttpRouteModule
 {
-    public static void Map(WebApplication app) => app.MapPost("/auth/player-token", Issue);
+    public void Map(WebApplication app) => app.MapPost("/auth/player-token", Issue);
 
     private static async Task<IResult> Issue(PlayerTokenRequest request, PlayerTokenService tokens, HttpContext context)
     {
