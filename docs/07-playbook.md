@@ -209,6 +209,19 @@ game.Post(movement.Start);
 3. `RegisterIoCDependencyXxxContextCommand(depKey, targetRole, sourceRole)` по образцу `RegisterIoCDependencyRefuelContextCommand`.
 4. `Config/Xxx.config` = `Context.Xxx`, вызов — `Commands.ContextAction`.
 
+Для собственной команды достаточно создать регистрацию в пакете и выполнить её в нужной области IoC после подключения адаптеров.
+
+```csharp
+var registration = ContextCommandRegistration.ForPair<IXxxTarget, IXxxSource>(
+    "Context.Xxx", "Target", "Source",
+    (target, source) => new XxxCommand(target, source));
+registration.Execute();
+```
+
+Создание регистрации проверяет имена и фабрику. Вызов `Execute()` регистрирует стратегию. При разрешении `Context.Xxx` стратегия принимает один `ICommandContext`, получает объекты по именам ролей и разрешает адаптеры в текущей области. Фабрика получает сначала цель, затем источник. Она возвращает команду без её исполнения. Отсутствие роли прерывает сборку. Проверки доступа к игровому приказу выполняются до этой операции.
+
+Для чтения файлов из пакета используйте `input.ReadDocumentFile(path)`, где `input` реализует `IGameInputFacade`. Если расширение известно, используется зарегистрированный читатель. Для неизвестного расширения применяется стандартный формат фасада. Ошибка известного читателя передаётся вызывающей стороне без повторной попытки в другом формате. Пример — `StartingFleetCatalog.Load`.
+
 ## 6. Новый вид предмета и новый тип значения в снимке
 
 Для описания вида используйте JSON из `Config/ItemKinds`. Там определяются начальные значения, обязательные поля и поля снимка. [Формат и взаимодействие с шаблонами флотилий](11-item-kind-definitions.md)
