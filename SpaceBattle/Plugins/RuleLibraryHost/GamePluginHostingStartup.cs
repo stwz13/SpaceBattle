@@ -1,14 +1,13 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using SpaceBattle.Lib;
 
-[assembly: HostingStartup(typeof(SpaceBattle.Http.GamePluginHostingStartup))]
-
 namespace SpaceBattle.Http;
 
-public sealed class GamePluginHostingStartup : IHostingStartup
+public sealed class GamePluginHostingStartup : IHttpHostModule
 {
-    public void Configure(IWebHostBuilder builder) => builder.ConfigureServices(services =>
+    public void Configure(IServiceCollection services, IConfiguration configuration)
     {
+        services.TryAddShared(configuration);
         services.TryAddShared<PublishedPluginFiles>();
         services.TryAddShared<GamePluginLoader>();
         services.TryAddShared<IGamePluginCatalog>(provider => provider.GetRequiredService<GamePluginLoader>());
@@ -17,7 +16,7 @@ public sealed class GamePluginHostingStartup : IHostingStartup
             provider.GetRequiredService<IServerApplication>().Runtime, provider.GetRequiredService<IGamePluginCatalog>().Load));
         services.TryAddEnumerable(SharedServices.Describe<IServerExtension, SnapshotExtension>());
         services.TryAddEnumerable(SharedServices.Describe<IHttpRouteModule, GamePluginEndpoints>());
-    });
+    }
 
     private sealed class SnapshotExtension(IGamePluginCatalog catalog, GameRuleLibrary library) : IServerExtension
     {
