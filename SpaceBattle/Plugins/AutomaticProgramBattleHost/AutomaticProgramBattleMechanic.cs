@@ -3,7 +3,7 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Plugins;
 
-internal sealed class AutomaticProgramBattleMechanic(Func<IPlayerProgramStore, SessionProgramOrderFlow> bind,
+internal sealed class AutomaticProgramBattleMechanic(Func<IPlayerProgramStore, IProgramOrderSession> bind,
     TimeProvider clock, TimeSpan interval, Action<string, Exception> report, Action onActivated, IOrderSourceFactory sources) : IGamePlugin
 {
     internal const string Package = "automatic-program-battle-v1";

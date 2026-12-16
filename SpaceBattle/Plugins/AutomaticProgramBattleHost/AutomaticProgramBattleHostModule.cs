@@ -12,6 +12,7 @@ public sealed class AutomaticProgramBattleHostModule : IHttpHostModule
             ?? configuration.GetValue("PlayerPrograms:Automatic:TurnInterval", TimeSpan.FromSeconds(1));
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(interval, TimeSpan.Zero);
         services.TryAddShared<AutomaticProgramBattlePresence>();
+        services.TryAddShared<IProgramOrderSessionFactory, ProgramOrderSessionFactory>();
         services.TryAddShared<IOrderSourceFactory, ProgramOrderSourceFactory>();
         services.AddShared<IGameRuleParameter>(new ProgramSourcesRule(configuration.GetValue<bool>("PlayerPrograms:Automatic:Only")));
         services.AddShared<IHttpMessageAdmission, RoundHttpAdmission>();
@@ -19,10 +20,7 @@ public sealed class AutomaticProgramBattleHostModule : IHttpHostModule
             new AutomaticProgramBattleRule(provider.GetRequiredService<IPlayerProgramStore>()));
         services.AddShared(provider => GamePluginPackage.Prepare(AutomaticProgramBattleMechanic.Package,
         [
-            new AutomaticProgramBattleMechanic(store => new SessionProgramOrderFlow(store,
-                new PlayerProgramSessions(provider.GetRequiredService<IProgramSessionLimits>().ExecutionTimeout),
-                provider.GetServices<IPlayerProgramLanguage>(), provider.GetRequiredService<IPlayerProgramGame>(),
-                provider.GetRequiredService<IPlayerProgramLimits>(), provider.GetRequiredService<IProgramOrderReader>()),
+            new AutomaticProgramBattleMechanic(store => provider.GetRequiredService<IProgramOrderSessionFactory>().Open(store),
                 provider.GetRequiredService<TimeProvider>(), interval,
                 (message, error) => provider.GetRequiredService<ILogger<AutomaticProgramBattleHostModule>>()
                     .LogWarning(error, "{ProgramBattleMessage}", message),
