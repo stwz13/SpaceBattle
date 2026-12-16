@@ -1,4 +1,4 @@
-using System.Runtime.CompilerServices;
+using Configuration = SpaceBattle.Lib.GamePluginConfiguration;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using App;
@@ -6,12 +6,14 @@ using App;
 namespace SpaceBattle.Lib;
 
 /// <summary>Publishes a complete set of game registrations at a command boundary.</summary>
-internal sealed class GamePluginScope(GameScope game) : IGameScope
+internal sealed class GamePluginScope(GameScope game, IGamePluginConfigurationBuilder builder) : IGameScope
 {
+    public GamePluginScope(GameScope game) : this(game, new GamePluginConfigurationBuilder(game)) { }
+
     private Configuration _active = new(game ?? throw new ArgumentNullException(nameof(game)), [], null,
         new Dictionary<string, GamePluginSnapshotSection>(StringComparer.Ordinal), null, []);
     private Configuration? _pending;
-    private readonly ConditionalWeakTable<GamePluginPackage.ServiceFactory, Lazy<object>> _shared = new();
+    private readonly IGamePluginConfigurationBuilder _builder = builder ?? throw new ArgumentNullException(nameof(builder));
     private readonly Services _services = new();
     private readonly GameMechanicActivation _activation = new();
     private GameActionRules? _rules;
@@ -139,118 +141,8 @@ internal sealed class GamePluginScope(GameScope game) : IGameScope
         current.Parameters.Count == proposed.Parameters.Count && current.Parameters.All(pair =>
             proposed.Parameters.TryGetValue(pair.Key, out var value) && JsonElement.DeepEquals(pair.Value, value));
 
-    private Configuration Build(GamePluginPackage[] packages, GameRulePlan? plan)
-    {
-        packages = GamePluginCompatibility.Order(packages);
-        var macros = new GamePluginMacroComposition(packages);
-        var tick = packages.Select(package => package.Tick).OfType<GamePluginPackage.GamePluginTick>().SingleOrDefault();
-        var scope = ScopeExecution.InScope(game, () => Ioc.Resolve<object>("IoC.Scope.Create"));
-        var candidate = new GameScope(scope);
-        var sections = new Dictionary<string, GamePluginSnapshotSection>(StringComparer.Ordinal);
-        using (candidate.Enter())
-        {
-            var commands = new Dictionary<string, Func<IGamePluginServices, object[], ICommand>>(StringComparer.Ordinal);
-            var factories = new Dictionary<string, GamePluginPackage.ServiceFactory>(StringComparer.Ordinal);
-            var inherited = TransactionScopeBindings.Inherited().SelectMany(bindings => bindings.Keys);
-            GamePluginCompatibility.ValidateKeys(packages, inherited);
-            foreach (var package in packages)
-            {
-                foreach (var (key, factory) in package.Commands) commands[key] = factory;
-                foreach (var (key, factory) in package.Services) factories[key] = factory;
-                foreach (var (name, section) in package.SnapshotSections)
-                {
-                    if (!sections.TryAdd(name, section))
-                        throw new InvalidOperationException($"More than one plugin owns snapshot section '{name}'.");
-                }
-            }
-
-            if (commands.Keys.Intersect(factories.Keys, StringComparer.Ordinal).FirstOrDefault() is { } conflict)
-                throw new InvalidOperationException($"'{conflict}' is registered as both a command and a service.");
-            foreach (var (key, factory) in commands)
-                IoCRegistrar.Register(key, args => factory(_services, args));
-            foreach (var (key, factory) in factories)
-                IoCRegistrar.Register(key, _ => factory.Shared
-                    ? _shared.GetValue(factory, entry => new Lazy<object>(() => entry.Create(_services))).Value
-                    : factory.Create(_services));
-            var properties = packages.SelectMany(package => package.GeneratedProperties).ToArray();
-            foreach (var package in packages)
-                GeneratedStrategyRegistration.Execute(package.GeneratedViews, package.GeneratedCommands, properties);
-            foreach (var (key, resolve) in packages.SelectMany(package => package.DependenciesByKey))
-                IoCRegistrar.Register(key, args => resolve(_services, args));
-            BindPropertyWriters(packages);
-            macros.Register((key, args) => Ioc.Resolve<ICommand>(key, args));
-            if (tick is not null)
-                RegisterIoCDependencyGameTicks.BindInputs(() => [tick.Macro.Key], () => tick.Arguments(_services));
-            var bindings = TransactionScopeBindings.Inherited().SelectMany(scope => scope.Keys).ToHashSet(StringComparer.Ordinal);
-            foreach (var key in packages.SelectMany(package => package.RequiredKeys).Distinct(StringComparer.Ordinal))
-                if (!bindings.Contains(key)) throw new InvalidOperationException($"No plugin provides required dependency '{key}'.");
-            RegisterContent(packages, plan, packages.SelectMany(package => package.CommandKeys).ToHashSet(StringComparer.Ordinal));
-        }
-        return new Configuration(candidate, packages, plan, sections,
-            tick,
-            packages.SelectMany(package => package.Lifecycles).ToArray());
-    }
-
-    private void BindPropertyWriters(IEnumerable<GamePluginPackage> composition)
-    {
-        var writers = composition.SelectMany(package => package.PropertyWriters).ToDictionary();
-        if (writers.Count == 0) return;
-        var fallback = Ioc.Resolve<Func<System.Reflection.PropertyInfo, IGameItem, object, ICommand>>(GeneratedNames.PropertyWriter);
-        IoCRegistrar.Register(GeneratedNames.PropertyWriter, _ =>
-            (Func<System.Reflection.PropertyInfo, IGameItem, object, ICommand>)((property, item, value) =>
-            {
-                var original = fallback(property, item, value);
-                return writers.TryGetValue((property.DeclaringType!, property.Name), out var write)
-                    ? write(_services, item, value, original) : original;
-            }));
-    }
-
-    private void RegisterContent(GamePluginPackage[] packages, GameRulePlan? plan, IReadOnlySet<string> steps)
-    {
-        if (plan is not null)
-        {
-            foreach (var command in steps)
-                RegisterIoCDependencyRuleCommand.FromExisting(command).Execute();
-            RegisterIoCDependencyGameActionRules.RegisterActions(plan.Actions, steps);
-            if (plan.AvailableActions is { } available)
-            {
-                new RegisterIoCDependencyFleetOrders(packages.SelectMany(package => package.Actions)
-                    .Select(action => action.ContextOrder).OfType<FleetContextOrder>()).BindInterpreter();
-                IoCRegistrar.Register(RegisterIoCDependencyGamePlugins.ActionPolicy, _ => (Func<string, bool>)available.Contains);
-                new RegisterIoCDependencyFleetAccess(Participants, available.ToArray()).Execute();
-            }
-        }
-
-        var parameters = (plan?.Rules ?? _rules)?.Parameters;
-        foreach (var rule in packages.SelectMany(package => package.Rules))
-        {
-            var value = parameters is not null && parameters.TryGetValue(rule.Name, out var configured)
-                ? configured : rule.Defaults;
-            if (value.ValueKind != JsonValueKind.Undefined) rule.Validate(value);
-            IoCRegistrar.Register(GamePluginRule.SettingsKey(rule.Name), _ => value);
-        }
-
-        var kinds = packages.SelectMany(package => package.ItemKinds).ToDictionary(kind => kind.Name, StringComparer.Ordinal);
-        var inherited = TransactionScopeBindings.Inherited().SelectMany(bindings => bindings.Keys).ToHashSet(StringComparer.Ordinal);
-        var properties = packages.SelectMany(package => package.ItemProperties)
-            .ToLookup(entry => entry.Kind, entry => entry.Property, StringComparer.Ordinal);
-        foreach (var kind in kinds.Values)
-        {
-            if (inherited.Contains(SerializationDependencies.Schema(kind.Name)))
-                throw new InvalidOperationException($"The item kind '{kind.Name}' already exists.");
-            if (!_active.Packages.Any(package => package.ItemKinds.Any(existing => existing.Name == kind.Name))
-                && Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage).GetSnapshot()
-                    .Any(item => GameItemProperties.Read<string>(item, SerializationDependencies.KindProperty) == kind.Name))
-                throw new InvalidOperationException($"A game object already uses kind '{kind.Name}'.");
-            var fields = kind.Properties.Concat(properties[kind.Name])
-                .GroupBy(property => property.TrimEnd('?'), StringComparer.Ordinal)
-                .Select(group => group.Contains(group.Key, StringComparer.Ordinal) ? group.Key : group.First());
-            new RegisterIoCDependencyItemKind(kind.Name, fields.ToArray()).Execute();
-        }
-        IoCRegistrar.Register(RegisterIoCDependencyGamePlugins.CreateKindPolicy, _ => (Func<string, bool>)(kind =>
-            (!kinds.TryGetValue(kind, out var descriptor) || !descriptor.ServerManaged) &&
-            (!ScopeExecution.TryResolve<Func<string, bool>>(GamePluginDependencies.ItemCreation.Key, out var allows) || allows(kind))));
-    }
+    private Configuration Build(GamePluginPackage[] packages, GameRulePlan? plan) =>
+        _builder.Build(packages, plan, _services, _active.Packages, _rules, Participants);
 
     private void Publish(Configuration configuration)
     {
@@ -259,10 +151,6 @@ internal sealed class GamePluginScope(GameScope game) : IGameScope
         configuration.Scope.SetCurrent();
         Volatile.Write(ref _active, configuration);
     }
-
-    private sealed record Configuration(GameScope Scope, GamePluginPackage[] Packages, GameRulePlan? Plan,
-        IReadOnlyDictionary<string, GamePluginSnapshotSection> Sections, GamePluginPackage.GamePluginTick? Tick,
-        IReadOnlyList<Func<IGamePluginServices, IGameMechanicLifecycle>> Lifecycles);
 
     private sealed class Services : IGamePluginServices
     {
