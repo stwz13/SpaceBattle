@@ -61,7 +61,7 @@ public sealed class ProgramOrderSessionTests
     public async Task Oversized_Utf8_Response_Fails_Before_Parsing()
     {
         var runtime = new Mock<IPlayerProgramSession>();
-        runtime.Setup(s => s.Run("source", It.IsAny<ProgramTurn>(), It.IsAny<CancellationToken>())).ReturnsAsync("ΰαβ");
+        runtime.Setup(s => s.Run("source", It.IsAny<ProgramTurn>(), It.IsAny<CancellationToken>())).ReturnsAsync("Π°Π±Π²");
         var session = Open(runtime.Object, Timeout);
         var error = await Assert.ThrowsAsync<PlayerProgramException>(() => session.ReadOrder(Player, default).WaitAsync(Timeout));
         Assert.Contains("output limit", error.Message);
