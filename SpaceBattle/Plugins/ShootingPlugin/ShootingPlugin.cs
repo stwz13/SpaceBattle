@@ -9,14 +9,19 @@ public sealed class ShootingPlugin : IGamePlugin
 {
     private static readonly GamePluginService<IProjectileLifecycle> Lifecycle = new(BattleMechanicDependencies.ProjectileLifecycle, shared: true);
 
+    private static readonly GamePluginService<IGameObjectIds> Ids =
+        GamePluginService<IGameObjectIds>.Declare("Plugins.Projectile.Ids");
+
     public void Configure(IGamePluginRegistration registration)
     {
+        registration.RegisterIds(Ids, 1);
         registration.RegisterItemProperties("Ship", "Ammo?", "ProjectileSpeed?", "ProjectileDamage?");
         registration.RegisterItemKind(new GamePluginItemKind("Projectile",
             ["Owner", "Position", "Direction", "Speed", "Damage", "Destroyed", "Velocity"], serverManaged: true));
         registration.RegisterDependency<IProjectileFactory>(ShootingDependencies.Factory, (services, args) => new OwnedProjectileFactory(
             new ProjectileFactory(services.Resolve<IGameItemFactory>(GameItemFactoryDependencies.Factory), item =>
-                VelocityCalculation.FromSpeedAndDirection((int)item.GetProperty("Speed"), (Angle)item.GetProperty("Direction"))),
+                VelocityCalculation.FromSpeedAndDirection((int)item.GetProperty("Speed"), (Angle)item.GetProperty("Direction")))
+            { NextId = services.Resolve<IGameObjectIds>(Ids.Key).Next },
             (IGameItem)args[0]));
         registration.RegisterGeneratedCommands(typeof(ShootCommand));
         var settings = new ProjectileSettingsRule();
