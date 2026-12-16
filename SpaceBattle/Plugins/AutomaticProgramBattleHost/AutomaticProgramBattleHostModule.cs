@@ -20,7 +20,7 @@ public sealed class AutomaticProgramBattleHostModule : IHttpHostModule
         services.AddShared(provider => GamePluginPackage.Prepare(AutomaticProgramBattleMechanic.Package,
         [
             new AutomaticProgramBattleMechanic(store => new SessionProgramOrderFlow(store,
-                new PlayerProgramSessions(provider.GetRequiredService<DockerProgramSettings>().ExecutionTimeout),
+                new PlayerProgramSessions(provider.GetRequiredService<IProgramSessionLimits>().ExecutionTimeout),
                 provider.GetServices<IPlayerProgramLanguage>(), provider.GetRequiredService<IPlayerProgramGame>(),
                 provider.GetRequiredService<IPlayerProgramLimits>(), provider.GetRequiredService<IProgramOrderReader>()),
                 provider.GetRequiredService<TimeProvider>(), interval,

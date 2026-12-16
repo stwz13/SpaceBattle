@@ -10,7 +10,6 @@ public partial class Program
         ApiEndpoints.Map(app);
         PeerTransferEndpoints.Map(app);
         GameRuleEndpoints.Map(app);
-        PlayerProgramEndpoints.Map(app);
         foreach (var routes in app.Services.GetServices<IHttpRouteModule>()) routes.Map(app);
         app.Run();
     }

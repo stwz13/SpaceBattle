@@ -18,11 +18,14 @@ internal static class HttpHostModules
         foreach (var entry in configuration.GetSection("Server:HostPlugins").GetChildren())
             if (!string.IsNullOrWhiteSpace(entry.Value)) yield return (entry.Key, entry.Value);
 
-        foreach (var package in typeof(HttpHostModules).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+        var metadata = typeof(HttpHostModules).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().ToArray();
+        var dependencies = metadata.ToLookup(attribute => attribute.Key, attribute => attribute.Value);
+        bool Enabled(string name) => configuration.GetValue($"Server:Modules:{name}", true);
+        foreach (var package in metadata
                      .Where(attribute => attribute.Key.StartsWith(Prefix, StringComparison.Ordinal)))
         {
             var name = package.Key[Prefix.Length..];
-            if (configuration.GetValue($"Server:Modules:{name}", true))
+            if (Enabled(name) && dependencies["SpaceBattle.HostRequires." + name].All(key => Enabled(key!)))
                 yield return (name, package.Value!);
         }
     }
