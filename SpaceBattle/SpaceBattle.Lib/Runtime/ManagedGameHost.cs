@@ -132,6 +132,9 @@ public sealed partial class ManagedGameHost : IManagedGameHost
 
     public async Task Resume()
     {
+        lock (_gate)
+            if (_lifecycle.State is GameHostState.Moved or GameHostState.Stopped)
+                throw new InvalidOperationException("The game no longer belongs to this host.");
         await Wake().ConfigureAwait(false);
         lock (_gate) _lifecycle.Resume();
     }
