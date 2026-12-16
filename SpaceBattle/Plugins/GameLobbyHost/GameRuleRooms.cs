@@ -3,7 +3,7 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Http;
 
-public sealed class GameRuleRooms(Func<string, IEnumerable<string>, IGameRulesRoom> createRoom) : IGameRuleRooms, IGameRoomCleanup
+public sealed class GameRuleRooms(Func<string, IEnumerable<string>, IGameRulesRoom> createRoom) : IGameRuleRooms, IGameRoomCleanup, IGameStartBinding
 {
     private readonly Func<string, IEnumerable<string>, IGameRulesRoom> _createRoom =
         createRoom ?? throw new ArgumentNullException(nameof(createRoom));
@@ -13,7 +13,8 @@ public sealed class GameRuleRooms(Func<string, IEnumerable<string>, IGameRulesRo
     public GameRuleRooms(GameRuleParameterCatalog parameters)
         : this((id, participants) => new GameRulesLobby(id, participants, parameters)) { }
 
-    internal void Bind(Action<IConfirmedGameStart, string, long> start) => _start = start;
+    void IGameStartBinding.Bind(Action<IConfirmedGameStart, string, long> start) =>
+        _start = start ?? throw new ArgumentNullException(nameof(start));
 
     public void Forget(string id) => _rooms.TryRemove(id, out _);
 

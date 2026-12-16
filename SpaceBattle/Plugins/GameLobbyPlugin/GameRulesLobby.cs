@@ -1,7 +1,10 @@
+using System.Collections.Frozen;
+
 namespace SpaceBattle.Lib;
 
 public sealed class GameRulesLobby : IGameRulesRoom
 {
+    private readonly IRuleConfirmationPolicy _policy;
     private readonly object _gate = new();
     private readonly HashSet<string> _participants;
     private readonly IGameRuleValidation _parameters;
@@ -17,15 +20,22 @@ public sealed class GameRulesLobby : IGameRulesRoom
     }
 
     public GameRulesLobby(string gameId, IEnumerable<string> participants, IGameRuleValidation parameters)
+        : this(gameId, participants, parameters, new UnanimousRuleConfirmation(), []) { }
+
+    public GameRulesLobby(string gameId, IEnumerable<string> participants, IGameRuleValidation parameters,
+        IRuleConfirmationPolicy policy, IEnumerable<ILobbyRosterCheck> checks)
     {
+        _policy = policy ?? throw new ArgumentNullException(nameof(policy));
         ArgumentException.ThrowIfNullOrWhiteSpace(gameId);
         ArgumentNullException.ThrowIfNull(participants);
         var roster = participants.ToArray();
         _participants = roster.ToHashSet(StringComparer.Ordinal);
-        if (roster.Length == 0 || roster.Length != _participants.Count || roster.Any(string.IsNullOrWhiteSpace))
-            throw new ArgumentException("A lobby requires a nonempty roster of distinct player IDs.", nameof(participants));
         GameId = gameId;
         Participants = Array.AsReadOnly(roster);
+        if (roster.Length == 0 || roster.Length != _participants.Count || roster.Any(string.IsNullOrWhiteSpace))
+            throw new ArgumentException("A lobby requires a nonempty roster of distinct player IDs.", nameof(participants));
+        ArgumentNullException.ThrowIfNull(checks);
+        foreach (var check in checks) check.ValidateRoster(Participants);
         _parameters = parameters ?? throw new ArgumentNullException(nameof(parameters));
     }
 
@@ -83,9 +93,10 @@ public sealed class GameRulesLobby : IGameRulesRoom
         lock (_gate)
         {
             var rules = RulesFor(revision);
-            if (_confirmed.Count != _participants.Count)
-                throw new InvalidOperationException("All participants must confirm the current rules.");
-            return _started ??= start(rules);
+            if (_started is not null) return _started;
+            if (!_policy.IsApproved(Participants, _confirmed.ToFrozenSet(StringComparer.Ordinal)))
+                throw new InvalidOperationException("The current rules do not have enough confirmations.");
+            return _started = start(rules);
         }
     }
 

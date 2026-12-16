@@ -17,7 +17,7 @@
 | Задача | Результат | Подтверждение |
 | --- | --- | --- |
 | Длительные действия и тики | Очередь сервера обслуживает повторяемые команды. В текущем составе поставщик тика и фаз выбирается пакетом | [#50](https://github.com/stwz13/SpaceBattle/pull/50), [#51](https://github.com/stwz13/SpaceBattle/pull/51), [#52](https://github.com/stwz13/SpaceBattle/pull/52), [бой](05-battle.md) |
-| Согласование правил | Лобби с ревизиями и подтверждениями обоих участников | [#47](https://github.com/stwz13/SpaceBattle/pull/47), [GameRulesLobby](../../SpaceBattle/SpaceBattle.Lib/Rules/GameRulesLobby.cs) |
+| Согласование правил | Лобби с ревизиями и подтверждениями обоих участников | [#47](https://github.com/stwz13/SpaceBattle/pull/47), [GameRulesLobby](../../SpaceBattle/Plugins/GameLobbyPlugin/GameRulesLobby.cs) |
 | Транзакционность макрокоманд | Журнал свойств, вставок и явно подключаемых компенсаций | [#55](https://github.com/stwz13/SpaceBattle/pull/55), [транзакции](../10-transactional-actions.md) |
 | Программы и выдача токенов | Учетная запись получает JWT партии. Игрок загружает исходный код, сервер изолированно выполняет ход | [#53](https://github.com/stwz13/SpaceBattle/pull/53), [#56](https://github.com/stwz13/SpaceBattle/pull/56), [протокол](../10-player-programs.md) |
 | Стартовые флоты, описания видов и заправщик | Стартовый состав проверяется по каталогу, сервер создаёт собственные ID. Вид, свойства и роли представлены независимыми контрактами | [#58](https://github.com/stwz13/SpaceBattle/pull/58), [#67](https://github.com/stwz13/SpaceBattle/pull/67), [#68](https://github.com/stwz13/SpaceBattle/pull/68), [каталог](../../SpaceBattle/Plugins/StartingFleetPlugin/StartingFleets.json) |

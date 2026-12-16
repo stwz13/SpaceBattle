@@ -10,6 +10,7 @@ Server:HostPlugins содержит именованные пути к дове�
 
 | Переменная | Сборка | Что пропадает при отключении |
 |---|---|---|
+| Server__Modules__Lobby | GameLobbyHost.dll и GameLobbyPlugin.dll | Лобби, предложения, подтверждения, запуск, предварительный просмотр и /rules/live |
 | Server__Modules__PeerTransfer | PeerTransferHost.dll | POST /games/{id}/transfer, /operations/transfers, /internal/game-transfers и фоновая очистка подготовок |
 | Server__Modules__Projections | GameProjectionHost.dll | GET /games/{game}/state и /result |
 | Server__Modules__PlayerTokens | PlayerTokenHost.dll | POST /auth/player-token. Проверка уже выданных JWT остаётся в сервере. |
@@ -19,6 +20,12 @@ Server:HostPlugins содержит именованные пути к дове�
 В HostPackage.props запись SpaceBattle.HostRequires.Docker задаёт обязательный переключатель PlayerPrograms. Проверяются непосредственно перечисленные переключатели штатного пакета. Для внешних модулей зависимости обеспечивает профиль запуска. Если используются автоматические бои, оставьте API программ и поставщика языков включёнными. Альтернативный поставщик для автоматического боя регистрирует IProgramSessionLimits и языки IPlayerProgramSessionLanguage. Отключение Docker не включает запуск загруженного кода на машине сервера.
 
 При прямом использовании DockerPlayerProgramSandbox, DockerSessionProgramSandbox или DockerProgramSessionHost из стороннего проекта добавьте ссылку на DockerProgramHost и пересоберите проект. Общие интерфейсы песочницы и процесса доступны через SpaceBattle.Http.Contracts.
+
+## Лобби и согласование правил
+
+Штатная поставка включает обе библиотеки. Чтобы запустить сервер без комнат, установите `Server__Modules__Lobby=false` и исключите явную загрузку `GameLobbyHost` из `Server:HostPlugins`. Если используется `LocalGamesHost`, отключите его либо предоставьте собственный `IGameRuleRooms`. Архив результатов работает и без службы очистки лобби. Маршрут `GET /rule-library` остаётся доступен.
+
+Клиентам HTTP не нужно менять адреса. При прямых ссылках на `GameRulesLobby` подключите `GameLobbyPlugin`, а для `GameRuleRooms`, `RulePreviewHostingStartup` или `GameRuleEndpoints` подключите `GameLobbyHost` и пересоберите потребителей. Пространства имён сохранены. [Подробности согласования](architecture/04-rules.md).
 
 ## Перенос партии и остановка сервера
 
@@ -55,4 +62,4 @@ dotnet publish SpaceBattle/SpaceBattle.Http -c Release --no-build -p:IsTransform
 python SpaceBattle/SpaceBattle.PluginTests/check_published_host.py ./published-host
 ~~~
 
-Проверка создаёт две временные копии поставки. Первая содержит все пять пакетов. Во второй нет их DLL и выключены Projections, PlayerTokens, PlayerPrograms и PeerTransfer. В обоих процессах POST /messages без токена должен возвращать 401. Во втором процессе отключённые маршруты должны возвращать 404. Этот тест не проверяет развёртывание под IIS и реальный запуск контейнеров.
+Проверка создаёт две временные копии поставки. Первая содержит все шесть пакетов (семь DLL). Во второй нет их DLL и выключены Projections, PlayerTokens, PlayerPrograms, PeerTransfer и Lobby. В обоих процессах POST /messages без токена должен возвращать 401. Во втором процессе отключённые маршруты должны возвращать 404. Этот тест не проверяет развёртывание под IIS и реальный запуск контейнеров.

@@ -11,7 +11,8 @@ import tempfile
 import time
 from urllib import error, request
 
-PACKAGES = ("PlayerProgramHost", "PlayerTokenHost", "GameProjectionHost", "DockerProgramHost", "PeerTransferHost")
+PACKAGES = ("PlayerProgramHost", "PlayerTokenHost", "GameProjectionHost", "DockerProgramHost", "PeerTransferHost",
+            "GameLobbyHost", "GameLobbyPlugin")
 
 
 def verify(url, path, method, expected):
@@ -41,7 +42,7 @@ def run(published, folder, minimal):
                Server__SnapshotOnStop="false", Server__RestoreOnStart="false")
     if minimal:
         # Docker follows the PlayerPrograms prerequisite without its own switch.
-        for feature in ("Projections", "PlayerTokens", "PlayerPrograms", "PeerTransfer"):
+        for feature in ("Projections", "PlayerTokens", "PlayerPrograms", "PeerTransfer", "Lobby"):
             env["Server__Modules__" + feature] = "false"
     host = subprocess.Popen(["dotnet", "SpaceBattle.Http.dll"], cwd=folder, env=env)
     try:
@@ -57,6 +58,10 @@ def run(published, folder, minimal):
             except OSError:
                 time.sleep(0.1)
         verify(url, "/messages", "POST", 401)
+        verify(url, "/games/demo/rules/lobby", "POST", 404 if minimal else 401)
+        verify(url, "/games/demo/rules/1/preview", "GET", 404 if minimal else 401)
+        verify(url, "/games/demo/rules/live", "GET", 404 if minimal else 401)
+        verify(url, "/rule-library", "GET", 200)
         verify(url, "/games/demo/transfer", "POST", 404 if minimal else 401)
         verify(url, "/operations/transfers", "GET", 404 if minimal else 401)
         verify(url, "/internal/game-transfers/messages", "POST", 404 if minimal else 401)
