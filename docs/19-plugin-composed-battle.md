@@ -197,3 +197,7 @@ RegisterIoCDependencyCollisionReactions.Register принимает фабрик
 ## Траектории метеоров
 
 MeteorTrajectoryRegistration.Register задаёт фабрику IMeteorTrajectory под ключом GamePlugins.MeteorTrajectory до создания поля. NextX вычисляет координату без записи. MeteorMotion ограничивает её границами поля и вызывает штатную запись только при перемещении. В раундах один шаг равен скорости. Прежняя модель по прошедшему времени сохранена для старых правил.
+
+## Состояния хоста
+
+GameHostLifecycle хранит текущую фазу под общей блокировкой. Running допускает BeginMove и повтор Resume. Moving допускает возврат в Running или подтверждение в Moved. Повтор MarkMoved в Moved сохраняет состояние. Stop переводит любую фазу в Stopped. Для Moved и Stopped вызов Resume отклоняется до пробуждения. Снимок и согласование удалённого подтверждения по-прежнему выполняет прежний протокол переноса.
