@@ -57,7 +57,10 @@ public sealed class MeteorsPlugin : IGamePlugin
         var objects = new MeteorObjects(policy, services.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage),
             (id, properties) => services.Resolve<IGameItem>(ItemDependencies.Create, Meteor.Kind, id, properties));
         var motion = new MeteorMotion(region,
-            (item, position) => services.Resolve<ICommand>(PositionSetter, item, position).Execute(), roundBased);
+            (item, position) => services.Resolve<ICommand>(PositionSetter, item, position).Execute(), roundBased)
+        {
+            Trajectory = MeteorTrajectoryRegistration.Resolve(roundBased, region.Width)
+        };
         return new MeteorField(policy, objects, motion,
             services.Resolve<IBattleShipClassifier>(BattleMechanicDependencies.Ships),
             services.Resolve<IProjectileCollisionDetector>(BattleMechanicDependencies.CollisionDetector), services.Resolve<IMeteorSchedule>(Schedule.Key))
