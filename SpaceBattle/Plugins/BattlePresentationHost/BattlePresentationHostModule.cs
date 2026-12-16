@@ -13,7 +13,7 @@ public sealed class BattlePresentationHostModule : IHttpHostModule
                 BattleArchiveConfiguration.Open(options.SnapshotPath, options.ModuleSettings?.Read<string>("BattleResultsPath")));
         });
         services.AddShared<IServerExtension>(provider => new RegisterIoCDependencyBattleCompletion(
-            provider.GetRequiredService<BattleArchiveAccess>().Store, provider.GetRequiredService<GameRuleRooms>().Forget));
+            provider.GetRequiredService<BattleArchiveAccess>().Store, id => provider.GetService<IGameRoomCleanup>()?.Forget(id)));
         services.TryAddShared<IHttpGameProjectionFallback>(provider =>
             new BattleArchiveProjection(provider.GetRequiredService<BattleArchiveAccess>().Store));
     }

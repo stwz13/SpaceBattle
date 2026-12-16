@@ -1,15 +1,25 @@
 namespace SpaceBattle.Lib;
 
-public sealed class GameRuleLibrary(IGamePluginCatalog plugins)
+public sealed class GameRuleLibrary
 {
-    private readonly IGamePluginCatalog _plugins = plugins ?? throw new ArgumentNullException(nameof(plugins));
+    private readonly IGamePluginCatalog _plugins;
+    private readonly IGameRuleCheck[] _checks;
+
+    public GameRuleLibrary(IGamePluginCatalog plugins) : this(plugins, new GameRuleLimits(), []) { }
+
+    public GameRuleLibrary(IGamePluginCatalog plugins, GameRuleLimits limits, IEnumerable<IGameRuleCheck> checks)
+    {
+        ArgumentNullException.ThrowIfNull(plugins);
+        ArgumentNullException.ThrowIfNull(limits);
+        ArgumentNullException.ThrowIfNull(checks);
+        _plugins = plugins;
+        _checks = [limits.Checked(), .. checks];
+    }
 
     public GameRulePlan Prepare(GameActionRules rules)
     {
         ArgumentNullException.ThrowIfNull(rules);
-        if (rules.Plugins.Count > 16 || rules.Actions.Count > 64 || rules.AvailableActions?.Count > 64
-            || rules.Actions.Values.Any(steps => steps.Count > 16))
-            throw new ArgumentException("The game rules exceed the supported command or plugin limits.");
+        foreach (var check in _checks) check.Validate(rules);
 
         var packages = GamePluginCompatibility.Order(rules.Plugins.Select(_plugins.Load));
         GamePluginCompatibility.ValidateKeys(packages, []);

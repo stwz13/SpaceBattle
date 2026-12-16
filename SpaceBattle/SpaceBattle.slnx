@@ -1,4 +1,12 @@
 <Solution>
+  <Project Path="Plugins/GameProjectionHost/GameProjectionHost.csproj" />
+  <Project Path="Plugins/GameLobbyPlugin/GameLobbyPlugin.csproj" />
+  <Project Path="Plugins/GameLobbyHost/GameLobbyHost.csproj" />
+  <Project Path="Plugins/PeerTransferHost/PeerTransferHost.csproj" />
+  <Project Path="Plugins/DockerProgramHost/DockerProgramHost.csproj" />
+  <Project Path="Plugins/PlayerProgramHost/PlayerProgramHost.csproj" />
+  <Project Path="Plugins/PlayerTokenHost/PlayerTokenHost.csproj" />
+  <Project Path="SpaceBattle.Http.Contracts/SpaceBattle.Http.Contracts.csproj" />
   <Project Path="SpaceBattle.Lib/SpaceBattle.Lib.csproj" />
   <Project Path="SpaceBattle.Http/SpaceBattle.Http.csproj" />
   <Project Path="SpaceBattle.Tests/SpaceBattle.Tests.csproj" />

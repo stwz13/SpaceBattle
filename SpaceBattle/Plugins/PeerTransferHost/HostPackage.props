@@ -1,0 +1,6 @@
+<Project>
+  <ItemGroup>
+    <HostPackage Include="PeerTransferHost" />
+    <AssemblyMetadata Include="SpaceBattle.HostPackage.PeerTransfer" Value="PeerTransferHost.dll" />
+  </ItemGroup>
+</Project>

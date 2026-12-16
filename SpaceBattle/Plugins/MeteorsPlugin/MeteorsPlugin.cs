@@ -12,8 +12,12 @@ public sealed class MeteorsPlugin : IGamePlugin
     private static readonly string PositionSetter =
         GeneratedNames.PropertyDependency(typeof(IMoving), typeof(IMoving).GetProperty(nameof(IMoving.Position))!) + ".Set";
 
+    private static readonly GamePluginService<IGameObjectIds> Ids =
+        GamePluginService<IGameObjectIds>.Declare("Plugins.Meteor.Ids");
+
     public void Configure(IGamePluginRegistration registration)
     {
+        registration.RegisterIds(Ids, 2);
         ArgumentNullException.ThrowIfNull(registration);
         var options = registration.ServerSettings.ValueKind == JsonValueKind.Undefined
             ? new MeteorFieldOptions { LeftX = -30, RightX = 50, MinY = -4, MaxY = 4, MaxActive = 32 }
@@ -55,12 +59,25 @@ public sealed class MeteorsPlugin : IGamePlugin
         var roundBased = UsesRounds(services.Resolve<IBattleRounds>(BattleRoundDependencies.Rounds.Key), settings);
         var policy = new MeteorSpawnPolicy(settings.Speed, settings.MaxActive, region);
         var objects = new MeteorObjects(policy, services.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage),
-            (id, properties) => services.Resolve<IGameItem>(ItemDependencies.Create, Meteor.Kind, id, properties));
+            (id, properties) => services.Resolve<IGameItem>(ItemDependencies.Create, Meteor.Kind, id, properties))
+        { NextId = services.Resolve<IGameObjectIds>(Ids.Key).Next };
         var motion = new MeteorMotion(region,
-            (item, position) => services.Resolve<ICommand>(PositionSetter, item, position).Execute(), roundBased);
+            (item, position) => services.Resolve<ICommand>(PositionSetter, item, position).Execute(), roundBased)
+        {
+            Trajectory = MeteorTrajectoryRegistration.Resolve(roundBased, region.Width)
+        };
         return new MeteorField(policy, objects, motion,
             services.Resolve<IBattleShipClassifier>(BattleMechanicDependencies.Ships),
-            services.Resolve<IProjectileCollisionDetector>(BattleMechanicDependencies.CollisionDetector), services.Resolve<IMeteorSchedule>(Schedule.Key));
+            services.Resolve<IProjectileCollisionDetector>(BattleMechanicDependencies.CollisionDetector), services.Resolve<IMeteorSchedule>(Schedule.Key))
+        {
+            Contact = (meteor, target) => RegisterIoCDependencyCollisionReactions.Contact(services, meteor, target,
+                () => new CallbackCommand(() =>
+                {
+                    var previous = BattleItemProperties.IsDestroyed(target);
+                    services.Undo?.Record(() => target.SetProperty(nameof(IDestructible.Destroyed), previous));
+                    target.SetProperty(nameof(IDestructible.Destroyed), true);
+                }), () => objects.Remove(meteor))
+        };
     }
 
     private sealed class FieldActivation(Func<MeteorField> field) : IGameMechanicLifecycle

@@ -99,3 +99,5 @@ InterpretMessageCommand → [проверка прав игрока] → [пол
 [Наблюдение за боем и квитанции](13-battle-observation.md)
 
 [Метеориты](14-meteors.md)
+
+[Подключаемые пакеты HTTP-сервера](20-host-packages.md)

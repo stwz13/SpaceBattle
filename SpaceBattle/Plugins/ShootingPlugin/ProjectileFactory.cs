@@ -2,6 +2,8 @@ namespace SpaceBattle.Lib;
 
 public class ProjectileFactory : IProjectileFactory
 {
+    public Func<string> NextId { private get; init; } = () => Guid.NewGuid().ToString("N");
+
     private readonly IGameItemFactory _items;
     private readonly Func<IGameItem, Vector> _velocity;
 
@@ -26,7 +28,7 @@ public class ProjectileFactory : IProjectileFactory
 
         var projectile = _items.Create(new Dictionary<string, object>
         {
-            ["Id"] = Guid.NewGuid().ToString("N"),
+            ["Id"] = NextId(),
             ["Kind"] = "Projectile",
             ["Owner"] = string.Empty,
             ["Position"] = new Vector(position.Coordinates),

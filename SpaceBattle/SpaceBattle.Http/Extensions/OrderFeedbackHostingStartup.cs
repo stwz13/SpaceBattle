@@ -21,7 +21,8 @@ public sealed class OrderFeedbackHostingStartup : IHostingStartup
         services.AddShared<IServerExtension>(provider => new RegisterIoCDependencyOrderReceipts(
             provider.GetRequiredService<OrderFeedbackAccess>().Book, provider.GetRequiredService<IOrderReceiptSelection>().Tracks));
         services.TryAddShared<IHttpMessageSubmission, ReceiptMessageSubmission>();
-        services.TryAddShared<IHttpProgramOrderSubmission, ReceiptProgramSubmission>();
+        services.TryAddShared<IHttpProgramOrderSubmission>(provider =>
+            new ReceiptProgramSubmission(provider.GetRequiredService<IPlayerProgramGame>()));
         services.TryAddEnumerable(SharedServices.Describe<IHttpRouteModule, OrderFeedbackEndpoints>());
     });
 }

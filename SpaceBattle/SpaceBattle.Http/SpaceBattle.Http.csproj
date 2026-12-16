@@ -7,6 +7,12 @@
   <ItemGroup>
 
     <ProjectReference Include="../SpaceBattle.Lib/SpaceBattle.Lib.csproj" />
-    <None Update="PlayerPrograms/Bootstraps/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <ProjectReference Include="../SpaceBattle.Http.Contracts/SpaceBattle.Http.Contracts.csproj" />
+  </ItemGroup>
+  <Import Project="../Plugins/*/HostPackage.props" />
+  <ItemGroup>
+    <ProjectReference Include="@(HostPackage->'../Plugins/%(Identity)/%(Identity).csproj')" ReferenceOutputAssembly="false" />
+    <Content Include="@(HostPackage->'../Plugins/%(Identity)/bin/$(Configuration)/$(TargetFramework)/%(Identity).dll')"
+             Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

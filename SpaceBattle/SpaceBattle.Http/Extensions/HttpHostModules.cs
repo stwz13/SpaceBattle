@@ -4,16 +4,38 @@ namespace SpaceBattle.Http;
 
 internal static class HttpHostModules
 {
-    public static void Configure(IServiceCollection services, IConfiguration configuration)
+    private const string Prefix = "SpaceBattle.HostPackage.";
+
+    public static IEnumerable<IHttpServerLifecycleModule> Configure(IServiceCollection services, IConfiguration configuration)
     {
-        foreach (var module in configuration.GetSection("Server:HostPlugins").GetChildren())
+        var modules = Packages(configuration).SelectMany(package => Discover(package.Name, package.Path))
+            .Distinct().Select(type => (IHttpHostModule)Activator.CreateInstance(type)!).ToArray();
+        foreach (var module in modules) module.Configure(services, configuration);
+        return modules.OfType<IHttpServerLifecycleModule>();
+    }
+
+    private static IEnumerable<(string Name, string Path)> Packages(IConfiguration configuration)
+    {
+        foreach (var entry in configuration.GetSection("Server:HostPlugins").GetChildren())
+            if (!string.IsNullOrWhiteSpace(entry.Value)) yield return (entry.Key, entry.Value);
+
+        var metadata = typeof(HttpHostModules).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().ToArray();
+        var dependencies = metadata.ToLookup(attribute => attribute.Key, attribute => attribute.Value);
+        bool Enabled(string name) => configuration.GetValue($"Server:Modules:{name}", true);
+        foreach (var package in metadata
+                     .Where(attribute => attribute.Key.StartsWith(Prefix, StringComparison.Ordinal)))
         {
-            if (string.IsNullOrWhiteSpace(module.Value)) continue;
-            var assembly = Assembly.LoadFrom(Path.GetFullPath(module.Value, AppContext.BaseDirectory));
-            var types = assembly.GetExportedTypes().Where(type => type.IsClass && !type.IsAbstract
-                && typeof(IHttpHostModule).IsAssignableFrom(type)).ToArray();
-            if (types.Length == 0) throw new FormatException($"Host package '{module.Key}' has no HTTP host module.");
-            foreach (var type in types) ((IHttpHostModule)Activator.CreateInstance(type)!).Configure(services, configuration);
+            var name = package.Key[Prefix.Length..];
+            if (Enabled(name) && dependencies["SpaceBattle.HostRequires." + name].All(key => Enabled(key!)))
+                yield return (name, package.Value!);
         }
+    }
+
+    private static Type[] Discover(string name, string path)
+    {
+        var assembly = Assembly.LoadFrom(Path.GetFullPath(path, AppContext.BaseDirectory));
+        var types = assembly.GetExportedTypes().Where(type => type.IsClass && !type.IsAbstract
+            && typeof(IHttpHostModule).IsAssignableFrom(type)).ToArray();
+        return types.Length == 0 ? throw new FormatException($"Host package '{name}' has no HTTP host module.") : types;
     }
 }

@@ -73,6 +73,13 @@ public sealed class StartingFleetCatalog
         return Parse(GameInputCompatibility.WriteJson(GameInputFile.Read(path, input)), battleKinds, valueTypes);
     }
 
+    internal static StartingFleetCatalog Embedded(string json)
+    {
+        var catalog = JsonSerializer.Deserialize<Catalog>(json, Json)
+            ?? throw new JsonException("Expected a starting fleet catalog.");
+        return new StartingFleetCatalog(catalog, catalog.Templates.Values.Select(template => template.Kind), []);
+    }
+
     internal static StartingFleetCatalog Parse(string json, IEnumerable<string> battleKinds,
         IEnumerable<IStartingFleetValueType> valueTypes) =>
         new(JsonSerializer.Deserialize<Catalog>(json, Json)

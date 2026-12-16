@@ -34,7 +34,7 @@
 | `POST /operations/server/stop/soft` | Оператор остановки | Запросить штатную остановку HTTP-хоста и сервера |
 | `POST /operations/server/stop/hard` | Оператор остановки | Запросить жёсткую остановку движка и завершить HTTP-хост |
 
-Маршруты модулей зависят от загрузки соответствующих регистраций. Каталог публикует сведения о серверных пакетах, а URL с игровой идентичностью обслуживают одну партию. [Точка входа](../../SpaceBattle/SpaceBattle.Http/Program.cs) · [Лобби](../../SpaceBattle/SpaceBattle.Http/GameRuleEndpoints.cs) · [Программы](../../SpaceBattle/SpaceBattle.Http/PlayerPrograms/PlayerProgramEndpoints.cs) · [Библиотека](../../SpaceBattle/SpaceBattle.Http/Plugins/RuleLibraryEndpoints.cs)
+Маршруты модулей зависят от загрузки соответствующих регистраций. Каталог публикует сведения о серверных пакетах, а URL с игровой идентичностью обслуживают одну партию. [Точка входа](../../SpaceBattle/SpaceBattle.Http/Program.cs) · [Лобби](../../SpaceBattle/Plugins/GameLobbyHost/GameRuleEndpoints.cs) · [Программы](../../SpaceBattle/SpaceBattle.Http/PlayerPrograms/PlayerProgramEndpoints.cs) · [Библиотека](../../SpaceBattle/SpaceBattle.Http/Plugins/RuleLibraryEndpoints.cs)
 
 ## Наблюдение с клиентской стороны
 
@@ -59,7 +59,7 @@
 | `413` / `415` | Допустимый размер запроса и JSON-тип содержимого |
 | `502` / `503` | Связь между узлами, подтверждение операции и занятость сервера |
 
-[Операторский маршрут](../../SpaceBattle/SpaceBattle.Http/PeerTransfer/OperatorTransferEndpoints.cs) · [Защита](../../SpaceBattle/SpaceBattle.Http/PeerTransfer/OperatorTransferAccess.cs) · [Жизненный цикл переноса](06-persistence.md)
+[Операторский маршрут](../../SpaceBattle/Plugins/PeerTransferHost/OperatorTransferEndpoints.cs) · [Защита](../../SpaceBattle/Plugins/PeerTransferHost/OperatorTransferAccess.cs) · [Жизненный цикл переноса](06-persistence.md)
 
 ## Управление остановкой
 
