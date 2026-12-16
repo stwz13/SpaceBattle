@@ -14,6 +14,10 @@ public sealed class HostPackageBoundaryTests
     [InlineData("Projections", "/games/demo/result", "GET", HttpStatusCode.Unauthorized)]
     [InlineData("PeerTransfer", "/games/demo/transfer", "POST", HttpStatusCode.Unauthorized)]
     [InlineData("PeerTransfer", "/internal/game-transfers/messages", "POST", HttpStatusCode.Unauthorized)]
+    [InlineData("Lobby", "/games/demo/rules/lobby", "POST", HttpStatusCode.Unauthorized)]
+    [InlineData("Lobby", "/games/demo/rules", "GET", HttpStatusCode.Unauthorized)]
+    [InlineData("Lobby", "/games/demo/rules/1/preview", "GET", HttpStatusCode.Unauthorized)]
+    [InlineData("Lobby", "/games/demo/rules/live", "GET", HttpStatusCode.Unauthorized)]
     [InlineData("PlayerTokens", "/auth/player-token", "POST", HttpStatusCode.BadRequest)]
     [InlineData("PlayerPrograms", "/programs/languages", "GET", HttpStatusCode.OK)]
     public async Task Routes_Are_Optional_And_Messages_Stay_Protected(
@@ -80,6 +84,7 @@ public sealed class HostPackageBoundaryTests
     }
 
     [Theory]
+    [InlineData("GameLobbyHost")]
     [InlineData("PeerTransferHost")]
     [InlineData("GameProjectionHost")]
     [InlineData("PlayerTokenHost")]

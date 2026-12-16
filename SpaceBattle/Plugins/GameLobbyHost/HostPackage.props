@@ -1,0 +1,8 @@
+<Project>
+  <ItemGroup>
+    <HostPackage Include="GameLobbyHost" />
+    <AssemblyMetadata Include="SpaceBattle.HostPackage.Lobby" Value="GameLobbyHost.dll" />
+    <Content Include="../Plugins/GameLobbyPlugin/bin/$(Configuration)/$(TargetFramework)/GameLobbyPlugin.dll"
+             Link="GameLobbyPlugin.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

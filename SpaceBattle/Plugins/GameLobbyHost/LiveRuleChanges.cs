@@ -1,19 +1,14 @@
+using System.Collections.Frozen;
 using System.Runtime.CompilerServices;
 using SpaceBattle.Lib;
 
 namespace SpaceBattle.Http;
 
 internal sealed class LiveRuleChanges(IGameRegistry games, Func<GameActionRules, GameRulePlan> prepare,
-    IGameRuleValidation validation, Func<GameRuleRuntimeState> readConfiguration, Action<GameRulePlan, bool> install)
+    IGameRuleValidation validation, Func<GameRuleRuntimeState> readConfiguration, Action<GameRulePlan, bool> install,
+    IRuleConfirmationPolicy policy)
 {
-    private sealed class Room(Guid revision, GameRulePlan plan)
-    {
-        public Guid Revision { get; } = revision;
-        public GameRulePlan Plan { get; } = plan;
-        public HashSet<string> Confirmed { get; } = new(StringComparer.Ordinal);
-    }
-
-    private readonly ConditionalWeakTable<IManagedGameHost, Room> _rooms = new();
+    private readonly ConditionalWeakTable<IManagedGameHost, LiveRuleProposal> _rooms = new();
 
     public async Task<Guid> Propose(string id, string player, GameActionRules proposed)
     {
@@ -28,7 +23,7 @@ internal sealed class LiveRuleChanges(IGameRegistry games, Func<GameActionRules,
             validation.ValidateRoster(rules.Parameters, current.Participants);
             var plan = prepare(rules);
             _rooms.Remove(game);
-            _rooms.Add(game, new Room(revision, plan));
+            _rooms.Add(game, new LiveRuleProposal(revision, plan));
         });
         return revision;
     }
@@ -51,13 +46,13 @@ internal sealed class LiveRuleChanges(IGameRegistry games, Func<GameActionRules,
     public Task Apply(string id, string player, Guid revision) => InGame(id, player, (game, current) =>
     {
         var room = Find(game, revision);
-        if (!current.Participants.All(room.Confirmed.Contains))
-            throw new InvalidOperationException("All participants must confirm the proposed rules.");
+        if (!policy.IsApproved(Array.AsReadOnly(current.Participants.ToArray()), room.Confirmed.ToFrozenSet(StringComparer.Ordinal)))
+            throw new InvalidOperationException("The proposed rules do not have enough confirmations.");
         install(room.Plan, true);
         _rooms.Remove(game);
     });
 
-    private Room Find(IManagedGameHost game, Guid revision) =>
+    private LiveRuleProposal Find(IManagedGameHost game, Guid revision) =>
         _rooms.TryGetValue(game, out var room) && room.Revision == revision ? room
             : throw new InvalidOperationException("The selected revision is no longer current.");
 

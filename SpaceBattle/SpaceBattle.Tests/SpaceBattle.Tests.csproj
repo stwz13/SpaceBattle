@@ -71,6 +71,7 @@
     </Target>
 
     <ItemGroup>
+        <ProjectReference Include="../Plugins/GameLobbyHost/GameLobbyHost.csproj" />
         <ProjectReference Include="../Plugins/PeerTransferHost/PeerTransferHost.csproj" />
         <ProjectReference Include="../Plugins/GameProjectionHost/GameProjectionHost.csproj" />
         <ProjectReference Include="../Plugins/PlayerTokenHost/PlayerTokenHost.csproj" />

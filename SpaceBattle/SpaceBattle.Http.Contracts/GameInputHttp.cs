@@ -1,6 +1,6 @@
 namespace SpaceBattle.Http;
 
-internal static class GameInputHttp
+public static class GameInputHttp
 {
     public static string? Format(string? contentType)
     {

@@ -10,10 +10,6 @@ public sealed class GamePluginHostingStartup : IHostingStartup
     public void Configure(IWebHostBuilder builder) => builder.ConfigureServices(services =>
     {
         services.TryAddShared<PublishedPluginFiles>();
-        services.TryAddShared(provider => new LiveRuleChanges(provider.GetRequiredService<IServerApplication>().Runtime,
-            provider.GetRequiredService<GameRuleLibrary>().Prepare, provider.GetRequiredService<IGameRuleValidation>(),
-            RegisterIoCDependencyGamePlugins.ReadConfiguration, RegisterIoCDependencyGamePlugins.Apply));
-        services.TryAddEnumerable(SharedServices.Describe<IHttpRouteModule, LiveRuleEndpoints>());
         services.TryAddShared<GamePluginLoader>();
         services.TryAddShared<IGamePluginCatalog>(provider => provider.GetRequiredService<GamePluginLoader>());
         services.TryAddEnumerable(SharedServices.Describe<IHttpRouteModule, RuleLibraryEndpoints>());
