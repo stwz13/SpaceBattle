@@ -14,3 +14,6 @@ using SpaceBattle.Http;
 [assembly: TypeForwardedTo(typeof(ProgramContainerLaunch))]
 [assembly: TypeForwardedTo(typeof(IProgramProcess))]
 [assembly: TypeForwardedTo(typeof(IProgramProcessDiagnostics))]
+[assembly: TypeForwardedTo(typeof(IHttpMessageAdmission))]
+[assembly: TypeForwardedTo(typeof(IGameRuleRooms))]
+[assembly: TypeForwardedTo(typeof(HttpGameServices))]

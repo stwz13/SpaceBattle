@@ -39,6 +39,11 @@ jobs:
       - name: Build
         run: dotnet build SpaceBattle/SpaceBattle.slnx --configuration Release --no-restore
 
+      - name: Verify published HTTP packages
+        run: |
+          dotnet publish SpaceBattle/SpaceBattle.Http -c Release --no-build -p:IsTransformWebConfigDisabled=true -o "$RUNNER_TEMP/spacebattle-host"
+          python SpaceBattle/SpaceBattle.PluginTests/check_published_host.py "$RUNNER_TEMP/spacebattle-host"
+
       - name: Test with coverage
         run: |
           dotnet test ./SpaceBattle/SpaceBattle.slnx \
@@ -72,4 +77,4 @@ jobs:
           recreate: true
           path: code-coverage-results.md
           header: code-coverage
-          
+
