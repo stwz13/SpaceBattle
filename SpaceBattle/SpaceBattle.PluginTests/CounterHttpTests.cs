@@ -12,7 +12,7 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.PluginTests;
 
-public sealed class CounterHttpTests
+public sealed partial class CounterHttpTests
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
 
@@ -196,6 +196,12 @@ public sealed class CounterHttpTests
                 ["Server:AllowedCommands:2"] = "Increment",
                 ["Server:CommandTargets:Toggle"] = "id",
                 ["Server:AllowedCommands:3"] = "Toggle",
+                ["Server:AllowedCommands:4"] = "Bid",
+                ["Server:CommandTargets:Bid"] = "id",
+                ["Server:Players:alice:Items:2"] = "seat1",
+                ["Server:Players:bob:Items:2"] = "seat2",
+                ["Server:Players:alice:Commands:2"] = "Bid",
+                ["Server:Players:bob:Commands:2"] = "Bid",
                 ["Server:Players:alice:Items:1"] = "switch",
                 ["Server:Players:bob:Items:1"] = "switch",
                 ["Server:Players:alice:Commands:1"] = "Toggle",

@@ -2,8 +2,10 @@ using SpaceBattle.Contracts;
 
 namespace SpaceBattle.Modules;
 
-internal sealed class JsonModuleBuilder(IGameModuleBuilder target) : IDataGameBuilder
+internal sealed class JsonModuleBuilder(IGameModuleBuilder target) : IDataGameBuilder, IGameCapabilities
 {
+    public T? Find<T>() where T : class, IGameCapability => target as T;
+
     public void OwnedItem(string kind, string id, Func<IReadOnlyList<string>, string> owner) =>
         target.OwnedItem(kind, id, owner);
 
