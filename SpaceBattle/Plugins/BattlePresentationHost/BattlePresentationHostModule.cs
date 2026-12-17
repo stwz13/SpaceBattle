@@ -10,7 +10,7 @@ public sealed class BattlePresentationHostModule : IHttpHostModule
         {
             var options = provider.GetRequiredService<ServerOptions>();
             return new BattleArchiveAccess(provider.GetService<IBattleResultStore>() ??
-                BattleArchiveConfiguration.Open(options.SnapshotPath, options.ModuleSettings?.Read<string>("BattleResultsPath")));
+                BattleArchiveConfiguration.Open(options.Snapshots.SnapshotPath, options.ModuleSettings?.Read<string>("BattleResultsPath")));
         });
         services.AddShared<IServerExtension>(provider => new RegisterIoCDependencyBattleCompletion(
             provider.GetRequiredService<BattleArchiveAccess>().Store, id => provider.GetService<IGameRoomCleanup>()?.Forget(id)));

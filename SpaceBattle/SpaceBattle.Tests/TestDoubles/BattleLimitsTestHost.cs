@@ -14,13 +14,13 @@ internal sealed class BattleLimitsTestHost(TimeProvider clock) : WebApplicationF
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.WithBattlePackages().WithBattleClock(clock).ConfigureServices((context, services) =>
     {
-        var options = context.Configuration.GetSection("Server").Get<ServerOptions>()!;
-        options.Games = [];
-        options.JwtSecret = AuthenticationTests.Secret;
-        options.Players = new[] { "p1", "p2" }.ToDictionary(player => player, _ =>
+        var options = ServerConfigurationOptions.Read(context.Configuration.GetSection("Server"), []);
+        options.World.Games = [];
+        options.ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(options.ModuleSettings);
+        options.Authorization.Players = new[] { "p1", "p2" }.ToDictionary(player => player, _ =>
             new PlayerAccessOptions { Commands = ["CreateItem", FleetOrderCommand.Name], Items = ["*"] });
-        options.SnapshotOnStop = false;
-        options.RestoreOnStart = false;
+        options.Snapshots.SnapshotOnStop = false;
+        options.Snapshots.RestoreOnStart = false;
         services.AddShared(options);
     });
 }

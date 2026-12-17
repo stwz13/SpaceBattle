@@ -391,11 +391,14 @@ public sealed partial class BattleResultHttpTests
                 services.AddShared<IServerExtension>(new ItemFactoryExtension(itemFactory));
             services.AddShared(new ServerOptions
             {
-                JwtSecret = AuthenticationTests.Secret,
-                AllowedCommands = ["CreateItem", FleetOrderCommand.Name],
-                CommandTargets = new() { ["CreateItem"] = "id", [FleetOrderCommand.Name] = "id" },
-                Players = new[] { "p1", "p2" }.ToDictionary(player => player, _ =>
-                    new PlayerAccessOptions { Commands = ["CreateItem", FleetOrderCommand.Name], Items = ["*"] }),
+                ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
+                Authorization =
+                {
+                    AllowedCommands = ["CreateItem", FleetOrderCommand.Name],
+                    CommandTargets = new() { ["CreateItem"] = "id", [FleetOrderCommand.Name] = "id" },
+                    Players = new[] { "p1", "p2" }.ToDictionary(player => player, _ =>
+                    new PlayerAccessOptions { Commands = ["CreateItem", FleetOrderCommand.Name], Items = ["*"] })
+                }
             });
         });
     }

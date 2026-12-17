@@ -1,13 +1,13 @@
 namespace SpaceBattle.Lib;
 
-public sealed partial class ServerOptions
+public sealed class ServerOptions
 {
-    public ThreadOptions Threads { get; } = new();
-    public QueueOptions Queues { get; } = new();
-    public SchedulerOptions Scheduling { get; } = new();
-    public PlacementOptions Placement { get; } = new();
-    public AuthorizationOptions Authorization { get; } = new();
-    public SnapshotOptions Snapshots { get; } = new();
-    public WorldOptions World { get; } = new();
+    public ThreadOptions Threads { get; init; } = new();
+    public QueueOptions Queues { get; init; } = new();
+    public SchedulerOptions Scheduling { get; init; } = new();
+    public PlacementOptions Placement { get; init; } = new();
+    public AuthorizationOptions Authorization { get; init; } = new();
+    public SnapshotOptions Snapshots { get; init; } = new();
+    public WorldOptions World { get; init; } = new();
     public IServerModuleSettings? ModuleSettings { get; set; }
 }

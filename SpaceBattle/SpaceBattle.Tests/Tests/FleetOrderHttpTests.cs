@@ -174,11 +174,14 @@ public sealed class FleetOrderHttpTests
         {
             services.AddShared(new ServerOptions
             {
-                JwtSecret = AuthenticationTests.Secret,
-                AllowedCommands = ["CreateItem", FleetOrderCommand.Name, "InspectPair"],
-                CommandTargets = new() { ["CreateItem"] = "id", [FleetOrderCommand.Name] = "id", ["InspectPair"] = "id" },
-                Players = new[] { "p1", "p2", "guest" }.ToDictionary(player => player, _ =>
-                    new PlayerAccessOptions { Commands = ["CreateItem", FleetOrderCommand.Name, "InspectPair"], Items = ["*"] }),
+                ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
+                Authorization =
+                {
+                    AllowedCommands = ["CreateItem", FleetOrderCommand.Name, "InspectPair"],
+                    CommandTargets = new() { ["CreateItem"] = "id", [FleetOrderCommand.Name] = "id", ["InspectPair"] = "id" },
+                    Players = new[] { "p1", "p2", "guest" }.ToDictionary(player => player, _ =>
+                    new PlayerAccessOptions { Commands = ["CreateItem", FleetOrderCommand.Name, "InspectPair"], Items = ["*"] })
+                }
             });
         });
     }

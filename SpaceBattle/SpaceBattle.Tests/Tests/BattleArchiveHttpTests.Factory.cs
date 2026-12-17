@@ -32,12 +32,15 @@ public sealed partial class BattleArchiveHttpTests
                 new BattlePresentationHostModule().Configure(services, context.Configuration);
                 services.AddShared(new ServerOptions
                 {
-                    JwtSecret = AuthenticationTests.Secret,
-                    Games = StartupGames,
-                    AllowedCommands = ["CreateItem", FleetOrderCommand.Name],
-                    CommandTargets = new() { ["CreateItem"] = "id", [FleetOrderCommand.Name] = "id" },
-                    Players = new[] { "p1", "p2" }.ToDictionary(player => player, _ =>
-                        new PlayerAccessOptions { Commands = ["CreateItem", FleetOrderCommand.Name], Items = ["*"] }),
+                    ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
+                    World = { Games = StartupGames },
+                    Authorization =
+                    {
+                        AllowedCommands = ["CreateItem", FleetOrderCommand.Name],
+                        CommandTargets = new() { ["CreateItem"] = "id", [FleetOrderCommand.Name] = "id" },
+                        Players = new[] { "p1", "p2" }.ToDictionary(player => player, _ =>
+                        new PlayerAccessOptions { Commands = ["CreateItem", FleetOrderCommand.Name], Items = ["*"] })
+                    }
                 });
             });
         }

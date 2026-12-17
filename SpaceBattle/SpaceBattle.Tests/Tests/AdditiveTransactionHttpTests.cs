@@ -33,9 +33,9 @@ public sealed class AdditiveTransactionHttpTests
         var fuel = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         var server = JwtServerComposition.Create(new ServerOptions
         {
-            JwtSecret = AuthenticationTests.Secret,
-            RestoreOnStart = true,
-            ItemKinds = new() { ["Ship"] = ["Fuel"] }
+            ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
+            Snapshots = { RestoreOnStart = true },
+            World = { ItemKinds = new() { ["Ship"] = ["Fuel"] } }
         }, snapshots, configureCommands: () =>
         {
             object Create(object[] args)
@@ -148,11 +148,14 @@ public sealed class AdditiveTransactionHttpTests
             """);
         var server = JwtServerComposition.Create(new ServerOptions
         {
-            ThreadCount = 1,
-            RestoreOnStart = true,
-            JwtSecret = AuthenticationTests.Secret,
-            ItemKinds = new() { ["Ship"] = ["Fuel"], ["Station"] = [] },
-            ItemKindDefinitionsPath = ItemKindDefinitionTestHost.SampleKinds
+            Threads = { ThreadCount = 1 },
+            Snapshots = { RestoreOnStart = true },
+            ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
+            World =
+            {
+                ItemKinds = new() { ["Ship"] = ["Fuel"], ["Station"] = [] },
+                ItemKindDefinitionsPath = ItemKindDefinitionTestHost.SampleKinds
+            }
         }, store);
 
         await server.Start().WaitAsync(Timeout);
@@ -234,11 +237,14 @@ public sealed class AdditiveTransactionHttpTests
             {
                 services.AddShared(new ServerOptions
                 {
-                    JwtSecret = AuthenticationTests.Secret,
-                    AllowedCommands = ["CreateItem", FleetOrderCommand.Name],
-                    CommandTargets = new() { ["CreateItem"] = "id", [FleetOrderCommand.Name] = "id" },
-                    Players = new[] { "p1", "p2" }.ToDictionary(player => player, _ =>
+                    ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
+                    Authorization =
+                    {
+                        AllowedCommands = ["CreateItem", FleetOrderCommand.Name],
+                        CommandTargets = new() { ["CreateItem"] = "id", [FleetOrderCommand.Name] = "id" },
+                        Players = new[] { "p1", "p2" }.ToDictionary(player => player, _ =>
                         new PlayerAccessOptions { Commands = ["CreateItem", FleetOrderCommand.Name], Items = ["*"] })
+                    }
                 });
             });
         }

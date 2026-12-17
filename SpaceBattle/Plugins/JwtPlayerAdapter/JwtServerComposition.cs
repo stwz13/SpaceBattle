@@ -13,7 +13,8 @@ public static class JwtServerComposition
     {
         ArgumentNullException.ThrowIfNull(factory);
         ArgumentNullException.ThrowIfNull(options);
-        return factory.Create(options.JwtIssuer, options.JwtAudience, options.JwtSecret);
+        var jwt = JwtOptions.Read(options);
+        return factory.Create(jwt.Issuer, jwt.Audience, jwt.Secret);
     }
 
     public static void RegisterFactory() =>

@@ -10,7 +10,7 @@ public sealed class DirectTokenProfileTests
     [Fact]
     public void Missing_Or_Null_Provider_Fails_Before_Command_Registration()
     {
-        var options = new ServerOptions { JwtSecret = AuthenticationTests.Secret };
+        var options = new ServerOptions { ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings() };
         var configured = false;
         var error = Assert.Throws<InvalidOperationException>(() =>
             ServerComposition.Create(options, configureCommands: () => configured = true));
@@ -47,10 +47,7 @@ public sealed class DirectTokenProfileTests
     [Fact]
     public async Task Legacy_Profile_Checks_Issuer_And_Audience_On_Direct_Start()
     {
-        var application = JwtServerComposition.Create(new ServerOptions
-        {
-            JwtSecret = AuthenticationTests.Secret, JwtIssuer = "issuer", JwtAudience = "audience"
-        });
+        var application = JwtServerComposition.Create(new ServerOptions { ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret, Issuer = "issuer", Audience = "audience" }.AsSettings() });
         var accepted = await application.Tokens.Validate(AuthenticationTests.Token("p", "board",
             issuer: "issuer", audience: "audience"));
         Assert.Equal("p", accepted.PlayerId);

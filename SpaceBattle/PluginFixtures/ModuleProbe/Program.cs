@@ -13,7 +13,7 @@ Console.WriteLine("Lamp module loaded, toggled and restored without HTTP.");
 async Task Run(bool restore)
 {
     AgreedGameStarter starter = null!;
-    var options = new ServerOptions { RestoreOnStart = restore, SnapshotOnStop = true };
+    var options = new ServerOptions { Snapshots = { RestoreOnStart = restore, SnapshotOnStop = true } };
     var app = ServerComposition.Create(options, store, () =>
     {
         new RegisterIoCDependencyMacroCommand().Execute();

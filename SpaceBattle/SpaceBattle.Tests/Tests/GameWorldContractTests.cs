@@ -104,7 +104,8 @@ public sealed class GameWorldContractTests
         public object Value => Storage.Get("mark").GetProperty("Value");
         public ServerApplication CreateServer() => ServerComposition.Create(new ServerOptions
         {
-            ThreadCount = 1, ItemKinds = new() { ["Marker"] = ["Value"] }
+            Threads = { ThreadCount = 1 },
+            World = { ItemKinds = new() { ["Marker"] = ["Value"] } }
         }, new MemorySnapshotStore(new()), null, null, [this]);
 
         public void Configure(ServerExtensionRegistration registration)

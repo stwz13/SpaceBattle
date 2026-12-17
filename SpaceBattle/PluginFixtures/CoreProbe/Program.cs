@@ -10,8 +10,8 @@ async Task Run(bool restore)
 {
     var options = new ServerOptions
     {
-        Games = restore ? [] : ["probe"], RestoreOnStart = restore, SnapshotOnStop = true,
-        ItemKinds = new() { ["Meter"] = ["Reading"] }
+        World = { Games = restore ? [] : ["probe"], ItemKinds = new() { ["Meter"] = ["Reading"] } },
+        Snapshots = { RestoreOnStart = restore, SnapshotOnStop = true }
     };
     var app = ServerComposition.Create(options, snapshots, new RegisterIoCDependencyMacroCommand().Execute, null, [new LocalOnly()]);
     await app.Start().WaitAsync(limit);

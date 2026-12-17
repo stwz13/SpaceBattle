@@ -142,15 +142,22 @@ public class ServerEndToEndTests
         {
             var options = new ServerOptions
             {
-                ThreadCount = 1, InboxCapacity = 1, QuantumMilliseconds = 0, Games = games,
-                AllowedCommands = ["CreateItem", "AddFuel"], ItemKinds = new() { ["Ship"] = ["Fuel", "Owner"] },
-                JwtSecret = AuthenticationTests.Secret, SnapshotOnStop = true, RestoreOnStart = restore,
-                CommandTargets = new() { ["CreateItem"] = "id", ["AddFuel"] = "id" },
-                Players = new()
+                Threads = { ThreadCount = 1 },
+                Queues = { InboxCapacity = 1 },
+                Scheduling = { QuantumMilliseconds = 0 },
+                World = { Games = games, ItemKinds = new() { ["Ship"] = ["Fuel", "Owner"] } },
+                Authorization =
                 {
-                    ["p1"] = new() { Commands = ["CreateItem", "AddFuel"], Items = ["ship"] },
-                    ["p2"] = new() { Commands = ["CreateItem", "AddFuel"], Items = ["ship"] }
-                }
+                    AllowedCommands = ["CreateItem", "AddFuel"],
+                    CommandTargets = new() { ["CreateItem"] = "id", ["AddFuel"] = "id" },
+                    Players = new()
+                    {
+                        ["p1"] = new() { Commands = ["CreateItem", "AddFuel"], Items = ["ship"] },
+                        ["p2"] = new() { Commands = ["CreateItem", "AddFuel"], Items = ["ship"] }
+                    }
+                },
+                ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
+                Snapshots = { SnapshotOnStop = true, RestoreOnStart = restore }
             };
             services.AddShared(options);
             services.AddShared(_ => JwtServerComposition.Create(options, store, () =>

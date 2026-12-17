@@ -31,12 +31,7 @@ public static class ServerComposition
         ArgumentNullException.ThrowIfNull(input);
         var extensions = new ServerExtensionRegistration();
         foreach (var module in modules) module.Configure(extensions);
-        options = options.Copy();
-        extensions.ApplyOptions(options);
-        ArgumentOutOfRangeException.ThrowIfLessThan(options.Threads.ThreadCount, 1);
-        ArgumentOutOfRangeException.ThrowIfLessThan(options.Queues.InboxCapacity, 1);
-        ArgumentOutOfRangeException.ThrowIfLessThan(options.Placement.RingReplicas, 1);
-        ArgumentOutOfRangeException.ThrowIfNegative(options.Scheduling.QuantumMilliseconds);
+        options = new ServerOptionsBuilder(options).Configure(extensions.ApplyOptions).Build();
         var admission = extensions.Admission;
         new InitCommand().Execute();
         var previous = Ioc.Resolve<object>("IoC.Scope.Current");
@@ -44,8 +39,8 @@ public static class ServerComposition
         try
         {
             var output = log ?? new MemoryLog(new System.Collections.Concurrent.ConcurrentQueue<(string, Exception, ErrorAction, int)>());
-            new RegisterIoCDependencyServerFoundation(options) { Extensions = extensions }.Execute();
-            new RegisterIoCDependencyServerRuntime(options, admission)
+            new RegisterIoCDependencyServerFoundation(options.Threads, options.Queues, options.Placement, options.Scheduling) { Extensions = extensions }.Execute();
+            new RegisterIoCDependencyServerRuntime(options.World, options.Queues, options.Placement, admission)
             {
                 Input = input,
                 SnapshotWriter = snapshotWriter,
@@ -53,13 +48,13 @@ public static class ServerComposition
             }.Execute();
             IoCRegistrar.Register(ErrorDependencies.NamedActions, args => args.Length == 0
                 ? extensions.NamedActions : throw new ArgumentException("Named error actions take no arguments."));
-            new RegisterIoCDependencyServerSecurity(options)
+            new RegisterIoCDependencyServerSecurity(options.Authorization)
             {
                 Validator = extensions.TokenValidator ?? defaultValidator?.Invoke(options)
             }.Execute();
             configureCommands?.Invoke();
             extensions.Install(output);
-            new RegisterIoCDependencyServerPolicies(options, output, extensions.Recovery).Execute();
+            new RegisterIoCDependencyServerPolicies(options.Authorization, output, extensions.Recovery).Execute();
             var scope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Current"));
             var runtime = Ioc.Resolve<GameRuntime>(RuntimeDependencies.Games);
             var validator = Ioc.Resolve<IPlayerTokenValidator>(AuthenticationDependencies.Validator);

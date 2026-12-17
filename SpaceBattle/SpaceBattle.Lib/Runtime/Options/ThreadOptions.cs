@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public sealed class ThreadOptions
+public sealed record ThreadOptions
 {
     public int ThreadCount { get; set; } = 2;
 }

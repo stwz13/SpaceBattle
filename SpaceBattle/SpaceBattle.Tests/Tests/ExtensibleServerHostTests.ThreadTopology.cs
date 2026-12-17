@@ -39,10 +39,10 @@ public sealed partial class ExtensibleServerHostTests
         });
         var app = JwtServerComposition.Create(new ServerOptions
         {
-            JwtSecret = AuthenticationTests.Secret,
-            ThreadCount = 2,
-            PriorityQueues = priorityQueues,
-            Games = ["demo"]
+            ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
+            Threads = { ThreadCount = 2 },
+            Queues = { PriorityQueues = priorityQueues },
+            World = { Games = ["demo"] }
         }, new MemorySnapshotStore(new()), null, null, [extension]);
 
         await app.Start().WaitAsync(Timeout);

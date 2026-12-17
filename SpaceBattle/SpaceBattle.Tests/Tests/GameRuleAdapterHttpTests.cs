@@ -69,7 +69,7 @@ public sealed class GameRuleAdapterHttpTests
         Assert.Throws<ArgumentNullException>(() => new GameRuleAdapterModule([registration]).Configure(null!));
 
         var standard = RegisterIoCDependencyGameRuleAdapter.Generate<IRefuelSource>();
-        var error = Assert.Throws<InvalidOperationException>(() => JwtServerComposition.Create(new ServerOptions { JwtSecret = AuthenticationTests.Secret }, null,
+        var error = Assert.Throws<InvalidOperationException>(() => JwtServerComposition.Create(new ServerOptions { ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings() }, null,
             () => App.Ioc.Resolve<App.ICommand>("IoC.Register", GeneratedNames.AdapterDependency(typeof(IRefuelSource)),
                 (Func<object[], object>)(_ => new object())).Execute(), null, [new GameRuleAdapterModule([standard])]));
         Assert.Contains("already registered", error.Message);
@@ -96,13 +96,16 @@ public sealed class GameRuleAdapterHttpTests
         services.AddShared<IGameObjectRuleValue>(GameObjectRuleValue<int>.Constant("testCharge", value => value.GetInt32()));
         services.AddShared(new ServerOptions
         {
-            JwtSecret = AuthenticationTests.Secret,
-            AllowedCommands = ["CreateItem", FleetOrderCommand.Name],
-            CommandTargets = new() { ["CreateItem"] = "id", [FleetOrderCommand.Name] = "id" },
-            Players = new[] { "p1", "p2" }.ToDictionary(player => player, _ => new PlayerAccessOptions
+            ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
+            Authorization =
+            {
+                AllowedCommands = ["CreateItem", FleetOrderCommand.Name],
+                CommandTargets = new() { ["CreateItem"] = "id", [FleetOrderCommand.Name] = "id" },
+                Players = new[] { "p1", "p2" }.ToDictionary(player => player, _ => new PlayerAccessOptions
             {
                 Commands = ["CreateItem", FleetOrderCommand.Name], Items = ["*"]
             })
+            }
         });
     }
 

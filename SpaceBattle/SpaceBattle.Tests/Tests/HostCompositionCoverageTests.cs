@@ -19,8 +19,8 @@ public class HostCompositionCoverageTests
         HostComposition.Configure(services, new ConfigurationBuilder().Build());
         using var provider = services.BuildServiceProvider();
         var options = provider.GetRequiredService<ServerOptions>();
-        Assert.Equal(2, options.ThreadCount);
-        Assert.Empty(options.JwtSecret);
+        Assert.Equal(2, options.Threads.ThreadCount);
+        Assert.Empty(JwtOptions.Read(options).Secret);
         Assert.Throws<ArgumentException>(() => provider.GetRequiredService<ServerApplication>());
     }
 
@@ -54,7 +54,12 @@ public class HostCompositionCoverageTests
     [Fact]
     public async Task Fifo_Composition_Stops_Without_Snapshot_And_Stop_Before_Start_Is_Harmless()
     {
-        var options = new ServerOptions { JwtSecret = AuthenticationTests.Secret, PriorityQueues = false, Games = ["a"] };
+        var options = new ServerOptions
+        {
+            ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
+            Queues = { PriorityQueues = false },
+            World = { Games = ["a"] }
+        };
         var store = new MemorySnapshotStore(new System.Collections.Concurrent.ConcurrentDictionary<string, string>());
         var application = JwtServerComposition.Create(options, store);
         await application.Start();
