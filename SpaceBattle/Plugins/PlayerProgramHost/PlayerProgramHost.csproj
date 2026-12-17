@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../PlayerPrograms/PlayerPrograms.csproj" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../../SpaceBattle.Http.Contracts/SpaceBattle.Http.Contracts.csproj" />
     <Using Include="Microsoft.AspNetCore.Builder" />
