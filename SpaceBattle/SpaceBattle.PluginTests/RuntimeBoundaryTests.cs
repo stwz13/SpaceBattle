@@ -22,7 +22,7 @@ public sealed class RuntimeBoundaryTests
             Assert.Equal([dependency], references);
             Check(Path.Combine(AppContext.BaseDirectory, "TestPlugins", package + ".dll"), [dependency]);
         }
-        Check(typeof(SpaceBattle.Contracts.IGameModule).Assembly.Location, []);
+        Check(typeof(SpaceBattle.Contracts.IGameModule).Assembly.Location, ["netstandard"]);
         Assert.Empty(typeof(BattleOutcome).Assembly.GetCustomAttributes<System.Runtime.CompilerServices.InternalsVisibleToAttribute>());
         Check(typeof(IGamePlugin).Assembly.Location, ["netstandard", "core", "scopes", "Microsoft.CodeAnalysis", "Microsoft.CodeAnalysis.CSharp"]);
         var host = typeof(HostComposition).Assembly;
