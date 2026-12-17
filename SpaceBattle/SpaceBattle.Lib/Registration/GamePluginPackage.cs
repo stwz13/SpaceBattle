@@ -212,9 +212,10 @@ public sealed class GamePluginPackage
         {
             ArgumentNullException.ThrowIfNull(service);
             ArgumentNullException.ThrowIfNull(create);
-            if (!Services.TryAdd(service.Key, new ServiceFactory(typeof(T), service.Shared, services => create(services)
-                ?? throw new InvalidOperationException($"The plugin returned no service for '{service.Key}'."))))
-                throw new InvalidOperationException($"The plugin registers service '{service.Key}' more than once.");
+            var factory = new ServiceFactory(typeof(T), service.Shared, services => create(services)
+                ?? throw new InvalidOperationException($"The plugin returned no service for '{service.Key}'."));
+            Add(Services, service.Key, factory);
+            if (service.AlternateKey is { } alias) Add(Services, alias, factory);
         }
 
         public void RegisterSnapshotSection(string name, Func<IGamePluginServices, JsonNode?> save,

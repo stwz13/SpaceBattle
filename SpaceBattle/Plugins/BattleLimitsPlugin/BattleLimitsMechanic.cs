@@ -26,7 +26,7 @@ internal sealed class BattleLimitsMechanic(IGameParameterReader<BattleLimits> pa
     private IBattleTiming Create(IGamePluginServices services)
     {
         var limits = services.ReadParameter(_parameter, _defaults);
-        var projectiles = services.Resolve<IProjectileLifecycle>(BattleMechanicDependencies.ProjectileLifecycle);
+        var projectiles = services.Resolve<IProjectileLifecycle>(BattleServices.Projectiles.Key);
         var rounds = services.Resolve<IBattleRounds>(BattleRoundDependencies.Rounds.Key);
         return limits is not null && (limits.RoundBased || rounds.IsTurnDriven)
             ? new RoundBattleTiming(projectiles, limits, rounds)

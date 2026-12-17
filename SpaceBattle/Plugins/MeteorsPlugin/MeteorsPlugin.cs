@@ -67,8 +67,8 @@ public sealed class MeteorsPlugin : IGamePlugin
             Trajectory = MeteorTrajectoryRegistration.Resolve(roundBased, region.Width)
         };
         return new MeteorField(policy, objects, motion,
-            services.Resolve<IBattleShipClassifier>(BattleMechanicDependencies.Ships),
-            services.Resolve<IProjectileCollisionDetector>(BattleMechanicDependencies.CollisionDetector), services.Resolve<IMeteorSchedule>(Schedule.Key))
+            services.Resolve<IBattleShipClassifier>(BattleServices.Ships.Key),
+            services.Resolve<IProjectileCollisionDetector>(BattleServices.Detector.Key), services.Resolve<IMeteorSchedule>(Schedule.Key))
         {
             Contact = (meteor, target) => RegisterIoCDependencyCollisionReactions.Contact(services, meteor, target,
                 () => new CallbackCommand(() =>

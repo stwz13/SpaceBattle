@@ -7,8 +7,6 @@ namespace SpaceBattle.Plugins;
 
 public sealed class ShootingPlugin : IGamePlugin
 {
-    private static readonly GamePluginService<IProjectileLifecycle> Lifecycle =
-        GamePluginService<IProjectileLifecycle>.Declare(BattleMechanicDependencies.ProjectileLifecycle);
 
     private static readonly GamePluginService<IGameObjectIds> Ids =
         GamePluginService<IGameObjectIds>.Declare("Plugins.Projectile.Ids");
@@ -40,30 +38,30 @@ public sealed class ShootingPlugin : IGamePlugin
         var options = settingsValue.ValueKind == JsonValueKind.Undefined ? new ShootingOptions() :
             settingsValue.Deserialize<ShootingOptions>() ?? throw new ArgumentException("Expected shooting settings.");
         var factory = new ProjectileLifetimeFactory(options.MaxTicks);
-        registration.RegisterService(Lifecycle, services => factory.Create(Storage(services)));
+        registration.RegisterService(BattleServices.Projectiles, services => factory.Create(Storage(services)));
         RegisterProjectileHits(registration);
         registration.RegisterMacroStep(BattleMechanicDependencies.MovementMacro, "Plugins.Shooting.Flight", (services, args) =>
             new CallbackCommand(() =>
             {
-                var lifecycle = services.Resolve<IProjectileLifecycle>(Lifecycle.Key);
+                var lifecycle = services.Resolve<IProjectileLifecycle>(BattleServices.Projectiles.Key);
                 var hasPath = services.Resolve<Func<IGameItem, bool>>(MovementDependencies.HasPendingPath.Key);
                 foreach (var item in ((IReadOnlyCollection<IGameItem>)args[0]).Where(lifecycle.IsFlying))
                     if (!hasPath(item) && !lifecycle.HasExpired(item))
                         services.Resolve<ICommand>(MovementDependencies.Move, item).Execute();
             }));
         registration.RegisterMacroStep(BattleMechanicDependencies.AfterCollisionsMacro, "Plugins.Shooting.Age", (services, args) =>
-            new CallbackCommand(() => services.Resolve<IProjectileLifecycle>(Lifecycle.Key)
+            new CallbackCommand(() => services.Resolve<IProjectileLifecycle>(BattleServices.Projectiles.Key)
                 .CompleteTick((IReadOnlyCollection<IGameItem>)args[0])));
         registration.RegisterSnapshotSection("projectileAges",
             services =>
             {
-                var lifecycle = services.Resolve<IProjectileLifecycle>(Lifecycle.Key);
+                var lifecycle = services.Resolve<IProjectileLifecycle>(BattleServices.Projectiles.Key);
                 return JsonSerializer.SerializeToNode(Storage(services).GetSnapshot().Where(lifecycle.IsFlying)
                     .ToDictionary(item => (string)item.GetProperty(SerializationDependencies.IdProperty), lifecycle.GetAge, StringComparer.Ordinal));
             },
             (services, data) =>
             {
-                var lifecycle = services.Resolve<IProjectileLifecycle>(Lifecycle.Key);
+                var lifecycle = services.Resolve<IProjectileLifecycle>(BattleServices.Projectiles.Key);
                 var ages = data.Deserialize<Dictionary<string, int>>()!;
                 foreach (var item in Storage(services).GetSnapshot().Where(lifecycle.IsFlying))
                     if (ages.TryGetValue((string)item.GetProperty(SerializationDependencies.IdProperty), out var age))
@@ -74,14 +72,14 @@ public sealed class ShootingPlugin : IGamePlugin
     private static void RegisterProjectileHits(IGamePluginRegistration registration)
     {
         registration.RequireDependency(CollisionDependencies.FrameDetector);
-        registration.RequireDependency<IBattleShipClassifier>(BattleMechanicDependencies.Ships);
+        registration.RequireDependency(BattleServices.Ships);
         registration.RequireDependency<ICommand>("Context.Hit");
         registration.RegisterMacroStep(BattleMechanicDependencies.CollisionFrameMacro, "Plugins.Collisions.ProjectileHits",
             (services, args) =>
             {
-                var lifecycle = services.Resolve<IProjectileLifecycle>(Lifecycle.Key);
+                var lifecycle = services.Resolve<IProjectileLifecycle>(BattleServices.Projectiles.Key);
                 return new CheckProjectileHitsCommand((WorldCollisionFrame)args[0], lifecycle,
-                    services.Resolve<IBattleShipClassifier>(BattleMechanicDependencies.Ships),
+                    services.Resolve<IBattleShipClassifier>(BattleServices.Ships.Key),
                     services.Resolve<IFrameCollisionDetector>(CollisionDependencies.FrameDetector.Key),
                     (source, target) => RegisterIoCDependencyCollisionReactions.Contact(services, source, target,
                         () => services.Resolve<ICommand>("Context.Hit", new CommandContext(new Dictionary<string, IGameItem>
