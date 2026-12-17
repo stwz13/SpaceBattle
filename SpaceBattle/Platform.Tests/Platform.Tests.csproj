@@ -13,5 +13,6 @@
     <Using Include="Xunit" />
     <ProjectReference Include="../PluginFixtures/EchoModule/EchoModule.csproj" />
     <ProjectReference Include="../Platform.Runtime/Platform.Runtime.csproj" />
+    <ProjectReference Include="../Platform.Loader/Platform.Loader.csproj" />
   </ItemGroup>
 </Project>

@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ALLOWED = {
     "Game.Contracts": set(),
     "Game.ModuleRuntime": {"Game.Contracts"},
-    "Game.PluginRuntime": {"Game.ModuleRuntime", "SpaceBattle.Lib"},  # U05 integration boundary
+    "SpaceBattle.GameIntegration": {"Game.ModuleRuntime", "SpaceBattle.Lib", "Platform.Loader"},
     "Platform.Contracts": set(),
     "Platform.Runtime": {"Platform.Contracts"},
     "Platform.Loader": {"Platform.Contracts"},
