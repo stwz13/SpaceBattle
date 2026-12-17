@@ -24,6 +24,6 @@ internal sealed class GameModuleBuilder(IGamePluginRegistration registration) : 
         ArgumentNullException.ThrowIfNull(create);
         var key = GamePluginService<T>.Declare("Plugins." + name);
         registration.RegisterService(key, _ => create());
-        return new GameStateBuilder<T>(registration, key);
+        return new GameStateBuilder<T>(registration, registration, registration, key);
     }
 }

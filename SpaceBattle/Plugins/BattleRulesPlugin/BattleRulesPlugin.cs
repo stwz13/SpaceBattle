@@ -118,7 +118,7 @@ public sealed class BattleRulesPlugin(TimeProvider clock) : IGamePlugin
             services.Resolve<ICommand>(macro.Key, args).Execute();
     }
 
-    private static void Link(IGamePluginRegistration registration, GamePluginMacro macro, string after) =>
+    private static void Link(IPluginMacroRegistration registration, GamePluginMacro macro, string after) =>
         registration.RegisterMacroStep(BattleMechanicDependencies.Tick, macro.Key + ".Step", (services, args) =>
             new CallbackCommand(() =>
             {

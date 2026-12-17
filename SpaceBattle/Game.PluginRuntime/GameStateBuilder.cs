@@ -5,7 +5,8 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Modules;
 
-internal sealed class GameStateBuilder<T>(IGamePluginRegistration registration, GamePluginService<T> key)
+internal sealed class GameStateBuilder<T>(IPluginCommandRegistration commands, IPluginServiceRegistration services,
+    IPluginSnapshotRegistration snapshots, GamePluginService<T> key)
     : IGameStateBuilder<T> where T : class
 {
     private T State(IGamePluginServices services) => services.Resolve<T>(key.Key);
@@ -14,7 +15,7 @@ internal sealed class GameStateBuilder<T>(IGamePluginRegistration registration, 
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(execute);
-        registration.RegisterCommand(MessageDependencies.CommandKey(name), (services, args) =>
+        commands.RegisterCommand(MessageDependencies.CommandKey(name), (services, args) =>
         {
             if (args is not [IAuthenticatedMessage message] ||
                 !services.Resolve<IReadOnlyList<string>>(GamePluginDependencies.Participants).Contains(message.PlayerId, StringComparer.Ordinal))
@@ -26,14 +27,14 @@ internal sealed class GameStateBuilder<T>(IGamePluginRegistration registration, 
     public void Project(Func<T, string, JsonObject> read)
     {
         ArgumentNullException.ThrowIfNull(read);
-        registration.RegisterService(GameProjections.State, services => player => read(State(services), player.PlayerId));
+        services.RegisterService(GameProjections.State, services => player => read(State(services), player.PlayerId));
     }
 
     public void Snapshot(string section, Func<T, JsonNode> save, Action<T, JsonNode> restore)
     {
         ArgumentNullException.ThrowIfNull(save);
         ArgumentNullException.ThrowIfNull(restore);
-        registration.RegisterSnapshotSection(section, services => save(State(services)),
+        snapshots.RegisterSnapshotSection(section, services => save(State(services)),
             (services, node) => restore(State(services), node));
     }
 }

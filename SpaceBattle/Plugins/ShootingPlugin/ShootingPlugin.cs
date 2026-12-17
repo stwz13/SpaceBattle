@@ -96,7 +96,7 @@ public sealed class ShootingPlugin : IGamePlugin
         public int MaxTicks { get; init; } = ProjectileLifetimeFactory.DefaultMaxTicks;
     }
 
-    private static Dependency Property(IGamePluginRegistration registration, string name, IGameParameterReader<ProjectileSettingsRule.Settings> rule,
+    private static Dependency Property(IPluginServiceRegistration registration, string name, IGameParameterReader<ProjectileSettingsRule.Settings> rule,
         Func<ProjectileSettingsRule.Settings, int> read)
     {
         var key = "Plugins.Shooting." + name;
