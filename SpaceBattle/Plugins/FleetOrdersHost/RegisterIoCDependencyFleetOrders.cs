@@ -6,8 +6,13 @@ public sealed class RegisterIoCDependencyFleetOrders : IGameOrderModule
 {
     private readonly IReadOnlyDictionary<string, IGameContextOrder> _contextActions;
 
-    public RegisterIoCDependencyFleetOrders(IEnumerable<IGameContextOrder> contextActions)
+    private readonly IGameAccessRules[] _access;
+    public RegisterIoCDependencyFleetOrders(IEnumerable<IGameContextOrder> contextActions) : this(contextActions, []) { }
+
+    public RegisterIoCDependencyFleetOrders(IEnumerable<IGameContextOrder> contextActions,
+        IEnumerable<IGameAccessRules> access)
     {
+        _access = access.ToArray();
         ArgumentNullException.ThrowIfNull(contextActions);
         _contextActions = contextActions.ToDictionary(action => action.Action, StringComparer.Ordinal);
     }
@@ -23,7 +28,9 @@ public sealed class RegisterIoCDependencyFleetOrders : IGameOrderModule
         IReadOnlySet<string> availableActions)
     {
         new RegisterIoCDependencyFleetOrders(packages.SelectMany(package => package.OrderSchemas)).BindInterpreter();
-        new RegisterIoCDependencyFleetAccess(participants, availableActions.ToArray()).Execute();
+        var additions = _access.SelectMany(provider =>
+            provider.Create(Ioc.Resolve<string>(GamePluginDependencies.GameId), participants));
+        new RegisterIoCDependencyFleetAccess(participants, availableActions.ToArray(), additions).Execute();
     }
 
     private void BindInterpreter()
