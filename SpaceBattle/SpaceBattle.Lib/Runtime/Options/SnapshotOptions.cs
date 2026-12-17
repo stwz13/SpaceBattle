@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public sealed class SnapshotOptions
+public sealed record SnapshotOptions
 {
     public bool SnapshotOnStop { get; set; }
     public bool RestoreOnStart { get; set; }

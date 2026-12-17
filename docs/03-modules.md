@@ -149,7 +149,7 @@ BattlePresentationPlugin публикует проекции штатного б
 - `BlockingCommandQueue` — простая FIFO; `PriorityCommandQueue` — по приоритету (`IPrioritizedCommand.Priority`, больше — раньше), внутри приоритета FIFO; `AddFirst` обгоняет всех.
 - `QueueScheduler` — FIFO запланированных игр (не потокобезопасен).
 - `ServerThread` управляет запуском, очередью и остановкой потока. `IServerThreadLoop` отвечает за выполнение очередного шага и опустошение очереди. Приёмник команд в цикле передаёт ошибки в `IExceptionHandler`. `HardStopCommand` и `SoftStopCommand` проверяют, что выполняются потоком, которому предназначены.
-- Ёмкость ящика — `ServerOptions.InboxCapacity`. Когда поток не может принять сообщение, а также когда игра сейчас не в состоянии `Running` или буфер переноса полон, бросается `ServerOverloadedException` (HTTP 503 с `Retry-After: 1`).
+- Ёмкость ящика — `ServerOptions.Queues.InboxCapacity`. Когда поток не может принять сообщение, а также когда игра сейчас не в состоянии `Running` или буфер переноса полон, бросается `ServerOverloadedException` (HTTP 503 с `Retry-After: 1`).
 - Тесты: `ServerThreadTests`, `ServerThreadRegistrationTests`, `CommandCollectionsTests`, `PriorityQueueTests`.
 
 ### 3.12 Маршрутизация

@@ -60,8 +60,8 @@ public class GameRulesLobbyTests
         AgreedGameStarter starter = null!;
         var app = JwtServerComposition.Create(new ServerOptions
         {
-            Games = ["default-game"],
-            JwtSecret = AuthenticationTests.Secret
+            World = { Games = ["default-game"] },
+            ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings()
         }, configureCommands: () =>
         {
             new RegisterIoCDependencyMacroCommand().Execute();

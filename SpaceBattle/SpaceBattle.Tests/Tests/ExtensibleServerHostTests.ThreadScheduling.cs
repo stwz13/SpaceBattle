@@ -11,11 +11,10 @@ public sealed partial class ExtensibleServerHostTests
     {
         var options = new ServerOptions
         {
-            JwtSecret = AuthenticationTests.Secret,
-            ThreadCount = 1,
-            InboxCapacity = 8,
-            PriorityQueues = priorityQueues,
-            Games = ["demo"]
+            ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
+            Threads = { ThreadCount = 1 },
+            Queues = { InboxCapacity = 8, PriorityQueues = priorityQueues },
+            World = { Games = ["demo"] }
         };
         var inboxes = new List<ICommandQueue>();
         var schedulers = new List<RecordingScheduler>();

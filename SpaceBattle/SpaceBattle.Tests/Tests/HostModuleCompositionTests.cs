@@ -21,7 +21,7 @@ public sealed class HostModuleCompositionTests
         serverModule.Setup(module => module.Configure(It.IsAny<ServerExtensionRegistration>()))
             .Callback<ServerExtensionRegistration>(registration =>
             {
-                registration.AddOptions(options => options.Games = [GameId]);
+                registration.AddOptions(options => options.World.Games = [GameId]);
                 registration.AfterCommands(_ => Ioc.Resolve<App.ICommand>("IoC.Register", ValueKey,
                     (Func<object[], object>)(_ => "module-loaded")).Execute());
             });

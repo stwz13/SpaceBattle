@@ -31,16 +31,16 @@ public sealed class ModularOptionsTests
         var options = Resolve(config);
         config["Server:Probe:Limit"] = "99";
         Assert.Equal(7, options.ModuleSettings!.Read<LimitOptions>("Probe")!.Limit);
-        Assert.Equal(4, options.ThreadCount);
-        Assert.Equal(5, options.InboxCapacity);
-        Assert.Equal(0, options.QuantumMilliseconds);
-        Assert.Equal("checkpoint", options.SnapshotPath);
-        Assert.Equal(32, options.RingReplicas);
-        Assert.Equal("new", Assert.Single(options.Games));
-        Assert.Equal("Read", Assert.Single(options.AllowedCommands));
-        Assert.Equal("custom", options.JwtIssuer);
-        Assert.Equal("sample", options.JwtSecret);
-        Assert.Equal("old-client", options.JwtAudience);
+        Assert.Equal(4, options.Threads.ThreadCount);
+        Assert.Equal(5, options.Queues.InboxCapacity);
+        Assert.Equal(0, options.Scheduling.QuantumMilliseconds);
+        Assert.Equal("checkpoint", options.Snapshots.SnapshotPath);
+        Assert.Equal(32, options.Placement.RingReplicas);
+        Assert.Equal("new", Assert.Single(options.World.Games));
+        Assert.Equal("Read", Assert.Single(options.Authorization.AllowedCommands));
+        Assert.Equal("custom", JwtOptions.Read(options).Issuer);
+        Assert.Equal("sample", JwtOptions.Read(options).Secret);
+        Assert.Equal("old-client", JwtOptions.Read(options).Audience);
     }
 
     [Fact]
@@ -56,19 +56,25 @@ public sealed class ModularOptionsTests
     {
         var options = new ServerOptions
         {
-            Games = ["old"],
-            Players = new(StringComparer.OrdinalIgnoreCase) { ["test"] = new() { Items = ["old"] } },
-            ItemKinds = new() { ["probe"] = ["old"] },
-            CommandAccessRules = new() { ["Use"] = ["old"] },
-            OptionalItemProperties = new() { ["probe"] = ["old"] }
+            World =
+            {
+                Games = ["old"],
+                ItemKinds = new() { ["probe"] = ["old"] },
+                OptionalItemProperties = new() { ["probe"] = ["old"] }
+            },
+            Authorization =
+            {
+                Players = new(StringComparer.OrdinalIgnoreCase) { ["test"] = new() { Items = ["old"] } },
+                CommandAccessRules = new() { ["Use"] = ["old"] }
+            }
         };
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             ServerComposition.Create(options, null, null, null, [new Mutation()]));
-        Assert.Equal("old", options.Games[0]);
-        Assert.Equal("old", options.Players["TEST"].Items[0]);
-        Assert.Equal("old", options.ItemKinds["probe"][0]);
-        Assert.Equal("old", options.CommandAccessRules["Use"][0]);
-        Assert.Equal("old", options.OptionalItemProperties["probe"][0]);
+        Assert.Equal("old", options.World.Games[0]);
+        Assert.Equal("old", options.Authorization.Players["TEST"].Items[0]);
+        Assert.Equal("old", options.World.ItemKinds["probe"][0]);
+        Assert.Equal("old", options.Authorization.CommandAccessRules["Use"][0]);
+        Assert.Equal("old", options.World.OptionalItemProperties["probe"][0]);
     }
 
     private static ServerOptions Resolve(IConfiguration config, IServerOptionsContributor? module = null)
@@ -92,12 +98,12 @@ public sealed class ModularOptionsTests
     {
         public void Configure(ServerExtensionRegistration registration) => registration.AddOptions(options =>
         {
-            options.Games[0] = "changed";
-            options.Players["TEST"].Items[0] = "changed";
-            options.ItemKinds["probe"][0] = "changed";
-            options.CommandAccessRules["Use"][0] = "changed";
-            options.OptionalItemProperties["probe"][0] = "changed";
-            options.ThreadCount = 0;
+            options.World.Games[0] = "changed";
+            options.Authorization.Players["TEST"].Items[0] = "changed";
+            options.World.ItemKinds["probe"][0] = "changed";
+            options.Authorization.CommandAccessRules["Use"][0] = "changed";
+            options.World.OptionalItemProperties["probe"][0] = "changed";
+            options.Threads.ThreadCount = 0;
         });
     }
 }

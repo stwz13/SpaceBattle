@@ -46,8 +46,8 @@ internal sealed class DashboardMetrics(ServerOptions options)
         lock (_gate)
         {
             var sequence = epoch == _epoch ? after : 0;
-            return new(_epoch, StepSeconds, options.InboxCapacity, options.QuantumMilliseconds,
-                options.PriorityQueues ? "priority" : "fifo", Environment.ProcessorCount, _startedAt, Http.Routes,
+            return new(_epoch, StepSeconds, options.Queues.InboxCapacity, options.Scheduling.QuantumMilliseconds,
+                options.Queues.PriorityQueues ? "priority" : "fifo", Environment.ProcessorCount, _startedAt, Http.Routes,
                 HttpMeasurements.BucketLimitsMs, _publishedRuntime,
                 _points.Where(point => point.At >= cutoff && point.At <= end && point.Sequence > sequence).ToArray());
         }

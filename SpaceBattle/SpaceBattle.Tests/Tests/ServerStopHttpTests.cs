@@ -123,7 +123,10 @@ public sealed class ServerStopHttpTests
             {
                 services.AddShared(new ServerOptions
                 {
-                    ThreadCount = 1, Games = ["demo"], SnapshotOnStop = true, JwtSecret = AuthenticationTests.Secret
+                    Threads = { ThreadCount = 1 },
+                    World = { Games = ["demo"] },
+                    Snapshots = { SnapshotOnStop = true },
+                    ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings()
                 });
                 services.AddShared<ISnapshotStore>(Snapshots);
             });

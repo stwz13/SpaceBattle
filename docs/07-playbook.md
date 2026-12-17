@@ -168,9 +168,17 @@ curl -X POST http://localhost:5000/messages \
 ## 3. Собрать сервер в тесте или приложении
 
 ```csharp
-var app = ServerComposition.Create(
-    new ServerOptions { ThreadCount = 2, Games = ["demo"], AllowedCommands = ["Echo"],
-                        JwtSecret = "…не короче 32 байт…" },
+var profile = new ServerOptionsBuilder()
+    .Configure(o => o.Threads.ThreadCount = 2)
+    .Configure(o => o.World.Games = ["demo"])
+    .Configure(o => o.Authorization.AllowedCommands = ["Echo"])
+    .Configure(o => o.ModuleSettings = new JwtOptions
+    {
+        Secret = Environment.GetEnvironmentVariable("Server__Jwt__Secret")
+    }.AsSettings(o.ModuleSettings))
+    .Build();
+var app = JwtServerComposition.Create(
+    profile,
     snapshots: new MemorySnapshotStore(new ConcurrentDictionary<string, string>()),
     configureCommands: () => Ioc.Resolve<App.ICommand>("IoC.Register",
         MessageDependencies.CommandKey("Echo"), (Func<object[], object>)(args => new MyEchoCommand((IMessage)args[0]))).Execute());
@@ -226,7 +234,7 @@ registration.Execute();
 
 Для описания вида используйте JSON из `Config/ItemKinds`. Там определяются начальные значения, обязательные поля и поля снимка. [Формат и взаимодействие с шаблонами флотилий](11-item-kind-definitions.md)
 
-- Вид: `new RegisterIoCDependencyItemKind("Ship", ["Fuel", "Owner"]).Execute()` или `ServerOptions.ItemKinds`. В снимок попадут только перечисленные свойства.
+- Вид: `new RegisterIoCDependencyItemKind("Ship", ["Fuel", "Owner"]).Execute()` или `ServerOptions.World.ItemKinds`. В снимок попадут только перечисленные свойства.
 - Тип значения: `new RegisterIoCDependencyValueType<T>("тег", value => JsonNode, node => T).Execute()`. Тип без регистрации при снимке → `NotSupportedException`.
 - Новый вид команды в снимке: класс `: ICommandSerializer` (`Tag`, `Handles`, `Write`, `Read`) и добавление в список `Serialization.CommandSerializers`.
 
@@ -534,3 +542,12 @@ IGamePluginRegistration остаётся входом старых плагин�
 В модуле зарегистрируйте IGameAccessRules. Фабрика Create получает идентификатор текущей партии и её участников. При повторной сборке скоупа источник правил создаётся снова. Для DelegatedAccessRule передайте чтение текущего логического шага и функцию, возвращающую серверные разрешения объекта. Интервал AccessWindow включает From и исключает Until. Пустой набор не предоставляет прав, явный Deny важнее Allow. Для нейтрального объекта можно предоставить только чтение группе участников. Проверки отдельных разрешённых идентификаторов и прав каждой роли продолжают действовать.
 
 Хранение списка делегирования и его восстановление из снимка обеспечивает модуль, который владеет разрешениями. Нового маршрута выдачи прав нет.
+
+### Переход на ServerOptionsBuilder
+
+В ServerOptions остаются семь секций ядра и источник настроек модулей. В C# замените `options.ThreadCount` на `options.Threads.ThreadCount`, `options.Players` на `options.Authorization.Players`, `options.Games` на `options.World.Games`. Обновите и пересоберите внешние пакеты, использующие плоские свойства. Пример прямого запуска с JWT приведён выше. Для регистраторов Foundation, Runtime, Security и Policies сохранены конструкторы с полным профилем. Сервер передаёт им только используемые секции.
+
+1. В HTTP-хосте LegacyServerConfigurationAdapter выбирает значение каждого поля из вложенной секции, затем из плоского ключа при его отсутствии. Например, `Server__World__Games__0` заменяет старый список `Server__Games` целиком. JWT-плагин сам читает прежние ключи своего раздела.
+2. ServerOptionsBuilder копирует исходные секции, применяет шаги Configure по порядку и проверяет число потоков, ёмкость очереди, число реплик и квант. Каждый Build повторяет шаги на новой копии. Не запускайте потоки и не выполняйте необратимые операции в Configure.
+3. HTTP-хост собирает профиль с IServerOptionsContributor. При создании экземпляра сервера ServerComposition применяет к его копии шаги AddOptions и снова проверяет результат до регистрации в IoC.
+4. Для новой секции плагина используйте собственный тип и `profile.ModuleSettings?.Read<MyOptions>("MyPlugin")`. При прямом запуске добавьте шаг `.Configure(o => o.ModuleSettings = new ModuleSettings<MyOptions>("MyPlugin", settings, o.ModuleSettings))`. Декоратор передаёт остальные имена предыдущему источнику. Источник разделяется между сборками, поэтому передавайте неизменяемые настройки плагина. Коллекции секций ядра копируются независимо.

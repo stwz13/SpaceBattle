@@ -147,7 +147,7 @@ Commands.SpaceBattle_Lib_BurnFuelCommand
 
 `ServerThread` сам является командой. Запуск — `Task.Factory.StartNew(Run, LongRunning)`, повторный старт → исключение. У потока:
 
-- **входящий ящик** (`ICommandQueue`) — по умолчанию `PriorityCommandQueue` (`ServerOptions.PriorityQueues`), с порядком FIFO внутри одного приоритета;
+- **входящий ящик** (`ICommandQueue`) — по умолчанию `PriorityCommandQueue` (`ServerOptions.Queues.PriorityQueues`), с порядком FIFO внутри одного приоритета;
 - **планировщик** (`QueueScheduler`) — команды игр, которые надо выполнить;
 - обработчик исключений `IExceptionHandler`: `Handle` ловит исключение любой команды и передаёт обработчику (в сервере это `LoggingExceptionHandler`).
 
@@ -163,7 +163,7 @@ Commands.SpaceBattle_Lib_BurnFuelCommand
 
 ### Ограничение нагрузки
 
-Обычное кольцо может посадить несколько тяжёлых игр на один поток. `BoundedLoadRouter` оставляет владельца с кольца, пока на нём игр меньше `ceil((игр + 1) / потоков × (1 + tolerance))`; иначе пробует ключ `key/1`, `key/2`, … (до `LoadProbes` попыток), а если все заняты — берёт наименее загруженный. Включается опцией `ServerOptions.LoadTolerance`. Нагрузку считает `PlacementLoadMeter` по играм, живущим на каждом потоке, включая переносимые (`PlannedMoves`). Тот же маршрут используют ребаланс и удаление потока.
+Обычное кольцо может посадить несколько тяжёлых игр на один поток. `BoundedLoadRouter` оставляет владельца с кольца, пока на нём игр меньше `ceil((игр + 1) / потоков × (1 + tolerance))`; иначе пробует ключ `key/1`, `key/2`, … (до `LoadProbes` попыток), а если все заняты — берёт наименее загруженный. Включается опцией `ServerOptions.Placement.LoadTolerance`. Нагрузку считает `PlacementLoadMeter` по играм, живущим на каждом потоке, включая переносимые (`PlannedMoves`). Тот же маршрут используют ребаланс и удаление потока.
 
 ## 9. Сервер и его состояния
 
@@ -225,7 +225,7 @@ Commands.SpaceBattle_Lib_BurnFuelCommand
 - Из очереди сохраняются команды-сообщения по контракту `IMessageCommand` (`MessageCommandSerializer`, тег `message`). Хост запускает тик заново, активные движения и необработанные участки восстанавливаются из состояния боя. Команды с интерфейсом `ITransientGameCommand` пропускаются. Для других сохраняемых команд регистрируется сериализатор.
 - Восстановление (`Games.Restore`): разбор → `Games.Create` → загрузка предметов → восстановление траекторий и активных движений → выполнение сохранённых команд. Снимки новых версий сохраняют идентификатор аутентифицированного автора отложенного приказа.
 
-`SnapshotGameCommand` выполняется на потоке игры, результат отдаёт через приёмник (`sink`). Снимок всего сервера делает `GameSnapshotService`; хранит `ISnapshotStore`: `FileSnapshotStore` пишет файл (`ServerOptions.SnapshotPath`), ключ `Snapshots.Memory` даёт хранилище в памяти.
+`SnapshotGameCommand` выполняется на потоке игры, результат отдаёт через приёмник (`sink`). Снимок всего сервера делает `GameSnapshotService`; хранит `ISnapshotStore`: `FileSnapshotStore` пишет файл (`ServerOptions.Snapshots.SnapshotPath`), ключ `Snapshots.Memory` даёт хранилище в памяти.
 
 ### Стартовые флотилии
 
@@ -266,7 +266,7 @@ Commands.SpaceBattle_Lib_BurnFuelCommand
 ## 12. Безопасность
 
 **JWT** (`RegisterIoCDependencyJwtAuthentication`):
-- алгоритм HS256; ключ — минимум 32 байта UTF-8 (`ServerOptions.JwtSecret`); проверяются издатель, аудитория, подпись, срок (`RequireExpirationTime`, без запаса по часам);
+- алгоритм HS256; ключ — минимум 32 байта UTF-8 (`JwtOptions.Secret`); проверяются издатель, аудитория, подпись, срок (`RequireExpirationTime`, без запаса по часам);
 - утверждения: `sub` — идентификатор игрока, `game` — идентификатор игры, `permission = transfer` — право переносить игру;
 - результат: `PlayerIdentity(PlayerId, GameId, CanTransfer)`.
 

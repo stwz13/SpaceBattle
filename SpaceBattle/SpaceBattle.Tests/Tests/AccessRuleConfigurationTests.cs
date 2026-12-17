@@ -78,13 +78,16 @@ public class AccessRuleConfigurationTests
         var order = new List<int>();
         var options = new ServerOptions
         {
-            ThreadCount = 1,
-            JwtSecret = AuthenticationTests.Secret,
-            Games = ["a"],
-            AllowedCommands = ["Custom"],
-            CommandTargets = new() { ["Custom"] = "id" },
-            Players = new() { ["p"] = new() { Commands = ["Custom"], Items = ["s"] } },
-            CommandAccessRules = new() { ["Custom"] = ["first", "second"] }
+            Threads = { ThreadCount = 1 },
+            ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
+            World = { Games = ["a"] },
+            Authorization =
+            {
+                AllowedCommands = ["Custom"],
+                CommandTargets = new() { ["Custom"] = "id" },
+                Players = new() { ["p"] = new() { Commands = ["Custom"], Items = ["s"] } },
+                CommandAccessRules = new() { ["Custom"] = ["first", "second"] }
+            }
         };
         var app = JwtServerComposition.Create(options, configureCommands: () =>
         {

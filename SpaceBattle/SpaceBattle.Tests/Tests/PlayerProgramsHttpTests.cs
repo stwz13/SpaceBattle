@@ -33,12 +33,14 @@ public sealed class PlayerProgramsHttpTests
         using var second = Player(host, "p2");
         await Start(first, second);
         await CreateShip(first, "s1", "p1");
+        var game = Assert.IsAssignableFrom<IManagedGameHost>(host.Services.GetRequiredService<IServerApplication>().Runtime.Find(GameId));
+        await game.Enqueue(() => Assert.Equal("p1",
+            Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage).Get("s1").GetProperty("Owner"))).WaitAsync(Timeout);
         await Upload(first, "python", "test", HttpStatusCode.NoContent);
         standard.Engine.Output = "s1:Rotation";
 
         await Invoke(first, HttpStatusCode.Accepted);
 
-        var game = Assert.IsAssignableFrom<IManagedGameHost>(host.Services.GetRequiredService<IServerApplication>().Runtime.Find(GameId));
         await game.Enqueue(() => Assert.Equal(new Angle(2),
             Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage).Get("s1").GetProperty("Direction"))).WaitAsync(Timeout);
         reader.Verify(value => value.Read("s1:Rotation", It.IsAny<IPlayerProgramLimits>()), Times.Once());
@@ -249,11 +251,14 @@ public sealed class PlayerProgramsHttpTests
             services.AddShared<IProgramProcess>(Engine);
             services.AddShared(new ServerOptions
             {
-                JwtSecret = AuthenticationTests.Secret,
-                AllowedCommands = ["CreateItem", FleetOrderCommand.Name],
-                CommandTargets = new() { ["CreateItem"] = "id", [FleetOrderCommand.Name] = "id" },
-                Players = new[] { "p1", "p2" }.ToDictionary(player => player, _ =>
+                ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
+                Authorization =
+                {
+                    AllowedCommands = ["CreateItem", FleetOrderCommand.Name],
+                    CommandTargets = new() { ["CreateItem"] = "id", [FleetOrderCommand.Name] = "id" },
+                    Players = new[] { "p1", "p2" }.ToDictionary(player => player, _ =>
                     new PlayerAccessOptions { Commands = ["CreateItem", FleetOrderCommand.Name], Items = ["*"] })
+                }
             });
         });
     }

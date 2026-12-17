@@ -17,15 +17,21 @@ internal sealed class ItemKindDefinitionTestHost(string? definitionsPath, params
     protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureServices(services =>
         services.AddShared(new ServerOptions
         {
-            JwtSecret = AuthenticationTests.Secret,
-            Games = games,
-            AllowedCommands = ["CreateItem", FleetOrderCommand.Name],
-            CommandTargets = new() { ["CreateItem"] = "id", [FleetOrderCommand.Name] = "id" },
-            Players = new[] { "p1", "p2" }.ToDictionary(player => player, _ => new PlayerAccessOptions
+            ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
+            World =
+            {
+                Games = games,
+                ItemKinds = new() { ["Ship"] = ["Owner", "Fuel"], ["Probe"] = ["Owner"] },
+                ItemKindDefinitionsPath = definitionsPath ?? SampleKinds
+            },
+            Authorization =
+            {
+                AllowedCommands = ["CreateItem", FleetOrderCommand.Name],
+                CommandTargets = new() { ["CreateItem"] = "id", [FleetOrderCommand.Name] = "id" },
+                Players = new[] { "p1", "p2" }.ToDictionary(player => player, _ => new PlayerAccessOptions
             {
                 Commands = ["CreateItem", FleetOrderCommand.Name], Items = ["*"]
-            }),
-            ItemKinds = new() { ["Ship"] = ["Owner", "Fuel"], ["Probe"] = ["Owner"] },
-            ItemKindDefinitionsPath = definitionsPath ?? SampleKinds
+            })
+            }
         }));
 }

@@ -2,7 +2,7 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Http;
 
-internal sealed class ServerConfigurationOptions(IConfiguration section) : IServerModuleSettings
+public sealed class ServerConfigurationOptions(IConfiguration section) : IServerModuleSettings
 {
     private readonly IConfiguration _section = section ?? throw new ArgumentNullException(nameof(section));
 
@@ -14,16 +14,10 @@ internal sealed class ServerConfigurationOptions(IConfiguration section) : IServ
         var values = section.AsEnumerable(makePathsRelative: true).ToArray();
         var profile = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
         var settings = new ServerConfigurationOptions(profile);
-        var grouped = typeof(ServerOptions).GetProperties()
-            .Where(property => !property.CanWrite)
-            .SelectMany(group => group.PropertyType.GetProperties()
-                .Where(field => profile.GetSection(group.Name).GetSection(field.Name).Exists()))
-            .Select(field => field.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var source = new ConfigurationBuilder().AddInMemoryCollection(
-            values.Where(pair => !grouped.Contains(pair.Key.Split(':')[0]))).Build();
-        var options = source.Get<ServerOptions>() ?? new ServerOptions();
+        var options = LegacyServerConfigurationAdapter.Bind(profile);
         options.ModuleSettings = settings;
-        foreach (var module in modules) module.Configure(options, settings);
-        return options;
+        var builder = new ServerOptionsBuilder(options);
+        foreach (var module in modules) builder.Configure(draft => module.Configure(draft, settings));
+        return builder.Build();
     }
 }

@@ -62,7 +62,7 @@ public sealed class RegistrationBoundaryCoverageTests
         var store = new MemorySnapshotStore(new());
         runtime.Setup(value => value.Restore(store)).ThrowsAsync(failure);
         var application = new ServerApplication(runtime.Object, Mock.Of<IPlayerTokenValidator>(),
-            _ => Mock.Of<IMessageReceiver>(), store, new ServerOptions { RestoreOnStart = true }, new object());
+            _ => Mock.Of<IMessageReceiver>(), store, new ServerOptions { Snapshots = { RestoreOnStart = true } }, new object());
 
         Assert.Same(failure, await Assert.ThrowsAsync<FormatException>(application.Start));
 
