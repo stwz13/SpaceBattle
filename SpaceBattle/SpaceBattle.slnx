@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="Plugins/FleetOrdersHost/FleetOrdersHost.csproj" />
   <Project Path="Plugins/OrderFeedbackHost/OrderFeedbackHost.csproj" />
   <Project Path="Plugins/ServerStopHost/ServerStopHost.csproj" />
   <Project Path="Plugins/RuleLibraryHost/RuleLibraryHost.csproj" />

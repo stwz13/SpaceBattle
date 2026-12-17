@@ -5,14 +5,14 @@ namespace SpaceBattle.Http;
 internal static partial class GameRuleComposition
 {
     public static AgreedGameStarter Configure(IEnumerable<RegisterIoCDependencyRuleCommand> extensions,
-        IGameRuleInstallation parameters, IEnumerable<FleetContextOrder> orders,
+        IGameRuleInstallation parameters, IEnumerable<IGameOrderModule> orders,
         IEnumerable<ActionConfiguration> configurations,
         Func<GameActionRules, GameRulePlan> prepare)
     {
         new RegisterIoCDependencyMacroCommand().Execute();
         new RegisterIoCDependencyActionComposition().Execute();
         new RegisterIoCDependencyContextActionComposition().Execute();
-        new RegisterIoCDependencyFleetOrders(orders).Execute();
+        new RegisterIoCDependencyGameOrders(orders).Execute();
         var actions = configurations.GroupBy(configuration => configuration.Name, StringComparer.Ordinal)
             .Select(group => group.Last()).ToArray();
         RegisterIoCDependencyActionConfigurations.FromEntries(actions).Execute();

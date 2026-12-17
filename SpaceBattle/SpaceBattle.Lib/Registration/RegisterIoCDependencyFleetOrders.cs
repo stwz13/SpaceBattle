@@ -2,7 +2,7 @@ using App;
 
 namespace SpaceBattle.Lib;
 
-public sealed class RegisterIoCDependencyFleetOrders : ICommand
+public sealed class RegisterIoCDependencyFleetOrders : IGameOrderModule
 {
     private readonly IReadOnlyDictionary<string, FleetContextOrder> _contextActions;
 
@@ -19,7 +19,15 @@ public sealed class RegisterIoCDependencyFleetOrders : ICommand
         BindInterpreter();
     }
 
-    internal void BindInterpreter()
+    public void Bind(IReadOnlyList<GamePluginPackage> packages, IReadOnlyList<string> participants,
+        IReadOnlySet<string> availableActions)
+    {
+        new RegisterIoCDependencyFleetOrders(packages.SelectMany(package => package.Actions)
+            .Select(action => action.ContextOrder).OfType<FleetContextOrder>()).BindInterpreter();
+        new RegisterIoCDependencyFleetAccess(participants, availableActions.ToArray()).Execute();
+    }
+
+    private void BindInterpreter()
     {
         IoCRegistrar.Register(MessageDependencies.CommandKey(FleetOrderCommand.Name), args =>
             args is [IAuthenticatedMessage message]

@@ -25,7 +25,7 @@ public sealed class AutomaticProgramBattleHostModule : IHttpHostModule
                 (message, error) => provider.GetRequiredService<ILogger<AutomaticProgramBattleHostModule>>()
                     .LogWarning(error, "{ProgramBattleMessage}", message),
                 provider.GetRequiredService<AutomaticProgramBattlePresence>().MarkActivated,
-                provider.GetRequiredService<IOrderSourceFactory>())
+                provider.GetRequiredService<IOrderSourceFactory>(), provider.GetRequiredService<IProgramOrderMapper>())
         ]));
         services.TryAddEnumerable(SharedServices.Describe<IHttpRouteModule, AutomaticProgramBattleHttpModule>());
     }

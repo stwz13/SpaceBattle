@@ -12,10 +12,9 @@ internal sealed class PluginActionsStep(GameRulePlan? plan, IReadOnlyList<string
             RegisterIoCDependencyGameActionRules.RegisterActions(plan.Actions, steps);
             if (plan.AvailableActions is { } available)
             {
-                new RegisterIoCDependencyFleetOrders(packages.SelectMany(package => package.Actions)
-                    .Select(action => action.ContextOrder).OfType<FleetContextOrder>()).BindInterpreter();
                 IoCRegistrar.Register(RegisterIoCDependencyGamePlugins.ActionPolicy, _ => (Func<string, bool>)available.Contains);
-                new RegisterIoCDependencyFleetAccess(participants, available.ToArray()).Execute();
+                if (ScopeExecution.TryResolve<IReadOnlyList<IGameOrderModule>>(RegisterIoCDependencyGameOrders.Modules, out var modules))
+                    foreach (var module in modules) module.Bind(packages, participants, available);
             }
         }
     }
