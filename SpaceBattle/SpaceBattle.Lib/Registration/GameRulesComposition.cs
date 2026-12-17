@@ -14,7 +14,7 @@ public static class GameRulesComposition
             (IConfirmedGameStart lobby, GameActionRules rules) => ScopeExecution.InScope(scope, () =>
             {
                 var plan = prepare(rules);
-                var participants = (lobby as IFleetRoster)?.Participants ?? [];
+                var participants = (lobby as IGameParticipants)?.Participants ?? [];
                 var game = Ioc.Resolve<IManagedGame>(GameDependencies.Create, lobby.GameId);
                 using (game.Scope.Enter())
                 {

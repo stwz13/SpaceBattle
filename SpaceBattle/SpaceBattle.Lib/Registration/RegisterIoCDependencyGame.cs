@@ -21,11 +21,11 @@ public class RegisterIoCDependencyGame : ICommand
         }
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
 
-        var context = Ioc.Resolve<IBattleContextFactory>(BattleContextDependencies.Factory).Create(id);
+        var context = Ioc.Resolve<IGameWorldFactory>(GameWorldDependencies.Factory).Create(id);
         var scope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Create"));
         using (scope.Enter())
         {
-            new RegisterIoCDependencyBattleContext(context).Execute();
+            new RegisterIoCDependencyGameWorld(context).Execute();
         }
         return new Game(id, Ioc.Resolve<IGameQueue>(GameDependencies.Queue), scope, Ioc.Resolve<IQuantum>(GameDependencies.Quantum));
     }

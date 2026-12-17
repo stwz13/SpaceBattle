@@ -16,8 +16,8 @@ BattlePresentationPlugin публикует проекции штатного б
 
 | Тема | Файлы |
 |---|---|
-| Интерфейсы | `Interfaces/{ICommand,IGameItem,IGameItemFactory,IGameItemStorage,IBattleContext,IBattleContextFactory,ICommandContext,IExceptionFactory}.cs` |
-| Объекты | `GameItems/GameItem.cs`, `Storages/GameItemStorage.cs`, `Factories/*`, `Contexts/{BattleContext,CommandContext}.cs` |
+| Интерфейсы | `Interfaces/{ICommand,IGameItem,IGameItemFactory,IGameItemStorage,IGameWorld,IGameWorldFactory,ICommandContext,IExceptionFactory}.cs` |
+| Объекты | `GameItems/GameItem.cs`, `Storages/GameItemStorage.cs`, `Factories/*`, `Contexts/{GameWorld,CommandContext}.cs` |
 | Значения | `ValueObjects/{Vector,Angle,VelocityCalculation}.cs` |
 | Команды | `Commands/{MacroCommand,SetPropertyCommand}.cs` |
 | Кодогенерация | `Builders/*`, `Compilers/RoslynSourceCompiler.cs`, `Finders/CommandFinder.cs`, `Inspectors/InterfaceInspector.cs`, `Utilities/{GeneratedNames,CSharpTypeName}.cs`, `Registration/GeneratedStrategyRegistration.cs`, `Dependencies/Dependency.cs` |
@@ -139,7 +139,7 @@ BattlePresentationPlugin публикует проекции штатного б
 
 - `Game(id, IGameQueue, IGameScope, IQuantum)`: `Post`, `HasCommands`, `Pending` (команды в очереди), `Execute()`.
 - `TimeQuantum(TimeSpan, TimeProvider)`: `duration < 0` → `ArgumentOutOfRangeException`; `Start()` запоминает момент; `IsOver` = прошло `≥ duration`. В тестах время подменяется `ManualTimeProvider`.
-- `Games.Create(id)`: свой `BattleContext`, свой IoC-скоуп, своя `Storages.GameItem`.
+- `Games.Create(id)`: свой `IGameWorld`, свой IoC-скоуп, своя `Storages.GameItem`.
 - `GameRunner`, `PostToGameCommand` — см. [02-architecture.md](02-architecture.md) §6.
 - Тесты: `GameTests`, `GameRegistrationTests`, `TimeQuantumTests`, `GameRunnerTests`, `GameRunnerRegistrationTests`.
 
@@ -329,4 +329,17 @@ MovementPlugin и ShootingPlugin используют именованные п�
 
 Хост регистрирует `IGameOrderModule` и стандартную стратегию `IProgramOrderMapper`. При настройке сервера `RegisterIoCDependencyFleetOrders.Execute` устанавливает интерпретатор с политикой отказа. Когда партия получает план, `PluginActionsStep` собирает действия и ограничивает их согласованным набором. Затем `Bind` модуля флота настраивает роли из пакетов и дерево доступа для участников в области этой партии. Проверка разрешений относится ко всем объектам приказа. При отсутствии модуля общая сборка действий не устанавливает эти обработчики.
 
-Отдельный профиль позволяет исключить регистрацию флота. Классы прежней модели флота пока остаются в SpaceBattle.Lib. Для примера игры без флота см. [руководство](07-playbook.md#приказы-программ-для-другой-игры).
+Отдельный профиль позволяет исключить регистрацию флота. В переносимую поставку не входят FleetContracts и FleetOrdersHost. Для примера игры без флота см. [руководство](07-playbook.md#приказы-программ-для-другой-игры).
+
+## Игровой мир и права
+
+| Сборка | Ответственность |
+| --- | --- |
+| SpaceBattle.Lib | Интерфейсы мира, участники, описание ролей действия, общие политики доступа и дерево областей |
+| FleetContracts | Имена разрешений, FleetOrderCommand, IFleetOrderActionFactory и совместимые описания ролей |
+| FleetOrdersHost | Сопоставление владельцев с областями, выдача прав, проверка ролей и исполнение приказа |
+| StartingFleetPlugin | Планирование состава, проверка значений и создание стартовых объектов |
+
+При согласовании партии модуль флота создаёт область для каждого участника. В неё попадают объекты с соответствующим свойством Owner. Доступ на чтение и выполнение согласованных действий выдаётся внутри этой области. Доступ к дополнительным ролям проверяется до исполнения команды. Общая библиотека не ссылается на сборки флота. В ней осталась строка `FleetOrder` для совместимости старых конструкторов отправителя без явно заданной стратегии.
+
+При обновлении разверните FleetContracts.dll рядом с FleetOrdersHost.dll в полной поставке. Пересоберите плагины, которые используют вынесенные типы, свойство GamePluginAction.ContextOrder или интерфейсы лобби. Пространство имён SpaceBattle.Lib сохранено. Ранее собранная DLL может ссылаться на старую сборку. Формат JSON снимков и имена секций не менялись.

@@ -7,4 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="../BattleContracts/BattleContracts.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../FleetContracts/FleetContracts.csproj" />
+  </ItemGroup>
 </Project>

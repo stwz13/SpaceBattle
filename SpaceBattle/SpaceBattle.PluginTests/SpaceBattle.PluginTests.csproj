@@ -53,4 +53,7 @@
             Outputs="$(OutDir)extended-collision-trees.json">
         <Exec Command="&quot;$(CollisionPython)&quot; ../Plugins/CollisionPlugin/Tools/generate_collisions.py --catalog --manifest Fixtures/ExtendedShip.collision-shapes.json --output &quot;$(OutDir)extended-collision-trees.json&quot;" />
     </Target>
+  <ItemGroup>
+    <ProjectReference Include="../Plugins/FleetOrdersHost/FleetOrdersHost.csproj" />
+  </ItemGroup>
 </Project>

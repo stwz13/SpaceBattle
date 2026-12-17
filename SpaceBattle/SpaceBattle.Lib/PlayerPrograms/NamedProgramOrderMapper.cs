@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace SpaceBattle.Lib;
 
-public sealed class FleetProgramOrderMapper : IProgramOrderMapper
+public class NamedProgramOrderMapper(string command) : IProgramOrderMapper
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -11,5 +11,5 @@ public sealed class FleetProgramOrderMapper : IProgramOrderMapper
     };
 
     public ProgramOrderPayload Map(PlayerIdentity player, ProgramOrder order) =>
-        new(FleetOrderCommand.Name, JsonSerializer.SerializeToElement(order, Json));
+        new(command, JsonSerializer.SerializeToElement(order, Json));
 }

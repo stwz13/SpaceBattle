@@ -2,5 +2,6 @@
   <ItemGroup>
     <HostPackage Include="FleetOrdersHost" />
     <AssemblyMetadata Include="SpaceBattle.HostPackage.FleetOrders" Value="FleetOrdersHost.dll" />
+    <HostPackage Include="FleetContracts" />
   </ItemGroup>
 </Project>

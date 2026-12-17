@@ -7,7 +7,7 @@ public sealed class RegisterIoCDependencyServerFoundation(ServerOptions options)
     public void Execute()
     {
         new RegisterIoCDependencyExceptionFactory().Execute();
-        new RegisterIoCDependencyBattleContextFactory { Factory = Extensions?.BattleContexts }.Execute();
+        new RegisterIoCDependencyGameWorldFactory(Extensions?.Worlds ?? new GameWorldFactory()).Execute();
         new RegisterIoCDependencyGameItemFactory { Factory = Extensions?.GameItems }.Execute();
         new RegisterIoCDependencyGameQuantum(TimeSpan.FromMilliseconds(options.QuantumMilliseconds)).Execute();
         new RegisterIoCDependencyGame { CreateQueue = Extensions?.GameQueues ?? (() => new GameQueue()) }.Execute();

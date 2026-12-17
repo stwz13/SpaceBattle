@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Reference Include="core"><HintPath>../../Assemblies/core.dll</HintPath></Reference>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../../SpaceBattle.Http.Contracts/SpaceBattle.Http.Contracts.csproj" />
     <Using Include="Microsoft.AspNetCore.Builder" />
@@ -13,5 +14,8 @@
     <Using Include="Microsoft.Extensions.DependencyInjection" />
     <Using Include="Microsoft.Extensions.Hosting" />
     <Using Include="Microsoft.Extensions.Logging" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../FleetContracts/FleetContracts.csproj" />
   </ItemGroup>
 </Project>

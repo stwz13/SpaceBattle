@@ -2,14 +2,14 @@ namespace SpaceBattle.Lib;
 
 internal sealed class FleetOrderActionFactory : IFleetOrderActionFactory
 {
-    private readonly IReadOnlyDictionary<string, FleetContextOrder> _schemas;
+    private readonly IReadOnlyDictionary<string, IGameContextOrder> _schemas;
     private readonly IGameItemStorage _items;
     private readonly IAuthorizedActionFactory _single;
     private readonly IAuthorizationPolicy _policy;
     private readonly IPlayerItemPermissions _permissions;
     private readonly Func<string, ICommandContext, ICommand> _compose;
 
-    public FleetOrderActionFactory(IReadOnlyDictionary<string, FleetContextOrder> schemas, IGameItemStorage items,
+    public FleetOrderActionFactory(IReadOnlyDictionary<string, IGameContextOrder> schemas, IGameItemStorage items,
         IAuthorizedActionFactory single, IAuthorizationPolicy policy, IPlayerItemPermissions permissions,
         Func<string, ICommandContext, ICommand> compose)
     {

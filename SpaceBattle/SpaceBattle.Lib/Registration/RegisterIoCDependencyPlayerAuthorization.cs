@@ -28,7 +28,7 @@ public sealed class RegisterIoCDependencyPlayerAuthorization(IReadOnlyDictionary
             new TargetItemResolver(commandTargets.ToDictionary()),
             itemPermissions,
             commandRules);
-        var owners = new ScopedItemOwners(() => Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage);
+        var owners = new ScopedItemOwners(() => Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage));
         IoCRegistrar.Register(AuthenticationDependencies.CommandRules, _ => rules);
         Ioc.Resolve<IMessageInterpreter>(MessagePipelineDependencies.Decorate, (Func<IMessageInterpreter, IMessageInterpreter>)(inner =>
             new PlayerAuthorizationInterpreter(inner, (message, interpreter) => new PlayerAuthorizationCommand(message, interpreter, rules, owners))));

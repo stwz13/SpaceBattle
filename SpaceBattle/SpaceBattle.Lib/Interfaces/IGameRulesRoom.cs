@@ -1,5 +1,5 @@
 namespace SpaceBattle.Lib;
 
-public interface IGameRulesRoom : IGameRulesLobby, IConfirmedGameStart, IFleetRoster
+public interface IGameRulesRoom : IGameRulesLobby, IConfirmedGameStart, IGameParticipants
 {
 }

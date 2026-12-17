@@ -76,7 +76,7 @@ public class RegisterIoCDependencyGameSnapshot : ICommand
         args.Length == 0 ? result : throw new ArgumentException(message);
 
     private static IGameItemStorage Storage() =>
-        Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage;
+        Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage);
 
     private static void Register(string key, Func<object[], object> strategy) =>
         Ioc.Resolve<App.ICommand>("IoC.Register", key, strategy).Execute();

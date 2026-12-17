@@ -12,7 +12,7 @@ public static class RegisterIoCDependencyGamePlugins
     private const string StateSection = "pluginState";
     internal const string TickPhases = "GamePlugins.TickPhases";
     internal const string TickCompleted = "GamePlugins.TickCompleted";
-    internal const string ActionPolicy = "GamePlugins.AllowsAction";
+    public const string ActionPolicy = "GamePlugins.AllowsAction";
     internal const string CreateKindPolicy = "GamePlugins.CanCreateKind";
 
     internal static IGameScope Enable(GameScope game, string gameId)
