@@ -12,19 +12,15 @@ public sealed class BattleRulesPlugin(TimeProvider clock) : IGamePlugin
 
     private static readonly GamePluginService<RuleDrivenBattleProgress> Progress =
         GamePluginService<RuleDrivenBattleProgress>.Declare("Plugins.Battle.Progress");
-    private static readonly GamePluginService<IBattleShipClassifier> Ships =
-        GamePluginService<IBattleShipClassifier>.DeclareTransient(BattleMechanicDependencies.Ships);
-    private static readonly GamePluginService<Func<BattleProgress?>> CurrentProgress =
-        GamePluginService<Func<BattleProgress?>>.DeclareTransient("Battle.Progress");
     private static readonly GamePluginService<BattleRounds> RoundState = GamePluginService<BattleRounds>.Declare("Plugins.Battle.RoundState");
 
     public void Configure(IGamePluginRegistration registration)
     {
         registration.RegisterItemKind(new GamePluginItemKind("Ship", ["Owner"], serverManaged: false));
-        registration.RegisterService(Ships, _ => new BattleShipKindClassifier(["Ship", "Tanker"]));
+        registration.RegisterService(BattleServices.Ships, _ => new BattleShipKindClassifier(["Ship", "Tanker"]));
         registration.RegisterService(Progress, CreateProgress);
         registration.RegisterInitialization(services => services.Resolve<RuleDrivenBattleProgress>(Progress.Key));
-        registration.RegisterService(CurrentProgress, services => () => services.Resolve<RuleDrivenBattleProgress>(Progress.Key).Current);
+        registration.RegisterService(BattleServices.CurrentProgress, services => () => services.Resolve<RuleDrivenBattleProgress>(Progress.Key).Current);
         registration.RegisterService(BattleMechanicDependencies.Outcome, services => () =>
         {
             var progress = services.Resolve<RuleDrivenBattleProgress>(Progress.Key).Current;
@@ -111,7 +107,7 @@ public sealed class BattleRulesPlugin(TimeProvider clock) : IGamePlugin
     {
         var progress = services.Resolve<RuleDrivenBattleProgress>(Progress.Key);
         var started = progress.Current.HasStarted;
-        progress.Observe(items.Where(services.Resolve<IBattleShipClassifier>(Ships.Key).IsShip));
+        progress.Observe(items.Where(services.Resolve<IBattleShipClassifier>(BattleServices.Ships.Key).IsShip));
         if (!started && progress.Current.HasStarted) BattleClockModule.Start(services);
         return progress;
     }

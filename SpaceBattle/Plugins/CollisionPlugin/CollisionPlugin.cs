@@ -4,8 +4,6 @@ namespace SpaceBattle.Plugins;
 
 public sealed class CollisionPlugin : IGamePlugin
 {
-    private static readonly GamePluginService<IProjectileCollisionDetector> Detector =
-        GamePluginService<IProjectileCollisionDetector>.DeclareTransient(BattleMechanicDependencies.CollisionDetector);
 
     public void Configure(IGamePluginRegistration registration)
     {
@@ -13,9 +11,9 @@ public sealed class CollisionPlugin : IGamePlugin
         var catalog = registration.ServerSettings.ValueKind == System.Text.Json.JsonValueKind.Undefined
             ? GeneratedCollisionCatalog.Default : GeneratedCollisionCatalog.Load(registration.ServerSettings);
         registration.RegisterService(CollisionDependencies.PairDetector, _ => catalog);
-        registration.RegisterService(Detector, _ => new SegmentProjectileCollisionDetector(catalog));
+        registration.RegisterService(BattleServices.Detector, _ => new SegmentProjectileCollisionDetector(catalog));
         registration.RegisterService(CollisionDependencies.FrameDetector, services =>
-            new IndexedFrameCollisionDetector(services.Resolve<IProjectileCollisionDetector>(Detector.Key)));
+            new IndexedFrameCollisionDetector(services.Resolve<IProjectileCollisionDetector>(BattleServices.Detector.Key)));
         registration.RegisterMacro(BattleMechanicDependencies.CollisionFrameMacro);
         registration.RegisterMacroStep(BattleMechanicDependencies.CollisionsMacro, "Plugins.Collisions.Check", (services, args) =>
             services.Resolve<ICommand>(WorldCollisionDependencies.Check, args));

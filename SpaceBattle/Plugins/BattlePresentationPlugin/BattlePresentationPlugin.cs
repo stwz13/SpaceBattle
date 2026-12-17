@@ -9,7 +9,7 @@ public sealed class BattlePresentationPlugin : IGamePlugin
     public void Configure(IGamePluginRegistration registration)
     {
         ArgumentNullException.ThrowIfNull(registration);
-        registration.RequireDependency<IBattleShipClassifier>(BattleMechanicDependencies.Ships);
+        registration.RequireDependency(BattleServices.Ships);
         registration.RequireDependency(BattleMechanicDependencies.Outcome);
         registration.RegisterService(GameProjections.State, services => _ => JsonSerializer.SerializeToNode(
             BattlePresentation.State(Storage(services), ReadOutcome(services)), BattlePresentation.Json)!.AsObject());
@@ -19,7 +19,7 @@ public sealed class BattlePresentationPlugin : IGamePlugin
         {
             if (ReadOutcome(services)?.IsFinished == true)
                 throw new InvalidOperationException("The battle has already finished.");
-            var ships = new ProgramShipProjection(services.Resolve<IBattleShipClassifier>(BattleMechanicDependencies.Ships));
+            var ships = new ProgramShipProjection(services.Resolve<IBattleShipClassifier>(BattleServices.Ships.Key));
             return BattlePresentation.ProgramTurn(player, ships, Storage(services),
                 services.Resolve<IAuthorizationPolicy>(AuthorizationDependencies.Policy));
         });
