@@ -48,6 +48,7 @@ internal static class GamePluginCompatibility
             Check(parameters, Parameters(package), package.Name, "rule parameter");
             Check(sections, package.SnapshotSections.Keys, package.Name, "snapshot section");
         }
+        PluginServiceGraph.Validate(packages);
         var providers = packages.SelectMany(package => package.CommandKeys
             .Select(key => KeyValuePair.Create(key, typeof(ICommand)))
             .Concat(package.Services.Select(pair => KeyValuePair.Create(pair.Key, pair.Value.ProvidedType)))
