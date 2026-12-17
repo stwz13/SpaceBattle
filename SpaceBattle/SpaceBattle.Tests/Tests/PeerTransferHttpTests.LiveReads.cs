@@ -58,6 +58,52 @@ public partial class PeerTransferHttpTests
         Assert.Equal(HttpStatusCode.Unauthorized, unauthorized.StatusCode);
     }
 
+    [Fact]
+    public async Task Restart_preserves_reads_and_orders_without_recreating_the_source_game()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        try
+        {
+            await using var target = new Host("other", configure: services =>
+                services.AddSingleton<IHttpGameProjectionFallback, FuelProjection>());
+            Host Source() => new Host("demo", () => target.Server.CreateHandler(), routesPath: path);
+            await using (var source = Source())
+            {
+                using var first = source.CreateClient();
+                await CreateShip(first, "live", 17);
+                using var response = await StartTransfer(first);
+                Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+            }
+            await using var restored = Source();
+            using var client = restored.CreateClient();
+            Assert.DoesNotContain(restored.Runtime.Games, game => game.Id == "demo");
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/games/demo/state");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", AuthenticationTests.Token("p", "demo"));
+            using var reply = await client.SendAsync(request);
+            Assert.Equal("17", await reply.Content.ReadAsStringAsync());
+            await CreateShip(client, "new", 42);
+            await Assert.IsAssignableFrom<IManagedGameHost>(target.Runtime.Find("demo"))
+                .Enqueue(() => Assert.Equal(42, Fuel("new"))).WaitAsync(Timeout);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public async Task Unconfirmed_route_blocks_recreation_and_returns_unavailable()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        try
+        {
+            await File.WriteAllTextAsync(path, """{"demo":{"Destination":"target","Committed":false}}""");
+            await using var source = new Host("demo", () => new HttpClientHandler(), routesPath: path);
+            using var client = source.CreateClient();
+            Assert.DoesNotContain(source.Runtime.Games, game => game.Id == "demo");
+            using var response = await client.GetAsync("/games/demo/state");
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        }
+        finally { File.Delete(path); }
+    }
+
     private sealed class FuelProjection(IServerApplication server) : IHttpGameProjectionFallback
     {
         public async Task<IResult?> Read(GamePluginService<Func<PlayerIdentity, JsonObject?>> projection,

@@ -259,7 +259,7 @@ public partial class PeerTransferHttpTests
     private static object Fuel(string id) => Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage.Get(id).GetProperty("Fuel");
 
     private sealed class Host(string game, Func<HttpMessageHandler>? handler = null, string key = SharedKey, TimeProvider? clock = null,
-        Action<IServiceCollection>? configure = null)
+        Action<IServiceCollection>? configure = null, string? routesPath = null)
         : WebApplicationFactory<Program>
     {
         public IGameRuntime Runtime => Services.GetRequiredService<IServerApplication>().Runtime;
@@ -280,6 +280,7 @@ public partial class PeerTransferHttpTests
                 ["ServerTransfer:RequestTimeout"] = "00:00:03",
                 ["ServerTransfer:RetryDelay"] = "00:00:00.020",
             };
+            settings["ServerTransfer:RoutesPath"] = routesPath ?? Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
             if (handler is not null) settings["ServerTransfer:Peers:target"] = "https://target";
             builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(settings));
             builder.ConfigureServices(services =>

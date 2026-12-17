@@ -10,9 +10,19 @@ internal sealed class TransferredGameProxy(IGameLocation locations, IHttpClientF
     {
         var request = context.Request;
         var parts = request.Path.Value?.Split('/');
-        if (!HttpMethods.IsGet(request.Method) ||
-            parts is not (["", "games", _, "state" or "result" or "round" or "replay"] or
-                          ["", "games", _, "orders", _]))
+        string? id = null;
+        if (HttpMethods.IsGet(request.Method) &&
+            parts is (["", "games", _, "state" or "result" or "round" or "replay"] or
+                      ["", "games", _, "orders", _]))
+            id = parts[2];
+        if (locations.HasRecoveredRoutes && HttpMethods.IsPost(request.Method) &&
+            string.Equals(request.Path.Value?.TrimEnd('/'), "/messages", StringComparison.OrdinalIgnoreCase))
+        {
+            var services = context.RequestServices.GetRequiredService<HttpGameServices>();
+            var player = await PlayerRequestAuthentication.Authenticate(context, services.Tokens);
+            if (player is not null && locations.Recovered(player.GameId)) id = player.GameId;
+        }
+        if (id is null)
         {
             await next(context);
             return;
@@ -20,7 +30,7 @@ internal sealed class TransferredGameProxy(IGameLocation locations, IHttpClientF
 
         try
         {
-            var origin = await locations.Locate(parts[2], context.RequestAborted);
+            var origin = await locations.Locate(id, context.RequestAborted);
             if (origin != null)
             {
                 await Forward(context, origin);
@@ -47,8 +57,13 @@ internal sealed class TransferredGameProxy(IGameLocation locations, IHttpClientF
             context.Response.StatusCode = StatusCodes.Status508LoopDetected;
             return;
         }
-        using var message = new HttpRequestMessage(HttpMethod.Get,
+        using var message = new HttpRequestMessage(new HttpMethod(request.Method),
             new Uri(origin, request.Path.ToUriComponent() + request.QueryString.ToUriComponent()));
+        if (HttpMethods.IsPost(request.Method))
+        {
+            message.Content = new StreamContent(request.Body);
+            if (request.ContentType is { } type) message.Content.Headers.TryAddWithoutValidation("Content-Type", type);
+        }
         if (AuthenticationHeaderValue.TryParse(request.Headers.Authorization, out var auth) &&
             auth.Scheme.Equals("Bearer", StringComparison.OrdinalIgnoreCase))
             message.Headers.Authorization = auth;
@@ -56,6 +71,8 @@ internal sealed class TransferredGameProxy(IGameLocation locations, IHttpClientF
         using var client = clients.CreateClient(PeerTransferConnection.ClientName);
         using var remote = await client.SendAsync(message, context.RequestAborted);
         context.Response.StatusCode = (int)remote.StatusCode;
+        if (remote.Headers.Location is { IsAbsoluteUri: false } location)
+            context.Response.Headers.Location = location.OriginalString;
         context.Response.Headers.CacheControl = "no-store";
         context.Response.ContentType = remote.Content.Headers.ContentType?.ToString();
         await remote.Content.CopyToAsync(context.Response.Body, context.RequestAborted);

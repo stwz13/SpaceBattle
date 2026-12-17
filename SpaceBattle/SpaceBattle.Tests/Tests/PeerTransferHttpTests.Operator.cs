@@ -147,6 +147,7 @@ public partial class PeerTransferHttpTests
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ServerTransfer:OperatorToken"] = OperatorToken,
+                ["ServerTransfer:RoutesPath"] = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()),
                 ["ServerTransfer:Peers:local"] = "http://127.0.0.1:5200",
                 ["ServerTransfer:Peers:network"] = "https://battle-b.example:5200",
             });
