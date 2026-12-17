@@ -29,14 +29,14 @@ public static class ServerComposition
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(modules);
         ArgumentNullException.ThrowIfNull(input);
-        ArgumentOutOfRangeException.ThrowIfLessThan(options.ThreadCount, 1);
-        ArgumentOutOfRangeException.ThrowIfLessThan(options.InboxCapacity, 1);
-        ArgumentOutOfRangeException.ThrowIfLessThan(options.RingReplicas, 1);
-        ArgumentOutOfRangeException.ThrowIfNegative(options.QuantumMilliseconds);
         var extensions = new ServerExtensionRegistration();
         foreach (var module in modules) module.Configure(extensions);
         options = options.Copy();
         extensions.ApplyOptions(options);
+        ArgumentOutOfRangeException.ThrowIfLessThan(options.Threads.ThreadCount, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(options.Queues.InboxCapacity, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(options.Placement.RingReplicas, 1);
+        ArgumentOutOfRangeException.ThrowIfNegative(options.Scheduling.QuantumMilliseconds);
         var admission = extensions.Admission;
         new InitCommand().Execute();
         var previous = Ioc.Resolve<object>("IoC.Scope.Current");
@@ -70,7 +70,7 @@ public static class ServerComposition
             return new ServerApplication(runtime, validator,
                 player => extensions.Receiver(new AuthenticatedReceiverContext(player,
                     authenticate => new AuthenticatedMessageReceiver(parser, runtime, whitelist, player, authenticate), Authenticate)),
-                snapshots ?? new FileSnapshotStore(options.SnapshotPath, new object()), options, new object())
+                snapshots ?? new FileSnapshotStore(options.Snapshots.SnapshotPath, new object()), options, new object())
             { GameIds = admission };
         }
         finally { Ioc.Resolve<App.ICommand>("IoC.Scope.Current.Set", previous).Execute(); }

@@ -483,3 +483,9 @@ python SpaceBattle/SpaceBattle.PluginTests/check_game_profiles.py artifacts/port
 Загрузите DLL игры через библиотеку правил. Game.Contracts.dll поставляется с хостом. Загрузчик использует общий экземпляр контрактов. Адаптер проверяет участие отправителя, а разрешения конкретной роли и проверка аргументов остаются обязанностью механики. Формат секции lamp сохранён. Прежние IGamePlugin продолжают загружаться, они нужны для расширенного API макросов и адаптеров. При миграции сохраняйте ключи команд и секций снимков. Не регистрируйте один класс по обоим API, приоритет получает IGamePlugin.
 
 BattleContracts больше не предоставляет доступ к внутренним типам. Обновите BattleRulesPlugin и BattlePresentationHost вместе с ним. Для настройки политики доступны RegisterBattleExecution, UseBattleExecution и DecorateBattleExecution.
+
+## Секции сервера и настройки модулей
+
+Внутри Server доступны Threads, Queues, Scheduling, Placement, Authorization, Snapshots и World. Например, Server:Threads:ThreadCount задаёт число потоков, Server:Scheduling:QuantumMilliseconds задаёт технический квант. Вложенное поле имеет приоритет над прежним плоским полем целиком, включая массивы. Удалите прежний ключ при переходе. Изменения файла требуют повторной сборки профиля.
+
+Пакет подключает IServerOptionsContributor через TryAddEnumerable и SharedServices.Describe. Configure читает собственную секцию через IServerModuleSettings.Read<T>, проверяет диапазоны и может отклонить запуск. Настройки приложения доступны из ServerOptions.ModuleSettings. Не добавляйте поля плагинов в общий класс. В HTTP-профиле пакет JWT читает Server:Jwt:Issuer, Audience и Secret. При отсутствии поля сохраняется прежнее значение JwtIssuer, JwtAudience или JwtSecret. Секрет передавайте через переменную окружения Server__Jwt__Secret. Прямой вызов ServerComposition.Create принимает уже подготовленные настройки.

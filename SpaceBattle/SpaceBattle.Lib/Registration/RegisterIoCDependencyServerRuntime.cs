@@ -13,19 +13,19 @@ public sealed class RegisterIoCDependencyServerRuntime(ServerOptions options) : 
 
     public void Execute()
     {
-        new RegisterIoCDependencyGameSnapshot(options.OptionalItemProperties)
+        new RegisterIoCDependencyGameSnapshot(options.World.OptionalItemProperties)
         {
             Input = Input,
             Writer = SnapshotWriter,
             CommandSnapshotCodecFactory = CommandSnapshotCodecFactory
         }.Execute();
         new RegisterIoCDependencyGameItems().Execute();
-        options.ItemKinds.ToList().ForEach(kind => new RegisterIoCDependencyItemKind(kind.Key, kind.Value).Execute());
-        new RegisterIoCDependencyItemKindDefinitions(options.ItemKindDefinitionsPath, options.ItemKinds).Execute();
+        options.World.ItemKinds.ToList().ForEach(kind => new RegisterIoCDependencyItemKind(kind.Key, kind.Value).Execute());
+        new RegisterIoCDependencyItemKindDefinitions(options.World.ItemKindDefinitionsPath, options.World.ItemKinds).Execute();
         new RegisterIoCDependencyManagedGames { Admission = _admission }.Execute();
-        new RegisterIoCDependencyGameTransfer(options.InboxCapacity).Execute();
+        new RegisterIoCDependencyGameTransfer(options.Queues.InboxCapacity).Execute();
         new RegisterIoCDependencyRebalancing().Execute();
-        if (options.LoadTolerance is { } tolerance) new RegisterIoCDependencyBoundedLoadRouting(tolerance, options.LoadProbes).Execute();
+        if (options.Placement.LoadTolerance is { } tolerance) new RegisterIoCDependencyBoundedLoadRouting(tolerance, options.Placement.LoadProbes).Execute();
         new RegisterIoCDependencyThreadRemoval().Execute();
     }
 }

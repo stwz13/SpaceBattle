@@ -18,8 +18,8 @@ public sealed class ServerApplication(IGameRuntime runtime, IPlayerTokenValidato
         Runtime.Server.Start();
         try
         {
-            if (_options.RestoreOnStart) await Runtime.Restore(Store).ConfigureAwait(false);
-            foreach (var id in _options.Games.Where(id => GameIds?.Denial(id) is null && !Runtime.Games.Any(game => game.Id == id)).ToArray())
+            if (_options.Snapshots.RestoreOnStart) await Runtime.Restore(Store).ConfigureAwait(false);
+            foreach (var id in _options.World.Games.Where(id => GameIds?.Denial(id) is null && !Runtime.Games.Any(game => game.Id == id)).ToArray())
                 Runtime.Start(id);
         }
         catch
@@ -32,7 +32,7 @@ public sealed class ServerApplication(IGameRuntime runtime, IPlayerTokenValidato
     private async Task StopCore()
     {
         if (!Runtime.Server.IsRunning) return;
-        if (_options.SnapshotOnStop) await Runtime.SnapshotAndStop(Store).ConfigureAwait(false);
+        if (_options.Snapshots.SnapshotOnStop) await Runtime.SnapshotAndStop(Store).ConfigureAwait(false);
         else await Runtime.Server.SoftStop().ConfigureAwait(false);
     }
 }

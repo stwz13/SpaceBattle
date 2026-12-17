@@ -7,6 +7,7 @@ internal static class PlayerTokenComposition
 {
     public static void Configure(IServiceCollection services, IConfiguration configuration)
     {
+        services.TryAddEnumerable(SharedServices.Describe<IServerOptionsContributor, JwtOptionsContributor>());
         var settings = configuration.GetSection("PlayerTokenIssuance");
         services.TryAddShared<IPlayerCredentialVerifier>(_ => new ConfiguredPlayerCredentialVerifier(
             settings.GetSection("Accounts").Get<Dictionary<string, PlayerAccountOptions>>() ?? []));
