@@ -58,6 +58,8 @@ BattlePresentationPlugin публикует проекции штатного б
 `IRefuelTarget{Fuel get/set}`, `IRefuelSource{FuelReserve get/set, RefuelAmount get}`.
 `RegisterIoCDependencyRefuelContextCommand(depKey, targetRole, sourceRole)` (роли должны различаться). `Config/Refuel.config` = одна строка `Context.Refuel`; вызов — `Commands.ContextAction` с `CommandContext({Target: ship, Source: tanker})`. Для адаптеров нужен `GeneratedStrategiesWithAdapters([asm], [typeof(IRefuelTarget), typeof(IRefuelSource)], [])`.
 
+Дозаправка и урон используют [публичную регистрацию парных команд](07-playbook.md#5-команда-над-двумя-предметами-по-образцу-дозаправки--урона). Пакет передаёт типы адаптеров, имена ролей и функцию создания команды. Внутренний класс регистрации остаётся в библиотеке. Расширять `InternalsVisibleTo` для такой команды не требуется.
+
 ### 3.5 Стрельба
 
 | | |
@@ -297,3 +299,10 @@ HTTP-обработчики пакета `GameLobbyHost` получают `IGame
 GameSnapshotService координирует паузу, сохранение и остановку партии. Выбор формата отдельной партии остаётся за IGameSnapshotFormatWriter и IGameInputFacade. Версии разделов модулей описаны в [справочнике IoC](04-ioc-keys.md#версионные-разделы-снимка).
 
 FileSnapshotStore принимает третьим аргументом ISnapshotSetFormat для кодирования всего словаря документов. Два аргумента сохраняют прежний JSON через JsonSnapshotSetFormat. Передайте настроенное хранилище в ServerComposition.Create через snapshots или зарегистрируйте ISnapshotStore в модуле хоста. При замене формата нужен читатель предыдущего файла или перенос данных до запуска. Ошибка кодирования не заменяет прошлую версию файла. MemorySnapshotStore хранит отдельные документы без дополнительной сериализации словаря.
+
+
+## Граница между механиками и SpaceBattle.Lib
+
+Пять пакетов собираются без доступа к внутренним типам библиотеки. Для DamagePlugin и RefuelPlugin используется `ContextCommandRegistration.ForPair`, для StartingFleetPlugin — `IGameInputFacade` с расширением `ReadDocumentFile`. RotationPlugin и SingleStepPathsPlugin изначально обходились публичными типами. При обновлении разверните пересобранные пакеты вместе с библиотекой. Старые DLL, обращавшиеся к внутренним типам, несовместимы с новой границей доступа. Ключи команд, формат данных и маршруты остаются прежними.
+
+Временные исключения для BattleLimitsPlugin, BattleRulesPlugin, MovementPlugin, ShootingPlugin и CollisionPlugin проверяются в `RuntimeBoundaryTests`. Список относится только к SpaceBattle.Lib. Отдельные разрешения в BattleContracts не дают доступа к внутренним типам ядра.

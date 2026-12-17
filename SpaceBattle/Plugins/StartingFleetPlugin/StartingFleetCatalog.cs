@@ -70,7 +70,7 @@ public sealed class StartingFleetCatalog
         ArgumentNullException.ThrowIfNull(battleKinds);
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(valueTypes);
-        return Parse(GameInputCompatibility.WriteJson(GameInputFile.Read(path, input)), battleKinds, valueTypes);
+        return Parse(GameInputCompatibility.WriteJson(input.ReadDocumentFile(path)), battleKinds, valueTypes);
     }
 
     internal static StartingFleetCatalog Embedded(string json)

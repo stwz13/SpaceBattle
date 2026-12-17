@@ -22,14 +22,9 @@
     <ItemGroup>
 
         <InternalsVisibleTo Include="BattleLimitsPlugin" />
-        <InternalsVisibleTo Include="StartingFleetPlugin" />
         <InternalsVisibleTo Include="BattleRulesPlugin" />
         <InternalsVisibleTo Include="MovementPlugin" />
-        <InternalsVisibleTo Include="SingleStepPathsPlugin" />
-        <InternalsVisibleTo Include="RotationPlugin" />
         <InternalsVisibleTo Include="ShootingPlugin" />
-        <InternalsVisibleTo Include="RefuelPlugin" />
-        <InternalsVisibleTo Include="DamagePlugin" />
         <InternalsVisibleTo Include="CollisionPlugin" />
     </ItemGroup>
 
