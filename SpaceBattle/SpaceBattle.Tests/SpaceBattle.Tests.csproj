@@ -51,6 +51,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="../PluginFixtures/LegacyBattleProbe/LegacyBattleProbe.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
         <ProjectReference Include="../PluginFixtures/TrainingPlugin/TrainingPlugin.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
         <ProjectReference Include="../Examples/RepairPlugin/RepairPlugin.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
         <ProjectReference Include="../Examples/MultiStepMovementPlugin/MultiStepMovementPlugin.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
