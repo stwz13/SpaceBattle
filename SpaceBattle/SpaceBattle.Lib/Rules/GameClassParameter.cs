@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace SpaceBattle.Lib;
 
-public class GameClassParameter<TSettings> : IGameRuleParameter
+public class GameClassParameter<TSettings> : IGameRuleParameter, IGameParameterReader<TSettings>
 {
     private readonly Func<JsonElement, TSettings> _read;
     private readonly Action<TSettings> _install;
@@ -20,6 +20,8 @@ public class GameClassParameter<TSettings> : IGameRuleParameter
     public string Name { get; }
     public void Validate(JsonElement value) => _ = Decode(value);
     public void Install(JsonElement value) => _install(Decode(value));
+
+    TSettings IGameParameterReader<TSettings>.ReadValue(JsonElement value) => Decode(value);
 
     internal TSettings Decode(JsonElement value)
     {

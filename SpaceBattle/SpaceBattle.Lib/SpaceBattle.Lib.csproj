@@ -21,11 +21,8 @@
 
     <ItemGroup>
 
-        <InternalsVisibleTo Include="BattleLimitsPlugin" />
-        <InternalsVisibleTo Include="BattleRulesPlugin" />
         <InternalsVisibleTo Include="MovementPlugin" />
         <InternalsVisibleTo Include="ShootingPlugin" />
-        <InternalsVisibleTo Include="CollisionPlugin" />
     </ItemGroup>
 
 </Project>

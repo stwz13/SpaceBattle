@@ -14,15 +14,9 @@ internal sealed class BattleClockModule(TimeProvider time)
     {
         registration.RegisterService(Control, _ => new BattleClock(_time, TimeSpan.Zero));
         registration.RegisterService(BattleMechanicDependencies.Clock, Clock);
-        registration.RegisterLifecycle(services =>
-        {
-            var clock = Clock(services);
-            return new GameActivation(() =>
-            {
-                if (services.Resolve<Func<BattleOutcome?>>(BattleMechanicDependencies.Outcome.Key)()
-                    is { HasStarted: true, IsFinished: false }) Start(services);
-            }, clock.Pause);
-        });
+        registration.RegisterLifecycle(services => new BattleClockLifecycle(Clock(services),
+            () => services.Resolve<Func<BattleOutcome?>>(BattleMechanicDependencies.Outcome.Key)()
+                is { HasStarted: true, IsFinished: false } && UsesElapsedTime(services)));
         registration.RegisterSnapshotSection("battleClock",
             services => UsesElapsedTime(services) ? JsonValue.Create(Clock(services).Elapsed) : null,
             (services, data) =>

@@ -40,7 +40,7 @@ public sealed class RuntimeBoundaryTests
         var library = typeof(IGamePlugin).Assembly;
         var project = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "../../../../SpaceBattle.Lib/SpaceBattle.Lib.csproj"));
         Assert.Empty(project.Descendants("ProjectReference"));
-        var allowed = new[] { "BattleLimitsPlugin", "BattleRulesPlugin", "MovementPlugin", "ShootingPlugin", "CollisionPlugin" };
+        var allowed = new[] { "MovementPlugin", "ShootingPlugin" };
         foreach (var friend in library.GetCustomAttributes<System.Runtime.CompilerServices.InternalsVisibleToAttribute>())
             Assert.Contains(friend.AssemblyName, allowed);
         Assert.Null(library.GetType("SpaceBattle.Lib.Vector"));
