@@ -141,7 +141,7 @@ public sealed partial class BattleArchiveHttpTests
     public async Task Fuel_Exhaustion_Stops_Movement_Without_Faulting_The_Battle()
     {
         var archive = new SnapshotBattleResultStore(new MemorySnapshotStore(new()));
-        await using var host = new Factory { ResultStore = archive };
+        await using var host = new Factory(new ManualClock()) { ResultStore = archive };
         using var first = Player(host, "p1");
         using var second = Player(host, "p2");
         await Start(first, second);
@@ -156,6 +156,7 @@ public sealed partial class BattleArchiveHttpTests
             ship.SetProperty("Fuel", 0);
             ship.SetProperty("FuelConsumption", 1);
             Ioc.Resolve<Lib.ICommand>(MovementDependencies.Start, ship).Execute();
+            CurrentBattleTestConfiguration.AdvanceRounds(1);
         }).WaitAsync(Timeout);
         Assert.Equal(new Vector(0, 0), await Read(game, () => Position("s1")));
         Assert.Equal(new BattleProgress(true, false, null), await Result(first));
