@@ -37,6 +37,11 @@ public sealed class CounterHttpTests
             await Succeeds(alice.PostAsync(rules + "/1/start", null));
             await Increment(host, 1);
             await Increment(host, 2);
+            var loaded = Assert.Single(AppDomain.CurrentDomain.GetAssemblies(), assembly =>
+                !assembly.IsDynamic && assembly.Location.StartsWith(storage, StringComparison.OrdinalIgnoreCase));
+            Assert.Equal("CounterProbe", loaded.GetName().Name);
+            Assert.Same(typeof(SpaceBattle.Contracts.IGameModule),
+                Assert.Single(Assert.Single(loaded.GetExportedTypes()).GetInterfaces()));
         }
         await using var target = new Factory(storage, "other");
         using var client = target.ClientFor("alice");

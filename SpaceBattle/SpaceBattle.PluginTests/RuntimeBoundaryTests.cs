@@ -18,7 +18,7 @@ public sealed class RuntimeBoundaryTests
             var project = Path.Combine(root, "PluginFixtures", package, package + ".csproj");
             var references = XDocument.Load(project).Descendants("ProjectReference")
                 .Select(element => Path.GetFileNameWithoutExtension((string)element.Attribute("Include")!));
-            var dependency = package == "LampProbe" ? "Game.Contracts" : "SpaceBattle.Lib";
+            var dependency = package == "ChessProbe" ? "SpaceBattle.Lib" : "Game.Contracts";
             Assert.Equal([dependency], references);
             Check(Path.Combine(AppContext.BaseDirectory, "TestPlugins", package + ".dll"), [dependency]);
         }
@@ -55,7 +55,7 @@ public sealed class RuntimeBoundaryTests
     {
         var error = Assert.Throws<InvalidOperationException>(() =>
             Check(Path.Combine(AppContext.BaseDirectory, "TestPlugins", "CounterProbe.dll"), []));
-        Assert.Contains("CounterProbe.dll -> SpaceBattle.Lib", error.Message);
+        Assert.Contains("CounterProbe.dll -> Game.Contracts", error.Message);
     }
 
     private static void Check(string path, string[] allowed)
