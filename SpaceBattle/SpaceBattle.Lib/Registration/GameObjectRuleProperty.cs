@@ -26,6 +26,6 @@ public sealed class GameObjectRuleProperty<TSettings>
             (settings, item) => value(settings, item));
     }
 
-    internal void Bind(GameObjectRuleBindings bindings, string kind, TSettings settings, bool legacy) =>
-        bindings.Add(_dependency, kind, item => _value(settings, item), legacy);
+    internal void Bind(GameObjectRuleBindings bindings, string kind, TSettings settings, bool isDefault) =>
+        bindings.Add(_dependency, kind, item => _value(settings, item), isDefault);
 }

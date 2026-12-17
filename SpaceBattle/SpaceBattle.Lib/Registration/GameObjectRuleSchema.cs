@@ -57,7 +57,7 @@ public sealed class GameObjectRuleSchema : IGameObjectRuleSchema
         var bindings = Ioc.Resolve<GameObjectRuleBindings>(GameObjectRuleBindings.Dependency);
         var kind = name[GameRuleParameterNames.ObjectPrefix.Length..];
         foreach (var (dependency, read) in properties)
-            bindings.Add(dependency, kind, read, legacy: false);
+            bindings.Add(dependency, kind, read, isDefault: false);
     }
 
     private Dictionary<string, Func<IGameItem, object>> Read(string name, JsonElement value)
