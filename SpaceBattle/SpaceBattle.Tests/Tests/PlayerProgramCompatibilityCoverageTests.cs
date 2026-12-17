@@ -37,7 +37,7 @@ public sealed class PlayerProgramCompatibilityCoverageTests
         var server = new Mock<IServerApplication>(MockBehavior.Strict);
         server.Setup(value => value.Receiver(player)).Returns(receiver.Object);
 
-        var game = new PlayerProgramGame(server.Object);
+        var game = FleetProgramOrderMapper.CreateLegacy(() => new PlayerProgramGame(server.Object));
 
         Assert.Equal(receipt, game.SendOrderWithReceipt(player, order));
         receiver.Verify(value => value.ReceiveWithReceipt(It.IsAny<string>()), Times.Once());
@@ -50,7 +50,7 @@ public sealed class PlayerProgramCompatibilityCoverageTests
         var order = new ProgramOrder("ship-1", "Rotation", null);
         var inner = new Mock<IPlayerProgramGame>(MockBehavior.Strict);
         inner.Setup(value => value.SendOrder(player, order));
-        var receipts = new ReceiptPlayerProgramGame(inner.Object, _ => Mock.Of<IMessageReceiver>());
+        var receipts = FleetProgramOrderMapper.CreateLegacy(() => new ReceiptPlayerProgramGame(inner.Object, _ => Mock.Of<IMessageReceiver>()));
 
         receipts.SendOrder(player, order);
         Assert.Null(receipts.SendOrderWithReceipt(player, order));
