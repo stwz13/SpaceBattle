@@ -3,12 +3,20 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Modules;
 
-internal sealed class GameModuleBuilder(IGamePluginRegistration registration) : IGameModuleBuilder
+internal sealed class GameModuleBuilder(IGamePluginRegistration registration) : IGameModuleBuilder, IMatchRegistration
 {
+    public void Register<TState, TMove, TView, TResult>(string section, string command,
+        IMatchRules<TState, TMove, TView, TResult> rules)
+        where TState : class where TMove : notnull where TView : class where TResult : class =>
+        new MatchRegistration<TState, TMove, TView, TResult>(rules).Install(registration, section, command);
+
+    private readonly HashSet<string> _ownedKinds = new(StringComparer.Ordinal);
+
     public void OwnedItem(string kind, string id, Func<IReadOnlyList<string>, string> owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
-        registration.RegisterItemKind(new GamePluginItemKind(kind, ["Owner"], serverManaged: true));
+        if (_ownedKinds.Add(kind))
+            registration.RegisterItemKind(new GamePluginItemKind(kind, ["Owner"], serverManaged: true));
         registration.RegisterInitialization(services =>
         {
             var participants = services.Resolve<IReadOnlyList<string>>(GamePluginDependencies.Participants);

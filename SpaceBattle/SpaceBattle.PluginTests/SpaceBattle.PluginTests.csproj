@@ -42,6 +42,7 @@
         <ProjectReference Include="../PluginFixtures/ChessProbe/ChessProbe.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
         <ProjectReference Include="../PluginFixtures/CounterProbe/CounterProbe.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
         <ProjectReference Include="../PluginFixtures/LampProbe/LampProbe.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
+        <ProjectReference Include="../PluginFixtures/DuelProbe/DuelProbe.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandPluginFixture" />
     </ItemGroup>
 
     <Target Name="CopyCommandPluginFixture" AfterTargets="Build">

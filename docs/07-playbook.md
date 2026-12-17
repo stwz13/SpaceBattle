@@ -510,3 +510,9 @@ IGamePackageReader.Read принимает имя, путь и при необх
 ## Узкая регистрация игровых пакетов
 
 IGamePluginRegistration остаётся входом старых плагинов. Из Configure передавайте потребителю необходимые контракты IPluginCommandRegistration, IPluginServiceRegistration, IPluginSnapshotRegistration, IPluginMacroRegistration, IPluginLifecycleRegistration, IPluginItemRegistration, IPluginRuleRegistration или IPluginCodeGenerationRegistration. Они записывают декларации в одну регистрацию пакета. Один ключ нельзя занять два раза через разные входы. Примеры — GameStateBuilder и MovementPlugin.RegisterToggle.
+
+## Матч с несколькими участниками
+
+См. PluginFixtures/DuelProbe. Модуль вызывает builder.Require<IMatchRegistration>().Register с именем секции, именем команды и реализацией IMatchRules. Create получает список участников. Apply работает с изолированной копией данных. View строит представление для конкретного участника. Пока матч идёт, Result возвращает null. Готовый результат запрещает новые ходы и доступен через маршрут результата.
+
+Состояние должно полностью сохраняться в выбранном представлении. Текущий адаптер использует System.Text.Json с веб-настройками, публичные свойства и объектные проекции. Внешние побочные эффекты внутри Apply не откатываются автоматически. Окончание матча не удаляет его из хоста. Старая точка IGameModule остаётся доступной.
