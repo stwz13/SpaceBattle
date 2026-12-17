@@ -8,7 +8,7 @@ public sealed class RegisterIoCDependencyServerSecurity(ServerOptions options) :
     {
         if (Validator is not null) new RegisterIoCDependencyPlayerAuthentication(Validator).Execute();
         else new RegisterIoCDependencyJwtAuthentication(options.JwtIssuer, options.JwtAudience, options.JwtSecret).Execute();
-        new RegisterIoCDependencyCommandWhitelist(options.AllowedCommands).Execute();
+        new RegisterIoCDependencyCommandWhitelist(options.Authorization.AllowedCommands).Execute();
         new RegisterIoCDependencyAccessRules().Execute();
     }
 }

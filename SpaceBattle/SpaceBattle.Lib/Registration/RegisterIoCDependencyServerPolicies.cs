@@ -9,8 +9,8 @@ public sealed class RegisterIoCDependencyServerPolicies(ServerOptions options, I
 
     public void Execute()
     {
-        new RegisterIoCDependencyPlayerAuthorization(options.CommandTargets, options.Players,
-            options.CommandAccessRules.ToDictionary(pair => pair.Key,
+        new RegisterIoCDependencyPlayerAuthorization(options.Authorization.CommandTargets, options.Authorization.Players,
+            options.Authorization.CommandAccessRules.ToDictionary(pair => pair.Key,
                 pair => (IReadOnlyList<IAccessRule>)pair.Value.Select(name => App.Ioc.Resolve<IAccessRule>(AuthenticationDependencies.AccessRule(name))).ToArray())).Execute();
         new RegisterIoCDependencyErrorPolicy(new Dictionary<Type, (ErrorAction, int)>(), output, _recovery).Execute();
         new RegisterIoCDependencyThreadErrorHandling(output).Execute();
