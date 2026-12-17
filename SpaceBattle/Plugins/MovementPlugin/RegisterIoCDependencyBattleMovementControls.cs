@@ -8,12 +8,9 @@ internal sealed class RegisterIoCDependencyBattleMovementControls(WorldMovement 
     public void Execute()
     {
         var operations = new ConditionalWeakTable<IGameItem, LongOperationCommands>();
-        void SetActive(IGameItem item, bool active) =>
-            movement.SetActive(item, active, Ioc.Resolve<Func<ITransactionUndo?>>(TransactionScopeBindings.Undo)());
-
         IoCRegistrar.Register(MovementDependencies.CreateOperation, args => args is [IGameItem item]
-            ? operations.GetValue(item, actor => new LongOperationCommands(
-                new StartCommand(() => SetActive(actor, true)), new StopCommand(() => SetActive(actor, false))))
+            ? operations.GetValue(item, actor => ScopedOperationCommands.Create(
+                (active, undo) => movement.SetActive(actor, active, undo)))
             : throw new ArgumentException("A movement operation requires a game item."));
         IoCRegistrar.Register(MovementDependencies.StartCommand,
             args => Ioc.Resolve<LongOperationCommands>(MovementDependencies.CreateOperation, args).Start);

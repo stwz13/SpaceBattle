@@ -19,10 +19,4 @@
         </Reference>
     </ItemGroup>
 
-    <ItemGroup>
-
-        <InternalsVisibleTo Include="MovementPlugin" />
-        <InternalsVisibleTo Include="ShootingPlugin" />
-    </ItemGroup>
-
 </Project>

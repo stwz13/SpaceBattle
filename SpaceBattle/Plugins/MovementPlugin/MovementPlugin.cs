@@ -18,6 +18,7 @@ public sealed class MovementPlugin : IGamePlugin
         registration.RegisterGeneratedAdapters([], [new Dependency(typeof(IMoving), nameof(IMoving.Velocity), Velocity)]);
         var speed = new ShipSpeedRule();
         registration.RegisterRuleParameter(new GamePluginRule(speed.Name, speed.Validate));
+        IGameParameterReader<int> reader = speed;
         registration.RegisterDependency(Velocity, (services, args) =>
         {
             var item = (IGameItem)args[0];
@@ -25,7 +26,7 @@ public sealed class MovementPlugin : IGamePlugin
             var configured = services.Resolve<JsonElement>(GamePluginRule.SettingsKey(speed.Name));
             var amount = configured.ValueKind != JsonValueKind.Undefined
                 && BattleItemProperties.Read<string>(item, SerializationDependencies.KindProperty) == "Ship"
-                ? speed.Decode(configured) : (int)item.GetProperty("Speed");
+                ? reader.ReadValue(configured) : (int)item.GetProperty("Speed");
             return VelocityCalculation.FromSpeedAndDirection(amount, (Angle)item.GetProperty("Direction"));
         });
         registration.RegisterService(Movement, services => new WorldMovement([], (action, item) =>
