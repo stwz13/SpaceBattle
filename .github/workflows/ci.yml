@@ -50,6 +50,14 @@ jobs:
       - name: Execute isolated core lifecycle
         run: dotnet "$RUNNER_TEMP/core-probe/CoreProbe.dll"
 
+      - name: Run the published lamp through a host without ASP.NET
+        run: |
+          dotnet publish SpaceBattle/PluginFixtures/ModuleProbe -c Release -o "$RUNNER_TEMP/module-probe"
+          dotnet build SpaceBattle/PluginFixtures/LampProbe -c Release
+          cd "$RUNNER_TEMP/module-probe"
+          if grep -F 'Microsoft.AspNetCore.App' ModuleProbe.runtimeconfig.json ModuleProbe.deps.json; then exit 1; fi
+          dotnet ModuleProbe.dll "$GITHUB_WORKSPACE/SpaceBattle/PluginFixtures/LampProbe/bin/Release/net10.0/LampProbe.dll"
+
       - name: Verify published HTTP packages
         run: |
           dotnet publish SpaceBattle/SpaceBattle.Http -c Release --no-build -p:IsTransformWebConfigDisabled=true -o "$RUNNER_TEMP/spacebattle-host"

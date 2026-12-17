@@ -1,3 +1,4 @@
+using SpaceBattle.Modules;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using SpaceBattle.Lib;
 
@@ -9,6 +10,7 @@ public sealed class GamePluginHostingStartup : IHttpHostModule
     {
         services.TryAddShared(configuration);
         services.TryAddShared<PublishedPluginFiles>();
+        services.TryAddShared<IGamePackageReader, GamePackageReader>();
         services.TryAddShared<GamePluginLoader>();
         services.TryAddShared<IGamePluginCatalog>(provider => provider.GetRequiredService<GamePluginLoader>());
         services.TryAddEnumerable(SharedServices.Describe<IHttpRouteModule, RuleLibraryEndpoints>());

@@ -2,7 +2,7 @@ using System.Reflection;
 using System.Runtime.Loader;
 using SpaceBattle.Lib;
 
-namespace SpaceBattle.Http;
+namespace SpaceBattle.Modules;
 
 internal sealed class GamePluginLoadContext(string path, bool collectible = false, Func<AssemblyName, Assembly?>? shared = null)
     : AssemblyLoadContext(isCollectible: collectible)
