@@ -1,0 +1,1 @@
+{"gameId":"count","items":[{"id":"total","kind":"Counter","properties":{"Owner":{"type":"string","value":"alice"}}}],"commands":[],"extensions":{"gamePlugins":["counter-v1"],"pluginState":{"counter":1},"actionRules":{"actions":{},"parameters":{},"plugins":["counter-v1"],"fleetParticipants":["alice"]}}}

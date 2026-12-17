@@ -18,7 +18,7 @@ public sealed class RuntimeBoundaryTests
             var project = Path.Combine(root, "PluginFixtures", package, package + ".csproj");
             var references = XDocument.Load(project).Descendants("ProjectReference")
                 .Select(element => Path.GetFileNameWithoutExtension((string)element.Attribute("Include")!));
-            var dependency = package == "LampProbe" ? "Game.Contracts" : "SpaceBattle.Lib";
+            var dependency = package == "ChessProbe" ? "SpaceBattle.Lib" : "Game.Contracts";
             Assert.Equal([dependency], references);
             Check(Path.Combine(AppContext.BaseDirectory, "TestPlugins", package + ".dll"), [dependency]);
         }
@@ -55,7 +55,44 @@ public sealed class RuntimeBoundaryTests
     {
         var error = Assert.Throws<InvalidOperationException>(() =>
             Check(Path.Combine(AppContext.BaseDirectory, "TestPlugins", "CounterProbe.dll"), []));
-        Assert.Contains("CounterProbe.dll -> SpaceBattle.Lib", error.Message);
+        Assert.Contains("CounterProbe.dll -> Game.Contracts", error.Message);
+    }
+
+    [Fact]
+    public void Public_Module_Signatures_And_Shared_Types_Are_Independent()
+    {
+        var contracts = typeof(SpaceBattle.Contracts.IGameModule).Assembly;
+        foreach (var type in contracts.GetExportedTypes())
+        foreach (var method in type.GetMethods())
+        foreach (var parameter in method.GetParameters().Select(p => p.ParameterType).Append(method.ReturnType))
+            CheckType(parameter);
+
+        void CheckType(Type type)
+        {
+            if (type.IsGenericParameter) return;
+            Assert.True(type.Assembly == contracts || type.Namespace?.StartsWith("System", StringComparison.Ordinal) == true,
+                $"Game.Contracts -> {type.AssemblyQualifiedName}");
+            foreach (var argument in type.GetGenericArguments()) CheckType(argument);
+        }
+    }
+
+    [Fact]
+    public void Engine_Does_Not_Embed_Mechanics_Or_Fallback_Providers()
+    {
+        var assembly = typeof(IGamePlugin).Assembly;
+        string[] moved = ["WorldMovementRule", "ComputedVelocityDependencies", "IFuelCheckable", "IFuelBurnable",
+            "ICollisionIndex", "ICollisionReaction", "RegisterIoCDependencyCollisionReactions", "ProgramGameComposition",
+            "PlayerProgramService", "ProgramTurnReader", "SessionProgramOrderFlow", "MemoryPlayerProgramStore"];
+        Assert.DoesNotContain(assembly.DefinedTypes, t => moved.Contains(t.Name));
+        var binary = File.ReadAllBytes(assembly.Location);
+        foreach (var literal in new[] { "World.State.ProjectileLifecycle", "World.State.ShipClassifier",
+                     "World.State.ProjectileCollisionDetector", "Battle.Progress", "JwtPlayerAdapter", "FleetOrder" })
+        {
+            Assert.False(binary.AsSpan().IndexOf(System.Text.Encoding.Unicode.GetBytes(literal)) >= 0,
+                $"Unexpected UTF-16 literal in {assembly.GetName().Name}: {literal}");
+            Assert.False(binary.AsSpan().IndexOf(System.Text.Encoding.UTF8.GetBytes(literal)) >= 0,
+                $"Unexpected metadata in {assembly.GetName().Name}: {literal}");
+        }
     }
 
     private static void Check(string path, string[] allowed)

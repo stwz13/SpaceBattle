@@ -56,7 +56,7 @@ public class HostCompositionCoverageTests
     {
         var options = new ServerOptions { JwtSecret = AuthenticationTests.Secret, PriorityQueues = false, Games = ["a"] };
         var store = new MemorySnapshotStore(new System.Collections.Concurrent.ConcurrentDictionary<string, string>());
-        var application = ServerComposition.Create(options, store);
+        var application = JwtServerComposition.Create(options, store);
         await application.Start();
         var host = Assert.Single(application.Runtime.Games);
         Assert.Equal("a", host.Id);
@@ -64,7 +64,7 @@ public class HostCompositionCoverageTests
         await application.Stop();
         Assert.False(application.Runtime.Server.IsRunning);
         Assert.Empty(application.Store.GameIds);
-        var unstarted = ServerComposition.Create(options, store);
+        var unstarted = JwtServerComposition.Create(options, store);
         await unstarted.Stop();
         Assert.False(unstarted.Runtime.Server.IsRunning);
         Assert.Equal(0, unstarted.Runtime.Server.ThreadCount);

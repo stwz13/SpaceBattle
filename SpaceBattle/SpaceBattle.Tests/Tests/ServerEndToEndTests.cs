@@ -13,6 +13,30 @@ namespace SpaceBattle.Tests;
 public class ServerEndToEndTests
 {
     [Fact]
+    public async Task Transfer_Preserves_Ownership_When_The_Other_Player_Also_Has_Item_Permission()
+    {
+        var timeout = TimeSpan.FromSeconds(10);
+        await using var target = new ApplicationFactory([], new MemorySnapshotStore(new()));
+        using var targetClient = target.CreateClient();
+        await using var source = new ApplicationFactory(["a"], new MemorySnapshotStore(new()));
+        using var sourceClient = source.CreateClient();
+        var owner = AuthenticationTests.Token("p1", "a");
+        await Create(sourceClient, "a", "p1", owner);
+        await Barrier(source.Application, "a").WaitAsync(timeout);
+        await source.Application.Runtime.Transfer("a", target.Application.Runtime).WaitAsync(timeout);
+        await Barrier(target.Application, "a").WaitAsync(timeout);
+        using var denied = await HttpApiTests.Post(targetClient, Increment("a", 9), AuthenticationTests.Token("p2", "a"));
+        Assert.Equal(HttpStatusCode.Accepted, denied.StatusCode);
+        await Barrier(target.Application, "a").WaitAsync(timeout);
+        Assert.IsType<UnauthorizedAccessException>(Assert.Single(target.Log.Entries).Error);
+        await AssertFuel(target.Application, "a", 0, "p1").WaitAsync(timeout);
+        using var allowed = await HttpApiTests.Post(targetClient, Increment("a", 2), owner);
+        Assert.Equal(HttpStatusCode.Accepted, allowed.StatusCode);
+        await Barrier(target.Application, "a").WaitAsync(timeout);
+        await AssertFuel(target.Application, "a", 2, "p1").WaitAsync(timeout);
+    }
+
+    [Fact]
     [Trait("Category", "EndToEnd")]
     public async Task Two_Players_Overload_Transfer_Snapshot_Restore_And_Stop()
     {
@@ -129,7 +153,7 @@ public class ServerEndToEndTests
                 }
             };
             services.AddShared(options);
-            services.AddShared(_ => ServerComposition.Create(options, store, () =>
+            services.AddShared(_ => JwtServerComposition.Create(options, store, () =>
                 RuntimeFixture.Register("Messages.Command.AddFuel", args => new CallbackCommand(() =>
                 {
                     var payload = ((IMessage)args[0]).Args;

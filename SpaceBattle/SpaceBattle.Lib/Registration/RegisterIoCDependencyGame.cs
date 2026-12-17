@@ -21,7 +21,7 @@ public class RegisterIoCDependencyGame : ICommand
         }
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
 
-        var context = Ioc.Resolve<IGameWorldFactory>(GameWorldDependencies.Factory).Create(id);
+        var context = RegisterIoCDependencyGameWorldFactory.Create(id);
         var scope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Create"));
         using (scope.Enter())
         {

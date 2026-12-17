@@ -43,6 +43,7 @@ public class AuthenticationTests
     internal static void Configure(RuntimeFixture fixture)
     {
         using var scope = fixture.Scope.Enter();
+        JwtServerComposition.RegisterFactory();
         new RegisterIoCDependencyJwtAuthentication("SpaceBattle", "Players", Secret).Execute();
     }
 
@@ -64,6 +65,9 @@ public class AuthenticationTests
     [Fact]
     public void Signing_Keys_Shorter_Than_32_Utf8_Bytes_Are_Rejected_Before_Registration()
     {
+        new App.Scopes.InitCommand().Execute();
+        using var scope = new GameScope(App.Ioc.Resolve<object>("IoC.Scope.Create")).Enter();
+        JwtServerComposition.RegisterFactory();
         var registration = new RegisterIoCDependencyJwtAuthentication("SpaceBattle", "Players", new string('x', 31));
         Assert.Throws<ArgumentException>(registration.Execute);
     }

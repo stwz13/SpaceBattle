@@ -271,12 +271,100 @@ public sealed class PluginComposedBattleHttpTests
         Assert.Equal(new Vector(acceptsTwo ? 2 : 1, 0), ship.GetProperty("Position"));
     }
 
-    private sealed class Factory(string scaffoldId = "unconfigured", string? collisionCatalog = null) : WebApplicationFactory<Program>
+    [Theory]
+    [InlineData("live")]
+    [InlineData("restore")]
+    [InlineData("transfer")]
+    public async Task Flight_Continues_With_The_Same_Owner_And_Result(string mode)
+    {
+        await using var source = new Factory(manualTicks: true);
+        using var player = source.Player("duel", "p1");
+        using var opponent = source.Player("duel", "p2");
+        await Start(player, opponent, "duel", "single");
+        var original = source.App.Runtime.Games.Single(g => g.Id == "duel");
+        await original.Execute(() =>
+        {
+            var creator = App.Ioc.Resolve<IItemCreator>(ItemDependencies.Creator);
+            var first = creator.Create("Ship", "attacker", Ship("p1", 0));
+            creator.Create("Ship", "target", Ship("p2", 4));
+            App.Ioc.Resolve<IAuthorizedActionFactory>(AuthorizationDependencies.Factory)
+                .Create("p1", "Shooting", first).Execute();
+            Step();
+            CheckFlight();
+        }).WaitAsync(Timeout);
+
+        await using var other = new Factory("destination", manualTicks: true);
+        using var viewer = other.Player("duel", "p1");
+        if (mode == "restore")
+        {
+            var store = new MemorySnapshotStore(new());
+            await source.App.Runtime.SnapshotAndStop(store).WaitAsync(Timeout);
+            await other.App.Runtime.Restore(store).WaitAsync(Timeout);
+        }
+        if (mode == "transfer")
+            await source.App.Runtime.Transfer("duel", other.App.Runtime).WaitAsync(Timeout);
+
+        var active = mode == "live" ? original : other.App.Runtime.Games.Single(g => g.Id == "duel");
+        await active.Execute(() =>
+        {
+            CheckFlight();
+            var target = Items().Get("target");
+            var actions = App.Ioc.Resolve<IAuthorizedActionFactory>(AuthorizationDependencies.Factory);
+            Assert.Throws<UnauthorizedAccessException>(() => actions.Create("p1", "Rotation", target).Execute());
+            Assert.Equal(new Angle(0), target.GetProperty("Direction"));
+            actions.Create("p2", "Rotation", target).Execute();
+            Step();
+            Assert.Equal(new Angle(1), target.GetProperty("Direction"));
+            Assert.Equal(0, target.GetProperty("Health"));
+            Assert.Equal(true, target.GetProperty("Destroyed"));
+            Assert.Equal(2, Items().GetSnapshot().Count);
+            Assert.Equal("p1", BattleState.ReadOutcome()?.Winner);
+        }).WaitAsync(Timeout);
+        var client = mode == "live" ? player : viewer;
+        var result = await client.GetFromJsonAsync<JsonElement>("/games/duel/result");
+        Assert.Equal("p1", result.GetProperty("winner").GetString());
+    }
+
+    private static void CheckFlight()
+    {
+        Assert.Equal(0, Items().Get("attacker").GetProperty("Ammo"));
+        Assert.Equal(1, Items().Get("target").GetProperty("Health"));
+        var projectile = Assert.Single(Items().GetSnapshot(), item =>
+            Equals(item.GetProperty(SerializationDependencies.KindProperty), "Projectile"));
+        Assert.Equal(new Vector(2, 0), projectile.GetProperty("Position"));
+        Assert.Equal("p1", projectile.GetProperty("Owner"));
+    }
+
+    private static void Step() => App.Ioc.Resolve<Lib.ICommand>(GameTickDependencies.Step).Execute();
+
+    // Drive the real phases explicitly, without the scheduler racing the snapshot.
+    private sealed class ManualTicks : IServerExtension, IGameRunnerFactory
+    {
+        public void Configure(ServerExtensionRegistration registration) => registration.UseGameRunnerFactory(this);
+        public IGameRunner Create(IGame game, IServerThread thread, Func<bool>? canRun) =>
+            new ManualRunner(new GameRunner(game, thread, canRun));
+
+        private sealed class ManualRunner(IGameRunner inner) : IGameRunner
+        {
+            public void Post(Lib.ICommand command)
+            {
+                if (command is not ITransientGameCommand) inner.Post(command);
+            }
+
+            public void Execute() => inner.Execute();
+            public void Wake() => inner.Wake();
+        }
+    }
+
+    private sealed class Factory(string scaffoldId = "unconfigured", string? collisionCatalog = null, bool manualTicks = false) : WebApplicationFactory<Program>
     {
         public IServerApplication App => Services.GetRequiredService<IServerApplication>();
 
         protected override void ConfigureWebHost(IWebHostBuilder builder) =>
-            builder.ConfigureAppConfiguration((_, configuration) =>
+            builder.ConfigureServices(services =>
+            {
+                if (manualTicks) services.AddShared<IServerExtension>(new ManualTicks());
+            }).ConfigureAppConfiguration((_, configuration) =>
             {
                 var settings = Packages.ToDictionary(entry => "Server:GamePlugins:Packages:" + entry.Key,
                     entry => (string?)("TestPlugins/" + entry.Value + ".dll"));
