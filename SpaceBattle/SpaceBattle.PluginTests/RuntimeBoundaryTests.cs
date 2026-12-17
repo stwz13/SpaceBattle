@@ -20,11 +20,11 @@ public sealed class RuntimeBoundaryTests
                 .Select(element => Path.GetFileNameWithoutExtension((string)element.Attribute("Include")!));
             var dependency = package == "ChessProbe" ? "SpaceBattle.Lib" : "Game.Contracts";
             Assert.Equal([dependency], references);
-            Check(Path.Combine(AppContext.BaseDirectory, "TestPlugins", package + ".dll"), [dependency]);
+            Check(Path.Combine(AppContext.BaseDirectory, "TestPlugins", package + ".dll"), package == "ChessProbe" ? [dependency, "Platform.Runtime"] : [dependency]);
         }
         Check(typeof(SpaceBattle.Contracts.IGameModule).Assembly.Location, ["netstandard"]);
         Assert.Empty(typeof(BattleOutcome).Assembly.GetCustomAttributes<System.Runtime.CompilerServices.InternalsVisibleToAttribute>());
-        Check(typeof(IGamePlugin).Assembly.Location, ["netstandard", "core", "scopes", "Microsoft.CodeAnalysis", "Microsoft.CodeAnalysis.CSharp"]);
+        Check(typeof(IGamePlugin).Assembly.Location, ["netstandard", "Platform.Runtime", "core", "scopes", "Microsoft.CodeAnalysis", "Microsoft.CodeAnalysis.CSharp"]);
         var host = typeof(HostComposition).Assembly;
         foreach (var package in host.GetCustomAttributes<AssemblyMetadataAttribute>()
                      .Where(a => a.Key.StartsWith("SpaceBattle.HostPackage.", StringComparison.Ordinal)))
@@ -38,11 +38,14 @@ public sealed class RuntimeBoundaryTests
     }
 
     [Fact]
-    public void Library_Has_No_Project_Dependencies_Or_New_Friends()
+    public void Library_Depends_Only_On_Neutral_Runtime_And_Has_No_Friends()
     {
         var library = typeof(IGamePlugin).Assembly;
         var project = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "../../../../SpaceBattle.Lib/SpaceBattle.Lib.csproj"));
-        Assert.Empty(project.Descendants("ProjectReference"));
+        Assert.Equal("../Platform.Runtime/Platform.Runtime.csproj",
+            (string?)Assert.Single(project.Descendants("ProjectReference")).Attribute("Include"));
+        Check(typeof(Server).Assembly.Location, ["netstandard", "Platform.Contracts"]);
+        Check(typeof(Platform.Contracts.CallContext).Assembly.Location, ["netstandard"]);
         Assert.Empty(library.GetCustomAttributes<System.Runtime.CompilerServices.InternalsVisibleToAttribute>());
         Assert.DoesNotContain(library.DefinedTypes, type => type.Name.Contains("Fleet", StringComparison.Ordinal));
         Assert.DoesNotContain(library.GetReferencedAssemblies(), reference => reference.Name is "FleetContracts" or "FleetOrdersHost");
