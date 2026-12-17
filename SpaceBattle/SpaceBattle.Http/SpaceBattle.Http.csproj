@@ -6,11 +6,11 @@
   </PropertyGroup>
   <ItemGroup>
 
-    <ProjectReference Include="../Plugins/JwtPlayerAdapter/JwtPlayerAdapter.csproj" />
     <ProjectReference Include="../SpaceBattle.Lib/SpaceBattle.Lib.csproj" />
     <ProjectReference Include="../SpaceBattle.Http.Contracts/SpaceBattle.Http.Contracts.csproj" />
   </ItemGroup>
   <Import Project="../Plugins/*/HostPackage.props" Condition="'$(PortableGames)' != 'true'" />
+  <Import Project="../Plugins/JwtValidationHost/HostPackage.props" Condition="'$(PortableGames)' == 'true'" />
   <Import Project="../Plugins/GameLobbyHost/HostPackage.props" Condition="'$(PortableGames)' == 'true'" />
   <Import Project="../Plugins/GameProjectionHost/HostPackage.props" Condition="'$(PortableGames)' == 'true'" />
   <Import Project="../Plugins/RuleLibraryHost/HostPackage.props" Condition="'$(PortableGames)' == 'true'" />

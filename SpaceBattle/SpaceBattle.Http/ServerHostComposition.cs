@@ -29,6 +29,7 @@ internal static class ServerHostComposition
             log: new ApplicationLog(services.GetRequiredService<ILogger<ApplicationLog>>()),
             modules: services.GetServices<IServerExtension>(),
             input: services.GetRequiredService<IGameInputFacade>(),
-            snapshotWriter: services.GetService<IGameSnapshotFormatWriter>());
+            snapshotWriter: services.GetService<IGameSnapshotFormatWriter>(),
+            defaultValidator: settings => HostAuthentication.Create(services, settings));
     }
 }

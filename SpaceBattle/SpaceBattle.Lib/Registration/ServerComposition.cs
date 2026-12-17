@@ -20,6 +20,11 @@ public static class ServerComposition
     public static ServerApplication Create(ServerOptions options, ISnapshotStore? snapshots,
         Action? configureCommands, ILog? log, IEnumerable<IServerExtension> modules, IGameInputFacade input,
         IGameSnapshotFormatWriter? snapshotWriter)
+        => Create(options, snapshots, configureCommands, log, modules, input, snapshotWriter, null);
+
+    public static ServerApplication Create(ServerOptions options, ISnapshotStore? snapshots,
+        Action? configureCommands, ILog? log, IEnumerable<IServerExtension> modules, IGameInputFacade input,
+        IGameSnapshotFormatWriter? snapshotWriter, Func<ServerOptions, IPlayerTokenValidator>? defaultValidator)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(modules);
@@ -48,7 +53,10 @@ public static class ServerComposition
             }.Execute();
             IoCRegistrar.Register(ErrorDependencies.NamedActions, args => args.Length == 0
                 ? extensions.NamedActions : throw new ArgumentException("Named error actions take no arguments."));
-            new RegisterIoCDependencyServerSecurity(options) { Validator = extensions.TokenValidator }.Execute();
+            new RegisterIoCDependencyServerSecurity(options)
+            {
+                Validator = extensions.TokenValidator ?? defaultValidator?.Invoke(options)
+            }.Execute();
             configureCommands?.Invoke();
             extensions.Install(output);
             new RegisterIoCDependencyServerPolicies(options, output, extensions.Recovery).Execute();

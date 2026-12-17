@@ -21,6 +21,7 @@ public sealed class TokenAdapterTests
             await using (var host = standard.WithWebHostBuilder(builder =>
             {
                 builder.UseSetting("Server:Modules:PlayerTokens", "false");
+                if (alternative) builder.UseSetting("Server:Modules:JwtValidation", "false");
                 if (alternative) builder.ConfigureServices(services => services.AddSingleton<IServerExtension>(new Sessions()));
             }))
             {
@@ -55,6 +56,16 @@ public sealed class TokenAdapterTests
         var app = ServerComposition.Create(options, null, null, null, [sessions]);
         Assert.Same(sessions, app.Tokens);
         Assert.Throws<ArgumentNullException>(() => new RegisterIoCDependencyPlayerAuthentication(null!));
+    }
+
+    [Fact]
+    public async Task Missing_Validation_Fails_At_Startup_Even_When_Issuance_Is_Available()
+    {
+        await using var standard = new ServerHostTests.ConfiguredFactory(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()));
+        await using var host = standard.WithWebHostBuilder(builder =>
+            builder.UseSetting("Server:Modules:JwtValidation", "false"));
+        var error = Assert.Throws<InvalidOperationException>(() => host.CreateClient());
+        Assert.Contains("no player token validator", error.Message);
     }
 
     private sealed class Sessions : IServerExtension, IPlayerTokenValidator

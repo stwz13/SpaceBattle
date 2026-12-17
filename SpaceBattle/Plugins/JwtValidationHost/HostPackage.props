@@ -1,0 +1,7 @@
+<Project>
+  <ItemGroup Condition="'$(JwtAuthentication)' != 'false'">
+    <ProjectReference Include="../Plugins/JwtPlayerAdapter/JwtPlayerAdapter.csproj" />
+    <HostPackage Include="JwtValidationHost" />
+    <AssemblyMetadata Include="SpaceBattle.HostPackage.JwtValidation" Value="JwtValidationHost.dll" />
+  </ItemGroup>
+</Project>
