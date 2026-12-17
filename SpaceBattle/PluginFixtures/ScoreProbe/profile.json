@@ -1,0 +1,7 @@
+{
+  "game": "score",
+  "packages": { "score": "ScoreProbe" },
+  "command": "Record",
+  "args": { "id": "scorecard", "points": 17 },
+  "expected": { "best": 17 }
+}
