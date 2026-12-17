@@ -123,7 +123,7 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
     private static ManagedGame Create(string id)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
-        var context = Ioc.Resolve<IGameWorldFactory>(GameWorldDependencies.Factory).Create(id);
+        var context = RegisterIoCDependencyGameWorldFactory.Create(id);
         var scope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Create"));
         IGameScope executionScope;
         using (scope.Enter())

@@ -83,6 +83,19 @@ public sealed class GameWorldContractTests
 
     private sealed record PlainWorld(string Id, IGameItemStorage Storage) : IGameWorld;
 
+    [Fact]
+    public async Task Invalid_World_Is_Rejected_Before_The_Host_Is_Published()
+    {
+        var server = new Profile("wrong-id").CreateServer();
+        await server.Start().WaitAsync(Timeout);
+        try
+        {
+            Assert.Throws<InvalidOperationException>(() => server.Runtime.Start("board"));
+            Assert.Empty(server.Runtime.Games);
+        }
+        finally { await server.Stop().WaitAsync(Timeout); }
+    }
+
     private sealed class Profile(string mode) : IServerExtension, IGameWorldFactory, IBattleContextFactory
     {
         private readonly List<IGameWorld> _created = [];
@@ -102,8 +115,12 @@ public sealed class GameWorldContractTests
         }
 
         IBattleContext IBattleContextFactory.Create(string id) => Track(new BattleContextFactory().Create(id));
-        public IGameWorld Create(string id) => mode == "plain"
-            ? Track(new PlainWorld(id, new GameItemStorage())) : Track(new GameWorldFactory().Create(id));
+        public IGameWorld Create(string id) => mode switch
+        {
+            "plain" => Track(new PlainWorld(id, new GameItemStorage())),
+            "wrong-id" => new PlainWorld("other", new GameItemStorage()),
+            _ => Track(new GameWorldFactory().Create(id))
+        };
 
         private T Track<T>(T world) where T : IGameWorld
         {
