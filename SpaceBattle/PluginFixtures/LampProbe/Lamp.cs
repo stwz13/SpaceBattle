@@ -1,16 +1,19 @@
-using System.Text.Json.Nodes;
 using SpaceBattle.Contracts;
 
 namespace SpaceBattle.PluginFixtures;
 
-public sealed class Lamp : IGameModule
+public sealed class Lamp : IDataGameModule
 {
-    public void Configure(IGameModuleBuilder builder)
+    public void Configure(IDataGameBuilder builder)
     {
         builder.OwnedItem("Lamp", "switch", players => players.Single());
-        var state = builder.State("Lamp.State", () => new JsonObject { ["lit"] = false });
-        state.Command("Toggle", (lamp, _, _) => lamp["lit"] = !lamp["lit"]!.GetValue<bool>());
-        state.Project((lamp, _) => lamp.DeepClone().AsObject());
-        state.Snapshot("lamp", lamp => lamp.DeepClone(), (lamp, data) => lamp["lit"] = data["lit"]!.GetValue<bool>());
+        var state = builder.State("Lamp.State", () => new LampState { Lit = false });
+        state.Command<SwitchInput>("Toggle", (lamp, _, input) =>
+        {
+            if (input.Id != "switch") throw new ArgumentException("Unknown switch.");
+            lamp.Lit = !lamp.Lit;
+        });
+        state.Project((lamp, _) => new LampState { Lit = lamp.Lit });
+        state.Snapshot("lamp", lamp => lamp, (lamp, saved) => lamp.Lit = saved.Lit);
     }
 }

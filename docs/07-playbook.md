@@ -489,3 +489,9 @@ BattleContracts больше не предоставляет доступ к в�
 Внутри Server доступны Threads, Queues, Scheduling, Placement, Authorization, Snapshots и World. Например, Server:Threads:ThreadCount задаёт число потоков, Server:Scheduling:QuantumMilliseconds задаёт технический квант. Вложенное поле имеет приоритет над прежним плоским полем целиком, включая массивы. Удалите прежний ключ при переходе. Изменения файла требуют повторной сборки профиля.
 
 Пакет подключает IServerOptionsContributor через TryAddEnumerable и SharedServices.Describe. Configure читает собственную секцию через IServerModuleSettings.Read<T>, проверяет диапазоны и может отклонить запуск. Настройки приложения доступны из ServerOptions.ModuleSettings. Не добавляйте поля плагинов в общий класс. В HTTP-профиле пакет JWT читает Server:Jwt:Issuer, Audience и Secret. При отсутствии поля сохраняется прежнее значение JwtIssuer, JwtAudience или JwtSecret. Секрет передавайте через переменную окружения Server__Jwt__Secret. Прямой вызов ServerComposition.Create принимает уже подготовленные настройки.
+
+## Модуль с типизированными данными
+
+Пример — PluginFixtures/LampProbe. Реализуйте IDataGameModule, получите IDataGameState<T> через State и передайте Command<TArgs>, Project<TView> и Snapshot<TData>. Объекты данных определяет игра. Обязательные поля и допустимые значения задаются типами и проверками команды. Для проекции возвращайте отдельное представление состояния.
+
+На границе исполнения EncodedGameState<T> связывает IEncodedState<T> с IGameDataCodec. Встроенные JsonGameDataCodec и XmlGameDataCodec работают с документами конкретного формата. Для XML нужны типы, поддерживаемые DataContractSerializer. Смену кодека проверяет GameDataTests. Штатный HTTP-хост использует JsonModuleAdapter и сохраняет старые JSON-сообщения и снимки. Старые IGameModule и IGamePlugin по-прежнему загружаются.
