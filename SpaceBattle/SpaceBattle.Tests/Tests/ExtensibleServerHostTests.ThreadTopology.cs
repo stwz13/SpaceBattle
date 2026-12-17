@@ -37,7 +37,7 @@ public sealed partial class ExtensibleServerHostTests
             registration.UseThreadLoopFactory(loopFactory.Object);
             registration.UseThreadRemovalExecutor(removal.Object);
         });
-        var app = ServerComposition.Create(new ServerOptions
+        var app = JwtServerComposition.Create(new ServerOptions
         {
             JwtSecret = AuthenticationTests.Secret,
             ThreadCount = 2,

@@ -58,7 +58,7 @@ public class GameRulesLobbyTests
         })]);
         var library = new GameRuleLibrary(new Packages(package));
         AgreedGameStarter starter = null!;
-        var app = ServerComposition.Create(new ServerOptions
+        var app = JwtServerComposition.Create(new ServerOptions
         {
             Games = ["default-game"],
             JwtSecret = AuthenticationTests.Secret
