@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../BattleContracts/BattleContracts.csproj" />
+    <Compile Include="../PlayerPrograms/ProgramTurnProjection.cs" Link="ProgramTurnProjection.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../FleetContracts/FleetContracts.csproj" />
