@@ -57,7 +57,9 @@ jobs:
       - name: Verify portable games and combat in clean directories
         run: |
           dotnet publish SpaceBattle/SpaceBattle.Http -c Release -p:PortableGames=true -p:IsTransformWebConfigDisabled=true -o "$RUNNER_TEMP/portable-games"
-          python SpaceBattle/SpaceBattle.PluginTests/check_game_profiles.py "$RUNNER_TEMP/portable-games" "$RUNNER_TEMP/spacebattle-host" SpaceBattle/SpaceBattle.PluginTests/bin/Release/net10.0
+          dotnet build SpaceBattle/PluginFixtures/SessionProbe -c Release
+          dotnet publish SpaceBattle/SpaceBattle.Http -c Release -p:PortableGames=true -p:JwtAuthentication=false -p:IsTransformWebConfigDisabled=true -o "$RUNNER_TEMP/session-games"
+          python SpaceBattle/SpaceBattle.PluginTests/check_game_profiles.py "$RUNNER_TEMP/portable-games" "$RUNNER_TEMP/spacebattle-host" SpaceBattle/SpaceBattle.PluginTests/bin/Release/net10.0 "$RUNNER_TEMP/session-games" SpaceBattle/PluginFixtures/SessionProbe/bin/Release/net10.0/SessionProbe.dll
 
       - name: Merge coverage from all test projects
         run: |
@@ -82,4 +84,3 @@ jobs:
           recreate: true
           path: code-coverage-results.md
           header: code-coverage
-

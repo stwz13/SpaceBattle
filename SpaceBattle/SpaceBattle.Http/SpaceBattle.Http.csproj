@@ -10,10 +10,7 @@
     <ProjectReference Include="../SpaceBattle.Http.Contracts/SpaceBattle.Http.Contracts.csproj" />
   </ItemGroup>
   <Import Project="../Plugins/*/HostPackage.props" Condition="'$(PortableGames)' != 'true'" />
-  <Import Project="../Plugins/JwtValidationHost/HostPackage.props" Condition="'$(PortableGames)' == 'true'" />
-  <Import Project="../Plugins/GameLobbyHost/HostPackage.props" Condition="'$(PortableGames)' == 'true'" />
-  <Import Project="../Plugins/GameProjectionHost/HostPackage.props" Condition="'$(PortableGames)' == 'true'" />
-  <Import Project="../Plugins/RuleLibraryHost/HostPackage.props" Condition="'$(PortableGames)' == 'true'" />
+  <Import Project="../Plugins/*/PortablePackage.props" Condition="'$(PortableGames)' == 'true'" />
   <ItemGroup>
     <ProjectReference Include="@(HostPackage->'../Plugins/%(Identity)/%(Identity).csproj')" ReferenceOutputAssembly="false" />
     <Content Include="@(HostPackage->'../Plugins/%(Identity)/bin/$(Configuration)/$(TargetFramework)/%(Identity).dll')"

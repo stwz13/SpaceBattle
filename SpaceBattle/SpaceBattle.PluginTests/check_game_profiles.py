@@ -29,13 +29,19 @@ def token(key, player, game):
     return (body + b"." + encode(hmac.new(key.encode(), body, hashlib.sha256).digest())).decode()
 
 
-def play(root, published, fixtures, game, packages, command=None, args=None, expected=None):
+def play(root, published, fixtures, game, packages, command=None, args=None, expected=None, session=None):
     folder = root / game
     shutil.copytree(published, folder)
     players = ["p1", "p2"] if game in ("board", "combat") else ["p1"]
     key = secrets.token_hex(32)
     env = dict(os.environ, Server__Profile="full" if game == "combat" else "portable", Server__JwtSecret=key,
                Server__SnapshotOnStop="false", Server__RestoreOnStart="false")
+    if session:
+        env.pop("Server__JwtSecret")
+        env.update(Server__Profile="probe", Probe__Game=game, Probe__Token=key,
+                   Server__Profiles__probe__Modules__Session__Path=str(session.resolve(strict=True)))
+        for module in ("RuleLibrary", "Lobby", "Projections"):
+            env["Server__Profiles__probe__Modules__" + module] = "true"
     for name, package in packages.items():
         file = package + ".dll"
         shutil.copy2(fixtures / "TestPlugins" / file, folder)
@@ -57,7 +63,7 @@ def play(root, published, fixtures, game, packages, command=None, args=None, exp
 
     def call(method, path, data=None, player="p1"):
         payload = json.dumps(data).encode() if data is not None else None
-        headers = {"Content-Type": "application/json", "Authorization": "Bearer " + token(key, player, game)}
+        headers = {"Content-Type": "application/json", "Authorization": "Bearer " + (key if session else token(key, player, game))}
         try:
             with request.urlopen(request.Request(url + path, payload, headers, method=method), timeout=10) as response:
                 return response.read()
@@ -91,7 +97,15 @@ def play(root, published, fixtures, game, packages, command=None, args=None, exp
                 if time.monotonic() > deadline:
                     raise AssertionError((game, state))
                 time.sleep(.05)
-        print("Started", game, flush=True)
+        if session:
+            invalid = request.Request(url + f"/games/{game}/state", headers={"Authorization": "Bearer invalid"})
+            try:
+                with request.urlopen(invalid, timeout=10):
+                    raise AssertionError("Invalid session accepted")
+            except error.HTTPError as failure:
+                if failure.code != 401:
+                    raise
+        print("Started", game, published.name, flush=True)
     finally:
         host.terminate()
         try:
@@ -101,17 +115,28 @@ def play(root, published, fixtures, game, packages, command=None, args=None, exp
             host.wait(timeout=5)
 
 
-if __name__ == "__main__":
-    portable, full, fixtures = map(Path, sys.argv[1:])
-    forbidden = {"Geometry.GameValues.dll", "BattleContracts.dll", "DockerProgramHost.dll", "PlayerProgramHost.dll",
-                 "PlayerPrograms", "wwwroot", *[name + ".dll" for name in BATTLE.values()]}
-    graph = json.loads((portable / "SpaceBattle.Http.deps.json").read_text(encoding="utf-8-sig"))
+def verify_distribution(folder, required, forbidden, prefixes=()):
+    graph = json.loads((folder / "SpaceBattle.Http.deps.json").read_text(encoding="utf-8-sig"))
     dependencies = {name.split("/")[0] + ".dll" for name in graph["libraries"]}
-    if dependencies & forbidden:
-        raise AssertionError(dependencies & forbidden)
-    leaked = [file for file in portable.rglob("*") if file.name in forbidden]
-    if leaked:
-        raise AssertionError(leaked)
+    files = {file.name for file in folder.rglob("*")}
+    unexpected = {name for name in files | dependencies if name in forbidden or name.startswith(prefixes)}
+    missing = {name for name in required if not (folder / name).is_file()}
+    if unexpected or missing:
+        raise AssertionError((folder, "unexpected", unexpected, "missing", missing))
+
+
+if __name__ == "__main__":
+    if len(sys.argv) not in (4, 6):
+        sys.exit("Expected portable full fixtures [session session_dll]")
+    portable, full, fixtures = map(Path, sys.argv[1:4])
+    shared = {"SpaceBattle.Http.dll", "Game.Contracts.dll", "GameLobbyHost.dll", "GameProjectionHost.dll",
+              "RuleLibraryHost.dll"}
+    jwt = {"JwtValidationHost.dll", "JwtPlayerAdapter.dll"}
+    fleet = {"FleetOrdersHost.dll", "FleetContracts.dll"}
+    forbidden = fleet | {"Geometry.GameValues.dll", "BattleContracts.dll", "DockerProgramHost.dll",
+                         "PlayerProgramHost.dll", "PlayerPrograms", "wwwroot", *[n + ".dll" for n in BATTLE.values()]}
+    verify_distribution(full, shared | jwt | fleet, {"SessionProbe.dll"})
+    verify_distribution(portable, shared | jwt, forbidden | {"SessionProbe.dll"})
     with tempfile.TemporaryDirectory() as temp:
         directory = Path(temp)
         play(directory, portable, fixtures, "counter", {"counter": "CounterProbe"}, "Increment",
@@ -121,3 +146,10 @@ if __name__ == "__main__":
         play(directory, portable, fixtures, "lamp", {"lamp": "LampProbe"}, "Toggle",
              {"id": "switch"}, {"lit": True})
         play(directory, full, fixtures, "combat", BATTLE)
+
+        if len(sys.argv) == 6:
+            session, probe = map(Path, sys.argv[4:])
+            verify_distribution(session, shared, forbidden | jwt | {"SessionProbe.dll"},
+                                ("Microsoft.IdentityModel.", "System.IdentityModel."))
+            play(directory / "session", session, fixtures, "lamp", {"lamp": "LampProbe"}, "Toggle",
+                 {"id": "switch"}, {"lit": True}, session=probe)
