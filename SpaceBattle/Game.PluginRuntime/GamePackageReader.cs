@@ -7,6 +7,14 @@ namespace SpaceBattle.Modules;
 
 public sealed class GamePackageReader : IGamePackageReader
 {
+    private readonly IReadOnlyList<IGameCapability> _capabilities;
+    public GamePackageReader() : this([]) { }
+    public GamePackageReader(IEnumerable<IGameCapability> capabilities)
+    {
+        var registered = capabilities.ToArray();
+        _capabilities = registered.OfType<IMatchSchedules>().Any() ? registered : [new MatchSchedules(), .. registered];
+    }
+
     private static Assembly LoadAssembly(GamePluginLoadContext context, string path, bool validateOnly)
     {
         if (!validateOnly) return context.LoadFromAssemblyPath(path);
@@ -31,7 +39,7 @@ public sealed class GamePackageReader : IGamePackageReader
             using var document = settings is null ? null : JsonDocument.Parse(settings);
             return GamePluginPackage.Prepare(name, plugins.Select(type => Activator.CreateInstance(type)!)
                 .Select(instance => instance as IGamePlugin ?? new GameModuleAdapter(
-                    instance as IGameModule ?? new JsonModuleAdapter((IDataGameModule)instance))),
+                    instance as IGameModule ?? new JsonModuleAdapter((IDataGameModule)instance) { Capabilities = _capabilities })),
                 document?.RootElement ?? default);
         }
         catch (Exception error) when (error is IOException or BadImageFormatException or ReflectionTypeLoadException
