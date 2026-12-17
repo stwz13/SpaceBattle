@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="Game.ModuleRuntime/Game.ModuleRuntime.csproj" />
   <Project Path="Plugins/JwtValidationHost/JwtValidationHost.csproj" />
   <Project Path="Game.Contracts/Game.Contracts.csproj" />
   <Project Path="Plugins/FleetContracts/FleetContracts.csproj" />
