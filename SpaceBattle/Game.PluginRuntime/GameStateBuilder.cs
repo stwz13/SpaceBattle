@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 using SpaceBattle.Contracts;
 using SpaceBattle.Lib;
 
-namespace SpaceBattle.Http;
+namespace SpaceBattle.Modules;
 
 internal sealed class GameStateBuilder<T>(IGamePluginRegistration registration, GamePluginService<T> key)
     : IGameStateBuilder<T> where T : class

@@ -1,6 +1,6 @@
 <Project>
   <ItemGroup>
-    <ProjectReference Include="../Game.ModuleRuntime/Game.ModuleRuntime.csproj" />
+    <ProjectReference Include="../Game.PluginRuntime/Game.PluginRuntime.csproj" />
     <HostPackage Include="RuleLibraryHost" />
     <AssemblyMetadata Include="SpaceBattle.HostPackage.RuleLibrary" Value="RuleLibraryHost.dll" />
   </ItemGroup>

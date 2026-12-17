@@ -495,3 +495,14 @@ BattleContracts больше не предоставляет доступ к в�
 Пример — PluginFixtures/LampProbe. Реализуйте IDataGameModule, получите IDataGameState<T> через State и передайте Command<TArgs>, Project<TView> и Snapshot<TData>. Объекты данных определяет игра. Обязательные поля и допустимые значения задаются типами и проверками команды. Для проекции возвращайте отдельное представление состояния.
 
 На границе исполнения EncodedGameState<T> связывает IEncodedState<T> с IGameDataCodec. Встроенные JsonGameDataCodec и XmlGameDataCodec работают с документами конкретного формата. Для XML нужны типы, поддерживаемые DataContractSerializer. Смену кодека проверяет GameDataTests. Штатный HTTP-хост использует JsonModuleAdapter и сохраняет старые JSON-сообщения и снимки. Старые IGameModule и IGamePlugin по-прежнему загружаются.
+
+## Запуск DLL без HTTP
+
+IGamePackageReader.Read принимает имя, путь и при необходимости настройки и функцию поиска разделяемых сборок. Результат передаётся в каталог GameRuleLibrary. GamePackageReader принимает доверенные DLL. HTTP-каталог и приложение командной строки используют одинаковые адаптеры.
+
+Проверка из корня репозитория выполняется двумя командами.
+
+    dotnet build SpaceBattle/PluginFixtures/LampProbe -c Release
+    dotnet run --project SpaceBattle/PluginFixtures/ModuleProbe -c Release -- SpaceBattle/PluginFixtures/LampProbe/bin/Release/net10.0/LampProbe.dll
+
+Пример поднимает локальную партию с подтверждённым участником, переключает лампу и после восстановления проверяет второе переключение. Профиль предназначен только для локального теста.

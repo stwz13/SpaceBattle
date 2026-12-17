@@ -1,7 +1,7 @@
 using SpaceBattle.Contracts;
 using SpaceBattle.Lib;
 
-namespace SpaceBattle.Http;
+namespace SpaceBattle.Modules;
 
 internal sealed class GameModuleAdapter(IGameModule module) : IGamePlugin
 {
