@@ -8,7 +8,8 @@ public sealed class Duel : IDataGameModule, IMatchRules<Scores, Bid, PersonalSco
     {
         builder.OwnedItem("Seat", "seat1", players => players[0]);
         builder.OwnedItem("Seat", "seat2", players => players[1]);
-        builder.Require<IMatchRegistration>().Register("duel", "Bid", this);
+        var schedules = builder.Require<IMatchSchedules>();
+        builder.Require<IMatchRegistration>().Register("duel", "Bid", schedules.Schedule(this, schedules.Turns));
     }
 
     public Scores Create(IReadOnlyList<string> players) => players.Count == 2
