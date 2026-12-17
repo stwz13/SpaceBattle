@@ -5,8 +5,11 @@ internal sealed class RegisterIoCDependencyFleetAccess : ICommand
     private readonly IReadOnlyList<string> _participants;
     private readonly IReadOnlyCollection<string> _actions;
 
-    public RegisterIoCDependencyFleetAccess(IReadOnlyList<string> participants, IReadOnlyCollection<string> actions)
+    private readonly IEnumerable<IAuthorizationRule> _additional;
+    public RegisterIoCDependencyFleetAccess(IReadOnlyList<string> participants, IReadOnlyCollection<string> actions,
+        IEnumerable<IAuthorizationRule> additional)
     {
+        _additional = additional;
         ArgumentNullException.ThrowIfNull(participants);
         ArgumentNullException.ThrowIfNull(actions);
         _participants = participants;
@@ -31,6 +34,6 @@ internal sealed class RegisterIoCDependencyFleetAccess : ICommand
         }
 
         var rule = new InheritedGrantRule(tree, areas, grants);
-        new RegisterIoCDependencyAuthorizedActions(new AuthorizationPolicy([rule])).Execute();
+        new RegisterIoCDependencyAuthorizedActions(new AuthorizationPolicy([rule, .. _additional])).Execute();
     }
 }
