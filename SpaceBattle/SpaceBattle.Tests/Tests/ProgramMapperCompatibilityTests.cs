@@ -9,7 +9,7 @@ public sealed class ProgramMapperCompatibilityTests
     private static readonly ProgramOrder Order = new("ship", "Move", null);
 
     [Fact]
-    public void Missing_Profile_Fails_At_Construction_And_Nested_Profiles_Restore_The_Outer_Mapper()
+    public void Explicit_Mapper_Is_Required_And_Routes_Receipts()
     {
         var receiver = new Mock<IOrderMessageReceiver>(MockBehavior.Strict);
         receiver.Setup(r => r.ReceiveWithReceipt(It.IsAny<string>())).Returns((string text) =>
@@ -17,16 +17,9 @@ public sealed class ProgramMapperCompatibilityTests
             Assert.Equal("FleetOrder", new JsonMessageParser().Parse(text).Command);
             return (Guid?)null;
         });
-        ReceiptPlayerProgramGame Create() => new(Mock.Of<IPlayerProgramGame>(), _ => receiver.Object);
-        var adapter = FleetProgramOrderMapper.CreateLegacy(() =>
-        {
-            Assert.Throws<FormatException>(() => LegacyProgramOrders.Create<ProgramOrderSender>(
-                new NamedProgramOrderMapper("Step"), () => throw new FormatException()));
-            return Create();
-        });
-
-        Assert.Contains("IProgramOrderMapper", Assert.Throws<InvalidOperationException>(Create).Message);
-        Assert.Throws<InvalidOperationException>(() => new ProgramOrderSender(_ => receiver.Object));
+        var adapter = new ReceiptPlayerProgramGame(Mock.Of<IPlayerProgramGame>(), _ => receiver.Object,
+            new FleetProgramOrderMapper());
+        Assert.Throws<ArgumentNullException>(() => new ProgramOrderSender(_ => receiver.Object, null!));
         Assert.Null(adapter.SendOrderWithReceipt(Player, Order));
         receiver.Verify(r => r.ReceiveWithReceipt(It.IsAny<string>()), Times.Once);
     }

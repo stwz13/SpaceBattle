@@ -91,7 +91,7 @@ public class PlayerAuthorizationTests
             RuntimeFixture.Register("Messages.Command.SetFuel", args =>
             {
                 var message = (IMessage)args[0];
-                return new SetPropertyCommand(Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage.Get(message.Args.GetProperty("id").GetString()!), "Fuel", 99);
+                return new SetPropertyCommand(Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage.Get(message.Args.GetProperty("id").GetString()!), "Fuel", 99);
             });
             new RegisterIoCDependencyPlayerAuthorization(new Dictionary<string, string> { ["SetFuel"] = "id" },
                 new Dictionary<string, PlayerAccessOptions>
@@ -109,7 +109,7 @@ public class PlayerAuthorizationTests
         });
         host.Send(new AuthenticatedMessage(new Message("a", "SetFuel", JsonSerializer.SerializeToElement(new { id = itemId })), player));
         await host.Enqueue(() => Assert.Equal(allowed ? 99 : 1,
-            Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage.Get(itemId).GetProperty("Fuel")));
+            Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage.Get(itemId).GetProperty("Fuel")));
         if (!allowed) Assert.IsType<UnauthorizedAccessException>(Assert.Single(fixture.Errors.Handled).Exception);
         else Assert.Empty(fixture.Errors.Handled);
     }

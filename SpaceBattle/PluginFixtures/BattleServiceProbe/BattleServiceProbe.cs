@@ -1,12 +1,12 @@
 using SpaceBattle.Lib;
 
-public sealed class LegacyBattleProbe : IGamePlugin
+public sealed class BattleServiceProbe : IGamePlugin
 {
     private static readonly GamePluginService<IProjectileLifecycle> Lifecycle;
 
-    // Force the v1 declaration before construction, even when Configure is never called.
-    static LegacyBattleProbe() =>
-        Lifecycle = GamePluginService<IProjectileLifecycle>.Declare("World.State.ProjectileLifecycle");
+    // Force the typed declaration before construction, even when Configure is never called.
+    static BattleServiceProbe() =>
+        Lifecycle = BattleServices.Projectiles;
 
     public void Configure(IGamePluginRegistration registration) =>
         registration.RegisterService(Lifecycle, services =>

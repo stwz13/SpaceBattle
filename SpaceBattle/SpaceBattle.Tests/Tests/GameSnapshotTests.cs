@@ -15,7 +15,7 @@ public class GameSnapshotTests
     {
         new InitCommand().Execute();
         Ioc.Resolve<App.ICommand>("IoC.Scope.Current.Set", Ioc.Resolve<object>("IoC.Scope.Create")).Execute();
-        new RegisterIoCDependencyBattleContextFactory().Execute();
+        new RegisterIoCDependencyGameWorldFactory(new GameWorldFactory()).Execute();
         new RegisterIoCDependencyGameItemFactory().Execute();
         new RegisterIoCDependencyGameQuantum(TimeSpan.FromHours(1)).Execute();
         new RegisterIoCDependencyGame().Execute();
@@ -53,7 +53,7 @@ public class GameSnapshotTests
     ]);
 
     private static void Fill(IGame game, params string[] ids) => game.Post(new DelegateStep(() =>
-        ids.ToList().ForEach(id => Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage.Add(id, Ship(id)))));
+        ids.ToList().ForEach(id => Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage.Add(id, Ship(id)))));
 
     [Fact]
     public void Snapshot_Contains_Id_Kind_And_Only_Scheme_Properties_Of_Every_Item()
@@ -84,7 +84,7 @@ public class GameSnapshotTests
         string? seen = null;
         restored.Post(new DelegateStep(() =>
         {
-            var storage = Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage;
+            var storage = Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage;
             var ship = storage.Get("s2");
             seen = string.Join("|", storage.GetSnapshot().Count, ship.GetProperty("Id"), ship.GetProperty("Kind"),
                 string.Join(",", ((Vector)ship.GetProperty("Position")).Coordinates), ((Angle)ship.GetProperty("Angle")).Numerator,
@@ -102,7 +102,7 @@ public class GameSnapshotTests
         var game = Create("Battle");
         var serializer = new CommandJsonSerializer([new MessageCommandSerializer(new IoCMessageInterpreter())]);
         var json = string.Empty;
-        game.Post(new SnapshotGameCommand(game, () => Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage,
+        game.Post(new SnapshotGameCommand(game, () => Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage,
             Mock.Of<IItemSerializer>(), serializer, text => json = text));
         game.Post(new InterpretMessageCommand(new IoCMessageInterpreter(), Echo("Battle", "pending")));
         game.Execute();
@@ -149,7 +149,7 @@ public class GameSnapshotTests
     public void Snapshot_Fails_For_An_Item_With_An_Unsupported_Value()
     {
         var game = Create("Battle");
-        game.Post(new DelegateStep(() => Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage.Add("s1",
+        game.Post(new DelegateStep(() => Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage.Add("s1",
             Ioc.Resolve<IGameItemFactory>(GameItemFactoryDependencies.Factory).Create(
             [
                 KeyValuePair.Create("Id", (object)"s1"),

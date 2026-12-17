@@ -135,18 +135,18 @@ public sealed class ChessProjectionHttpTests
                 .ConfigureServices(services => services.AddShared<IPlayerProgramLanguage>(Program))
                 .ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["Server:Games:0"] = emptyGame,
-                ["Server:JwtSecret"] = "local-chess-probe-only-signing-key-not-for-deployments",
-                ["Server:AllowedCommands:2"] = "ChessMove",
-                ["Server:CommandTargets:ChessMove"] = "id",
-                ["Server:Players:alice:Commands:0"] = "ChessMove",
-                ["Server:Players:alice:Items:0"] = "white",
-                ["Server:Players:bob:Commands:0"] = "ChessMove",
-                ["Server:Players:bob:Items:0"] = "black",
+                ["Server:World:Games:0"] = emptyGame,
+                ["Server:Jwt:Secret"] = "local-chess-probe-only-signing-key-not-for-deployments",
+                ["Server:Authorization:AllowedCommands:2"] = "ChessMove",
+                ["Server:Authorization:CommandTargets:ChessMove"] = "id",
+                ["Server:Authorization:Players:alice:Commands:0"] = "ChessMove",
+                ["Server:Authorization:Players:alice:Items:0"] = "white",
+                ["Server:Authorization:Players:bob:Commands:0"] = "ChessMove",
+                ["Server:Authorization:Players:bob:Items:0"] = "black",
                 ["Server:GamePlugins:AdminToken"] = OperatorToken,
                 ["Server:GamePlugins:Storage"] = storage,
-                ["Server:SnapshotOnStop"] = "false",
-                ["Server:RestoreOnStart"] = "false"
+                ["Server:Snapshots:SnapshotOnStop"] = "false",
+                ["Server:Snapshots:RestoreOnStart"] = "false"
             }));
 
         public HttpClient ClientFor(string player)

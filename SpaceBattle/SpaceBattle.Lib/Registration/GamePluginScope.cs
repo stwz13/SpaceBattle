@@ -28,6 +28,8 @@ internal sealed class GamePluginScope(GameScope game, IGamePluginConfigurationBu
     public IDisposable Enter() => Volatile.Read(ref _active).Scope.Enter();
 
     public string[] PackageNames() => _active.Packages.Select(package => package.Name).ToArray();
+    public JsonNode? Versions() => _active.Packages.Length == 0 && _active.Plan?.AvailableActions is null && _pending == null
+        ? null : ModuleSnapshotAdapter.Capture(_active.Packages, _pending?.Packages ?? []);
     public JsonNode? Save() => _active.Packages.Length == 0 && _active.Plan?.AvailableActions is null
         ? null : JsonSerializer.SerializeToNode(PackageNames());
 
@@ -101,6 +103,11 @@ internal sealed class GamePluginScope(GameScope game, IGamePluginConfigurationBu
         {
             if (section.Save(_services) is { } data)
                 state.Add(name, data.DeepClone());
+        }
+        foreach (var schema in _active.Packages.SelectMany(package => package.Profile.Sections))
+        {
+            if (state[schema.Name] is { } value) schema.Read(schema.Version, value);
+            else if (schema.Required) throw new FormatException($"Missing section '{schema.Name}'.");
         }
         return state.Count > 0 ? state : null;
     }

@@ -51,7 +51,7 @@ public sealed class AdditiveTransactionTests
                 ["Fuel"] = 10, ["FuelConsumption"] = 3, ["Position"] = new Vector(1, 2)
             });
             var position = ship.GetProperty("Position");
-            Assert.IsType<BattleContext>(Context());
+            Assert.IsType<GameWorld>(Context());
             Assert.Same(Context().Storage, Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage));
             Assert.IsType<BurnFuelCommand>(Ioc.Resolve<Lib.ICommand>(Key<BurnFuelCommand>(), ship));
 
@@ -343,7 +343,7 @@ public sealed class AdditiveTransactionTests
         }
     }
 
-    private static IBattleContext Context() => Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context);
+    private static IGameWorld Context() => Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context);
 
     private static Lib.ICommand Action(string name, IGameItem item) =>
         Ioc.Resolve<Lib.ICommand>("Commands.Action", name, item);

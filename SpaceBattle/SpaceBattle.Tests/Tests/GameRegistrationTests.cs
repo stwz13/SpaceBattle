@@ -10,7 +10,7 @@ public class GameRegistrationTests
     {
         new InitCommand().Execute();
         SetScope(Ioc.Resolve<object>("IoC.Scope.Create"));
-        new RegisterIoCDependencyBattleContextFactory().Execute();
+        new RegisterIoCDependencyGameWorldFactory(new GameWorldFactory()).Execute();
         new RegisterIoCDependencyGameQuantum(TimeSpan.FromHours(1)).Execute();
         new RegisterIoCDependencyGame().Execute();
     }
@@ -35,7 +35,7 @@ public class GameRegistrationTests
 
     private static IGame Create(string id) => Ioc.Resolve<IGame>(GameDependencies.Create, id);
 
-    private static IBattleContext Context() => Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context);
+    private static IGameWorld Context() => Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context);
 
     private static Lib.ICommand Run(Action action) => new Step(action);
 

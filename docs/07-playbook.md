@@ -15,32 +15,32 @@
 
 ```bash
 cd SpaceBattle
-export Server__JwtSecret="замените-на-секрет-не-короче-32-байт-0000"
-export Server__Players__p1__Commands__0=CreateItem
-export Server__Players__p1__Items__0='*'
+export Server__Jwt__Secret="замените-на-секрет-не-короче-32-байт-0000"
+export Server__Authorization__Players__p1__Commands__0=CreateItem
+export Server__Authorization__Players__p1__Items__0='*'
 dotnet run --project SpaceBattle.Http -- --urls http://localhost:5000
 ```
 
-Настройки — секция `Server` в `SpaceBattle.Http/appsettings.json` (переопределяются переменными окружения вида `Server__ThreadCount`):
+Настройки — секция `Server` в `SpaceBattle.Http/appsettings.json` (переопределяются переменными окружения вида `Server__Threads__ThreadCount`):
 
 | Параметр | Значение по умолчанию | Смысл |
 |---|---|---|
-| `ThreadCount` | 2 | число серверных потоков |
-| `InboxCapacity` | 1024 | размер входящего ящика потока; также буфера переноса |
-| `RingReplicas` | 64 | виртуальных узлов на поток в кольце |
-| `QuantumMilliseconds` | 10 | квант времени игры |
-| `PriorityQueues` | true | приоритетные очереди вместо обычных |
-| `LoadTolerance` | не задан | включает ограничение нагрузки (`bounded-load-routing`), допуск, например `0.25` |
-| `LoadProbes` | 16 | число попыток подбора потока при ограничении нагрузки |
-| `Games` | `["demo"]` | игры, запускаемые при старте |
-| `AllowedCommands` | `["CreateItem","FleetOrder"]` | белый список команд |
-| `CommandTargets` | `{"CreateItem":"id","FleetOrder":"id"}` | команда → имя поля `args` с id целевого предмета |
-| `Players` | `{}` | `{ "p1": { "Commands": ["CreateItem"], "Items": ["*"] } }` |
-| `CommandAccessRules` | `{}` | команда → список правил доступа (`existing-owner`, `new-owner`, свои) |
-| `ItemKinds` | `{"Ship":["Fuel","Owner"]}` | вид → свойства для снимка |
-| `SnapshotOnStop`, `RestoreOnStart` | true | снимок при остановке и восстановление при старте |
-| `SnapshotPath` | `data/server-snapshot.json` | файл снимка |
-| `JwtIssuer`, `JwtAudience`, `JwtSecret` | `SpaceBattle`, `Players`, пусто | параметры JWT; секрет не короче 32 байт |
+| `Threads:ThreadCount` | 2 | число серверных потоков |
+| `Queues:InboxCapacity` | 1024 | размер входящего ящика потока; также буфера переноса |
+| `Placement:RingReplicas` | 64 | виртуальных узлов на поток в кольце |
+| `Scheduling:QuantumMilliseconds` | 10 | квант времени игры |
+| `Queues:PriorityQueues` | true | приоритетные очереди вместо обычных |
+| `Placement:LoadTolerance` | не задан | включает ограничение нагрузки (`bounded-load-routing`), допуск, например `0.25` |
+| `Placement:LoadProbes` | 16 | число попыток подбора потока при ограничении нагрузки |
+| `World:Games` | `["demo"]` | игры, запускаемые при старте |
+| `Authorization:AllowedCommands` | `["CreateItem","FleetOrder"]` | белый список команд |
+| `Authorization:CommandTargets` | `{"CreateItem":"id","FleetOrder":"id"}` | команда → имя поля `args` с id целевого предмета |
+| `Authorization:Players` | `{}` | `{ "p1": { "Commands": ["CreateItem"], "Items": ["*"] } }` |
+| `Authorization:CommandAccessRules` | `{}` | команда → список правил доступа (`existing-owner`, `new-owner`, свои) |
+| `World:ItemKinds` | `{"Ship":["Fuel","Owner"]}` | вид → свойства для снимка |
+| `Snapshots:SnapshotOnStop`, `Snapshots:RestoreOnStart` | true | снимок при остановке и восстановление при старте |
+| `Snapshots:SnapshotPath` | `data/server-snapshot.json` | файл снимка |
+| `Jwt:Issuer`, `Jwt:Audience`, `Jwt:Secret` | `SpaceBattle`, `Players`, пусто | параметры JWT; секрет не короче 32 байт |
 
 ## 2. Получить токен игрока и отправить сообщение
 
@@ -58,9 +58,9 @@ function New-LocalPasswordHash([string]$Password) {
     [Convert]::ToBase64String([byte[]]($salt + $hash))
 }
 
-$env:Server__JwtSecret = [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
-$env:Server__RestoreOnStart = 'false'
-$env:Server__SnapshotOnStop = 'false'
+$env:Server__Jwt__Secret = [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+$env:Server__Snapshots__RestoreOnStart = 'false'
+$env:Server__Snapshots__SnapshotOnStop = 'false'
 
 $env:PlayerTokenIssuance__Accounts__alice__PlayerId = 'p1'
 $env:PlayerTokenIssuance__Accounts__alice__PasswordHash = New-LocalPasswordHash (Read-Host 'Пароль Alice' -MaskInput)
@@ -71,9 +71,9 @@ $env:PlayerTokenIssuance__GamesByPlayer__p2__0 = 'local-jwt'
 
 $ships = @{ p1 = 's1'; p2 = 's2' }
 foreach ($player in $ships.Keys) {
-    [Environment]::SetEnvironmentVariable("Server__Players__${player}__Commands__0", 'CreateItem')
-    [Environment]::SetEnvironmentVariable("Server__Players__${player}__Commands__1", 'FleetOrder')
-    [Environment]::SetEnvironmentVariable("Server__Players__${player}__Items__0", $ships[$player])
+    [Environment]::SetEnvironmentVariable("Server__Authorization__Players__${player}__Commands__0", 'CreateItem')
+    [Environment]::SetEnvironmentVariable("Server__Authorization__Players__${player}__Commands__1", 'FleetOrder')
+    [Environment]::SetEnvironmentVariable("Server__Authorization__Players__${player}__Items__0", $ships[$player])
 }
 
 dotnet run --project ./SpaceBattle/SpaceBattle.Http --no-launch-profile -- --urls http://127.0.0.1:5000
@@ -126,7 +126,7 @@ Send-Json Post /messages (New-ShipMessage 's2' 'p2') $second
 Send-Json Post /messages @{ gameId = $game; command = 'FleetOrder'; args = @{ id = 's1'; action = 'Rotation' } } $first
 ```
 
-Допуск к выдаче задаётся в `PlayerTokenIssuance:GamesByPlayer` по идентификатору игрока. Права команд и предметов задаются отдельно в `Server:Players`. `JwtIssuer` и `JwtAudience` можно оставить штатными. После истечения срока запросите новый токен тем же способом.
+Допуск к выдаче задаётся в `PlayerTokenIssuance:GamesByPlayer` по идентификатору игрока. Права команд и предметов задаются отдельно в `Server:Authorization:Players`. `Jwt:Issuer` и `Jwt:Audience` можно оставить штатными. После истечения срока запросите новый токен тем же способом.
 
 <details>
 <summary>Исторический пример для версии до HTTP-выдачи</summary>
@@ -337,9 +337,9 @@ git log origin/B --not origin/A --oneline        # есть в B, нет в A
 
 ### Ручное создание для партий без `Fleet.Starting`
 
-Массив `["p1","p2"]` при создании лобби задаёт участников. После подтверждения правил при старте сервер создаёт область для флотилии каждого участника и выдаёт права в её пределах. Состав определяется свойством `Owner` предметов. Для добавления двух кораблей во флотилию `p1` отправьте два `CreateItem` с разными `id`, видом `Ship` и `properties.Owner = {"type":"string","value":"p1"}`. Проверка создания сверяет владельца с JWT. При восстановлении сохраните `Owner` и свойства нужных действий в `Server:ItemKinds`.
+Массив `["p1","p2"]` при создании лобби задаёт участников. После подтверждения правил при старте сервер создаёт область для флотилии каждого участника и выдаёт права в её пределах. Состав определяется свойством `Owner` предметов. Для добавления двух кораблей во флотилию `p1` отправьте два `CreateItem` с разными `id`, видом `Ship` и `properties.Owner = {"type":"string","value":"p1"}`. Проверка создания сверяет владельца с JWT. При восстановлении сохраните `Owner` и свойства нужных действий в `Server:World:ItemKinds`.
 
-Добавьте `FleetOrder` в `Server:Players:<игрок>:Commands` и разрешите нужные идентификаторы кораблей в `Items`. Штатный HTTP-хост уже добавляет сообщение в белый список и читает цель из `args.id`. Приказ в `POST /messages` с JWT игрока для `match` имеет форму:
+Добавьте `FleetOrder` в `Server:Authorization:Players:<игрок>:Commands` и разрешите нужные идентификаторы кораблей в `Items`. Штатный HTTP-хост уже добавляет сообщение в белый список и читает цель из `args.id`. Приказ в `POST /messages` с JWT игрока для `match` имеет форму:
 
 ```json
 {"gameId":"match","command":"FleetOrder","args":{"id":"s1","action":"Rotation"}}
@@ -375,7 +375,7 @@ HTTP 202 подтверждает постановку в очередь. При
 {"hasStarted":true,"isFinished":true,"winner":"p1"}
 ```
 
-Штатная схема сохраняет свойства движения, здоровья и стрельбы, если они есть у корабля. При переопределении `Server:ItemKinds` включите используемые свойства. Суффикс `?` разрешает отсутствие свойства. Возраст летящего снаряда хранится в состоянии боя и восстанавливается независимо от схемы предмета. Незавершённый бой после восстановления продолжает тики и активное движение, завершённый сохраняет победителя.
+Штатная схема сохраняет свойства движения, здоровья и стрельбы, если они есть у корабля. При переопределении `Server:World:ItemKinds` включите используемые свойства. Суффикс `?` разрешает отсутствие свойства. Возраст летящего снаряда хранится в состоянии боя и восстанавливается независимо от схемы предмета. Незавершённый бой после восстановления продолжает тики и активное движение, завершённый сохраняет победителя.
 
 ## 14. Запустить длительную операцию
 
@@ -412,23 +412,23 @@ registration.RunTick(tick, game =>
 
 ## 16. Перенести работающую партию по HTTP
 
-Проверьте наличие `PeerTransferHost.dll` в обоих процессах. Пакет включён по умолчанию. Если ранее отключали его, задайте `Server__Modules__PeerTransfer=true`. Установите `Server__JwtSecret` и `ServerTransfer__SharedKey` в обоих процессах. Используйте один общий случайный межсерверный ключ, например 32 случайных байта в шестнадцатеричной записи. Для удалённых серверов указывайте HTTPS-адреса. Обычный HTTP поддерживается для локального запуска через loopback. На обоих серверах задайте одинаковые схемы `Server:ItemKinds` для объектов партии и зарегистрируйте используемые команды.
+Проверьте наличие `PeerTransferHost.dll` в обоих процессах. Пакет включён по умолчанию. Если ранее отключали его, задайте `Server__Modules__PeerTransfer=true`. Установите `Server__Jwt__Secret` и `ServerTransfer__SharedKey` в обоих процессах. Используйте один общий случайный межсерверный ключ, например 32 случайных байта в шестнадцатеричной записи. Для удалённых серверов указывайте HTTPS-адреса. Обычный HTTP поддерживается для локального запуска через loopback. На обоих серверах задайте одинаковые схемы `Server:World:ItemKinds` для объектов партии и зарегистрируйте используемые команды.
 
 На принимающем сервере в PowerShell запустите локальную партию с отдельным идентификатором. Источник перенесёт сюда партию `demo`.
 
 ```powershell
-$env:Server__Games__0 = 'target-local'
-$env:Server__SnapshotOnStop = 'false'
-$env:Server__RestoreOnStart = 'false'
+$env:Server__World__Games__0 = 'target-local'
+$env:Server__Snapshots__SnapshotOnStop = 'false'
+$env:Server__Snapshots__RestoreOnStart = 'false'
 dotnet run --project SpaceBattle/SpaceBattle.Http -- --urls http://127.0.0.1:5001
 ```
 
 На исходном сервере в другом окне PowerShell настройте адрес получателя и запустите `demo`.
 
 ```powershell
-$env:Server__Games__0 = 'demo'
-$env:Server__SnapshotOnStop = 'false'
-$env:Server__RestoreOnStart = 'false'
+$env:Server__World__Games__0 = 'demo'
+$env:Server__Snapshots__SnapshotOnStop = 'false'
+$env:Server__Snapshots__RestoreOnStart = 'false'
 ${env:ServerTransfer__Peers__server-b} = 'http://127.0.0.1:5001'
 dotnet run --project SpaceBattle/SpaceBattle.Http -- --urls http://127.0.0.1:5000
 ```
@@ -466,7 +466,7 @@ dotnet publish SpaceBattle/SpaceBattle.Http -c Release -p:PortableGames=true -p:
 python SpaceBattle/SpaceBattle.PluginTests/check_game_profiles.py artifacts/portable artifacts/full SpaceBattle/SpaceBattle.PluginTests/bin/Release/net10.0
 ~~~
 
-Для отдельной поставки достаточно третьей команды. Она собирает HTTP-хост с JWT-адаптером, лобби, библиотекой правил и проекциями. При запуске задайте Server__Profile=portable и собственный Server__JwtSecret. Ключ Server__GamePlugins__Packages__lamp задаёт путь к LampProbe.dll. Пример конфигурации команды Toggle, прав на объект switch и согласования правил показан в check_game_profiles.py. Для своего пакета замените DLL и описание правил. Изменять Program и регистрацию серверных команд не требуется.
+Для отдельной поставки достаточно третьей команды. Она собирает HTTP-хост с JWT-адаптером, лобби, библиотекой правил и проекциями. При запуске задайте Server__Profile=portable и собственный Server__Jwt__Secret. Ключ Server__GamePlugins__Packages__lamp задаёт путь к LampProbe.dll. Пример конфигурации команды Toggle, прав на объект switch и согласования правил показан в check_game_profiles.py. Для своего пакета замените DLL и описание правил. Изменять Program и регистрацию серверных команд не требуется.
 
 Сценарий создаёт отдельные каталоги для счётчика, шахмат, лампы и боя. Он проверяет физический состав переносимой поставки и зависимости из deps.json, реальные сообщения и проекции первых трёх игр, а также согласование боевых правил и запуск партии. Пакеты для проверки берутся из каталога тестов. Для боевой партии дополнительно копируются BattleContracts и Geometry.GameValues. Исполнение боя до результата проверяет PluginComposedBattleHttpTests. Без PortableGames сохраняется штатная публикация. Профиль minimal отключает пакеты HTTP, а portable оставляет интерфейс для загрузки игр.
 
@@ -480,7 +480,7 @@ python SpaceBattle/SpaceBattle.PluginTests/check_game_profiles.py artifacts/port
 ## Подстановка фабрики мира
 
 1. Реализуйте `IGameWorldFactory.Create(string id)`. Возвращайте мир с указанным идентификатором и отдельным хранилищем для каждой партии.
-2. В `IServerExtension.Configure` вызовите `registration.UseGameWorldFactory(factory)`. Для прежней фабрики остаётся `UseBattleContextFactory`. Оба метода настраивают один слот, применяется последняя регистрация.
+2. В `IServerExtension.Configure` вызовите `registration.UseGameWorldFactory(factory)`. Для прежней фабрики остаётся `UseGameWorldFactory`. Оба метода настраивают один слот, применяется последняя регистрация.
 3. Для операций с объектами разрешайте `IGameItemStorage` по `GameItemStorageDependencies.Storage` в области партии. Для доступа к идентификатору и хранилищу вместе используйте `GameWorldDependencies.Context`. При восстановлении создаётся новый мир, куда загружаются данные снимка.
 4. Для проверки изоляции и совместимости см. `GameWorldContractTests` и `ExtensibleServerHostTests`.
 
@@ -494,9 +494,9 @@ BattleContracts больше не предоставляет доступ к в�
 
 ## Секции сервера и настройки модулей
 
-Внутри Server доступны Threads, Queues, Scheduling, Placement, Authorization, Snapshots и World. Например, Server:Threads:ThreadCount задаёт число потоков, Server:Scheduling:QuantumMilliseconds задаёт технический квант. Вложенное поле имеет приоритет над прежним плоским полем целиком, включая массивы. Удалите прежний ключ при переходе. Изменения файла требуют повторной сборки профиля.
+Внутри Server доступны Threads, Queues, Scheduling, Placement, Authorization, Snapshots и World. Например, Server:Threads:ThreadCount задаёт число потоков, Server:Scheduling:QuantumMilliseconds задаёт технический квант. Плоские ключи больше не читаются. Изменения файла требуют повторной сборки профиля.
 
-Пакет подключает IServerOptionsContributor через TryAddEnumerable и SharedServices.Describe. Configure читает собственную секцию через IServerModuleSettings.Read<T>, проверяет диапазоны и может отклонить запуск. Настройки приложения доступны из ServerOptions.ModuleSettings. Не добавляйте поля плагинов в общий класс. В HTTP-профиле пакет JWT читает Server:Jwt:Issuer, Audience и Secret. При отсутствии поля сохраняется прежнее значение JwtIssuer, JwtAudience или JwtSecret. Секрет передавайте через переменную окружения Server__Jwt__Secret. Прямой вызов ServerComposition.Create принимает уже подготовленные настройки.
+Пакет подключает IServerOptionsContributor через TryAddEnumerable и SharedServices.Describe. Configure читает собственную секцию через IServerModuleSettings.Read<T>, проверяет диапазоны и может отклонить запуск. Настройки приложения доступны из ServerOptions.ModuleSettings. Не добавляйте поля плагинов в общий класс. В HTTP-профиле пакет JWT читает Server:Jwt:Issuer, Audience и Secret. Задайте секрет до запуска. Секрет передавайте через переменную окружения Server__Jwt__Secret. Прямой вызов ServerComposition.Create принимает уже подготовленные настройки.
 
 ## Модуль с типизированными данными
 
@@ -545,9 +545,42 @@ IGamePluginRegistration остаётся входом старых плагин�
 
 ### Переход на ServerOptionsBuilder
 
-В ServerOptions остаются семь секций ядра и источник настроек модулей. В C# замените `options.ThreadCount` на `options.Threads.ThreadCount`, `options.Players` на `options.Authorization.Players`, `options.Games` на `options.World.Games`. Обновите и пересоберите внешние пакеты, использующие плоские свойства. Пример прямого запуска с JWT приведён выше. Для регистраторов Foundation, Runtime, Security и Policies сохранены конструкторы с полным профилем. Сервер передаёт им только используемые секции.
+В ServerOptions остаются семь секций ядра и источник настроек модулей. В C# замените `options.ThreadCount` на `options.Threads.ThreadCount`, `options.Players` на `options.Authorization.Players`, `options.Games` на `options.World.Games`. Обновите и пересоберите внешние пакеты, использующие плоские свойства. Пример прямого запуска с JWT приведён выше. Сервер передаёт им только используемые секции.
 
-1. В HTTP-хосте LegacyServerConfigurationAdapter выбирает значение каждого поля из вложенной секции, затем из плоского ключа при его отсутствии. Например, `Server__World__Games__0` заменяет старый список `Server__Games` целиком. JWT-плагин сам читает прежние ключи своего раздела.
+1. В HTTP-хосте укажите вложенные секции. Например, Server__World__Games__0 задаёт первую игру, Server__Jwt__Secret задаёт секрет JWT.
 2. ServerOptionsBuilder копирует исходные секции, применяет шаги Configure по порядку и проверяет число потоков, ёмкость очереди, число реплик и квант. Каждый Build повторяет шаги на новой копии. Не запускайте потоки и не выполняйте необратимые операции в Configure.
 3. HTTP-хост собирает профиль с IServerOptionsContributor. При создании экземпляра сервера ServerComposition применяет к его копии шаги AddOptions и снова проверяет результат до регистрации в IoC.
 4. Для новой секции плагина используйте собственный тип и `profile.ModuleSettings?.Read<MyOptions>("MyPlugin")`. При прямом запуске добавьте шаг `.Configure(o => o.ModuleSettings = new ModuleSettings<MyOptions>("MyPlugin", settings, o.ModuleSettings))`. Декоратор передаёт остальные имена предыдущему источнику. Источник разделяется между сборками, поэтому передавайте неизменяемые настройки плагина. Коллекции секций ядра копируются независимо.
+
+## Перенос работающей партии между двумя устройствами
+
+Два узла A и B запускают одну сборку с профилем `full`. На обоих должны быть установлены пакеты партии с одинаковыми именами, контрактами, правилами и совместимыми схемами. Профиль выбирается переменной `Server__Profile`. Для партии с автоматическими программами установите исполнитель и нужные модули на B. Процесс Docker и файлы хоста сами по сети не копируются.
+
+1. На B настройте HTTPS с сертификатом, которому доверяет A. Имя в сертификате должно совпадать с сетевым именем B. Разрешите вход на выбранный порт с A. Обычный HTTP поддерживается только на loopback для проверки на одной машине. У B не должно быть своей партии с переносимым ID. В частности, установите `Server__World__Games__0` в другое имя, если переносите demo.
+2. Задайте одинаковый случайный межсерверный ключ `ServerTransfer__SharedKey` длиной минимум 32 символа на A и B. Отдельно согласуйте открытые параметры и ключ проверки игровых JWT (`Server__Jwt__Issuer`, `Server__Jwt__Audience`, `Server__Jwt__Secret`). Никогда не подставляйте межсерверный ключ вместо JWT игрока.
+3. На A укажите `ServerTransfer__Peers__backup=https://node-b.example:8443`, заменив адрес на реальный адрес B. На A задайте отдельный случайный `ServerTransfer__OperatorToken` длиной от 32 символов. Настройки читаются при запуске. У обоих узлов должны быть собственные каталоги данных.
+4. Запросите список у A и выберите активную партию. Пример PowerShell использует переменные окружения текущего оператора и HTTPS.
+
+```powershell
+$origin = 'https://node-a.example:8443'
+$auth = @{ Authorization = "Bearer $env:ServerTransfer__OperatorToken" }
+Invoke-RestMethod "$origin/operations/transfers" -Headers $auth
+$body = @{ gameId = 'demo'; destination = 'backup' } | ConvertTo-Json
+Invoke-RestMethod "$origin/operations/transfers" -Method Post -Headers $auth -ContentType 'application/json' -Body $body
+```
+
+5. С тем же игровым JWT запросите `GET /games/demo/state` на A и B. Клиент продолжает отправлять команды на A через `POST /messages`. Сверяйте идентификаторы и развитие состояния, поскольку два чтения могут попасть в разные тики.
+
+### Что гарантирует перенос
+
+Во время подготовки A буферизует команды. До подтверждения B проверяет снимок. После подтверждения A пересылает последующие сообщения и проксирует GET для state, result, round, replay и orders/{orderId}. Прокси передаёт Bearer игрока и параметры запроса. Узел B сам проверяет JWT. Cookie и операторские заголовки не копируются. Глубина цепочки ограничена восемью переходами. При отказе до подтверждения маршрут отменяется. Если результат подтверждения неизвестен, проверьте состояние обоих узлов до ручного запуска копии.
+
+Адрес сохраняется, пока A доступен. Таблица маршрутов хранится в памяти. Чтение во время переноса ждёт завершения до RequestTimeout, при сетевой ошибке возможен 503. Не повторяйте автоматически уже отправленную команду при неизвестном результате. Загрузка программ, лобби и управление оператором не проксируются. Старые квитанции доступны только при наличии соответствующих данных на B. Для восстановления после отказа самого A нужен внешний устойчивый маршрутизатор.
+
+### Контракты модулей и снимков
+
+В extensions.moduleVersions хранятся формат 1, active и pending. Идентификатором служит имя пакета. В каждом пакете один IVersionedGamePlugin может объявить PluginProfile. Contract и Rules должны совпасть. Requires проверяется по Provides всех выбранных пакетов. Зависимости пакетов берутся из DependsOn. Если профиль не задан, применяются версии 1 и необязательные секции версии 1. При изменении семантики автор пакета должен повысить версию правил. Совпадение версий не проверяет идентичность DLL.
+
+Обязательные данные объявляйте явно через PluginSectionSchema. Шаг ISectionMigration с From = N преобразует копию данных из N в N+1. Два шага с одинаковым началом, разрывы и чтение более новой версии отклоняются. Валидатор проверяет итог до активации. Чужие необязательные секции отбрасываются. Исходная запись хранилища сохраняется до следующей успешной замены поколения. Снимки плагинов без moduleVersions отвергаются. Перед обновлением сохраните комплект старых пакетов и снимок отдельно. Откат к нему потеряет последующие ходы.
+
+Для сборки расширений используйте IGameWorldFactory, GameWorldDependencies, BattleServices, IHttpProgramOrderSubmission и явный IProgramOrderMapper. Передавайте регистраторам конкретные секции профиля. Пересоберите внешние DLL. Обновляйте оба узла до начала сетевого переноса.

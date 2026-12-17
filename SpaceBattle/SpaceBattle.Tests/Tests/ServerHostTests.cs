@@ -26,14 +26,14 @@ public class ServerHostTests
                     AuthenticationTests.Token("p", "demo"));
                 Assert.Equal(System.Net.HttpStatusCode.Accepted, response.StatusCode);
                 await ((ManagedGameHost)application.Runtime.Find("demo")).Enqueue(() =>
-                    Assert.Equal(5, Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage.Get("s").GetProperty("Fuel")));
+                    Assert.Equal(5, Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage.Get("s").GetProperty("Fuel")));
             }
             Assert.True(File.Exists(path));
             await using (var restored = new ConfiguredFactory(path))
             {
                 using var client = restored.CreateClient();
                 await ((ManagedGameHost)restored.Services.GetRequiredService<ServerApplication>().Runtime.Find("demo")).Enqueue(() =>
-                    Assert.Equal("p", Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage.Get("s").GetProperty("Owner")));
+                    Assert.Equal("p", Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage.Get("s").GetProperty("Owner")));
             }
         }
         finally { if (File.Exists(path)) File.Delete(path); }
@@ -44,13 +44,13 @@ public class ServerHostTests
         protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureAppConfiguration((_, configuration) =>
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["Server:JwtSecret"] = AuthenticationTests.Secret,
-                ["Server:Players:p:Commands:0"] = "CreateItem",
-                ["Server:Players:p:Items:0"] = "s",
-                ["Server:SnapshotPath"] = path,
-                ["Server:ThreadCount"] = "3",
-                ["Server:ItemKinds:Ship:0"] = "Owner",
-                ["Server:ItemKinds:Ship:1"] = "Fuel"
+                ["Server:Jwt:Secret"] = AuthenticationTests.Secret,
+                ["Server:Authorization:Players:p:Commands:0"] = "CreateItem",
+                ["Server:Authorization:Players:p:Items:0"] = "s",
+                ["Server:Snapshots:SnapshotPath"] = path,
+                ["Server:Threads:ThreadCount"] = "3",
+                ["Server:World:ItemKinds:Ship:0"] = "Owner",
+                ["Server:World:ItemKinds:Ship:1"] = "Fuel"
             }));
     }
 }

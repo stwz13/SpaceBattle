@@ -64,6 +64,6 @@ public sealed class GeometryModuleTests
         using (second.Scope.Enter()) new RegisterIoCDependencyItemKind("Point", ["Position"]).Execute();
         await second.Runtime.Restore(store).WaitAsync(timeout);
         await Assert.Single(second.Runtime.Games).Enqueue(() => Assert.Equal(new Vector(2, -3),
-            Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage.Get("a").GetProperty("Position"))).WaitAsync(timeout);
+            Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage.Get("a").GetProperty("Position"))).WaitAsync(timeout);
     }
 }

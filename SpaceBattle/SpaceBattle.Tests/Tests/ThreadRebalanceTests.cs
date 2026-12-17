@@ -35,7 +35,7 @@ public class ThreadRebalanceTests
             return releaseCleanup.Task;
         });
         activation.Setup(value => value.Activate()).Callback(() =>
-            Assert.Equal(restored.Id, Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Id));
+            Assert.Equal(restored.Id, Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Id));
         var substitute = new Mock<IManagedGameHost>(MockBehavior.Strict);
         substitute.SetupGet(value => value.Game).Returns(destination.Game);
         substitute.SetupGet(value => value.Thread).Returns(destination.Thread);
@@ -80,7 +80,7 @@ public class ThreadRebalanceTests
         Assert.Equal(12, item!["properties"]!["Fuel"]!["value"]!.GetValue<int>());
         Assert.Empty(document["commands"]!.AsArray());
         await host.Resume().WaitAsync(TimeSpan.FromSeconds(10));
-        await host.Enqueue(() => Assert.Single(Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage.GetSnapshot()))
+        await host.Enqueue(() => Assert.Single(Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage.GetSnapshot()))
             .WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Empty(fixture.Errors.Handled);
     }
@@ -207,7 +207,7 @@ public class ThreadRebalanceTests
         Assert.True(moved.Length < hosts.Length);
         await Task.WhenAll(hosts.Select(host => host.Enqueue(() =>
         {
-            var item = Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage.Get("s");
+            var item = Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage.Get("s");
             Assert.Equal(5, item.GetProperty("Fuel"));
             if (!moved.Contains(host)) Assert.Same(originalItems[host.Id], item);
         })));

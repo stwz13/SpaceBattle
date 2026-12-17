@@ -7,9 +7,6 @@ public sealed class ProgramOrderSender(Func<PlayerIdentity, IMessageReceiver> re
 
     private readonly IProgramOrderMapper _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
 
-    public ProgramOrderSender(Func<PlayerIdentity, IMessageReceiver> receiver)
-        : this(receiver ?? throw new ArgumentNullException(nameof(receiver)), LegacyProgramOrders.Mapper) { }
-
     public void SendOrder(PlayerIdentity player, ProgramOrder order) => _receiver(player).Receive(Write(player, order));
 
     public Guid? SendOrderWithReceipt(PlayerIdentity player, ProgramOrder order)

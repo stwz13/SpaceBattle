@@ -2,9 +2,6 @@ namespace SpaceBattle.Lib;
 
 public sealed class RegisterIoCDependencyServerPolicies(AuthorizationOptions authorization, ILog output) : ICommand
 {
-    public RegisterIoCDependencyServerPolicies(ServerOptions options, ILog output)
-        : this(options.Authorization, output) { }
-
     private readonly Func<IMessage, IErrorRecovery, IErrorRecovery> _recovery = (_, standard) => standard;
 
     internal RegisterIoCDependencyServerPolicies(AuthorizationOptions authorization, ILog output, Func<IMessage, IErrorRecovery, IErrorRecovery> recovery)

@@ -35,7 +35,7 @@ public sealed class GameSnapshotExtensionTests
         {
             RegisterIoCDependencyGameSnapshotExtension.RegisterRestore(Section, section =>
             {
-                var gameId = Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Id;
+                var gameId = Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Id;
                 var value = section.GetValue<int>();
                 return new CallbackCommand(() =>
                 {
@@ -82,7 +82,7 @@ public sealed class GameSnapshotExtensionTests
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => host.PauseAndSnapshot().WaitAsync(Timeout));
         Assert.Same(restoreError, error);
         await host.Resume().WaitAsync(Timeout);
-        await host.Enqueue(() => Assert.Equal(12, Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context)
+        await host.Enqueue(() => Assert.Equal(12, Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context)
             .Storage.Get("s").GetProperty("Fuel"))).WaitAsync(Timeout);
 
         Assert.Equal(2, attempts);

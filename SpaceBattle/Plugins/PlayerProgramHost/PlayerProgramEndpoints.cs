@@ -34,8 +34,6 @@ internal sealed class PlayerProgramEndpoints : IHttpRouteModule
         if (player.GameId != id) return Results.StatusCode(StatusCodes.Status403Forbidden);
         try
         {
-            if (context.RequestServices.GetService<IHttpProgramSubmission>() is { } legacy)
-                return await legacy.Run(context.RequestServices.GetRequiredService<PlayerProgramService>(), player, context.RequestAborted);
             if (context.RequestServices.GetService<IHttpProgramOrderSubmission>() is { } extension)
                 return await extension.Run(programs, player, context.RequestAborted);
             var order = await programs.ReadOrder(player, context.RequestAborted);

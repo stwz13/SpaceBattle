@@ -29,6 +29,7 @@ public static class RegisterIoCDependencyGamePlugins
             scope.StopTick();
             scope.SuspendMechanics();
         }));
+        RegisterIoCDependencyGameSnapshotExtension.RegisterSave(ModuleSnapshotAdapter.Key, scope.Versions);
         RegisterIoCDependencyGameSnapshotExtension.RegisterSave(SnapshotSection, scope.Save);
         RegisterIoCDependencyGameSnapshotExtension.RegisterSave(PendingSection, scope.SavePending);
         RegisterIoCDependencyGameSnapshotExtension.RegisterSave(StateSection, scope.CaptureState);
@@ -72,12 +73,13 @@ public static class RegisterIoCDependencyGamePlugins
     public static void RegisterRestore(Func<string, GamePluginPackage> load, Func<GameActionRules, GameRulePlan>? prepare = null)
     {
         ArgumentNullException.ThrowIfNull(load);
+        IoCRegistrar.Register(GameSnapshotExtensions.PrepareKey, _ => (Action<JsonObject>)new ModuleSnapshotAdapter(load).Prepare);
         RegisterIoCDependencyGameSnapshotExtension.RegisterRestore(SnapshotSection, node => new CallbackCommand(() =>
         {
             var scope = Current;
             var rules = scope.Rules;
             var plan = rules is null ? null : prepare?.Invoke(rules);
-            var packages = ReadPackages(node.AsArray(), load, plan);
+            var packages = ReadPackages(node.AsArray(), plan);
             scope.Restore(packages, plan, pending: false);
         }), priority: -1);
         RegisterIoCDependencyGameSnapshotExtension.RegisterRestore(PendingSection, node => new CallbackCommand(() =>
@@ -90,7 +92,7 @@ public static class RegisterIoCDependencyGamePlugins
                 var rules = GameInputCompatibility.ToRules(input.ReadRules(saved.ToJsonString()));
                 plan = (prepare ?? throw new FormatException("No rule library can prepare the pending configuration."))(rules);
             }
-            scope.Restore(ReadPackages(node, load, plan), plan, pending: true);
+            scope.Restore(ReadPackages(node, plan), plan, pending: true);
         }));
     }
 
@@ -101,13 +103,14 @@ public static class RegisterIoCDependencyGamePlugins
                 Ioc.Resolve<ICommandReceiver>(SerializationDependencies.AfterRestoreItems))));
     }
 
-    private static GamePluginPackage[] ReadPackages(JsonNode node, Func<string, GamePluginPackage> load, GameRulePlan? plan)
+    private static GamePluginPackage[] ReadPackages(JsonNode node, GameRulePlan? plan)
     {
         var names = (node is JsonObject document ? document["packages"] : node)?.Deserialize<string[]>();
         if (names is null || names.Any(string.IsNullOrWhiteSpace)
             || names.Distinct(StringComparer.Ordinal).Count() != names.Length
             || (names.Length == 0 && plan?.AvailableActions is null))
             throw new FormatException("Invalid game plugin package list.");
-        return names.Select(load).ToArray();
+        var prepared = Ioc.Resolve<IReadOnlyDictionary<string, GamePluginPackage>>(ModuleSnapshotAdapter.Prepared);
+        return names.Select(name => prepared[name]).ToArray();
     }
 }

@@ -128,7 +128,7 @@ public class ServerEndToEndTests
     private static Task Barrier(ServerApplication app, string game) => ((ManagedGameHost)app.Runtime.Find(game)).Enqueue(() => { });
     private static Task AssertFuel(ServerApplication app, string game, int value, string owner) => ((ManagedGameHost)app.Runtime.Find(game)).Enqueue(() =>
     {
-        var item = Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage.Get("ship");
+        var item = Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage.Get("ship");
         Assert.Equal(value, item.GetProperty("Fuel"));
         Assert.Equal(owner, item.GetProperty("Owner"));
     });
@@ -164,7 +164,7 @@ public class ServerEndToEndTests
                 RuntimeFixture.Register("Messages.Command.AddFuel", args => new CallbackCommand(() =>
                 {
                     var payload = ((IMessage)args[0]).Args;
-                    var item = Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage.Get(payload.GetProperty("id").GetString()!);
+                    var item = Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage.Get(payload.GetProperty("id").GetString()!);
                     item.SetProperty("Fuel", (int)item.GetProperty("Fuel") + payload.GetProperty("amount").GetInt32());
                 })), Log));
             services.AddShared(targets ?? new Dictionary<string, IRemoteServer>());

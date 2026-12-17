@@ -7,9 +7,10 @@ namespace SpaceBattle.Lib;
 /// <summary>A package whose declarations have been prepared without entering a game scope.</summary>
 public sealed class GamePluginPackage
 {
-    private GamePluginPackage(string name, Registration registration, string[] dependencies)
+    private GamePluginPackage(string name, Registration registration, string[] dependencies, PluginProfile profile)
     {
         Name = name;
+        Profile = profile.Freeze(name, registration.SnapshotSections.Keys);
         Dependencies = Array.AsReadOnly(dependencies);
         Commands = new Dictionary<string, Func<IGamePluginServices, object[], ICommand>>(registration.Commands, StringComparer.Ordinal);
         Services = new Dictionary<string, ServiceFactory>(registration.Services, StringComparer.Ordinal);
@@ -37,6 +38,7 @@ public sealed class GamePluginPackage
     }
 
     public IEnumerable<IGameContextOrder> OrderSchemas => Actions.Select(action => action.ContextOrder).OfType<IGameContextOrder>();
+    internal PluginProfile Profile { get; }
     public string Name { get; }
     public bool RequiresGameStart { get; }
     public IReadOnlyList<string> Dependencies { get; }
@@ -90,7 +92,8 @@ public sealed class GamePluginPackage
             && registration.DependenciesByKey.Count == 0 && registration.PropertyWriters.Count == 0
             && registration.ItemProperties.Count == 0 && registration.Initializers.Count == 0)
             throw new InvalidOperationException($"Game plugin '{name}' declares no changes.");
-        return new GamePluginPackage(name, registration, dependencies);
+        var profile = modules.OfType<IVersionedGamePlugin>().SingleOrDefault()?.Profile ?? new PluginProfile();
+        return new GamePluginPackage(name, registration, dependencies, profile);
     }
 
     private sealed class Registration(JsonElement settings) : IGamePluginRegistration
@@ -216,7 +219,6 @@ public sealed class GamePluginPackage
             var factory = new ServiceFactory(typeof(T), service.Shared, service.Inputs, services => create(services)
                 ?? throw new InvalidOperationException($"The plugin returned no service for '{service.Key}'."));
             Add(Services, service.Key, factory);
-            if (service.AlternateKey is { } alias) Add(Services, alias, factory);
         }
 
         public void RegisterSnapshotSection(string name, Func<IGamePluginServices, JsonNode?> save,

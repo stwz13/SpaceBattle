@@ -114,21 +114,21 @@ public sealed class WorldTickTests
 
     private static void Configure(IGameItemStorage storage)
     {
-        new RegisterIoCDependencyBattleContext(new BattleContext("battle", storage)).Execute();
+        new RegisterIoCDependencyGameWorld(new GameWorld("battle", storage)).Execute();
         new RegisterIoCDependencyMacroCommand().Execute();
         RegisterTicks();
     }
 
     private static void RegisterTicks() =>
         new RegisterIoCDependencyGameTicks(() => Ioc.Resolve<string[]>("Tick.Config"), () =>
-            [Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage.GetSnapshot()]).Execute();
+            [Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage.GetSnapshot()]).Execute();
 
     private static void ExecuteInGame(string id, IGameItem item)
     {
         using var scope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Create")).Enter();
         var storage = new GameItemStorage();
         storage.Add(id, item);
-        new RegisterIoCDependencyBattleContext(new BattleContext(id, storage)).Execute();
+        new RegisterIoCDependencyGameWorld(new GameWorld(id, storage)).Execute();
         Ioc.Resolve<LibCommand>(GameTickDependencies.Step).Execute();
     }
 

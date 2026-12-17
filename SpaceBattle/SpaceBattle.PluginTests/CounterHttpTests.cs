@@ -17,12 +17,10 @@ public sealed partial class CounterHttpTests
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
 
     [Fact]
-    public async Task Legacy_Counter_Snapshot_And_Uninterrupted_Game_Reach_The_Same_Count()
+    public async Task Versioned_Counter_Snapshot_And_Uninterrupted_Game_Reach_The_Same_Count()
     {
         var storage = Path.Combine(AppContext.BaseDirectory, "counter-library", Guid.NewGuid().ToString("N"));
         var store = new MemorySnapshotStore(new());
-        store.Save("count", File.ReadAllText(Path.Combine(AppContext.BaseDirectory,
-            "../../../../SpaceBattle.PluginTests/Fixtures/Counter-25ddda0.json")));
         await using (var host = new Factory(storage, "empty"))
         {
             using var admin = host.CreateClient();
@@ -36,7 +34,7 @@ public sealed partial class CounterHttpTests
             await Succeeds(alice.PostAsync(rules + "/1/confirm", null));
             await Succeeds(alice.PostAsync(rules + "/1/start", null));
             await Increment(host, 1);
-            await Increment(host, 2);
+            await host.App.Runtime.SnapshotAndStop(store).WaitAsync(Timeout);
             var loaded = Assert.Single(AppDomain.CurrentDomain.GetAssemblies(), assembly =>
                 !assembly.IsDynamic && assembly.Location.StartsWith(storage, StringComparison.OrdinalIgnoreCase));
             Assert.Equal("CounterProbe", loaded.GetName().Name);
@@ -188,30 +186,30 @@ public sealed partial class CounterHttpTests
                 .ConfigureLogging(logging => logging.ClearProviders().AddConsole())
                 .ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["Server:Games:0"] = emptyGame,
-                ["Server:JwtSecret"] = "local-counter-probe-only-signing-key-not-for-deployments",
-                ["Server:CommandTargets:Increment"] = "id",
-                ["Server:Players:alice:Items:0"] = "total",
-                ["Server:Players:bob:Items:0"] = "total",
-                ["Server:AllowedCommands:2"] = "Increment",
-                ["Server:CommandTargets:Toggle"] = "id",
-                ["Server:AllowedCommands:3"] = "Toggle",
-                ["Server:AllowedCommands:4"] = "Bid",
-                ["Server:CommandTargets:Bid"] = "id",
-                ["Server:Players:alice:Items:2"] = "seat1",
-                ["Server:Players:bob:Items:2"] = "seat2",
-                ["Server:Players:alice:Commands:2"] = "Bid",
-                ["Server:Players:bob:Commands:2"] = "Bid",
-                ["Server:Players:alice:Items:1"] = "switch",
-                ["Server:Players:bob:Items:1"] = "switch",
-                ["Server:Players:alice:Commands:1"] = "Toggle",
-                ["Server:Players:bob:Commands:1"] = "Toggle",
-                ["Server:Players:alice:Commands:0"] = "Increment",
-                ["Server:Players:bob:Commands:0"] = "Increment",
+                ["Server:World:Games:0"] = emptyGame,
+                ["Server:Jwt:Secret"] = "local-counter-probe-only-signing-key-not-for-deployments",
+                ["Server:Authorization:CommandTargets:Increment"] = "id",
+                ["Server:Authorization:Players:alice:Items:0"] = "total",
+                ["Server:Authorization:Players:bob:Items:0"] = "total",
+                ["Server:Authorization:AllowedCommands:2"] = "Increment",
+                ["Server:Authorization:CommandTargets:Toggle"] = "id",
+                ["Server:Authorization:AllowedCommands:3"] = "Toggle",
+                ["Server:Authorization:AllowedCommands:4"] = "Bid",
+                ["Server:Authorization:CommandTargets:Bid"] = "id",
+                ["Server:Authorization:Players:alice:Items:2"] = "seat1",
+                ["Server:Authorization:Players:bob:Items:2"] = "seat2",
+                ["Server:Authorization:Players:alice:Commands:2"] = "Bid",
+                ["Server:Authorization:Players:bob:Commands:2"] = "Bid",
+                ["Server:Authorization:Players:alice:Items:1"] = "switch",
+                ["Server:Authorization:Players:bob:Items:1"] = "switch",
+                ["Server:Authorization:Players:alice:Commands:1"] = "Toggle",
+                ["Server:Authorization:Players:bob:Commands:1"] = "Toggle",
+                ["Server:Authorization:Players:alice:Commands:0"] = "Increment",
+                ["Server:Authorization:Players:bob:Commands:0"] = "Increment",
                 ["Server:GamePlugins:AdminToken"] = OperatorToken,
                 ["Server:GamePlugins:Storage"] = storage,
-                ["Server:SnapshotOnStop"] = "false",
-                ["Server:RestoreOnStart"] = "false"
+                ["Server:Snapshots:SnapshotOnStop"] = "false",
+                ["Server:Snapshots:RestoreOnStart"] = "false"
             }));
 
         public HttpClient ClientFor(string player)

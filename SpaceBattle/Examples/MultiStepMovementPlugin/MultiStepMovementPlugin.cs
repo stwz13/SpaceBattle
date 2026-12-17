@@ -19,7 +19,7 @@ public sealed class MultiStepMovementPlugin : IGamePlugin
         registration.RegisterSnapshotSection("multiStepMovement",
             services => services.Resolve<MultiStepMovementHistory>(History.Key).Save(),
             (services, data) => services.Resolve<MultiStepMovementHistory>(History.Key)
-                .Restore(data, services.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage));
+                .Restore(data, services.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage));
     }
 
     private static ICommand WritePosition(IGamePluginServices services, object[] arguments) =>

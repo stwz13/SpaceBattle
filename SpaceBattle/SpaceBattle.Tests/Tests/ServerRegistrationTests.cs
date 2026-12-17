@@ -19,7 +19,7 @@ public class ServerRegistrationTests
         Ioc.Resolve<App.ICommand>("IoC.Scope.Current.Set", Ioc.Resolve<object>("IoC.Scope.Create")).Execute();
         new RegisterIoCDependencyExceptionFactory().Execute();
         Register(ServerThreadDependencies.ExceptionHandler, _ => _handler);
-        new RegisterIoCDependencyBattleContextFactory().Execute();
+        new RegisterIoCDependencyGameWorldFactory(new GameWorldFactory()).Execute();
         new RegisterIoCDependencyGameQuantum(TimeSpan.FromHours(1)).Execute();
         new RegisterIoCDependencyGame().Execute();
         new RegisterIoCDependencyServerThread().Execute();

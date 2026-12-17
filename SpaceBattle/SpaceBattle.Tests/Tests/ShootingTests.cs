@@ -231,15 +231,15 @@ public class ShootingTests
         var parent = Ioc.Resolve<object>("IoC.Scope.Current");
         var firstScope = Ioc.Resolve<object>("IoC.Scope.Create");
         var secondScope = Ioc.Resolve<object>("IoC.Scope.Create");
-        var first = new BattleContextFactory().Create("First");
-        var second = new BattleContextFactory().Create("Second");
+        var first = new GameWorldFactory().Create("First");
+        var second = new GameWorldFactory().Create("Second");
         try
         {
             SetScope(firstScope);
-            new RegisterIoCDependencyBattleContext(first).Execute();
+            new RegisterIoCDependencyGameWorld(first).Execute();
             action.Execute();
             SetScope(secondScope);
-            new RegisterIoCDependencyBattleContext(second).Execute();
+            new RegisterIoCDependencyGameWorld(second).Execute();
             action.Execute();
             SetScope(firstScope);
             action.Execute();

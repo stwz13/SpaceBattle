@@ -205,7 +205,7 @@ public sealed partial class StartingFleetHttpTests
         properties = new Dictionary<string, object> { ["Owner"] = new { type = "string", value = "p1" } },
     });
 
-    private static IGameItemStorage Items() => Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage;
+    private static IGameItemStorage Items() => Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage;
 
     private sealed class Factory(IStartingFleetPlanner? planner = null, string spareGame = "source-host", bool probeKind = false,
         Action<IWebHostBuilder>? configure = null) : WebApplicationFactory<Program>
@@ -226,15 +226,15 @@ public sealed partial class StartingFleetHttpTests
             {
                 configuration.AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["Server:JwtSecret"] = AuthenticationTests.Secret,
-                    ["Server:Games:0"] = spareGame,
-                    ["Server:SnapshotOnStop"] = "false",
-                    ["Server:RestoreOnStart"] = "false",
-                    ["Server:Players:p1:Commands:0"] = "FleetOrder",
-                    ["Server:Players:p1:Commands:1"] = "CreateItem",
-                    ["Server:Players:p1:Items:0"] = "*",
-                    ["Server:Players:p2:Commands:0"] = "FleetOrder",
-                    ["Server:Players:p2:Items:0"] = "*",
+                    ["Server:Jwt:Secret"] = AuthenticationTests.Secret,
+                    ["Server:World:Games:0"] = spareGame,
+                    ["Server:Snapshots:SnapshotOnStop"] = "false",
+                    ["Server:Snapshots:RestoreOnStart"] = "false",
+                    ["Server:Authorization:Players:p1:Commands:0"] = "FleetOrder",
+                    ["Server:Authorization:Players:p1:Commands:1"] = "CreateItem",
+                    ["Server:Authorization:Players:p1:Items:0"] = "*",
+                    ["Server:Authorization:Players:p2:Commands:0"] = "FleetOrder",
+                    ["Server:Authorization:Players:p2:Items:0"] = "*",
                 });
             });
         }

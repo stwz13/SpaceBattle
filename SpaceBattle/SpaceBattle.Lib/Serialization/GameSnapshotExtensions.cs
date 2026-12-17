@@ -5,6 +5,7 @@ namespace SpaceBattle.Lib;
 
 internal static class GameSnapshotExtensions
 {
+    internal const string PrepareKey = "Serialization.PrepareExtensions";
     public static string RestoreKey(string name) => "Serialization.RestoreExtension." + name;
     internal static string RestorePriorityKey(string name) => "Serialization.RestorePriority." + name;
 
@@ -21,6 +22,11 @@ internal static class GameSnapshotExtensions
         if (game is not IManagedGame managed) throw new FormatException("Snapshot extensions require a game scope.");
         using var scope = managed.Scope.Enter();
         IoCRegistrar.Register(SerializationDependencies.AfterRestoreItems, _ => afterItems);
+        if (ScopeExecution.TryResolve<Action<JsonObject>>(PrepareKey, out var prepare))
+        {
+            extensions = extensions.DeepClone().AsObject();
+            prepare(extensions);
+        }
         var registered = TransactionScopeBindings.Inherited().SelectMany(scope => scope.Keys).ToHashSet(StringComparer.Ordinal);
         foreach (var extension in extensions.Where(section => SnapshotSection.CanRead(section, registered))
                      .OrderBy(section => Priority(section.Key, registered)).ToArray())

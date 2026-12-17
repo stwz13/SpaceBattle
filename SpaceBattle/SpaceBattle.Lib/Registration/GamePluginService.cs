@@ -3,7 +3,7 @@ namespace SpaceBattle.Lib;
 /// <summary>A typed service key for a game's scope.</summary>
 public sealed class GamePluginService<T> where T : class
 {
-    private static readonly PluginServiceAliasAttribute[] Aliases = PluginServiceAliasAttribute.For(typeof(T));
+    private static readonly PluginServiceLifetimeAttribute[] Lifetimes = PluginServiceLifetimeAttribute.For(typeof(T));
 
     internal GamePluginService(string key, bool shared = false)
     {
@@ -19,11 +19,9 @@ public sealed class GamePluginService<T> where T : class
         ArgumentNullException.ThrowIfNull(input);
         return new(Key, Shared)
         {
-            AlternateKey = AlternateKey,
             Inputs = [.. Inputs, (input.Key, typeof(TInput))]
         };
     }
-    internal string? AlternateKey { get; private init; }
 
     /// <summary>Declares a plugin-owned service with one instance per game and factory.</summary>
     public static GamePluginService<T> Declare(string key) => Create(key, shared: true);
@@ -34,14 +32,10 @@ public sealed class GamePluginService<T> where T : class
     private static GamePluginService<T> Create(string key, bool shared)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        var export = Aliases.SingleOrDefault(entry => entry.Key == key || entry.Alias == key);
-        var canonical = export?.Key ?? key;
-        if (!canonical.StartsWith("Plugins.", StringComparison.Ordinal) || canonical.Length == "Plugins.".Length
-            || canonical != canonical.Trim() || export is not null && export.Shared != shared)
+        var export = Lifetimes.SingleOrDefault(entry => entry.Key == key);
+        if (!key.StartsWith("Plugins.", StringComparison.Ordinal) || key.Length == "Plugins.".Length
+            || key != key.Trim() || export is not null && export.Shared != shared)
             throw new ArgumentException("Expected a service under 'Plugins.' with its declared lifetime.", nameof(key));
-        return new GamePluginService<T>(key, shared)
-        {
-            AlternateKey = export?.Alias == key ? canonical : export?.Alias
-        };
+        return new GamePluginService<T>(key, shared);
     }
 }

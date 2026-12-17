@@ -7,7 +7,6 @@ public sealed class RegisterIoCDependencyGameWorldFactory(IGameWorldFactory fact
     public void Execute()
     {
         IoCRegistrar.Register(GameWorldDependencies.Factory, _ => _factory);
-        LegacyWorldBindings.RegisterFactory(_factory);
     }
 
     internal static IGameWorld Create(string id)
