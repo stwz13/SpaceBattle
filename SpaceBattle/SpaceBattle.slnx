@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="Platform.Runtime/Platform.Runtime.csproj" />
   <Project Path="Platform.Tests/Platform.Tests.csproj" />
   <Project Path="Platform.Contracts/Platform.Contracts.csproj" />
   <Project Path="Game.PluginRuntime/Game.PluginRuntime.csproj" />
