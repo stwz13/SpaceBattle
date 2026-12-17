@@ -92,7 +92,7 @@ public sealed class BattleRulesPlugin(TimeProvider clock) : IGamePlugin
     {
         if (!progress.IsFinished) return;
         services.Resolve<ICommand>(GameTickDependencies.Stop).Execute();
-        BattleExecution.Current().Complete(services.Resolve<IManagedGameHost>(GamePluginDependencies.Host),
+        BattleExecutionExtensions.CurrentExecution().Complete(services.Resolve<IManagedGameHost>(GamePluginDependencies.Host),
             BattleOutcome.From(progress, failed: false));
     }
 

@@ -12,6 +12,8 @@ internal sealed class GamePluginLoadContext(string path, bool collectible = fals
 
     protected override Assembly? Load(AssemblyName name)
     {
+        var api = typeof(SpaceBattle.Contracts.IGameModule).Assembly;
+        if (name.Name == api.GetName().Name) return api;
         if (name.Name == Contract.GetName().Name)
             return Contract;
         if (name.Name is "core" or "scopes" || name.Name?.EndsWith(".GameValues", StringComparison.Ordinal) == true)

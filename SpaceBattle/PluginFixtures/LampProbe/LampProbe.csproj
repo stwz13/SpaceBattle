@@ -4,5 +4,5 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
-  <ItemGroup><ProjectReference Include="../../SpaceBattle.Lib/SpaceBattle.Lib.csproj" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="../../Game.Contracts/Game.Contracts.csproj" /></ItemGroup>
 </Project>

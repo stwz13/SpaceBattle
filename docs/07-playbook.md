@@ -475,3 +475,11 @@ python SpaceBattle/SpaceBattle.PluginTests/check_game_profiles.py artifacts/port
 2. В `IServerExtension.Configure` вызовите `registration.UseGameWorldFactory(factory)`. Для прежней фабрики остаётся `UseBattleContextFactory`. Оба метода настраивают один слот, применяется последняя регистрация.
 3. Для операций с объектами разрешайте `IGameItemStorage` по `GameItemStorageDependencies.Storage` в области партии. Для доступа к идентификатору и хранилищу вместе используйте `GameWorldDependencies.Context`. При восстановлении создаётся новый мир, куда загружаются данные снимка.
 4. Для проверки изоляции и совместимости см. `GameWorldContractTests` и `ExtensibleServerHostTests`.
+
+## Игра только на Game.Contracts
+
+Соберите библиотеку .NET 10 со ссылкой на Game.Contracts.csproj. Внешнему модулю достаточно пространства имён SpaceBattle.Contracts. Пример находится в SpaceBattle/PluginFixtures/LampProbe. Реализуйте публичный класс IGameModule с конструктором без параметров. В Configure объявите объект через OwnedItem и создайте описание состояния через State. Фабрика должна возвращать новый объект на каждую партию. Через Command зарегистрируйте обработчик, через Project выдавайте разрешённые данные игроку, через Snapshot задайте запись и восстановление секции с постоянным именем. Возвращайте отдельные JSON-узлы без ссылок на изменяемое состояние.
+
+Загрузите DLL игры через библиотеку правил. Game.Contracts.dll поставляется с хостом. Загрузчик использует общий экземпляр контрактов. Адаптер проверяет участие отправителя, а разрешения конкретной роли и проверка аргументов остаются обязанностью механики. Формат секции lamp сохранён. Прежние IGamePlugin продолжают загружаться, они нужны для расширенного API макросов и адаптеров. При миграции сохраняйте ключи команд и секций снимков. Не регистрируйте один класс по обоим API, приоритет получает IGamePlugin.
+
+BattleContracts больше не предоставляет доступ к внутренним типам. Обновите BattleRulesPlugin и BattlePresentationHost вместе с ним. Для настройки политики доступны RegisterBattleExecution, UseBattleExecution и DecorateBattleExecution.

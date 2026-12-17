@@ -1,25 +1,16 @@
 using System.Text.Json.Nodes;
-using SpaceBattle.Lib;
+using SpaceBattle.Contracts;
 
 namespace SpaceBattle.PluginFixtures;
 
-public sealed class Lamp : IGamePlugin
+public sealed class Lamp : IGameModule
 {
-    private static readonly GamePluginService<JsonObject> State = GamePluginService<JsonObject>.Declare("Plugins.Lamp.State");
-
-    public void Configure(IGamePluginRegistration registration)
+    public void Configure(IGameModuleBuilder builder)
     {
-        registration.RegisterItemKind(new GamePluginItemKind("Lamp", ["Owner"], serverManaged: true));
-        registration.RegisterInitialization(s => s.Resolve<IItemCreator>(ItemDependencies.Creator)
-            .Create("Lamp", "switch", [new("Owner", s.Resolve<IReadOnlyList<string>>(GamePluginDependencies.Participants).Single())]));
-        registration.RegisterService(State, _ => new JsonObject { ["lit"] = false });
-        registration.RegisterCommand(MessageDependencies.CommandKey("Toggle"), (services, _) => new CallbackCommand(() =>
-        {
-            var state = services.Resolve<JsonObject>(State.Key);
-            state["lit"] = !state["lit"]!.GetValue<bool>();
-        }));
-        registration.RegisterService(GameProjections.State, s => _ => s.Resolve<JsonObject>(State.Key).DeepClone().AsObject());
-        registration.RegisterSnapshotSection("lamp", s => s.Resolve<JsonObject>(State.Key).DeepClone(),
-            (s, node) => s.Resolve<JsonObject>(State.Key)["lit"] = node["lit"]!.GetValue<bool>());
+        builder.OwnedItem("Lamp", "switch", players => players.Single());
+        var state = builder.State("Lamp.State", () => new JsonObject { ["lit"] = false });
+        state.Command("Toggle", (lamp, _, _) => lamp["lit"] = !lamp["lit"]!.GetValue<bool>());
+        state.Project((lamp, _) => lamp.DeepClone().AsObject());
+        state.Snapshot("lamp", lamp => lamp.DeepClone(), (lamp, data) => lamp["lit"] = data["lit"]!.GetValue<bool>());
     }
 }
