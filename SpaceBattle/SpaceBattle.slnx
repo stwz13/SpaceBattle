@@ -13,6 +13,7 @@
   <Project Path="Plugins/PeerTransferHost/PeerTransferHost.csproj" />
   <Project Path="Plugins/DockerProgramHost/DockerProgramHost.csproj" />
   <Project Path="Plugins/PlayerProgramHost/PlayerProgramHost.csproj" />
+  <Project Path="Plugins/PlayerPrograms/PlayerPrograms.csproj" />
   <Project Path="Plugins/PlayerTokenHost/PlayerTokenHost.csproj" />
   <Project Path="SpaceBattle.Http.Contracts/SpaceBattle.Http.Contracts.csproj" />
   <Project Path="SpaceBattle.Lib/SpaceBattle.Lib.csproj" />

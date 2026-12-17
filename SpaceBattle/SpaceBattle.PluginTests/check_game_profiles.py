@@ -30,6 +30,7 @@ def token(key, player, game):
 
 
 def play(root, published, fixtures, game, packages, command=None, args=None, expected=None, session=None):
+    print("Loading", game, published.name, flush=True)
     folder = root / game
     shutil.copytree(published, folder)
     players = ["p1", "p2"] if game in ("board", "combat") else ["p1"]
@@ -44,11 +45,11 @@ def play(root, published, fixtures, game, packages, command=None, args=None, exp
             env["Server__Profiles__probe__Modules__" + module] = "true"
     for name, package in packages.items():
         file = package + ".dll"
-        shutil.copy2(fixtures / "TestPlugins" / file, folder)
+        shutil.copy2(fixtures / file, folder)
         env["Server__GamePlugins__Packages__" + name] = file
     if game == "combat":
         for file in ("BattleContracts.dll", "Geometry.GameValues.dll"):
-            shutil.copy2(fixtures / file, folder)
+            shutil.copy2(fixtures.parent / file, folder)
         env["Server__GamePlugins__SharedAssemblies__BattleContracts"] = "BattleContracts.dll"
     if command:
         env["Server__AllowedCommands__2"] = command
@@ -81,6 +82,7 @@ def play(root, published, fixtures, game, packages, command=None, args=None, exp
                 break
             except error.URLError:
                 time.sleep(.1)
+        print("Executing", game, flush=True)
         rules = f"/games/{game}/rules"
         call("POST", rules + "/lobby", players)
         call("PUT", rules, dict(actions={}, plugins=list(packages)))
@@ -105,7 +107,10 @@ def play(root, published, fixtures, game, packages, command=None, args=None, exp
             except error.HTTPError as failure:
                 if failure.code != 401:
                     raise
-        print("Started", game, published.name, flush=True)
+        digest = hashlib.sha256((folder / "SpaceBattle.Lib.dll").read_bytes()).hexdigest()
+        if digest != hashlib.sha256((published / "SpaceBattle.Lib.dll").read_bytes()).hexdigest():
+            raise AssertionError(f"{game} changed the engine")
+        print("Passed", game, published.name, "engine SHA256", digest, flush=True)
     finally:
         host.terminate()
         try:
@@ -126,16 +131,17 @@ def verify_distribution(folder, required, forbidden, prefixes=()):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in (4, 6):
-        sys.exit("Expected portable full fixtures [session session_dll]")
+    if len(sys.argv) not in (4, 6, 7):
+        sys.exit("Expected portable full fixtures [session session_dll [external_profile]]")
     portable, full, fixtures = map(Path, sys.argv[1:4])
+    fixtures = fixtures / "TestPlugins"
     shared = {"SpaceBattle.Http.dll", "Game.Contracts.dll", "GameLobbyHost.dll", "GameProjectionHost.dll",
               "RuleLibraryHost.dll"}
     jwt = {"JwtValidationHost.dll", "JwtPlayerAdapter.dll"}
     fleet = {"FleetOrdersHost.dll", "FleetContracts.dll"}
     forbidden = fleet | {"Geometry.GameValues.dll", "BattleContracts.dll", "DockerProgramHost.dll",
-                         "PlayerProgramHost.dll", "PlayerPrograms", "wwwroot", *[n + ".dll" for n in BATTLE.values()]}
-    verify_distribution(full, shared | jwt | fleet, {"SessionProbe.dll"})
+                         "PlayerProgramHost.dll", "PlayerPrograms.dll", "PlayerPrograms", "wwwroot", *[n + ".dll" for n in BATTLE.values()]}
+    verify_distribution(full, shared | jwt | fleet | {"PlayerPrograms.dll"}, {"SessionProbe.dll"})
     verify_distribution(portable, shared | jwt, forbidden | {"SessionProbe.dll"})
     with tempfile.TemporaryDirectory() as temp:
         directory = Path(temp)
@@ -147,8 +153,12 @@ if __name__ == "__main__":
              {"id": "switch"}, {"lit": True})
         play(directory, full, fixtures, "combat", BATTLE)
 
-        if len(sys.argv) == 6:
-            session, probe = map(Path, sys.argv[4:])
+        if len(sys.argv) == 7:
+            profile = Path(sys.argv[6]).resolve(strict=True)
+            play(directory, portable, profile.parent, **json.loads(profile.read_text(encoding="utf-8-sig")))
+
+        if len(sys.argv) >= 6:
+            session, probe = map(Path, sys.argv[4:6])
             verify_distribution(session, shared, forbidden | jwt | {"SessionProbe.dll"},
                                 ("Microsoft.IdentityModel.", "System.IdentityModel."))
             play(directory / "session", session, fixtures, "lamp", {"lamp": "LampProbe"}, "Toggle",

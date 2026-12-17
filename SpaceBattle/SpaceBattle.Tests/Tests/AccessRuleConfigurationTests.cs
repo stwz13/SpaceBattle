@@ -86,7 +86,7 @@ public class AccessRuleConfigurationTests
             Players = new() { ["p"] = new() { Commands = ["Custom"], Items = ["s"] } },
             CommandAccessRules = new() { ["Custom"] = ["first", "second"] }
         };
-        var app = ServerComposition.Create(options, configureCommands: () =>
+        var app = JwtServerComposition.Create(options, configureCommands: () =>
         {
             RuntimeFixture.Register(AuthenticationDependencies.AccessRule("first"), _ => new RecordRule(order, 1));
             RuntimeFixture.Register(AuthenticationDependencies.AccessRule("second"), _ => new RecordRule(order, 2));
