@@ -41,7 +41,7 @@ public sealed class ProgramOrderRoutingTests
         var messages = new List<string>();
         var receiver = new Mock<IMessageReceiver>();
         receiver.Setup(r => r.Receive(It.IsAny<string>())).Callback<string>(messages.Add);
-        var sender = new ProgramOrderSender(_ => receiver.Object);
+        var sender = FleetProgramOrderMapper.CreateLegacy(() => new ProgramOrderSender(_ => receiver.Object));
         sender.SendOrder(player, new ProgramOrder("s1", "Move", null));
         sender.SendOrder(player, new ProgramOrder("t1", "Refuel", new Dictionary<string, string> { ["Target"] = "s1" }));
         Assert.Equal("""{"gameId":"duel","command":"FleetOrder","args":{"id":"s1","action":"Move"}}""", messages[0]);

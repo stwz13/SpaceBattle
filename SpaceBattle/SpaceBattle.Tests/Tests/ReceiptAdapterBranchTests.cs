@@ -139,7 +139,7 @@ public sealed class ReceiptAdapterBranchTests
         var order = new ProgramOrder("ship", "Rotation", null);
         var game = new Mock<IPlayerProgramGame>();
         var receiver = new Mock<IMessageReceiver>(MockBehavior.Strict);
-        var adapter = new ReceiptPlayerProgramGame(game.Object, _ => receiver.Object);
+        var adapter = FleetProgramOrderMapper.CreateLegacy(() => new ReceiptPlayerProgramGame(game.Object, _ => receiver.Object));
 
         Assert.Null(adapter.SendOrderWithReceipt(player, order));
         adapter.SendOrder(player, order);
@@ -152,11 +152,11 @@ public sealed class ReceiptAdapterBranchTests
     {
         var player = new PlayerIdentity("p1", "demo", false);
         var receiver = new Mock<IMessageReceiver>();
-        var sender = new ProgramOrderSender(identity =>
+        var sender = FleetProgramOrderMapper.CreateLegacy(() => new ProgramOrderSender(identity =>
         {
             Assert.Same(player, identity);
             return receiver.Object;
-        });
+        }));
 
         Assert.Null(sender.SendOrderWithReceipt(player, new ProgramOrder("s1", "Rotation", null)));
         receiver.Verify(target => target.Receive(It.Is<string>(text => text.Contains("\"gameId\":\"demo\"") &&
