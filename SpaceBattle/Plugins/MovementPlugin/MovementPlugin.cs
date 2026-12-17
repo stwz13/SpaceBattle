@@ -42,8 +42,8 @@ public sealed class MovementPlugin : IGamePlugin
         registration.RequireDependency<ICommand>(MovementDependencies.WritePosition);
         registration.RegisterPropertyWriter<IMoving>(nameof(IMoving.Position), (services, item, value, write) =>
             services.Resolve<ICommand>(MovementDependencies.WritePosition, item, value, write));
-        RegisterToggle(registration, "StartMovement", MovementDependencies.Start, true);
-        RegisterToggle(registration, "StopMovement", MovementDependencies.Stop, false);
+        RegisterToggle(registration, registration, "StartMovement", MovementDependencies.Start, true);
+        RegisterToggle(registration, registration, "StopMovement", MovementDependencies.Stop, false);
 
         var steps = commands.Select(GeneratedNames.CommandDependency).ToArray();
         registration.RegisterAction(new GamePluginAction("Movement", steps, steps, fixedSequence: true));
@@ -65,10 +65,11 @@ public sealed class MovementPlugin : IGamePlugin
     private static IGameItemStorage Storage(IGamePluginServices services) =>
         services.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage);
 
-    private static void RegisterToggle(IGamePluginRegistration registration, string name, string key, bool active)
+    private static void RegisterToggle(IPluginCommandRegistration commands, IPluginRuleRegistration rules,
+        string name, string key, bool active)
     {
-        registration.RegisterCommand(key, (services, args) => new CallbackCommand(() =>
+        commands.RegisterCommand(key, (services, args) => new CallbackCommand(() =>
             services.Resolve<WorldMovement>(Movement.Key).SetActive((IGameItem)args[0], active, services.Undo)));
-        registration.RegisterAction(new GamePluginAction(name, [key], [key], fixedSequence: true));
+        rules.RegisterAction(new GamePluginAction(name, [key], [key], fixedSequence: true));
     }
 }

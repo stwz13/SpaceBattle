@@ -506,3 +506,7 @@ IGamePackageReader.Read принимает имя, путь и при необх
     dotnet run --project SpaceBattle/PluginFixtures/ModuleProbe -c Release -- SpaceBattle/PluginFixtures/LampProbe/bin/Release/net10.0/LampProbe.dll
 
 Пример поднимает локальную партию с подтверждённым участником, переключает лампу и после восстановления проверяет второе переключение. Профиль предназначен только для локального теста.
+
+## Узкая регистрация игровых пакетов
+
+IGamePluginRegistration остаётся входом старых плагинов. Из Configure передавайте потребителю необходимые контракты IPluginCommandRegistration, IPluginServiceRegistration, IPluginSnapshotRegistration, IPluginMacroRegistration, IPluginLifecycleRegistration, IPluginItemRegistration, IPluginRuleRegistration или IPluginCodeGenerationRegistration. Они записывают декларации в одну регистрацию пакета. Один ключ нельзя занять два раза через разные входы. Примеры — GameStateBuilder и MovementPlugin.RegisterToggle.
