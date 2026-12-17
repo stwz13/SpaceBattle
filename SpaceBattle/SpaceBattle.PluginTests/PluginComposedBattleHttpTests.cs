@@ -171,7 +171,7 @@ public sealed class PluginComposedBattleHttpTests
             parameters = new Dictionary<string, object>
             {
                 ["Fleet.Starting"] = new { fleets = new { p1 = new[] { "fighter" }, p2 = new[] { "fighter" } } },
-                ["Battle.Limits"] = new { battleSeconds = 1, projectileSeconds = 1 }
+                ["Battle.Limits"] = new { battleRounds = 1, projectileRounds = 1 }
             }
         });
         Assert.True(proposal.IsSuccessStatusCode, await proposal.Content.ReadAsStringAsync());

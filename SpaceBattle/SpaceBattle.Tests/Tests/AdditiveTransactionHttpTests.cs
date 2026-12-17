@@ -217,7 +217,7 @@ public sealed class AdditiveTransactionHttpTests
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            builder.WithBattlePackages().WithTestPackage("test-transactions", registration =>
+            builder.WithLongRunningBattle().WithTestPackage("test-transactions", registration =>
             {
                 const string advance = "Plugins.Tests.Advance";
                 var burn = GeneratedNames.CommandDependency(typeof(BurnFuelCommand));

@@ -14,6 +14,10 @@ namespace SpaceBattle.Tests;
 
 public sealed partial class MeteorFieldHttpTests
 {
+    private static Task Advance(Factory host, int count) =>
+        Assert.IsAssignableFrom<IManagedGameHost>(host.Runtime.Find(GameId))
+            .Enqueue(() => CurrentBattleTestConfiguration.AdvanceRounds(count)).WaitAsync(Timeout);
+
     private const string Package = "meteors@1";
     private const string OperatorToken = "test-catalog-operator";
     private static readonly string Dll = System.IO.Path.Combine(AppContext.BaseDirectory, "MeteorsPlugin.dll");
@@ -29,9 +33,10 @@ public sealed partial class MeteorFieldHttpTests
         using var first = Player(factory, "p1");
         using var second = Player(factory, "p2");
         await Publish(factory);
-        await Start(first, second, 2, rounds: true);
+        await Start(first, second, 2);
         await Ship(first, "s1", "p1", 0, 10);
         await Ship(second, "s2", "p2", 0, 0);
+        await Advance(factory, 4);
         await Eventually(async () => (await Observe(first)).Progress == new BattleOutcome(true, true, "p1"));
         Assert.True((await Observe(first)).Items.Single(item => item.Id == "s2").Destroyed);
     }
@@ -63,7 +68,7 @@ public sealed partial class MeteorFieldHttpTests
         await Eventually(async () => (await Observe(first)).Progress?.HasStarted == true);
         Assert.Empty(await Meteors(first));
 
-        clock.Advance(2);
+        await Advance(source, 2);
         await Eventually(async () => (await Meteors(first)).Length == 1);
         var meteor = Assert.Single(await Meteors(first));
         Assert.Equal(new[] { -4, 0 }, meteor.Position);
@@ -73,10 +78,10 @@ public sealed partial class MeteorFieldHttpTests
         clock.Advance(100);
         await sourceGame.Resume().WaitAsync(Timeout);
         Assert.Equal(meteor.Position, Assert.Single(await Meteors(first)).Position);
-        clock.Advance(2);
+        await Advance(source, 2);
         await Eventually(async () => (await Meteors(first)).Single().Position![0] == 0);
         Assert.Equal(meteor.Id, Assert.Single(await Meteors(first)).Id);
-        clock.Advance(1);
+        await Advance(source, 1);
         await Eventually(async () => (await Meteors(first)).Single().Position![0] == 2);
 
         var store = new MemorySnapshotStore(new());
@@ -89,13 +94,13 @@ public sealed partial class MeteorFieldHttpTests
         Assert.Equal(meteor.Id, restored.Id);
         Assert.Equal(new[] { 2, 0 }, restored.Position);
 
-        clock.Advance(1);
+        await Advance(target, 1);
         await Eventually(async () => (await Meteors(resumed)).Length == 0);
-        clock.Advance(1);
+        await Advance(target, 1);
         var game = Assert.IsAssignableFrom<IManagedGameHost>(target.Runtime.Find(GameId));
         await game.Enqueue(() => { }).WaitAsync(Timeout);
         Assert.Empty(await Meteors(resumed));
-        clock.Advance(1);
+        await Advance(target, 1);
         await Eventually(async () => (await Meteors(resumed)).Length == 1);
         var next = Assert.Single(await Meteors(resumed));
         Assert.NotEqual(meteor.Id, next.Id);
@@ -115,9 +120,9 @@ public sealed partial class MeteorFieldHttpTests
         await Ship(first, "s1", "p1", 0, 10);
         await Ship(second, "s2", "p2", 0, 0);
         await Eventually(async () => (await Observe(first)).Progress?.HasStarted == true);
-        clock.Advance(2);
+        await Advance(factory, 2);
         await Eventually(async () => (await Meteors(first)).Length == 1);
-        clock.Advance(4);
+        await Advance(factory, 2);
         await Eventually(async () => (await Observe(first)).Progress == new BattleOutcome(true, true, "p1"));
         var state = await Observe(first);
         Assert.True(state.Items.Single(item => item.Id == "s2").Destroyed);
@@ -129,10 +134,10 @@ public sealed partial class MeteorFieldHttpTests
     [InlineData("""{"intervalRounds":2,"intervalSeconds":1,"speed":1,"maxActive":1}""")]
     [InlineData("""{"intervalRounds":0,"speed":1,"maxActive":1}""")]
     [InlineData("null")]
-    [InlineData("{\"intervalSeconds\":0,\"speed\":2,\"maxActive\":1}")]
-    [InlineData("{\"intervalSeconds\":2,\"speed\":-1,\"maxActive\":1}")]
-    [InlineData("{\"intervalSeconds\":2,\"speed\":2,\"maxActive\":0}")]
-    [InlineData("{\"intervalSeconds\":2,\"speed\":2,\"maxActive\":3}")]
+    [InlineData("{\"intervalRounds\":0,\"speed\":2,\"maxActive\":1}")]
+    [InlineData("{\"intervalRounds\":2,\"speed\":-1,\"maxActive\":1}")]
+    [InlineData("{\"intervalRounds\":2,\"speed\":2,\"maxActive\":0}")]
+    [InlineData("{\"intervalRounds\":2,\"speed\":2,\"maxActive\":3}")]
     public async Task Meteor_Settings_Must_Satisfy_The_Server_Limit(string settings)
     {
         await using var factory = new Factory(new TestClock());
@@ -169,12 +174,10 @@ public sealed partial class MeteorFieldHttpTests
         return await admin.PutAsync($"/rule-library/plugins/{Package}", body);
     }
 
-    private static async Task Start(HttpClient first, HttpClient second, int maxActive, bool rounds = false)
+    private static async Task Start(HttpClient first, HttpClient second, int maxActive)
     {
         await Lobby(first);
-        var parameters = new Dictionary<string, object> { ["Battle.Meteors"] = rounds
-            ? new { intervalRounds = 2, speed = 2, maxActive }
-            : new { intervalSeconds = 2, speed = 2, maxActive } };
+        var parameters = new Dictionary<string, object> { ["Battle.Meteors"] = new { intervalRounds = 2, speed = 2, maxActive } };
         using var proposal = await first.PutAsJsonAsync(Rules, CurrentBattleTestConfiguration.Rules(new { plugins = new[] { Package },
             actions = new Dictionary<string, string[]> { ["Rotation"] = ["Commands.SpaceBattle_Lib_RotateCommand", "Commands.SpaceBattle_Lib_RotateCommand"] },
             availableActions = new[] { "Rotation" }, parameters }));

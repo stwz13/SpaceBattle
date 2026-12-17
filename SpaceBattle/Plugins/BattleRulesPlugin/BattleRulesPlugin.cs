@@ -4,8 +4,13 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Plugins;
 
-public sealed class BattleRulesPlugin(TimeProvider clock) : IGamePlugin
+public sealed class BattleRulesPlugin(TimeProvider clock) : IVersionedGamePlugin
 {
+    public PluginProfile Profile { get; } = new(Rules: 2)
+    {
+        Sections = [new PluginSectionSchema("battleRound", 2, true, BattleRoundSnapshot.Valid)]
+    };
+
     private readonly TimeProvider _clock = clock ?? throw new ArgumentNullException(nameof(clock));
 
     public BattleRulesPlugin() : this(TimeProvider.System) { }

@@ -107,7 +107,7 @@ $rules.plugins += 'automatic-program-battle-v1'
 $rules.parameters = @{
     'Programs.Automatic' = $true
     'Fleet.Starting' = @{ fleets = @{ p1 = @('fighter'); p2 = @('fighter') } }
-    'Battle.Limits' = @{ battleSeconds = 30; projectileSeconds = 10 }
+    'Battle.Limits' = @{ battleRounds = 30; projectileRounds = 10 }
 }
 
 $proposal = Invoke-RestMethod -Uri $lobby -Method Put -Headers $p1 `

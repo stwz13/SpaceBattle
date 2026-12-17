@@ -105,7 +105,7 @@ public sealed partial class MeteorFieldHttpTests
         using var applied = await first.PostAsync(change + "/apply", null);
         Assert.True(applied.IsSuccessStatusCode, await applied.Content.ReadAsStringAsync());
         Assert.Empty(await Meteors(first));
-        clock.Advance(2);
+        await Advance(host, 2);
         await Eventually(async () => (await Meteors(first)).Length == 1);
 
         using var removal = await first.PutAsJsonAsync(Rules + "/live", new

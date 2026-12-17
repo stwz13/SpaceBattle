@@ -20,7 +20,7 @@ public sealed partial class MeteorFieldHttpTests
             "spacebattle-test-rule-library", Guid.NewGuid().ToString("N"));
         public IGameRuntime Runtime => Services.GetRequiredService<IServerApplication>().Runtime;
 
-        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.WithBattlePackages().WithBattleClock(clock).ConfigureAppConfiguration((_, configuration) =>
+        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.WithBattlePackages().WithControlledRounds(clock).ConfigureAppConfiguration((_, configuration) =>
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Server:GamePlugins:Storage"] = PluginStorage,

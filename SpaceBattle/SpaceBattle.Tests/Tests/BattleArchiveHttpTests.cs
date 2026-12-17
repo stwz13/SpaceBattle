@@ -35,7 +35,7 @@ public sealed partial class BattleArchiveHttpTests
             var stale = new MemorySnapshotStore(new());
             stale.Save(GameId, await game.PauseAndSnapshot().WaitAsync(Timeout));
             await game.Resume().WaitAsync(Timeout);
-            clock.Advance(5);
+            await game.Enqueue(() => CurrentBattleTestConfiguration.AdvanceRounds(5)).WaitAsync(Timeout);
             await Eventually(() => Task.FromResult(!source.Application.Runtime.Games.Any(value => value.Id == GameId)));
             Assert.Equal(GameHostState.Stopped, game.State);
             Assert.True(File.Exists(path));
@@ -70,7 +70,7 @@ public sealed partial class BattleArchiveHttpTests
         await Ship(first, "s1", "p1", 0);
         await Ship(second, "s2", "p2", 10);
         await Eventually(async () => (await Result(first))?.HasStarted == true);
-        clock.Advance(1);
+        await Game(source).Enqueue(() => CurrentBattleTestConfiguration.AdvanceRounds(1)).WaitAsync(Timeout);
         var final = new BattleProgress(true, true, null);
         await Eventually(async () => await Result(first) == final);
         var snapshots = new MemorySnapshotStore(new());
@@ -97,7 +97,7 @@ public sealed partial class BattleArchiveHttpTests
         await Ship(first, "s1", "p1", 0);
         await Ship(second, "s2", "p2", 10);
         await Eventually(async () => (await Result(first))?.HasStarted == true);
-        clock.Advance(1);
+        await Game(host).Enqueue(() => CurrentBattleTestConfiguration.AdvanceRounds(1)).WaitAsync(Timeout);
         await store.WriteAttempted.Task.WaitAsync(Timeout);
         Assert.Equal(new BattleProgress(true, true, null), await Result(first));
         Assert.Equal(GameHostState.Running, Game(host).State);

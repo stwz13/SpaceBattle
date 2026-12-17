@@ -156,7 +156,7 @@ public sealed class FleetOrderHttpTests
         public List<string> Inspections { get; } = [];
         public IServerApplication Application => Services.GetRequiredService<IServerApplication>();
 
-        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.WithBattlePackages().WithTestPackage("test-orders", registration =>
+        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.WithLongRunningBattle().WithTestPackage("test-orders", registration =>
         {
             registration.RegisterRoleCommand("InspectPair",
             [

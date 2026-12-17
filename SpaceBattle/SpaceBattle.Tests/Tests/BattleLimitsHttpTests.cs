@@ -23,14 +23,14 @@ public sealed class BattleLimitsHttpTests
         await using var source = new BattleLimitsTestHost(clock);
         using var first = Player(source, "p1");
         using var second = Player(source, "p2");
-        await Start(first, second, new { battleSeconds = 20, projectileSeconds = 3 });
+        await Start(first, second, new { battleRounds = 20, projectileRounds = 3 });
         await source.Game(Match).Enqueue(() =>
         {
             Tick();
             AddProjectile(new Vector(0, 1000));
             Tick();
             Assert.Contains(Items().GetSnapshot(), IsProjectile);
-            clock.Advance(2_000);
+            Tick();
         }).WaitAsync(Timeout);
         var store = new MemorySnapshotStore(new());
         await source.Runtime.SnapshotAndStop(store).WaitAsync(Timeout);
@@ -51,8 +51,7 @@ public sealed class BattleLimitsHttpTests
             clock.Advance(1);
             Tick();
             Assert.DoesNotContain(Items().GetSnapshot(), IsProjectile);
-            clock.Advance(16_999);
-            Tick();
+            CurrentBattleTestConfiguration.AdvanceRounds(14);
             Assert.False(BattleState.ReadProgress()!.IsFinished);
             clock.Advance(1);
             Tick();
@@ -67,7 +66,7 @@ public sealed class BattleLimitsHttpTests
         await using var host = new BattleLimitsTestHost(clock);
         using var first = Player(host, "p1");
         using var second = Player(host, "p2");
-        await Start(first, second, new { battleSeconds = 10, projectileSeconds = 3 });
+        await Start(first, second, new { battleRounds = 10, projectileRounds = 3 });
         await host.Game(Match).Enqueue(() =>
         {
             Tick();
@@ -77,7 +76,7 @@ public sealed class BattleLimitsHttpTests
             var end = new Vector(10, 0);
             var projectile = AddProjectile(end);
             Ioc.Resolve<Lib.ICommand>(MovementDependencies.RecordPath, projectile, new MovementSegment(new Vector(-10, 0), end)).Execute();
-            clock.Advance(10_000);
+            CurrentBattleTestConfiguration.AdvanceRounds(8);
             Tick();
             Assert.Equal(true, target.GetProperty("Destroyed"));
             Assert.DoesNotContain(Items().GetSnapshot(), IsProjectile);
@@ -99,7 +98,7 @@ public sealed class BattleLimitsHttpTests
         {
             Tick();
             Ioc.Resolve<Lib.ICommand>(MovementDependencies.Start, Ship("p1")).Execute();
-            clock.Advance(600_000);
+            CurrentBattleTestConfiguration.AdvanceRounds(598);
             Tick();
         }).WaitAsync(Timeout);
         Assert.Equal(new BattleProgress(true, finishes, null), await first.GetFromJsonAsync<BattleProgress>(Result));
@@ -107,9 +106,9 @@ public sealed class BattleLimitsHttpTests
 
     [Theory]
     [InlineData("null")]
-    [InlineData("""{"battleSeconds":0,"projectileSeconds":3}""")]
-    [InlineData("""{"battleSeconds":10,"projectileSeconds":-1}""")]
-    [InlineData("""{"battleSeconds":10,"projectileSeconds":3,"typo":1}""")]
+    [InlineData("""{"battleRounds":0,"projectileRounds":3}""")]
+    [InlineData("""{"battleRounds":10,"projectileRounds":-1}""")]
+    [InlineData("""{"battleRounds":10,"projectileRounds":3,"typo":1}""")]
     public async Task Invalid_Limits_Are_Rejected_Before_Confirmation(string settings)
     {
         await using var host = new BattleLimitsTestHost(new ManualTimeProvider());
@@ -152,7 +151,7 @@ public sealed class BattleLimitsHttpTests
     private static IGameItemStorage Items() => Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage);
     private static IGameItem Ship(string owner) => Items().GetSnapshot().Single(item => Equals(item.GetProperty("Owner"), owner));
     private static bool IsProjectile(IGameItem item) => Equals(item.GetProperty("Kind"), "Projectile");
-    private static void Tick() => Ioc.Resolve<Lib.ICommand>(GameTickDependencies.Step).Execute();
+    private static void Tick() => CurrentBattleTestConfiguration.AdvanceRounds(1);
 
     private static IGameItem AddProjectile(Vector position)
     {

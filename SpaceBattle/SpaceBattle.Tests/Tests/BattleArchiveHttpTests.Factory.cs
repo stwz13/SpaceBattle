@@ -20,7 +20,7 @@ public sealed partial class BattleArchiveHttpTests
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.WithBattlePackages();
-            if (clock is not null) builder.WithBattleClock(clock);
+            if (clock is not null) builder.WithControlledRounds(clock);
             if (limits is not null) builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
                 new Dictionary<string, string?> { ["Server:GamePlugins:Settings:battle-limits-v1"] =
                     JsonSerializer.Serialize(limits, new JsonSerializerOptions(JsonSerializerDefaults.Web)) }));

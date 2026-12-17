@@ -32,7 +32,7 @@
 ```json
 {
   "parameters": {
-    "Battle.Limits": { "battleSeconds": 120, "projectileSeconds": 8 }
+    "Battle.Limits": { "battleRounds": 120, "projectileRounds": 8 }
   }
 }
 ```
