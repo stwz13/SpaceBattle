@@ -7,6 +7,14 @@ public sealed class RegisterIoCDependencyGameWorldFactory(IGameWorldFactory fact
     public void Execute()
     {
         IoCRegistrar.Register(GameWorldDependencies.Factory, _ => _factory);
-        IoCRegistrar.Register(BattleContextDependencies.Factory, _ => new BattleContextAdapter(_factory));
+        LegacyWorldBindings.RegisterFactory(_factory);
+    }
+
+    internal static IGameWorld Create(string id)
+    {
+        var world = App.Ioc.Resolve<IGameWorldFactory>(GameWorldDependencies.Factory).Create(id);
+        if (world is null || world.Id != id || world.Storage is null)
+            throw new InvalidOperationException($"The world factory must provide storage for game '{id}'.");
+        return world;
     }
 }
