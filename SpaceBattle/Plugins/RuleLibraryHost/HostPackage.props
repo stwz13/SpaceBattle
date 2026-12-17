@@ -1,5 +1,6 @@
 <Project>
   <ItemGroup>
+    <ProjectReference Include="../Game.Contracts/Game.Contracts.csproj" />
     <HostPackage Include="RuleLibraryHost" />
     <AssemblyMetadata Include="SpaceBattle.HostPackage.RuleLibrary" Value="RuleLibraryHost.dll" />
   </ItemGroup>

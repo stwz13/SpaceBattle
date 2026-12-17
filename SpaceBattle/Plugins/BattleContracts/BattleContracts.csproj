@@ -7,16 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="../../SpaceBattle.Lib/SpaceBattle.Lib.csproj" />
     <Reference Include="core"><HintPath>../../Assemblies/core.dll</HintPath></Reference>
-    <InternalsVisibleTo Include="BattleRulesPlugin" />
-    <InternalsVisibleTo Include="BattleLimitsPlugin" />
-    <InternalsVisibleTo Include="CollisionPlugin" />
 
-    <InternalsVisibleTo Include="MeteorsPlugin" />
-    <InternalsVisibleTo Include="ShootingPlugin" />
-    <InternalsVisibleTo Include="MovementPlugin" />
-    <InternalsVisibleTo Include="SingleStepPathsPlugin" />
-    <InternalsVisibleTo Include="DamagePlugin" />
-    <InternalsVisibleTo Include="BattlePresentationHost" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Plugins/Geometry.GameValues/Geometry.GameValues.csproj" />

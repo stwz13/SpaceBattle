@@ -18,9 +18,12 @@ public sealed class RuntimeBoundaryTests
             var project = Path.Combine(root, "PluginFixtures", package, package + ".csproj");
             var references = XDocument.Load(project).Descendants("ProjectReference")
                 .Select(element => Path.GetFileNameWithoutExtension((string)element.Attribute("Include")!));
-            Assert.Equal(["SpaceBattle.Lib"], references);
-            Check(Path.Combine(AppContext.BaseDirectory, "TestPlugins", package + ".dll"), ["SpaceBattle.Lib"]);
+            var dependency = package == "LampProbe" ? "Game.Contracts" : "SpaceBattle.Lib";
+            Assert.Equal([dependency], references);
+            Check(Path.Combine(AppContext.BaseDirectory, "TestPlugins", package + ".dll"), [dependency]);
         }
+        Check(typeof(SpaceBattle.Contracts.IGameModule).Assembly.Location, []);
+        Assert.Empty(typeof(BattleOutcome).Assembly.GetCustomAttributes<System.Runtime.CompilerServices.InternalsVisibleToAttribute>());
         Check(typeof(IGamePlugin).Assembly.Location, ["netstandard", "core", "scopes", "Microsoft.CodeAnalysis", "Microsoft.CodeAnalysis.CSharp"]);
         var host = typeof(HostComposition).Assembly;
         foreach (var package in host.GetCustomAttributes<AssemblyMetadataAttribute>()

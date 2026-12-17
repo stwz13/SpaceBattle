@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Reflection;
+using SpaceBattle.Contracts;
 using System.Text.Json;
 using SpaceBattle.Lib;
 
@@ -78,12 +79,13 @@ internal sealed class GamePluginLoader(IConfiguration configuration, PublishedPl
             context = new GamePluginLoadContext(path, validateOnly, SharedAssembly);
             var assembly = LoadAssembly(context, path, validateOnly);
             var plugins = assembly.GetExportedTypes().Where(type => type.IsClass && !type.IsAbstract
-                && !type.ContainsGenericParameters && typeof(IGamePlugin).IsAssignableFrom(type)).ToArray();
+                && !type.ContainsGenericParameters && (typeof(IGamePlugin).IsAssignableFrom(type) || typeof(IGameModule).IsAssignableFrom(type))).ToArray();
             if (plugins.Length == 0)
                 throw new FormatException($"Game plugin '{name}' exports no IGamePlugin implementations.");
             var settings = configuration[$"Server:GamePlugins:Settings:{name}"];
             using var document = settings is null ? null : JsonDocument.Parse(settings);
-            return GamePluginPackage.Prepare(name, plugins.Select(type => (IGamePlugin)Activator.CreateInstance(type)!),
+            return GamePluginPackage.Prepare(name, plugins.Select(type => Activator.CreateInstance(type)!)
+                .Select(instance => instance as IGamePlugin ?? new GameModuleAdapter((IGameModule)instance)),
                 document?.RootElement ?? default);
         }
         catch (Exception error) when (error is IOException or BadImageFormatException or ReflectionTypeLoadException

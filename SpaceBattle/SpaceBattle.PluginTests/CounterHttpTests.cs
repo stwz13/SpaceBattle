@@ -75,6 +75,48 @@ public sealed class CounterHttpTests
         await game.Resume().WaitAsync(Timeout);
     }
 
+    [Fact]
+    public async Task GameModuleContractTests_Lamp_Resumes_Without_Sharing_State_Or_Accepting_Strangers()
+    {
+        var storage = Path.Combine(AppContext.BaseDirectory, "lamp-library", Guid.NewGuid().ToString("N"));
+        var store = new MemorySnapshotStore(new());
+        async Task Toggle(Factory host, bool expected)
+        {
+            using var alice = host.ClientFor("alice");
+            using var bob = host.ClientFor("bob");
+            var message = new { gameId = "count", command = "Toggle", args = new { id = "switch" } };
+            await Succeeds(bob.PostAsJsonAsync("/messages", message));
+            await Succeeds(alice.PostAsJsonAsync("/messages", message));
+            var game = host.App.Runtime.Games.Single(g => g.Id == "count");
+            await game.Enqueue(() => { }).WaitAsync(Timeout);
+            var snapshot = JsonNode.Parse(await game.PauseAndSnapshot().WaitAsync(Timeout))!;
+            Assert.Equal(expected, snapshot["extensions"]!["pluginState"]!["lamp"]!["lit"]!.GetValue<bool>());
+            await game.Resume().WaitAsync(Timeout);
+            var view = await alice.GetFromJsonAsync<JsonObject>("/games/count/state");
+            Assert.Equal(expected, view!["lit"]!.GetValue<bool>());
+        }
+
+        await using (var source = new Factory(storage, "empty"))
+        {
+            using var admin = source.CreateClient();
+            admin.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Factory.OperatorToken);
+            using var binary = new ByteArrayContent(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "TestPlugins", "LampProbe.dll")));
+            await Succeeds(admin.PutAsync("/rule-library/plugins/lamp", binary));
+            using var alice = source.ClientFor("alice");
+            const string rules = "/games/count/rules";
+            await Succeeds(alice.PostAsJsonAsync(rules + "/lobby", new[] { "alice" }));
+            await Succeeds(alice.PutAsJsonAsync(rules, new { actions = new { }, plugins = new[] { "lamp" } }));
+            await Succeeds(alice.PostAsync(rules + "/1/confirm", null));
+            await Succeeds(alice.PostAsync(rules + "/1/start", null));
+            await Toggle(source, true);
+            await source.App.Runtime.SnapshotAndStop(store).WaitAsync(Timeout);
+        }
+        await using var target = new Factory(storage, "other");
+        using var client = target.CreateClient();
+        await target.App.Runtime.Restore(store).WaitAsync(Timeout);
+        await Toggle(target, false);
+    }
+
     private static async Task Increment(Factory host, int expected)
     {
         using var alice = host.ClientFor("alice");
@@ -117,6 +159,12 @@ public sealed class CounterHttpTests
                 ["Server:Players:alice:Items:0"] = "total",
                 ["Server:Players:bob:Items:0"] = "total",
                 ["Server:AllowedCommands:2"] = "Increment",
+                ["Server:CommandTargets:Toggle"] = "id",
+                ["Server:AllowedCommands:3"] = "Toggle",
+                ["Server:Players:alice:Items:1"] = "switch",
+                ["Server:Players:bob:Items:1"] = "switch",
+                ["Server:Players:alice:Commands:1"] = "Toggle",
+                ["Server:Players:bob:Commands:1"] = "Toggle",
                 ["Server:Players:alice:Commands:0"] = "Increment",
                 ["Server:Players:bob:Commands:0"] = "Increment",
                 ["Server:GamePlugins:AdminToken"] = OperatorToken,

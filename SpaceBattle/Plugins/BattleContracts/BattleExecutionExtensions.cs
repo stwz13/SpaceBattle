@@ -20,7 +20,11 @@ public static class BattleExecutionExtensions
         settings.Policy = decorate(settings.Policy);
     }
 
-    internal static Settings ConfigurePolicy(ServerExtensionRegistration registration) => Policies.GetValue(registration, owner =>
+    public static void RegisterBattleExecution(this ServerExtensionRegistration registration) => ConfigurePolicy(registration);
+
+    public static IBattleExecutionPolicy CurrentExecution() => BattleExecution.Current();
+
+    private static Settings ConfigurePolicy(ServerExtensionRegistration registration) => Policies.GetValue(registration, owner =>
     {
         var settings = new Settings();
         owner.AfterCommands(_ => IoCRegistrar.Register(BattleExecution.Policy, _ => settings.Policy));

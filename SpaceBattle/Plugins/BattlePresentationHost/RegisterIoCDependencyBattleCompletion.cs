@@ -11,7 +11,7 @@ public sealed class RegisterIoCDependencyBattleCompletion(IBattleResultStore? re
         ArgumentNullException.ThrowIfNull(registration);
         if (results is not null) registration.AddAdmission(new ArchivedGamePolicy(results));
         registration.OnGameReleased(_releaseLobby);
-        _ = BattleExecutionExtensions.ConfigurePolicy(registration);
+        registration.RegisterBattleExecution();
         registration.AfterCommands(log =>
         {
             var completion = new BattleCompletion(results, Ioc.Resolve<IManagedGameRegistry>(RuntimeServiceDependencies.Registry),
