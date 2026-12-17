@@ -37,24 +37,24 @@ public sealed class PlayerProgramCompatibilityCoverageTests
         var server = new Mock<IServerApplication>(MockBehavior.Strict);
         server.Setup(value => value.Receiver(player)).Returns(receiver.Object);
 
-        var game = FleetProgramOrderMapper.CreateLegacy(() => new PlayerProgramGame(server.Object));
+        var game = new PlayerProgramGame(Mock.Of<IProgramTurnReader>(), new ProgramOrderSender(server.Object.Receiver, new FleetProgramOrderMapper()));
 
         Assert.Equal(receipt, game.SendOrderWithReceipt(player, order));
         receiver.Verify(value => value.ReceiveWithReceipt(It.IsAny<string>()), Times.Once());
     }
 
     [Fact]
-    public void Receipt_Decorator_Still_Dispatches_Orders_Through_An_Untracked_Game()
+    public void Receipt_Decorator_Dispatches_Orders_Through_An_Untracked_Receiver()
     {
         var player = new PlayerIdentity("p", "game", false);
         var order = new ProgramOrder("ship-1", "Rotation", null);
         var inner = new Mock<IPlayerProgramGame>(MockBehavior.Strict);
-        inner.Setup(value => value.SendOrder(player, order));
-        var receipts = FleetProgramOrderMapper.CreateLegacy(() => new ReceiptPlayerProgramGame(inner.Object, _ => Mock.Of<IMessageReceiver>()));
+        var receiver = new Mock<IMessageReceiver>();
+        var receipts = new ReceiptPlayerProgramGame(inner.Object, _ => receiver.Object, new FleetProgramOrderMapper());
 
         receipts.SendOrder(player, order);
         Assert.Null(receipts.SendOrderWithReceipt(player, order));
 
-        inner.Verify(value => value.SendOrder(player, order), Times.Exactly(2));
+        receiver.Verify(value => value.Receive(It.IsAny<string>()), Times.Exactly(2));
     }
 }

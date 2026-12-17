@@ -35,10 +35,10 @@ def play(root, published, fixtures, game, packages, command=None, args=None, exp
     shutil.copytree(published, folder)
     players = ["p1", "p2"] if game in ("board", "combat") else ["p1"]
     key = secrets.token_hex(32)
-    env = dict(os.environ, Server__Profile="full" if game == "combat" else "portable", Server__JwtSecret=key,
-               Server__SnapshotOnStop="false", Server__RestoreOnStart="false")
+    env = dict(os.environ, Server__Profile="full" if game == "combat" else "portable", Server__Jwt__Secret=key,
+               Server__Snapshots__SnapshotOnStop="false", Server__Snapshots__RestoreOnStart="false")
     if session:
-        env.pop("Server__JwtSecret")
+        env.pop("Server__Jwt__Secret")
         env.update(Server__Profile="probe", Probe__Game=game, Probe__Token=key,
                    Server__Profiles__probe__Modules__Session__Path=str(session.resolve(strict=True)))
         for module in ("RuleLibrary", "Lobby", "Projections"):
@@ -52,11 +52,11 @@ def play(root, published, fixtures, game, packages, command=None, args=None, exp
             shutil.copy2(fixtures.parent / file, folder)
         env["Server__GamePlugins__SharedAssemblies__BattleContracts"] = "BattleContracts.dll"
     if command:
-        env["Server__AllowedCommands__2"] = command
-        env["Server__CommandTargets__" + command] = "id"
-        env["Server__Players__p1__Commands__0"] = command
+        env["Server__Authorization__AllowedCommands__2"] = command
+        env["Server__Authorization__CommandTargets__" + command] = "id"
+        env["Server__Authorization__Players__p1__Commands__0"] = command
     for player in players:
-        env[f"Server__Players__{player}__Items__0"] = "*"
+        env[f"Server__Authorization__Players__{player}__Items__0"] = "*"
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         url = f"http://127.0.0.1:{sock.getsockname()[1]}"

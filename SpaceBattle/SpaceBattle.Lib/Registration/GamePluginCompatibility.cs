@@ -10,6 +10,7 @@ internal static class GamePluginCompatibility
         var visiting = new HashSet<string>(StringComparer.Ordinal);
         var visited = new HashSet<string>(StringComparer.Ordinal);
         foreach (var package in selected) Visit(package);
+        PluginProfile.CheckCapabilities(ordered);
         return ordered.ToArray();
 
         void Visit(GamePluginPackage package)

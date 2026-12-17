@@ -18,7 +18,7 @@ $env:Server__ObjectPool__MaximumRetained = '64'
 
 ## Жизненный цикл
 
-1. [ObjectPoolHostModule](../SpaceBattle/Plugins/ObjectPoolHost/ObjectPoolHostModule.cs) подключает серверное расширение. Оно использует существующие регистрации `Factories.GameItem` и фабрики контекста боя. При одновременной установке других расширений с `UseGameItemFactory` или `UseBattleContextFactory` действует последняя регистрация каждой фабрики.
+1. [ObjectPoolHostModule](../SpaceBattle/Plugins/ObjectPoolHost/ObjectPoolHostModule.cs) подключает серверное расширение. Оно использует существующие регистрации `Factories.GameItem` и фабрики контекста боя. При одновременной установке других расширений с `UseGameItemFactory` или `UseGameWorldFactory` действует последняя регистрация каждой фабрики.
 2. При вызове `IGameItemFactory.Create` в скоупе игры [ObjectPoolExtension](../SpaceBattle/Plugins/ObjectPoolHost/ObjectPoolExtension.cs) находит пул по экземпляру хранилища. Новый контекст при восстановлении получает отдельный пул. Вне партии действует обычная фабрика.
 3. [GameItemPool](../SpaceBattle/Plugins/ObjectPoolHost/GameItemPool.cs) заполняет объект переданными свойствами и выдаёт отдельную ссылку `IGameItem` на срок его жизни. При ошибке заполнения фабрика возвращает экземпляр и пробрасывает исключение.
 4. После успешного `Remove` [декоратор хранилища](../SpaceBattle/Plugins/ObjectPoolHost/ReturningGameItemStorage.cs) сохраняет пары свойств для старых ссылок, очищает словарь и возвращает ресурс ровно один раз. Так же работает отмена вставки при откате команды. Старая ссылка допускает чтение и запись независимо от следующей выдачи. Копирование свойств поверхностное. Значения сохраняют обычную семантику ссылок игры.

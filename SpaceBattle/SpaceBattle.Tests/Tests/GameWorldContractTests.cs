@@ -11,7 +11,6 @@ public sealed class GameWorldContractTests
 
     [Theory]
     [InlineData("standard")]
-    [InlineData("legacy")]
     [InlineData("plain")]
     public async Task Start_Restore_And_Transfer_Use_The_Receiving_Profile(string mode)
     {
@@ -28,8 +27,6 @@ public sealed class GameWorldContractTests
             using (host.Game.Scope.Enter())
             {
                 var world = Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context);
-                var old = Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context);
-                Assert.Same(world.Storage, old.Storage);
                 world.Storage.Add("mark", new GameItem(new Dictionary<string, object>
                 {
                     ["Id"] = "mark", ["Kind"] = "Marker", ["Value"] = 17
@@ -54,7 +51,6 @@ public sealed class GameWorldContractTests
 
     [Theory]
     [InlineData("standard")]
-    [InlineData("legacy")]
     [InlineData("plain")]
     public async Task Factory_Failure_Never_Publishes_A_Game_And_Transfer_Can_Retry(string mode)
     {
@@ -96,7 +92,7 @@ public sealed class GameWorldContractTests
         finally { await server.Stop().WaitAsync(Timeout); }
     }
 
-    private sealed class Profile(string mode) : IServerExtension, IGameWorldFactory, IBattleContextFactory
+    private sealed class Profile(string mode) : IServerExtension, IGameWorldFactory
     {
         private readonly List<IGameWorld> _created = [];
         public bool Fail { get; set; }
@@ -111,11 +107,9 @@ public sealed class GameWorldContractTests
         public void Configure(ServerExtensionRegistration registration)
         {
             registration.UseTokenValidator(Mock.Of<IPlayerTokenValidator>());
-            if (mode == "legacy") registration.UseBattleContextFactory(this);
-            else registration.UseGameWorldFactory(this);
+            registration.UseGameWorldFactory(this);
         }
 
-        IBattleContext IBattleContextFactory.Create(string id) => Track(new BattleContextFactory().Create(id));
         public IGameWorld Create(string id) => mode switch
         {
             "plain" => Track(new PlainWorld(id, new GameItemStorage())),
@@ -132,7 +126,7 @@ public sealed class GameWorldContractTests
     }
 
     [Fact]
-    public void World_Factory_And_Legacy_Adapter_Expose_One_Storage_Per_Scope()
+    public void World_Factory_And_Context_Expose_One_Storage_Per_Scope()
     {
         new InitCommand().Execute();
         using var root = new GameScope(Ioc.Resolve<object>("IoC.Scope.Create")).Enter();
@@ -142,21 +136,21 @@ public sealed class GameWorldContractTests
         factory.Setup(f => f.Create("board")).Returns(world);
         new RegisterIoCDependencyGameWorldFactory(factory.Object).Execute();
         Assert.Same(factory.Object, Ioc.Resolve<IGameWorldFactory>(GameWorldDependencies.Factory));
-        var oldFactory = Ioc.Resolve<IBattleContextFactory>(BattleContextDependencies.Factory);
-        Assert.Same(storage, oldFactory.Create("board").Storage);
+        var registeredFactory = Ioc.Resolve<IGameWorldFactory>(GameWorldDependencies.Factory);
+        Assert.Same(storage, registeredFactory.Create("board").Storage);
         new RegisterIoCDependencyGameWorld(world).Execute();
-        var legacy = Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context);
-        Assert.Same(storage, legacy.Storage);
+        var resolved = Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context);
+        Assert.Same(storage, resolved.Storage);
         Assert.Same(storage, Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage));
         Assert.Same(world, Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context));
         using (new GameScope(Ioc.Resolve<object>("IoC.Scope.Create")).Enter())
         {
             var other = new GameWorldFactory().Create("counter");
             new RegisterIoCDependencyGameWorld(other).Execute();
-            Assert.NotSame(storage, Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage);
+            Assert.NotSame(storage, Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage);
             Assert.Same(other, Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context));
         }
-        Assert.Same(legacy, Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context));
+        Assert.Same(resolved, Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context));
         factory.Verify(f => f.Create("board"), Times.Once);
     }
 

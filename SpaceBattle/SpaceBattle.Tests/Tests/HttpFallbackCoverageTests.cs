@@ -123,7 +123,6 @@ public sealed class HttpFallbackCoverageTests
             await using var factory = stock.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<IHttpProgramOrderSubmission>();
-                services.RemoveAll<IHttpProgramSubmission>();
                 services.AddShared(flow.Object);
             }));
             using var client = factory.CreateClient();

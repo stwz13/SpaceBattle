@@ -236,7 +236,7 @@ public sealed class WorldCollisionTests
 
     private void Configure(ICollisionIndex index)
     {
-        new RegisterIoCDependencyBattleContext(new BattleContext("battle", _storage)).Execute();
+        new RegisterIoCDependencyGameWorld(new GameWorld("battle", _storage)).Execute();
         new RegisterIoCDependencyMacroCommand().Execute();
         new RegisterIoCDependencyActionConfigurations(Path.Combine(AppContext.BaseDirectory, "Config")).Execute();
         new RegisterIoCDependencyGameTicks(

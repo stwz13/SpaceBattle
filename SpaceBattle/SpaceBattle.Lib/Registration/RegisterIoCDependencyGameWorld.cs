@@ -8,6 +8,5 @@ public sealed class RegisterIoCDependencyGameWorld(IGameWorld world) : ICommand
     {
         new RegisterIoCDependencyGameItemStorage(_world.Storage).Execute();
         IoCRegistrar.Register(GameWorldDependencies.Context, _ => _world);
-        LegacyWorldBindings.RegisterContext(_world);
     }
 }

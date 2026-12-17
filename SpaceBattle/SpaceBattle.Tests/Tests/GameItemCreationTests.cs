@@ -11,7 +11,7 @@ public class GameItemCreationTests
     {
         new InitCommand().Execute();
         Ioc.Resolve<App.ICommand>("IoC.Scope.Current.Set", Ioc.Resolve<object>("IoC.Scope.Create")).Execute();
-        new RegisterIoCDependencyBattleContextFactory().Execute();
+        new RegisterIoCDependencyGameWorldFactory(new GameWorldFactory()).Execute();
         new RegisterIoCDependencyGameItemFactory().Execute();
         new RegisterIoCDependencyGameQuantum(TimeSpan.FromHours(1)).Execute();
         new RegisterIoCDependencyGame().Execute();
@@ -46,7 +46,7 @@ public class GameItemCreationTests
             Assert.Equal("s1", item.GetProperty("Id"));
             Assert.Equal("Ship", item.GetProperty("Kind"));
             Assert.Equal(new Vector(1, 2), item.GetProperty("Position"));
-            Assert.Same(item, Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage.Get("s1"));
+            Assert.Same(item, Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage.Get("s1"));
         });
     }
 

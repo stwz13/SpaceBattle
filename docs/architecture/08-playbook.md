@@ -41,11 +41,11 @@ $env:Server__HostPlugins__Programs = (
     Resolve-Path "$pluginsDir/AutomaticProgramBattleHost/bin/Release/net10.0/AutomaticProgramBattleHost.dll"
 ).Path
 $env:PlayerPrograms__Automatic__Only = 'true'
-$env:Server__JwtSecret = [Convert]::ToBase64String(
+$env:Server__Jwt__Secret = [Convert]::ToBase64String(
     [Security.Cryptography.RandomNumberGenerator]::GetBytes(32)
 )
-$env:Server__SnapshotOnStop = 'false'
-$env:Server__RestoreOnStart = 'false'
+$env:Server__Snapshots__SnapshotOnStop = 'false'
+$env:Server__Snapshots__RestoreOnStart = 'false'
 
 function New-BattlePasswordHash([string]$Password) {
     $salt = [Security.Cryptography.RandomNumberGenerator]::GetBytes(16)

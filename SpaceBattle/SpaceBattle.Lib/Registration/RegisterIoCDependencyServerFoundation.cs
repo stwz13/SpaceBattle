@@ -2,9 +2,6 @@ namespace SpaceBattle.Lib;
 
 public sealed class RegisterIoCDependencyServerFoundation(ThreadOptions threads, QueueOptions queues, PlacementOptions placement, SchedulerOptions scheduling) : ICommand
 {
-    public RegisterIoCDependencyServerFoundation(ServerOptions options)
-        : this(options.Threads, options.Queues, options.Placement, options.Scheduling) { }
-
     internal ServerExtensionRegistration? Extensions { get; init; }
 
     public void Execute()

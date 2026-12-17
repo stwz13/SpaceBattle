@@ -13,8 +13,6 @@ public sealed partial class ServerExtensionRegistration
     internal IServerThreadRemovalExecutor? ThreadRemoval { get; private set; }
     internal IServerThreadLoopFactory? ThreadLoops { get; private set; }
 
-    public void UseBattleContextFactory(IBattleContextFactory factory) =>
-        UseGameWorldFactory(new LegacyWorldFactory(factory ?? throw new ArgumentNullException(nameof(factory))));
     public void UseGameWorldFactory(IGameWorldFactory factory) =>
         Worlds = factory ?? throw new ArgumentNullException(nameof(factory));
     public void UseGameItemFactory(IGameItemFactory factory) =>

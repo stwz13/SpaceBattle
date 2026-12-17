@@ -371,13 +371,13 @@ public sealed class PluginComposedBattleHttpTests
                 settings["Server:GamePlugins:SharedAssemblies:BattleContracts"] = typeof(BattleOutcome).Assembly.Location;
                 if (collisionCatalog is not null)
                     settings["Server:GamePlugins:Settings:collisions"] = JsonSerializer.Serialize(new { catalogPath = collisionCatalog });
-                settings["Server:Games:0"] = scaffoldId;
-                settings["Server:SnapshotOnStop"] = "false";
+                settings["Server:World:Games:0"] = scaffoldId;
+                settings["Server:Snapshots:SnapshotOnStop"] = "false";
                 settings["Server:BattleResultsPath"] = "";
-                settings["Server:RestoreOnStart"] = "false";
-                settings["Server:Players:p1:Items:0"] = "*";
-                settings["Server:Players:p2:Items:0"] = "*";
-                settings["Server:JwtSecret"] = "plugin-composition-integration-test-signing-key";
+                settings["Server:Snapshots:RestoreOnStart"] = "false";
+                settings["Server:Authorization:Players:p1:Items:0"] = "*";
+                settings["Server:Authorization:Players:p2:Items:0"] = "*";
+                settings["Server:Jwt:Secret"] = "plugin-composition-integration-test-signing-key";
                 configuration.AddInMemoryCollection(settings);
             });
 

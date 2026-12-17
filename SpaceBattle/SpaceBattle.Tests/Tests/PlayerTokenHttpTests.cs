@@ -209,18 +209,18 @@ public sealed class PlayerTokenHttpTests
             {
                 var settings = new Dictionary<string, string?>
                 {
-                    ["Server:JwtIssuer"] = "JwtIssuanceTestIssuer",
-                    ["Server:JwtAudience"] = "JwtIssuanceTestAudience",
-                    ["Server:JwtSecret"] = AuthenticationTests.Secret,
-                    ["Server:RestoreOnStart"] = "false",
-                    ["Server:SnapshotOnStop"] = "false",
+                    ["Server:Jwt:Issuer"] = "JwtIssuanceTestIssuer",
+                    ["Server:Jwt:Audience"] = "JwtIssuanceTestAudience",
+                    ["Server:Jwt:Secret"] = AuthenticationTests.Secret,
+                    ["Server:Snapshots:RestoreOnStart"] = "false",
+                    ["Server:Snapshots:SnapshotOnStop"] = "false",
                     ["PlayerTokenIssuance:Lifetime"] = lifetime
                 };
                 foreach (var player in new[] { "p1", "p2" })
                 {
-                    settings[$"Server:Players:{player}:Commands:0"] = "CreateItem";
-                    settings[$"Server:Players:{player}:Commands:1"] = "FleetOrder";
-                    settings[$"Server:Players:{player}:Items:0"] = "*";
+                    settings[$"Server:Authorization:Players:{player}:Commands:0"] = "CreateItem";
+                    settings[$"Server:Authorization:Players:{player}:Commands:1"] = "FleetOrder";
+                    settings[$"Server:Authorization:Players:{player}:Items:0"] = "*";
                 }
                 if (configureAccounts)
                 {

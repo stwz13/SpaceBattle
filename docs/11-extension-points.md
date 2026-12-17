@@ -19,7 +19,7 @@
 - `Battle.Execution.Policy` возвращает `IBattleExecutionPolicy` без аргументов в скоупе сервера. Политика получает результат при завершении боя. `DecorateBattleExecution` сохраняет ранее выбранную политику внутри декоратора. `Plugins.Battle.Outcome` возвращает функцию чтения результата в скоупе партии.
 - Правила боя подключаются через [API игровых механизмов](12-battle-rule-hooks.md).
 - Для HTTP подключайте `IHttpRouteModule`, `IHttpMessageSubmission`, `IHttpProgramOrderSubmission` или `IHttpBattleResultQuery` по нужной точке входа. Приёмник сообщений и исполнитель программы получают уже проверенную личность игрока.
-- `IHttpProgramOrderSubmission.Run` принимает `IProgramOrderFlow` для чтения и отправки приказа. `IHttpBattleResultQuery.Read` принимает `IGameCatalogView` для чтения списка игр. Существующие регистрации `IHttpProgramSubmission` и `IHttpBattleResultReader` продолжают получать `PlayerProgramService` и `IGameRuntime` соответственно. Если зарегистрированы оба варианта, сервер вызывает существующий контракт первым.
+- `IHttpProgramOrderSubmission.Run` принимает `IProgramOrderFlow` для чтения и отправки приказа. `IHttpBattleResultQuery.Read` принимает `IGameCatalogView` для чтения списка игр.
 
 ## Штатные и альтернативные реализации
 
@@ -27,7 +27,7 @@
 |---|---|
 | Игровые виды, свойства и роли приказов | Добавьте описание вида и зарегистрируйте адаптеры, параметры или фабрики команд по контрактам правил. |
 | Источник шагов действий | Зарегистрируйте `IActionConfigurationSource` в HTTP DI. Каждый источник возвращает имена действий и функции, которые читают шаги. Для совпадающих имён побеждает последняя регистрация. Она используется для `<действие>.Config` и `Specs.<действие>`. Чтобы заменить весь каталог, подставьте полный набор действий, включая `Tick`, через `RemoveAll<IActionConfigurationSource>()` и регистрацию своего источника. |
-| Контекст партии, создание предметов и планирование | В модуле `IServerExtension` вызовите `UseBattleContextFactory`, `UseGameItemFactory`, `UseGameQueueFactory` или `UseGameRunnerFactory`. Регистрации применяются до создания каталога предметов и запуска сервера. |
+| Контекст партии, создание предметов и планирование | В модуле `IServerExtension` вызовите `UseGameWorldFactory`, `UseGameItemFactory`, `UseGameQueueFactory` или `UseGameRunnerFactory`. Регистрации применяются до создания каталога предметов и запуска сервера. |
 | Планирование и входная очередь серверного потока | Вызовите `UseThreadSchedulerFactory` или `UseThreadInboxFactory` в том же модуле. Фабрики применяются и на старте сервера, и при добавлении потока. Фабрика входной очереди получает настроенную ёмкость. |
 | Состав потоков, обработка очереди и эвакуация | Используйте `UseThreadTopologyFactory`, `UseThreadLoopFactory` и `UseThreadRemovalExecutor`. Фабрика топологии получает кольцо хоста и фабрику потоков. Фабрика цикла создаёт свой экземпляр для каждого потока. |
 | Полёт и срок жизни снаряда | Зарегистрируйте `IProjectileLifecycleFactory` в HTTP DI. Фабрика получает хранилище конкретной партии и создаёт отдельный `IProjectileLifecycle`. Движение, попадания и запись возраста используют этот экземпляр. |

@@ -8,24 +8,21 @@ namespace SpaceBattle.Tests;
 public sealed class ModularOptionsTests
 {
     [Fact]
-    public void Grouped_settings_override_flat_values_without_appending_collections()
+    public void Grouped_settings_read_independent_sections()
     {
         var config = new ConfigurationManager
         {
-            ["Server:ThreadCount"] = "2",
             ["Server:Threads:ThreadCount"] = "4",
             ["Server:Threads:JwtSecret"] = "ignored",
-            ["Server:InboxCapacity"] = "1024",
             ["Server:Queues:InboxCapacity"] = "5",
             ["Server:Scheduling:QuantumMilliseconds"] = "0",
             ["Server:Snapshots:SnapshotPath"] = "checkpoint",
             ["Server:Placement:RingReplicas"] = "32",
-            ["Server:Games:0"] = "old",
             ["Server:World:Games:0"] = "new",
             ["Server:Authorization:AllowedCommands:0"] = "Read",
             ["Server:Jwt:Issuer"] = "custom",
             ["Server:Jwt:Secret"] = "sample",
-            ["Server:JwtAudience"] = "old-client",
+            ["Server:Jwt:Audience"] = "old-client",
             ["Server:Probe:Limit"] = "7"
         };
         var options = Resolve(config);

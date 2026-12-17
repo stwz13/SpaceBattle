@@ -20,7 +20,7 @@ public sealed class ExtensionDependencyBranchTests
         Assert.Throws<ArgumentNullException>("decorate", () => extensions.DecorateRecovery(null!));
         Assert.Throws<ArgumentNullException>("policy", () => extensions.UseBattleExecution(null!));
         Assert.Throws<ArgumentNullException>("factory", () => extensions.UseCommandSnapshotCodecFactory(null!));
-        Assert.Throws<ArgumentNullException>("factory", () => extensions.UseBattleContextFactory(null!));
+        Assert.Throws<ArgumentNullException>("factory", () => extensions.UseGameWorldFactory(null!));
         Assert.Throws<ArgumentNullException>("factory", () => extensions.UseGameItemFactory(null!));
         Assert.Throws<ArgumentNullException>("factory", () => extensions.UseGameQueueFactory(null!));
         Assert.Throws<ArgumentNullException>("factory", () => extensions.UseGameRunnerFactory(null!));
@@ -66,9 +66,9 @@ public sealed class ExtensionDependencyBranchTests
         VerifyGuards(typeof(ProjectileInsertionEffect).Assembly, "ProjectileInsertionCompensation", [Mock.Of<ICommand>(), Mock.Of<ITransactionUndo>(), Mock.Of<IGameItemStorage>()],
             "command", "undo", "storage");
 
-        Assert.Throws<ArgumentNullException>("game", () => new ReceiptPlayerProgramGame(null!, _ => Mock.Of<IMessageReceiver>()));
-        Assert.Throws<ArgumentNullException>("receiver", () => new ReceiptPlayerProgramGame(Mock.Of<IPlayerProgramGame>(), null!));
-        Assert.Throws<ArgumentNullException>("receiver", () => new ProgramOrderSender(null!));
+        Assert.Throws<ArgumentNullException>("game", () => new ReceiptPlayerProgramGame(null!, _ => Mock.Of<IMessageReceiver>(), new FleetProgramOrderMapper()));
+        Assert.Throws<ArgumentNullException>("receiver", () => new ReceiptPlayerProgramGame(Mock.Of<IPlayerProgramGame>(), null!, new FleetProgramOrderMapper()));
+        Assert.Throws<ArgumentNullException>("receiver", () => new ProgramOrderSender(null!, new FleetProgramOrderMapper()));
         Assert.Throws<ArgumentNullException>("reader", () => new PlayerProgramGame(null!, Mock.Of<IProgramOrderSender>()));
         Assert.Throws<ArgumentNullException>("sender", () => new PlayerProgramGame(Mock.Of<IProgramTurnReader>(), null!));
     }

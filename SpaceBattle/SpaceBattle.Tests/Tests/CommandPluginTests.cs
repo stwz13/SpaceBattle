@@ -68,19 +68,19 @@ public sealed class CommandPluginTests
             .ConfigureLogging(logging => logging.ClearProviders())
             .ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["Server:Games:0"] = initial,
-                ["Server:JwtSecret"] = AuthenticationTests.Secret,
-                ["Server:SnapshotOnStop"] = "false",
-                ["Server:RestoreOnStart"] = "false",
-                ["Server:ItemKinds:Ship:0"] = "Health",
-                ["Server:ItemKinds:Ship:1"] = "Owner",
-                ["Server:AllowedCommands:2"] = "Repair",
-                ["Server:CommandTargets:Repair"] = "shipId",
-                ["Server:Players:owner:Commands:0"] = "CreateItem",
-                ["Server:Players:owner:Commands:1"] = "Repair",
-                ["Server:Players:owner:Items:0"] = "s",
-                ["Server:Players:other:Commands:0"] = "Repair",
-                ["Server:Players:other:Items:0"] = "s",
+                ["Server:World:Games:0"] = initial,
+                ["Server:Jwt:Secret"] = AuthenticationTests.Secret,
+                ["Server:Snapshots:SnapshotOnStop"] = "false",
+                ["Server:Snapshots:RestoreOnStart"] = "false",
+                ["Server:World:ItemKinds:Ship:0"] = "Health",
+                ["Server:World:ItemKinds:Ship:1"] = "Owner",
+                ["Server:Authorization:AllowedCommands:2"] = "Repair",
+                ["Server:Authorization:CommandTargets:Repair"] = "shipId",
+                ["Server:Authorization:Players:owner:Commands:0"] = "CreateItem",
+                ["Server:Authorization:Players:owner:Commands:1"] = "Repair",
+                ["Server:Authorization:Players:owner:Items:0"] = "s",
+                ["Server:Authorization:Players:other:Commands:0"] = "Repair",
+                ["Server:Authorization:Players:other:Items:0"] = "s",
                 ["Server:GamePlugins:Packages:repair-v1"] = "TestPlugins/RepairPlugin.dll",
                 ["Server:GamePlugins:AdminToken"] = OperatorToken
             }));

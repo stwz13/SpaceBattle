@@ -14,8 +14,8 @@ public sealed class JwtOptions
         var source = options.ModuleSettings;
         var jwt = source?.Read<JwtOptions>("Jwt");
         return (
-            jwt?.Issuer ?? source?.Read<string>("JwtIssuer") ?? "SpaceBattle",
-            jwt?.Audience ?? source?.Read<string>("JwtAudience") ?? "Players",
-            jwt?.Secret ?? source?.Read<string>("JwtSecret") ?? "");
+            jwt?.Issuer ?? "SpaceBattle",
+            jwt?.Audience ?? "Players",
+            jwt?.Secret ?? "");
     }
 }

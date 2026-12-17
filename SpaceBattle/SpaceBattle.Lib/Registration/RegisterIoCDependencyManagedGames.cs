@@ -151,11 +151,4 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
 
     private static IMessage Normalize(IMessage message) => message.Args.ValueKind == JsonValueKind.Undefined
         ? new Message(message.GameId, message.Command, JsonSerializer.SerializeToElement<object?>(null)) : message;
-
-    // Forwarders keep independently developed extensions source-compatible during migration.
-    [Obsolete("Use IoCRegistrar.Register instead.")]
-    internal static void Register(string key, Func<object[], object> strategy) => IoCRegistrar.Register(key, strategy);
-    [Obsolete("Use ScopeExecution.InScope instead.")]
-    internal static T InScope<T>(IGameScope scope, Func<T> action) => ScopeExecution.InScope(scope, action);
-
 }

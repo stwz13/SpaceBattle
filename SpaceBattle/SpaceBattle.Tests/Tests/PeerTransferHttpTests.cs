@@ -256,7 +256,7 @@ public partial class PeerTransferHttpTests
         Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
     }
 
-    private static object Fuel(string id) => Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage.Get(id).GetProperty("Fuel");
+    private static object Fuel(string id) => Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage.Get(id).GetProperty("Fuel");
 
     private sealed class Host(string game, Func<HttpMessageHandler>? handler = null, string key = SharedKey, TimeProvider? clock = null,
         Action<IServiceCollection>? configure = null)
@@ -268,14 +268,14 @@ public partial class PeerTransferHttpTests
         {
             var settings = new Dictionary<string, string?>
             {
-                ["Server:JwtSecret"] = AuthenticationTests.Secret,
-                ["Server:Games:0"] = game,
-                ["Server:Players:p:Commands:0"] = "CreateItem",
-                ["Server:Players:p:Items:0"] = "*",
-                ["Server:SnapshotOnStop"] = "false",
-                ["Server:RestoreOnStart"] = "false",
-                ["Server:ItemKinds:Ship:0"] = "Owner",
-                ["Server:ItemKinds:Ship:1"] = "Fuel",
+                ["Server:Jwt:Secret"] = AuthenticationTests.Secret,
+                ["Server:World:Games:0"] = game,
+                ["Server:Authorization:Players:p:Commands:0"] = "CreateItem",
+                ["Server:Authorization:Players:p:Items:0"] = "*",
+                ["Server:Snapshots:SnapshotOnStop"] = "false",
+                ["Server:Snapshots:RestoreOnStart"] = "false",
+                ["Server:World:ItemKinds:Ship:0"] = "Owner",
+                ["Server:World:ItemKinds:Ship:1"] = "Fuel",
                 ["ServerTransfer:SharedKey"] = key,
                 ["ServerTransfer:RequestTimeout"] = "00:00:03",
                 ["ServerTransfer:RetryDelay"] = "00:00:00.020",

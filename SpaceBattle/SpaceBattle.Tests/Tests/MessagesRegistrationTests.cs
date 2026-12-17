@@ -19,7 +19,7 @@ public class MessagesRegistrationTests
         Ioc.Resolve<App.ICommand>("IoC.Scope.Current.Set", Ioc.Resolve<object>("IoC.Scope.Create")).Execute();
         new RegisterIoCDependencyExceptionFactory().Execute();
         Register(ServerThreadDependencies.ExceptionHandler, _ => _handler);
-        new RegisterIoCDependencyBattleContextFactory().Execute();
+        new RegisterIoCDependencyGameWorldFactory(new GameWorldFactory()).Execute();
         new RegisterIoCDependencyGameQuantum(TimeSpan.FromHours(1)).Execute();
         new RegisterIoCDependencyGame().Execute();
         new RegisterIoCDependencyServerThread().Execute();
@@ -29,7 +29,7 @@ public class MessagesRegistrationTests
         Register(MessageDependencies.CommandKey("Echo"), args => new DelegateStep(() =>
         {
             var message = (IMessage)args[0];
-            var context = Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context);
+            var context = Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context);
             Assert.NotNull(context);
             _seen.Enqueue((message.GameId, Environment.CurrentManagedThreadId, message.Args.GetProperty("text").GetString()!));
         }));

@@ -279,9 +279,9 @@ public sealed class LocalHostModulesHttpTests
                 var stored = Convert.ToBase64String([.. salt, .. hash]);
                 var settings = new Dictionary<string, string?>
                 {
-                    ["Server:JwtSecret"] = "local-host-modules-integration-test-signing-secret",
-                    ["Server:RestoreOnStart"] = "false",
-                    ["Server:SnapshotOnStop"] = "false",
+                    ["Server:Jwt:Secret"] = "local-host-modules-integration-test-signing-secret",
+                    ["Server:Snapshots:RestoreOnStart"] = "false",
+                    ["Server:Snapshots:SnapshotOnStop"] = "false",
                     ["LocalGames:Players:0"] = "p1",
                     ["LocalGames:Players:1"] = "p2",
                     ["PlayerTokenIssuance:Accounts:alice:PlayerId"] = "p1",

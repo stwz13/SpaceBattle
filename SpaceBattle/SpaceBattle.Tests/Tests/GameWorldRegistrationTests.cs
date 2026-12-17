@@ -5,23 +5,23 @@ using SpaceBattle.Tests.BattleExtensions;
 
 namespace SpaceBattle.Tests;
 
-public class BattleContextRegistrationTests
+public class GameWorldRegistrationTests
 {
-    public BattleContextRegistrationTests()
+    public GameWorldRegistrationTests()
     {
         new InitCommand().Execute();
         SetScope(Ioc.Resolve<object>("IoC.Scope.Create"));
-        new RegisterIoCDependencyBattleContextFactory().Execute();
+        new RegisterIoCDependencyGameWorldFactory(new GameWorldFactory()).Execute();
     }
 
     private static void SetScope(object scope) =>
         Ioc.Resolve<App.ICommand>("IoC.Scope.Current.Set", scope).Execute();
 
-    private static IBattleContextFactory Factory() =>
-        Ioc.Resolve<IBattleContextFactory>(BattleContextDependencies.Factory);
+    private static IGameWorldFactory Factory() =>
+        Ioc.Resolve<IGameWorldFactory>(GameWorldDependencies.Factory);
 
-    private static IBattleContext Context() =>
-        Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context);
+    private static IGameWorld Context() =>
+        Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context);
 
     private static IGameItemStorage Storage() =>
         Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage);
@@ -46,9 +46,9 @@ public class BattleContextRegistrationTests
         var storage = new GameItemStorage();
         var item = new TestGameItem();
         storage.Add("Ship", item);
-        var context = new BattleContext("Battle", storage);
+        var context = new GameWorld("Battle", storage);
 
-        new RegisterIoCDependencyBattleContext(context).Execute();
+        new RegisterIoCDependencyGameWorld(context).Execute();
 
         Assert.Same(context, Context());
         Assert.Same(context, Context());
@@ -63,7 +63,7 @@ public class BattleContextRegistrationTests
     public void Two_Battle_Scopes_Keep_Their_Context_And_Storage_And_Preserve_Their_Parent()
     {
         var parentContext = Factory().Create("Parent");
-        new RegisterIoCDependencyBattleContext(parentContext).Execute();
+        new RegisterIoCDependencyGameWorld(parentContext).Execute();
         var parent = Ioc.Resolve<object>("IoC.Scope.Current");
         var firstScope = Ioc.Resolve<object>("IoC.Scope.Create");
         var secondScope = Ioc.Resolve<object>("IoC.Scope.Create");
@@ -75,13 +75,13 @@ public class BattleContextRegistrationTests
         try
         {
             SetScope(firstScope);
-            new RegisterIoCDependencyBattleContext(first).Execute();
+            new RegisterIoCDependencyGameWorld(first).Execute();
             Assert.Same(first, Context());
             Assert.Same(first.Storage, Storage());
             Storage().Add("Ship", firstItem);
 
             SetScope(secondScope);
-            new RegisterIoCDependencyBattleContext(second).Execute();
+            new RegisterIoCDependencyGameWorld(second).Execute();
             Assert.Same(second, Context());
             Assert.Same(second.Storage, Storage());
             Assert.Empty(Storage().GetSnapshot());
@@ -115,7 +115,7 @@ public class BattleContextRegistrationTests
         new RegisterIoCDependencyCodeGeneration().Execute();
         new RegisterIoCDependencyGeneratedStrategies(typeof(CaptureBattleItemCommand).Assembly,
             [new Dependency(typeof(IBattleItemSnapshot), nameof(IBattleItemSnapshot.Battle),
-                BattleContextDependencies.Context),
+                GameWorldDependencies.Context),
              new Dependency(typeof(IBattleItemSnapshot), nameof(IBattleItemSnapshot.Storage),
                 GameItemStorageDependencies.Storage)]).Execute();
         new RegisterIoCDependencyMacroCommand().Execute();
@@ -138,13 +138,13 @@ public class BattleContextRegistrationTests
         try
         {
             SetScope(firstScope);
-            new RegisterIoCDependencyBattleContext(first).Execute();
+            new RegisterIoCDependencyGameWorld(first).Execute();
             action.Execute();
             Assert.Equal("First", item.GetProperty("BattleId"));
             Assert.Same(firstShip, item.GetProperty("SelectedItem"));
 
             SetScope(secondScope);
-            new RegisterIoCDependencyBattleContext(second).Execute();
+            new RegisterIoCDependencyGameWorld(second).Execute();
             action.Execute();
             Assert.Equal("Second", item.GetProperty("BattleId"));
             Assert.Same(secondShip, item.GetProperty("SelectedItem"));
@@ -165,6 +165,6 @@ public class BattleContextRegistrationTests
     [Fact]
     public void Null_Context_Is_Rejected()
     {
-        Assert.Throws<ArgumentNullException>(() => new RegisterIoCDependencyBattleContext(null!));
+        Assert.Throws<ArgumentNullException>(() => new RegisterIoCDependencyGameWorld(null!));
     }
 }

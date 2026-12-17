@@ -28,9 +28,7 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 | `Factories.GameItem` | – | `IGameItemFactory` | `…GameItemFactory` |
 | `Factories.GameWorld` | – | `IGameWorldFactory` в области сервера | `RegisterIoCDependencyGameWorldFactory` |
 | `Contexts.GameWorld` | – | `IGameWorld` в области партии | `RegisterIoCDependencyGameWorld` |
-| `Factories.BattleContext` | – | `IBattleContextFactory` для старых вызовов | адаптер фабрики мира |
 | `Storages.GameItem` | – | `IGameItemStorage` (текущей игры) | `…GameItemStorage(storage)`, `…BattleContext` |
-| `Contexts.Battle` | – | `IBattleContext` для старых вызовов | ленивый адаптер текущего мира |
 | `Properties.ComputedVelocity` | `IGameItem` | `Vector` | `…ComputedVelocity` |
 | `Factories.Projectile` | – | `IProjectileFactory` | `…ProjectileFactory` (стрельба) |
 

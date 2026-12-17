@@ -18,7 +18,7 @@ public sealed class RuntimeFixture : IAsyncDisposable
         Ioc.Resolve<App.ICommand>("IoC.Scope.Current.Set", Ioc.Resolve<object>("IoC.Scope.Create")).Execute();
         new RegisterIoCDependencyExceptionFactory().Execute();
         Register(ServerThreadDependencies.ExceptionHandler, _ => Errors);
-        new RegisterIoCDependencyBattleContextFactory().Execute();
+        new RegisterIoCDependencyGameWorldFactory(new GameWorldFactory()).Execute();
         new RegisterIoCDependencyGameItemFactory().Execute();
         new RegisterIoCDependencyGameQuantum(TimeSpan.Zero).Execute();
         new RegisterIoCDependencyGame().Execute();
@@ -31,7 +31,7 @@ public sealed class RuntimeFixture : IAsyncDisposable
         new RegisterIoCDependencyGameItems().Execute();
         new RegisterIoCDependencyItemKind("Ship", ["Fuel"]).Execute();
         Register(MessageDependencies.CommandKey("Record"), args => new CallbackCommand(() =>
-            Seen.Enqueue((Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Id,
+            Seen.Enqueue((Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Id,
                 ((IMessage)args[0]).Args.GetInt32()))));
         var managedGames = activation is null ? new RegisterIoCDependencyManagedGames()
             : new RegisterIoCDependencyManagedGames { ActivationFactory = activation };

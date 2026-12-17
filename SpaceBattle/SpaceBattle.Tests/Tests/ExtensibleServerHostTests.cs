@@ -17,8 +17,8 @@ public sealed partial class ExtensibleServerHostTests
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
         ISnapshotStore snapshots = new MemorySnapshotStore(new());
-        var contexts = new Mock<IBattleContextFactory>(MockBehavior.Strict);
-        contexts.Setup(factory => factory.Create("demo")).Returns(() => new BattleContext("demo", new GameItemStorage()));
+        var contexts = new Mock<IGameWorldFactory>(MockBehavior.Strict);
+        contexts.Setup(factory => factory.Create("demo")).Returns(() => new GameWorld("demo", new GameItemStorage()));
         var runners = new Mock<IGameRunnerFactory>(MockBehavior.Strict);
         runners.Setup(factory => factory.Create(It.IsAny<IGame>(), It.IsAny<IServerThread>(), It.IsAny<Func<bool>>()))
             .Returns((IGame game, IServerThread thread, Func<bool> canRun) => new GameRunner(game, thread, canRun));
@@ -41,7 +41,7 @@ public sealed partial class ExtensibleServerHostTests
             services.AddShared<IServerExtension>(new ConfigureServerExtension(registration =>
             {
                 registration.AddOptions(options => options.World.ItemKindDefinitionsPath = ItemKindDefinitionTestHost.SampleKinds);
-                registration.UseBattleContextFactory(contexts.Object);
+                registration.UseGameWorldFactory(contexts.Object);
                 registration.UseGameItemFactory(items.Object);
                 registration.UseGameQueueFactory(NewQueue);
                 registration.UseGameRunnerFactory(runners.Object);
@@ -80,7 +80,7 @@ public sealed partial class ExtensibleServerHostTests
 
     private static void VerifyShip()
     {
-        var item = Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage.Get("s");
+        var item = Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage.Get("s");
         Assert.Equal(12, item.GetProperty("Fuel"));
         Assert.Equal(false, item.GetProperty("Destroyed"));
         Assert.Equal(true, item.GetProperty("FactoryMarker"));

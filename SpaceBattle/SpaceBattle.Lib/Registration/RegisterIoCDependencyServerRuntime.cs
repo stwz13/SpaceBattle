@@ -2,9 +2,6 @@ namespace SpaceBattle.Lib;
 
 public sealed class RegisterIoCDependencyServerRuntime(WorldOptions world, QueueOptions queues, PlacementOptions placement) : ICommand
 {
-    public RegisterIoCDependencyServerRuntime(ServerOptions options)
-        : this(options.World, options.Queues, options.Placement) { }
-
     internal IGameInputFacade Input { get; init; } = GameInputFacade.Default;
     internal IGameSnapshotFormatWriter? SnapshotWriter { get; init; }
     internal Func<IReadOnlyList<ICommandSerializer>, ICommandSnapshotCodec>? CommandSnapshotCodecFactory { get; init; }

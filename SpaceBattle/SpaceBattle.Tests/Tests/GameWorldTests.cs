@@ -3,14 +3,14 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Tests;
 
-public class BattleContextTests
+public class GameWorldTests
 {
     [Fact]
     public void Context_Preserves_The_Provided_Id_And_Storage_Without_Using_The_Storage()
     {
         var storage = new Mock<IGameItemStorage>(MockBehavior.Strict);
 
-        IBattleContext context = new BattleContext("Battle-01", storage.Object);
+        IGameWorld context = new GameWorld("Battle-01", storage.Object);
 
         Assert.Equal("Battle-01", context.Id);
         Assert.Same(storage.Object, context.Storage);
@@ -24,7 +24,7 @@ public class BattleContextTests
         var storage = new GameItemStorage();
         var item = new TestGameItem();
         storage.Add("Ship", item);
-        IBattleContext context = new BattleContext("Battle", storage);
+        IGameWorld context = new GameWorld("Battle", storage);
 
         Assert.Same(item, context.Storage.Get("Ship"));
         Assert.True(context.Storage.Remove("Ship"));
@@ -38,12 +38,12 @@ public class BattleContextTests
     [InlineData("\t\r\n")]
     public void Invalid_Ids_Are_Rejected(string? id)
     {
-        Assert.ThrowsAny<ArgumentException>(() => new BattleContext(id!, new GameItemStorage()));
+        Assert.ThrowsAny<ArgumentException>(() => new GameWorld(id!, new GameItemStorage()));
     }
 
     [Fact]
     public void Null_Storage_Is_Rejected()
     {
-        Assert.Throws<ArgumentNullException>(() => new BattleContext("Battle", null!));
+        Assert.Throws<ArgumentNullException>(() => new GameWorld("Battle", null!));
     }
 }

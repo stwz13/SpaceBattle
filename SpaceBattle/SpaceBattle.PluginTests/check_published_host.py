@@ -40,9 +40,9 @@ def run(published, folder, minimal):
         reservation.bind(("127.0.0.1", 0))
         port = reservation.getsockname()[1]
     url = f"http://127.0.0.1:{port}"
-    env = dict(os.environ, ASPNETCORE_URLS=url, Server__JwtSecret=secrets.token_hex(40),
+    env = dict(os.environ, ASPNETCORE_URLS=url, Server__Jwt__Secret=secrets.token_hex(40),
                Server__Shutdown__OperatorToken=secrets.token_hex(32), ServerTransfer__OperatorToken=secrets.token_hex(32),
-               Server__SnapshotOnStop="false", Server__RestoreOnStart="false")
+               Server__Snapshots__SnapshotOnStop="false", Server__Snapshots__RestoreOnStart="false")
     if minimal:
         # Docker follows the PlayerPrograms prerequisite without its own switch.
         for feature in ("OrderFeedback", "ServerStop", "RuleLibrary", "Projections", "PlayerTokens", "PlayerPrograms", "PeerTransfer", "Lobby"):

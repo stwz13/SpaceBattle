@@ -133,17 +133,18 @@ public sealed class ReceiptAdapterBranchTests
     }
 
     [Fact]
-    public void A_Program_Order_With_An_Untracked_Receiver_Uses_The_Original_Game()
+    public void A_Program_Order_With_An_Untracked_Receiver_Uses_The_Explicit_Mapper()
     {
         var player = new PlayerIdentity("player", "game", false);
         var order = new ProgramOrder("ship", "Rotation", null);
         var game = new Mock<IPlayerProgramGame>();
         var receiver = new Mock<IMessageReceiver>(MockBehavior.Strict);
-        var adapter = FleetProgramOrderMapper.CreateLegacy(() => new ReceiptPlayerProgramGame(game.Object, _ => receiver.Object));
+        receiver.Setup(value => value.Receive(It.IsAny<string>()));
+        var adapter = new ReceiptPlayerProgramGame(game.Object, _ => receiver.Object, new FleetProgramOrderMapper());
 
         Assert.Null(adapter.SendOrderWithReceipt(player, order));
         adapter.SendOrder(player, order);
-        game.Verify(value => value.SendOrder(player, order), Times.Exactly(2));
+        receiver.Verify(value => value.Receive(It.IsAny<string>()), Times.Exactly(2));
         receiver.VerifyNoOtherCalls();
     }
 
@@ -152,11 +153,11 @@ public sealed class ReceiptAdapterBranchTests
     {
         var player = new PlayerIdentity("p1", "demo", false);
         var receiver = new Mock<IMessageReceiver>();
-        var sender = FleetProgramOrderMapper.CreateLegacy(() => new ProgramOrderSender(identity =>
+        var sender = new ProgramOrderSender(identity =>
         {
             Assert.Same(player, identity);
             return receiver.Object;
-        }));
+        }, new FleetProgramOrderMapper());
 
         Assert.Null(sender.SendOrderWithReceipt(player, new ProgramOrder("s1", "Rotation", null)));
         receiver.Verify(target => target.Receive(It.Is<string>(text => text.Contains("\"gameId\":\"demo\"") &&

@@ -2,9 +2,9 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Tests;
 
-public class BattleContextFactoryTests
+public class GameWorldFactoryTests
 {
-    private readonly IBattleContextFactory _factory = new BattleContextFactory();
+    private readonly IGameWorldFactory _factory = new GameWorldFactory();
 
     [Fact]
     public void Factory_Creates_A_Context_With_The_Requested_Id_And_Empty_Storage()

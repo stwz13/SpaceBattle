@@ -17,7 +17,7 @@ public class GameRunnerRegistrationTests
         new RegisterIoCDependencyExceptionFactory().Execute();
         Ioc.Resolve<App.ICommand>("IoC.Register", ServerThreadDependencies.ExceptionHandler,
             (object[] args) => _handler).Execute();
-        new RegisterIoCDependencyBattleContextFactory().Execute();
+        new RegisterIoCDependencyGameWorldFactory(new GameWorldFactory()).Execute();
         new RegisterIoCDependencyGameQuantum(TimeSpan.FromHours(1)).Execute();
         new RegisterIoCDependencyGame().Execute();
         new RegisterIoCDependencyServerThread().Execute();
@@ -30,9 +30,9 @@ public class GameRunnerRegistrationTests
         var thread = Ioc.Resolve<IServerThread>(ServerThreadDependencies.Create);
         var game = Ioc.Resolve<IGame>(GameDependencies.Create, "Battle");
         var runner = Ioc.Resolve<IGameRunner>(GameDependencies.Runner, game, thread);
-        var seen = new System.Collections.Concurrent.ConcurrentQueue<(int Thread, IBattleContext Context)>();
+        var seen = new System.Collections.Concurrent.ConcurrentQueue<(int Thread, IGameWorld Context)>();
         var message = new DelegateStep(() => seen.Enqueue((Environment.CurrentManagedThreadId,
-            Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context))));
+            Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context))));
         thread.Add(Ioc.Resolve<Lib.ICommand>(GameDependencies.Post, runner, message));
         thread.Add(Ioc.Resolve<Lib.ICommand>(ServerThreadDependencies.SoftStop, thread));
 

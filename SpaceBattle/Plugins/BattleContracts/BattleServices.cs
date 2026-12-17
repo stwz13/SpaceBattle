@@ -1,10 +1,9 @@
 using SpaceBattle.Lib;
 
-[assembly: PluginServiceAlias(typeof(IProjectileLifecycle), BattleServices.LifetimeKey,
-    BattleMechanicDependencies.ProjectileLifecycle, shared: true)]
-[assembly: PluginServiceAlias(typeof(IBattleShipClassifier), BattleServices.ShipsKey, BattleMechanicDependencies.Ships)]
-[assembly: PluginServiceAlias(typeof(IProjectileCollisionDetector), BattleServices.DetectorKey, BattleMechanicDependencies.CollisionDetector)]
-[assembly: PluginServiceAlias(typeof(Func<BattleProgress>), BattleServices.ProgressKey, "Battle.Progress")]
+[assembly: PluginServiceLifetime(typeof(IProjectileLifecycle), BattleServices.LifetimeKey, shared: true)]
+[assembly: PluginServiceLifetime(typeof(IBattleShipClassifier), BattleServices.ShipsKey)]
+[assembly: PluginServiceLifetime(typeof(IProjectileCollisionDetector), BattleServices.DetectorKey)]
+[assembly: PluginServiceLifetime(typeof(Func<BattleProgress>), BattleServices.ProgressKey)]
 
 namespace SpaceBattle.Lib;
 

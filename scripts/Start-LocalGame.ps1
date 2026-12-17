@@ -53,9 +53,9 @@ function New-PasswordHash([string]$Password) {
 # Keep launch configuration in this process and restore it if invoked interactively.
 $store = Join-Path ([IO.Path]::GetTempPath()) "spacebattle-local-$([Guid]::NewGuid().ToString('N')).json"
 $settings = @{
-    Server__JwtSecret = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
-    Server__RestoreOnStart = 'false'
-    Server__SnapshotOnStop = 'false'
+    Server__Jwt__Secret = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+    Server__Snapshots__RestoreOnStart = 'false'
+    Server__Snapshots__SnapshotOnStop = 'false'
     Server__BattleResultsPath = $store
     Dashboard__Enabled = $Dashboard.IsPresent.ToString().ToLowerInvariant()
     LocalGames__Enabled = 'true'
@@ -98,8 +98,8 @@ foreach ($account in @{ alice = 'p1'; bob = 'p2' }.GetEnumerator() | Sort-Object
     for ($index = 0; $index -lt $Game.Length; $index++) {
         $settings["PlayerTokenIssuance__GamesByPlayer__${player}__$index"] = $Game[$index]
     }
-    $settings["Server__Players__${player}__Commands__0"] = 'FleetOrder'
-    $settings["Server__Players__${player}__Items__0"] = '*'
+    $settings["Server__Authorization__Players__${player}__Commands__0"] = 'FleetOrder'
+    $settings["Server__Authorization__Players__${player}__Items__0"] = '*'
     Write-Host "$login · $player · $password"
 }
 

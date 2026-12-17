@@ -122,7 +122,7 @@ public class ServerSnapshotTests
         await using var target = new RuntimeFixture();
         await target.Resolve<Task>("Server.Restore", store).WaitAsync(TimeSpan.FromSeconds(10));
         await Task.WhenAll(target.Runtime.Games.Select(game => game.Enqueue(() =>
-            Assert.Equal(17, Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage.Get("ship").GetProperty("Fuel")))));
+            Assert.Equal(17, Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage.Get("ship").GetProperty("Fuel")))));
         foreach (var id in new[] { "a", "b" })
             Assert.Equal(Enumerable.Range(0, 20), source.Seen.Concat(target.Seen).Where(entry => entry.Game == id).Select(entry => entry.Value));
         Assert.Empty(source.Errors.Handled);

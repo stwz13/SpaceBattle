@@ -14,7 +14,7 @@ public sealed class ServerConfigurationOptions(IConfiguration section) : IServer
         var values = section.AsEnumerable(makePathsRelative: true).ToArray();
         var profile = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
         var settings = new ServerConfigurationOptions(profile);
-        var options = LegacyServerConfigurationAdapter.Bind(profile);
+        var options = profile.Get<ServerOptions>() ?? new ServerOptions();
         options.ModuleSettings = settings;
         var builder = new ServerOptionsBuilder(options);
         foreach (var module in modules) builder.Configure(draft => module.Configure(draft, settings));
