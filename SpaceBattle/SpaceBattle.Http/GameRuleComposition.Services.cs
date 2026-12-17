@@ -29,7 +29,7 @@ internal static partial class GameRuleComposition
         new RegisterIoCDependencyCodeGeneration().Execute();
         var starter = Configure(services.GetServices<RegisterIoCDependencyRuleCommand>(),
             services.GetRequiredService<IGameRuleInstallation>(),
-            services.GetServices<FleetContextOrder>(),
+            services.GetServices<IGameOrderModule>(),
             services.GetServices<IActionConfigurationSource>().SelectMany(source => source.Read()),
             services.GetRequiredService<GameRuleLibrary>().Prepare);
         foreach (var binding in services.GetServices<IGameStartBinding>())

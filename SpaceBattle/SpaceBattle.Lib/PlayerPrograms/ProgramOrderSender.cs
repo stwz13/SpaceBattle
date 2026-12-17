@@ -1,17 +1,14 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
-
 namespace SpaceBattle.Lib;
 
-public sealed class ProgramOrderSender(Func<PlayerIdentity, IMessageReceiver> receiver) : ITrackedProgramOrderSender
+public sealed class ProgramOrderSender(Func<PlayerIdentity, IMessageReceiver> receiver, IProgramOrderMapper mapper) : ITrackedProgramOrderSender
 {
     private readonly Func<PlayerIdentity, IMessageReceiver> _receiver =
         receiver ?? throw new ArgumentNullException(nameof(receiver));
 
-    private static readonly JsonSerializerOptions MessageJson = new(JsonSerializerOptions.Web)
-    {
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-    };
+    private readonly IProgramOrderMapper _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
+
+    public ProgramOrderSender(Func<PlayerIdentity, IMessageReceiver> receiver)
+        : this(receiver, new FleetProgramOrderMapper()) { }
 
     public void SendOrder(PlayerIdentity player, ProgramOrder order) => _receiver(player).Receive(Write(player, order));
 
@@ -25,6 +22,6 @@ public sealed class ProgramOrderSender(Func<PlayerIdentity, IMessageReceiver> re
         return null;
     }
 
-    internal static string Write(PlayerIdentity player, ProgramOrder order) => JsonSerializer.Serialize(
-        new { gameId = player.GameId, command = FleetOrderCommand.Name, args = order }, MessageJson);
+    private string Write(PlayerIdentity player, ProgramOrder order) =>
+        _mapper.Map(player, order).WriteFor(player);
 }

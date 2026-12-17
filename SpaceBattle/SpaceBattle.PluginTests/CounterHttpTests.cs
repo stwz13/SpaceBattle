@@ -42,6 +42,39 @@ public sealed class CounterHttpTests
         await Increment(target, 2);
     }
 
+    [Fact]
+    public async Task Program_Orders_Reach_The_Counter_Without_A_Fleet_Module()
+    {
+        var storage = Path.Combine(AppContext.BaseDirectory, "counter-library", Guid.NewGuid().ToString("N"));
+        await using var host = new Factory(storage, "empty", counterOrders: true);
+        using var admin = host.CreateClient();
+        admin.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Factory.OperatorToken);
+        using var binary = new ByteArrayContent(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "TestPlugins", "CounterProbe.dll")));
+        await Succeeds(admin.PutAsync("/rule-library/plugins/counter-v1", binary));
+        using var alice = host.ClientFor("alice");
+        const string rules = "/games/count/rules";
+        await Succeeds(alice.PostAsJsonAsync(rules + "/lobby", new[] { "alice" }));
+        await Succeeds(alice.PutAsJsonAsync(rules, new { actions = new { }, plugins = new[] { "counter-v1" } }));
+        await Succeeds(alice.PostAsync(rules + "/1/confirm", null));
+        await Succeeds(alice.PostAsync(rules + "/1/start", null));
+
+        Assert.Empty(host.Services.GetServices<IGameOrderModule>());
+        var flow = host.Services.GetRequiredService<IProgramOrderFlow>();
+        var order = new ProgramOrder("total", "Count", null);
+        var owner = new PlayerIdentity("alice", "count", false);
+        Assert.Throws<ArgumentException>(() => flow.Dispatch(owner, order with { Action = "FleetOrder" }));
+        Assert.True(flow.Dispatch(new PlayerIdentity("bob", "count", false), order));
+        Assert.True(flow.Dispatch(owner, order));
+        var game = host.App.Runtime.Games.Single(game => game.Id == "count");
+        await game.Enqueue(() =>
+        {
+            Assert.False(ScopeExecution.TryResolve<object>(MessageDependencies.CommandKey("FleetOrder"), out _));
+        }).WaitAsync(Timeout);
+        var snapshot = JsonNode.Parse(await game.PauseAndSnapshot().WaitAsync(Timeout))!;
+        Assert.Equal(1, snapshot["extensions"]!["pluginState"]!["counter"]!.GetValue<int>());
+        await game.Resume().WaitAsync(Timeout);
+    }
+
     private static async Task Increment(Factory host, int expected)
     {
         using var alice = host.ClientFor("alice");
@@ -64,13 +97,18 @@ public sealed class CounterHttpTests
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
     }
 
-    private sealed class Factory(string storage, string emptyGame) : WebApplicationFactory<Program>
+    private sealed class Factory(string storage, string emptyGame, bool counterOrders = false) : WebApplicationFactory<Program>
     {
         public const string OperatorToken = "private-local-counter-probe-operator";
         public IServerApplication App => Services.GetRequiredService<IServerApplication>();
 
         protected override void ConfigureWebHost(IWebHostBuilder builder) =>
-            builder.ConfigureLogging(logging => logging.ClearProviders().AddConsole())
+            builder.UseSetting("Server:Modules:FleetOrders", (!counterOrders).ToString())
+                .ConfigureServices(services =>
+                {
+                    if (counterOrders) services.AddShared<IProgramOrderMapper, CounterOrderMapper>();
+                })
+                .ConfigureLogging(logging => logging.ClearProviders().AddConsole())
                 .ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Server:Games:0"] = emptyGame,

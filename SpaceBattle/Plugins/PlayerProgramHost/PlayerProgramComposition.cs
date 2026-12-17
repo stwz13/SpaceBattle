@@ -22,7 +22,8 @@ internal static class PlayerProgramComposition
         services.TryAddShared<IProgramTurnReader>(provider => ProgramGameComposition.Reader(
             provider.GetRequiredService<IServerApplication>().Runtime.Find));
         services.TryAddShared<IProgramOrderSender>(provider =>
-            new ProgramOrderSender(provider.GetRequiredService<IServerApplication>().Receiver));
+            new ProgramOrderSender(provider.GetRequiredService<IServerApplication>().Receiver,
+                provider.GetRequiredService<IProgramOrderMapper>()));
         services.TryAddShared(provider => new PlayerProgramGame(provider.GetRequiredService<IProgramTurnReader>(),
             provider.GetRequiredService<IProgramOrderSender>()));
         services.TryAddShared<IPlayerProgramGame>(provider => provider.GetRequiredService<PlayerProgramGame>());
