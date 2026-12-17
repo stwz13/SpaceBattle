@@ -12,6 +12,17 @@ public sealed class GamePluginService<T> where T : class
     }
     public string Key { get; }
     internal bool Shared { get; }
+    internal IReadOnlyList<(string Key, Type Type)> Inputs { get; private init; } = [];
+
+    public GamePluginService<T> Using<TInput>(GamePluginService<TInput> input) where TInput : class
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        return new(Key, Shared)
+        {
+            AlternateKey = AlternateKey,
+            Inputs = [.. Inputs, (input.Key, typeof(TInput))]
+        };
+    }
     internal string? AlternateKey { get; private init; }
 
     /// <summary>Declares a plugin-owned service with one instance per game and factory.</summary>

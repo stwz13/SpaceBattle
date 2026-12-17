@@ -25,7 +25,7 @@ internal sealed class AutomaticProgramBattleMechanic(Func<IPlayerProgramStore, I
             if (!AutomaticProgramBattleRule.IsEnabled(RegisterIoCDependencyGamePlugins.ReadConfiguration().Rules))
                 throw new InvalidOperationException("Для пакета automatic-program-battle-v1 задайте Programs.Automatic: true.");
         });
-        registration.RegisterService(Battle, services => services.Resolve<SessionAutomaticProgramBattle>(SessionBattle.Key).Battle);
+        registration.RegisterFrom(Battle, SessionBattle, session => session.Battle);
         registration.RegisterService(HumanOrders, _ => new HumanRoundOrders(
             ProgramSourcesRule.Humans(RegisterIoCDependencyGamePlugins.ReadConfiguration().Rules)));
         registration.RegisterService(SessionBattle, services =>

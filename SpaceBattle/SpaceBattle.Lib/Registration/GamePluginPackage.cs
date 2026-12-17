@@ -70,7 +70,8 @@ public sealed class GamePluginPackage
     internal sealed record GamePluginTick(GamePluginMacro Macro, Func<IGamePluginServices, object[]> Arguments,
         Func<IGamePluginServices, bool> ShouldRun);
 
-    internal sealed record ServiceFactory(Type ProvidedType, bool Shared, Func<IGamePluginServices, object> Create);
+    internal sealed record ServiceFactory(Type ProvidedType, bool Shared,
+        IReadOnlyList<(string Key, Type Type)> Inputs, Func<IGamePluginServices, object> Create);
 
     public static GamePluginPackage Prepare(string name, IEnumerable<IGamePlugin> plugins, JsonElement settings = default)
     {
@@ -212,7 +213,7 @@ public sealed class GamePluginPackage
         {
             ArgumentNullException.ThrowIfNull(service);
             ArgumentNullException.ThrowIfNull(create);
-            var factory = new ServiceFactory(typeof(T), service.Shared, services => create(services)
+            var factory = new ServiceFactory(typeof(T), service.Shared, service.Inputs, services => create(services)
                 ?? throw new InvalidOperationException($"The plugin returned no service for '{service.Key}'."));
             Add(Services, service.Key, factory);
             if (service.AlternateKey is { } alias) Add(Services, alias, factory);

@@ -10,8 +10,23 @@ internal sealed class PluginBindingsStep(IGamePluginServices services,
         foreach (var (key, factory) in packages.SelectMany(package => package.Commands))
             IoCRegistrar.Register(key, args => factory(services, args));
         foreach (var (key, factory) in packages.SelectMany(package => package.Services))
-            IoCRegistrar.Register(key, _ => factory.Shared
+            IoCRegistrar.Register(key, _ => Resolve(key, factory));
+    }
+
+    [ThreadStatic] private static Stack<(IGamePluginServices Scope, string Key)>? _resolving;
+
+    private object Resolve(string key, GamePluginPackage.ServiceFactory factory)
+    {
+        var stack = _resolving ??= new();
+        if (stack.Contains((services, key)))
+            throw new InvalidOperationException($"Recursive service resolution: {string.Join(" -> ", stack.Reverse().Select(x => x.Key).Append(key))}");
+        stack.Push((services, key));
+        try
+        {
+            return factory.Shared
                 ? shared.GetValue(factory, entry => new Lazy<object>(() => entry.Create(services))).Value
-                : factory.Create(services));
+                : factory.Create(services);
+        }
+        finally { stack.Pop(); }
     }
 }
