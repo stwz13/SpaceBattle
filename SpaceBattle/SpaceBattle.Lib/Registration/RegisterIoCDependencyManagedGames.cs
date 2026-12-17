@@ -123,14 +123,14 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
     private static ManagedGame Create(string id)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
-        var context = Ioc.Resolve<IBattleContextFactory>(BattleContextDependencies.Factory).Create(id);
+        var context = Ioc.Resolve<IGameWorldFactory>(GameWorldDependencies.Factory).Create(id);
         var scope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Create"));
         IGameScope executionScope;
         using (scope.Enter())
         {
             var insertions = new ItemInsertionUndoBinding();
             var storage = new TransactionalGameItemStorage(context.Storage, insertions.Resolve);
-            new RegisterIoCDependencyBattleContext(new BattleContext(context.Id, storage)).Execute();
+            new RegisterIoCDependencyGameWorld(new GameWorld(context.Id, storage)).Execute();
             IoCRegistrar.Register(TransactionScopeBindings.ItemInsertionUndo, _ => insertions);
             IoCRegistrar.Register(TransactionScopeBindings.Undo, _ => (Func<ITransactionUndo?>)(() => null));
             RegisterIoCDependencyKindAdapters.InstallInGame();

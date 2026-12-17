@@ -4,9 +4,9 @@ namespace SpaceBattle.Lib;
 
 public sealed class RegisterIoCDependencyFleetOrders : IGameOrderModule
 {
-    private readonly IReadOnlyDictionary<string, FleetContextOrder> _contextActions;
+    private readonly IReadOnlyDictionary<string, IGameContextOrder> _contextActions;
 
-    public RegisterIoCDependencyFleetOrders(IEnumerable<FleetContextOrder> contextActions)
+    public RegisterIoCDependencyFleetOrders(IEnumerable<IGameContextOrder> contextActions)
     {
         ArgumentNullException.ThrowIfNull(contextActions);
         _contextActions = contextActions.ToDictionary(action => action.Action, StringComparer.Ordinal);
@@ -22,8 +22,7 @@ public sealed class RegisterIoCDependencyFleetOrders : IGameOrderModule
     public void Bind(IReadOnlyList<GamePluginPackage> packages, IReadOnlyList<string> participants,
         IReadOnlySet<string> availableActions)
     {
-        new RegisterIoCDependencyFleetOrders(packages.SelectMany(package => package.Actions)
-            .Select(action => action.ContextOrder).OfType<FleetContextOrder>()).BindInterpreter();
+        new RegisterIoCDependencyFleetOrders(packages.SelectMany(package => package.OrderSchemas)).BindInterpreter();
         new RegisterIoCDependencyFleetAccess(participants, availableActions.ToArray()).Execute();
     }
 

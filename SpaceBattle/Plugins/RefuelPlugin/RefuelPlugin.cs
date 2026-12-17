@@ -20,7 +20,7 @@ public sealed class RefuelPlugin : IGamePlugin
         });
         registration.RegisterAction(new GamePluginAction("Refuel", [key], [key], fixedSequence: true)
         {
-            ContextOrder = new FleetContextOrder("Refuel", "Source", ["Target"])
+            ContextOrder = new GameContextOrder("Refuel", "Source", ["Target"])
         });
     }
 }

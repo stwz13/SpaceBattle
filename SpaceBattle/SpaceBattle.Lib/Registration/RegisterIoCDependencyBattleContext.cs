@@ -1,5 +1,3 @@
-using App;
-
 namespace SpaceBattle.Lib;
 
 public class RegisterIoCDependencyBattleContext : ICommand
@@ -12,10 +10,5 @@ public class RegisterIoCDependencyBattleContext : ICommand
         _context = context;
     }
 
-    public void Execute()
-    {
-        new RegisterIoCDependencyGameItemStorage(_context.Storage).Execute();
-        Ioc.Resolve<App.ICommand>("IoC.Register", BattleContextDependencies.Context,
-            (object[] args) => _context).Execute();
-    }
+    public void Execute() => new RegisterIoCDependencyGameWorld(_context).Execute();
 }

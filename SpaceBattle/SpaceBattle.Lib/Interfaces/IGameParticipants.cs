@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public interface IFleetRoster
+public interface IGameParticipants
 {
     IReadOnlyList<string> Participants { get; }
 }

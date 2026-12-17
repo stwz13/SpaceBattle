@@ -2,9 +2,9 @@ using OrderArguments = (string Actor, System.Collections.Generic.IReadOnlyDictio
 
 namespace SpaceBattle.Lib;
 
-public sealed class FleetContextOrder
+public class GameContextOrder : IGameContextOrder
 {
-    public FleetContextOrder(string action, string actorRole, IEnumerable<string> otherRoles)
+    public GameContextOrder(string action, string actorRole, IEnumerable<string> otherRoles)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(action);
         ArgumentException.ThrowIfNullOrWhiteSpace(actorRole);
@@ -22,7 +22,7 @@ public sealed class FleetContextOrder
             .Prepend(new ActionRole<OrderArguments>(actorRole, action, args => args.Actor)));
     }
 
-    internal RoleAction<OrderArguments> Binding { get; }
+    public RoleAction<OrderArguments> Binding { get; }
     public string Action { get; }
     public string ActorRole { get; }
     public IReadOnlyList<string> OtherRoles { get; }

@@ -2,7 +2,7 @@ namespace SpaceBattle.Lib;
 
 public sealed partial class ServerExtensionRegistration
 {
-    internal IBattleContextFactory? BattleContexts { get; private set; }
+    internal IGameWorldFactory? Worlds { get; private set; }
     internal IGameItemFactory? GameItems { get; private set; }
     internal Func<IReadOnlyList<ICommandSerializer>, ICommandSnapshotCodec>? CommandSnapshotCodecFactory { get; private set; }
     internal Func<IGameQueue>? GameQueues { get; private set; }
@@ -14,7 +14,9 @@ public sealed partial class ServerExtensionRegistration
     internal IServerThreadLoopFactory? ThreadLoops { get; private set; }
 
     public void UseBattleContextFactory(IBattleContextFactory factory) =>
-        BattleContexts = factory ?? throw new ArgumentNullException(nameof(factory));
+        UseGameWorldFactory(new LegacyWorldFactory(factory ?? throw new ArgumentNullException(nameof(factory))));
+    public void UseGameWorldFactory(IGameWorldFactory factory) =>
+        Worlds = factory ?? throw new ArgumentNullException(nameof(factory));
     public void UseGameItemFactory(IGameItemFactory factory) =>
         GameItems = factory ?? throw new ArgumentNullException(nameof(factory));
     public void UseCommandSnapshotCodecFactory(Func<IReadOnlyList<ICommandSerializer>, ICommandSnapshotCodec> factory) =>

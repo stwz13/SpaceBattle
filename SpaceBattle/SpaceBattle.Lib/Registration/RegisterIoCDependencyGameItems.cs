@@ -21,7 +21,7 @@ public class RegisterIoCDependencyGameItems : ICommand
 
     private static ItemCreator Creator() => new(
         Ioc.Resolve<IGameItemFactory>(GameItemFactoryDependencies.Factory),
-        () => Ioc.Resolve<IBattleContext>(BattleContextDependencies.Context).Storage);
+        () => Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage));
 
     private static void Register(string key, Func<object[], object> strategy) =>
         Ioc.Resolve<App.ICommand>("IoC.Register", key, strategy).Execute();

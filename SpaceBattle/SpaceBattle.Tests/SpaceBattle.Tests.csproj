@@ -82,4 +82,7 @@
         <ProjectReference Include="../Plugins/PlayerProgramHost/PlayerProgramHost.csproj" />
         <ProjectReference Include="../Plugins/DockerProgramHost/DockerProgramHost.csproj" />
     </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Plugins/FleetOrdersHost/FleetOrdersHost.csproj" />
+  </ItemGroup>
 </Project>

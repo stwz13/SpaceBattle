@@ -9,7 +9,7 @@ public sealed class ReceiptPlayerProgramGame(IPlayerProgramGame game, Func<Playe
     private readonly IProgramOrderMapper _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
 
     public ReceiptPlayerProgramGame(IPlayerProgramGame game, Func<PlayerIdentity, IMessageReceiver> receiver)
-        : this(game, receiver, new FleetProgramOrderMapper()) { }
+        : this(game, receiver, LegacyProgramOrders.Mapper) { }
 
     public Task<ProgramTurn> ReadTurn(PlayerIdentity player, CancellationToken cancellationToken) => _game.ReadTurn(player, cancellationToken);
     public void SendOrder(PlayerIdentity player, ProgramOrder order) => _game.SendOrder(player, order);

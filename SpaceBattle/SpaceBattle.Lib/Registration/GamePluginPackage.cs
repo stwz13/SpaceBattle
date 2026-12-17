@@ -36,6 +36,7 @@ public sealed class GamePluginPackage
         RequiresGameStart = registration.RequiresGameStart || registration.Tick is not null;
     }
 
+    public IEnumerable<IGameContextOrder> OrderSchemas => Actions.Select(action => action.ContextOrder).OfType<IGameContextOrder>();
     public string Name { get; }
     public bool RequiresGameStart { get; }
     public IReadOnlyList<string> Dependencies { get; }

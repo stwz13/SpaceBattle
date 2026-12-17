@@ -20,7 +20,7 @@ public sealed class ObjectPoolExtension(ObjectPoolProvider provider) : IServerEx
                 : fallback;
 
         registration.UseGameItemFactory(new ScopedFactory(CurrentFactory));
-        registration.UseBattleContextFactory(new PoolingContextFactory(new BattleContextFactory()));
+        registration.UseGameWorldFactory(new PoolingContextFactory(new GameWorldFactory()));
     }
 
     private sealed class ScopedFactory(Func<IGameItemFactory> current) : IGameItemFactory
@@ -29,12 +29,12 @@ public sealed class ObjectPoolExtension(ObjectPoolProvider provider) : IServerEx
         public IGameItem Create(IEnumerable<KeyValuePair<string, object>> properties) => current().Create(properties);
     }
 
-    private sealed class PoolingContextFactory(IBattleContextFactory inner) : IBattleContextFactory
+    private sealed class PoolingContextFactory(IGameWorldFactory inner) : IGameWorldFactory
     {
-        public IBattleContext Create(string id)
+        public IGameWorld Create(string id)
         {
             var context = inner.Create(id);
-            return new BattleContext(context.Id, new ReturningGameItemStorage(context.Storage));
+            return new GameWorld(context.Id, new ReturningGameItemStorage(context.Storage));
         }
     }
 }

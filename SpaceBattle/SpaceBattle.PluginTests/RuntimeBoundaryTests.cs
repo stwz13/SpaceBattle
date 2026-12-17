@@ -41,6 +41,8 @@ public sealed class RuntimeBoundaryTests
         var project = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "../../../../SpaceBattle.Lib/SpaceBattle.Lib.csproj"));
         Assert.Empty(project.Descendants("ProjectReference"));
         Assert.Empty(library.GetCustomAttributes<System.Runtime.CompilerServices.InternalsVisibleToAttribute>());
+        Assert.DoesNotContain(library.DefinedTypes, type => type.Name.Contains("Fleet", StringComparison.Ordinal));
+        Assert.DoesNotContain(library.GetReferencedAssemblies(), reference => reference.Name is "FleetContracts" or "FleetOrdersHost");
         Assert.Null(library.GetType("SpaceBattle.Lib.Vector"));
         Assert.Null(library.GetType("SpaceBattle.Lib.JwtPlayerTokenValidator"));
     }
