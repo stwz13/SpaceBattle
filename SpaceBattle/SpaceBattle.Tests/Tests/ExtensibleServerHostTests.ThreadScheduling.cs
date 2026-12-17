@@ -35,7 +35,7 @@ public sealed partial class ExtensibleServerHostTests
                 return scheduler;
             });
         });
-        var app = ServerComposition.Create(options, new MemorySnapshotStore(new()), null, null, [module]);
+        var app = JwtServerComposition.Create(options, new MemorySnapshotStore(new()), null, null, [module]);
         await app.Start().WaitAsync(Timeout);
         try
         {

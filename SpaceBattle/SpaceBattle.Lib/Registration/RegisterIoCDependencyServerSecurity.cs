@@ -2,12 +2,12 @@ namespace SpaceBattle.Lib;
 
 public sealed class RegisterIoCDependencyServerSecurity(ServerOptions options) : ICommand
 {
-    internal IPlayerTokenValidator? Validator { get; init; }
+    public IPlayerTokenValidator? Validator { get; init; }
 
     public void Execute()
     {
-        if (Validator is not null) new RegisterIoCDependencyPlayerAuthentication(Validator).Execute();
-        else new RegisterIoCDependencyJwtAuthentication(options.JwtIssuer, options.JwtAudience, options.JwtSecret).Execute();
+        var validator = Validator ?? throw new InvalidOperationException("The selected server profile has no player token validator.");
+        new RegisterIoCDependencyPlayerAuthentication(validator).Execute();
         new RegisterIoCDependencyCommandWhitelist(options.AllowedCommands).Execute();
         new RegisterIoCDependencyAccessRules().Execute();
     }
