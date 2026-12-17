@@ -1,5 +1,6 @@
 using SpaceBattle.Lib;
 
+var startup = System.Diagnostics.Stopwatch.StartNew();
 var limit = TimeSpan.FromSeconds(15);
 var snapshots = new MemorySnapshotStore(new());
 await Run(restore: false);
@@ -15,6 +16,11 @@ async Task Run(bool restore)
     };
     var app = ServerComposition.Create(options, snapshots, new RegisterIoCDependencyMacroCommand().Execute, null, [new LocalOnly()]);
     await app.Start().WaitAsync(limit);
+    if (!restore)
+    {
+        Console.WriteLine($"startup_ms={startup.Elapsed.TotalMilliseconds:F3}");
+        QueueBaseline.Measure();
+    }
     try
     {
         var host = app.Runtime.Games.Single();
