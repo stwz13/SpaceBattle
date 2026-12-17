@@ -4,8 +4,7 @@ public sealed class RegisterIoCDependencyJwtAuthentication(string issuer, string
 {
     public void Execute()
     {
-        var type = Type.GetType("SpaceBattle.Lib.JwtValidatorFactory, JwtPlayerAdapter", throwOnError: true)!;
-        var factory = (IPlayerTokenValidatorFactory)Activator.CreateInstance(type)!;
+        var factory = App.Ioc.Resolve<IPlayerTokenValidatorFactory>(AuthenticationDependencies.ValidatorFactory);
         new RegisterIoCDependencyPlayerAuthentication(factory.Create(issuer, audience, secret)).Execute();
     }
 }

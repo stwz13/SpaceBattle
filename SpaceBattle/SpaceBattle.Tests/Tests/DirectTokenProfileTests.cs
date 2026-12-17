@@ -1,0 +1,60 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using Moq;
+using SpaceBattle.Lib;
+
+namespace SpaceBattle.Tests;
+
+public sealed class DirectTokenProfileTests
+{
+    [Fact]
+    public void Missing_Or_Null_Provider_Fails_Before_Command_Registration()
+    {
+        var options = new ServerOptions { JwtSecret = AuthenticationTests.Secret };
+        var configured = false;
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            ServerComposition.Create(options, configureCommands: () => configured = true));
+        Assert.Contains("no player token validator", error.Message);
+        Assert.Throws<InvalidOperationException>(() =>
+            ServerComposition.Create(options, null, () => configured = true, null, [], GameInputFacade.Default, null, _ => null!));
+        Assert.False(configured);
+    }
+
+    [Fact]
+    public void Explicit_Validator_Takes_Priority_Over_The_Direct_Jwt_Profile()
+    {
+        var validator = Mock.Of<IPlayerTokenValidator>();
+        var app = JwtServerComposition.Create(new ServerOptions(), modules: [new Session(validator)]);
+        Assert.Same(validator, app.Tokens);
+    }
+
+    private sealed class Session(IPlayerTokenValidator validator) : IServerExtension
+    {
+        public void Configure(ServerExtensionRegistration registration) => registration.UseTokenValidator(validator);
+    }
+
+    [Fact]
+    public async Task Http_Rejects_Ambiguous_Providers_Before_Accepting_Requests()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        await using var standard = new ServerHostTests.ConfiguredFactory(path);
+        await using var host = standard.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.AddSingleton<IPlayerTokenValidatorFactory, JwtValidatorFactory>()));
+        Assert.Throws<InvalidOperationException>(() => host.CreateClient());
+        Assert.False(File.Exists(path));
+    }
+
+    [Fact]
+    public async Task Legacy_Profile_Checks_Issuer_And_Audience_On_Direct_Start()
+    {
+        var application = JwtServerComposition.Create(new ServerOptions
+        {
+            JwtSecret = AuthenticationTests.Secret, JwtIssuer = "issuer", JwtAudience = "audience"
+        });
+        var accepted = await application.Tokens.Validate(AuthenticationTests.Token("p", "board",
+            issuer: "issuer", audience: "audience"));
+        Assert.Equal("p", accepted.PlayerId);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            application.Tokens.Validate(AuthenticationTests.Token("p", "board")));
+    }
+}

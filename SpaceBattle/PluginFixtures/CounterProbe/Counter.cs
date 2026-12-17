@@ -1,35 +1,18 @@
 using System.Text.Json.Nodes;
-using SpaceBattle.Lib;
+using SpaceBattle.Contracts;
 
 namespace SpaceBattle.PluginFixtures;
 
-public sealed class Counter : IGamePlugin
+public sealed class Counter : IGameModule
 {
-    private static readonly GamePluginService<State> Value = GamePluginService<State>.Declare("Plugins.Counter.Value");
-
-    public void Configure(IGamePluginRegistration registration)
+    public void Configure(IGameModuleBuilder builder)
     {
-        registration.RegisterService(Value, _ => new State());
-        registration.RegisterItemKind(new GamePluginItemKind("Counter", ["Owner"], serverManaged: true));
-        registration.RegisterInitialization(s =>
-        {
-            var owner = s.Resolve<IReadOnlyList<string>>(GamePluginDependencies.Participants).Single();
-            s.Resolve<IItemCreator>(ItemDependencies.Creator).Create("Counter", "total", [new("Owner", owner)]);
-        });
-        registration.RegisterCommand(MessageDependencies.CommandKey("Increment"), (services, args) =>
-        {
-            if (args is not [IAuthenticatedMessage player] ||
-                services.Resolve<IReadOnlyList<string>>(GamePluginDependencies.Participants).Single() != player.PlayerId)
-                throw new UnauthorizedAccessException();
-            return new CallbackCommand(() =>
-            {
-                checked { services.Resolve<State>(Value.Key).Count++; }
-            });
-        });
-        registration.RegisterService(GameProjections.State, s => _ =>
-            new JsonObject { ["count"] = s.Resolve<State>(Value.Key).Count });
-        registration.RegisterSnapshotSection("counter", s => JsonValue.Create(s.Resolve<State>(Value.Key).Count),
-            (s, node) => s.Resolve<State>(Value.Key).Count = node.GetValue<int>());
+        builder.OwnedItem("Counter", "total", players => players.Single());
+        var value = builder.State("Counter.Value", () => new State());
+        value.Command("Increment", (state, _, _) => state.Count = checked(state.Count + 1));
+        value.Project((state, _) => new JsonObject { ["count"] = state.Count });
+        value.Snapshot("counter", state => JsonValue.Create(state.Count),
+            (state, data) => state.Count = data.GetValue<int>());
     }
 
     private sealed class State

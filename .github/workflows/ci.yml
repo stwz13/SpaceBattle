@@ -39,6 +39,17 @@ jobs:
       - name: Build
         run: dotnet build SpaceBattle/SpaceBattle.slnx --configuration Release --no-restore
 
+      - name: Build isolated core and external game
+        run: |
+          dotnet publish SpaceBattle/PluginFixtures/CoreProbe -c Release -o "$RUNNER_TEMP/core-probe"
+          dotnet build SpaceBattle/PluginFixtures/ScoreProbe -c Release
+
+      - name: Check core dependency graph and publication
+        run: python SpaceBattle/SpaceBattle.PluginTests/check_core.py "$RUNNER_TEMP/core-probe"
+
+      - name: Execute isolated core lifecycle
+        run: dotnet "$RUNNER_TEMP/core-probe/CoreProbe.dll"
+
       - name: Verify published HTTP packages
         run: |
           dotnet publish SpaceBattle/SpaceBattle.Http -c Release --no-build -p:IsTransformWebConfigDisabled=true -o "$RUNNER_TEMP/spacebattle-host"
@@ -59,7 +70,7 @@ jobs:
           dotnet publish SpaceBattle/SpaceBattle.Http -c Release -p:PortableGames=true -p:IsTransformWebConfigDisabled=true -o "$RUNNER_TEMP/portable-games"
           dotnet build SpaceBattle/PluginFixtures/SessionProbe -c Release
           dotnet publish SpaceBattle/SpaceBattle.Http -c Release -p:PortableGames=true -p:JwtAuthentication=false -p:IsTransformWebConfigDisabled=true -o "$RUNNER_TEMP/session-games"
-          python SpaceBattle/SpaceBattle.PluginTests/check_game_profiles.py "$RUNNER_TEMP/portable-games" "$RUNNER_TEMP/spacebattle-host" SpaceBattle/SpaceBattle.PluginTests/bin/Release/net10.0 "$RUNNER_TEMP/session-games" SpaceBattle/PluginFixtures/SessionProbe/bin/Release/net10.0/SessionProbe.dll
+          python SpaceBattle/SpaceBattle.PluginTests/check_game_profiles.py "$RUNNER_TEMP/portable-games" "$RUNNER_TEMP/spacebattle-host" SpaceBattle/SpaceBattle.PluginTests/bin/Release/net10.0 "$RUNNER_TEMP/session-games" SpaceBattle/PluginFixtures/SessionProbe/bin/Release/net10.0/SessionProbe.dll SpaceBattle/PluginFixtures/ScoreProbe/bin/Release/net10.0/profile.json
 
       - name: Merge coverage from all test projects
         run: |
@@ -68,6 +79,14 @@ jobs:
             "-reports:coverage/**/coverage.opencover.xml" \
             "-targetdir:coverage/merged" \
             "-reporttypes:Cobertura"
+
+      - name: Save coverage and reference snapshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: core-validation-${{ github.event.pull_request.head.sha }}
+          path: |
+            coverage/merged/Cobertura.xml
+            SpaceBattle/SpaceBattle.PluginTests/Fixtures/Counter-25ddda0.json
 
       - name: Code Coverage Summary
         uses: irongut/CodeCoverageSummary@v1.3.0

@@ -167,12 +167,12 @@ public sealed partial class StartingFleetHttpTests
         }
     }
 
-    private static Factory SessionFactory(IPlayerProgramLanguage language) =>
+    private static Factory SessionFactory(IPlayerProgramLanguage language, string executionTimeout = "00:00:02") =>
         new(configure: builder =>
         {
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["PlayerPrograms:Docker:ExecutionTimeout"] = "00:00:02"
+                ["PlayerPrograms:Docker:ExecutionTimeout"] = executionTimeout
             }));
             builder.ConfigureServices((context, services) =>
             {

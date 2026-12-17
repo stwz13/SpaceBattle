@@ -59,8 +59,10 @@ public sealed partial class StartingFleetHttpTests
     {
         var input = new ReplayLanguage();
         var resumed = new ReplayLanguage();
-        await using var source = SessionFactory(input);
-        await using var target = SessionFactory(resumed);
+        // The replay driver deliberately holds the next reply while reading the frame.
+        // Its own 20-second deadline must expire before an automatic empty turn.
+        await using var source = SessionFactory(input, "00:00:25");
+        await using var target = SessionFactory(resumed, "00:00:25");
         using var first = Player(source, "p1");
         using var second = Player(source, "p2");
         using var ready = target.CreateClient();

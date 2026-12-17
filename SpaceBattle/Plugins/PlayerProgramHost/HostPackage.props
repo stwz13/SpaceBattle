@@ -1,6 +1,7 @@
 <Project>
   <ItemGroup>
     <HostPackage Include="PlayerProgramHost" />
+    <HostPackage Include="PlayerPrograms" />
     <AssemblyMetadata Include="SpaceBattle.HostPackage.PlayerPrograms" Value="PlayerProgramHost.dll" />
   </ItemGroup>
 </Project>

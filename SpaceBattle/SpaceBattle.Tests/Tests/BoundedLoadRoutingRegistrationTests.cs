@@ -20,7 +20,7 @@ public class BoundedLoadRoutingRegistrationTests
             JwtSecret = "0123456789abcdef0123456789abcdef-test-secret", PriorityQueues = false, ThreadCount = 3,
             QuantumMilliseconds = 0, LoadTolerance = 0
         };
-        var application = ServerComposition.Create(options,
+        var application = JwtServerComposition.Create(options,
             new MemorySnapshotStore(new System.Collections.Concurrent.ConcurrentDictionary<string, string>()));
         await application.Start();
         try
@@ -45,7 +45,7 @@ public class BoundedLoadRoutingRegistrationTests
             JwtSecret = "0123456789abcdef0123456789abcdef-test-secret", PriorityQueues = false, ThreadCount = 1,
             QuantumMilliseconds = 0, LoadTolerance = 0
         };
-        var application = ServerComposition.Create(options,
+        var application = JwtServerComposition.Create(options,
             new MemorySnapshotStore(new System.Collections.Concurrent.ConcurrentDictionary<string, string>()));
         await application.Start();
         try
