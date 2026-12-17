@@ -12,9 +12,15 @@ public sealed class MovementPlugin : IGamePlugin
 
     public void Configure(IGamePluginRegistration registration)
     {
-        registration.RegisterItemProperties("Ship", "Position", "Direction", "Speed", "Fuel", "FuelConsumption?");
+        var settings = registration.ServerSettings;
+        var consumeFuel = settings.ValueKind == JsonValueKind.Undefined ||
+            !settings.TryGetProperty("consumeFuel", out var value) || value.GetBoolean();
+        Type[] commands = consumeFuel
+            ? [typeof(CheckFuelCommand), typeof(MoveCommand), typeof(BurnFuelCommand)]
+            : [typeof(MoveCommand)];
+        registration.RegisterItemProperties("Ship", "Position", "Direction", "Speed", consumeFuel ? "Fuel" : "Fuel?", "FuelConsumption?");
         registration.RegisterItemProperties("Tanker", "Position?", "Direction?", "Speed?", "Fuel?", "FuelConsumption?");
-        registration.RegisterGeneratedCommands(typeof(MoveCommand), typeof(CheckFuelCommand), typeof(BurnFuelCommand));
+        registration.RegisterGeneratedCommands(commands);
         registration.RegisterGeneratedAdapters([], [new Dependency(typeof(IMoving), nameof(IMoving.Velocity), Velocity)]);
         var speed = new ShipSpeedRule();
         registration.RegisterRuleParameter(new GamePluginRule(speed.Name, speed.Validate));
@@ -39,8 +45,7 @@ public sealed class MovementPlugin : IGamePlugin
         RegisterToggle(registration, "StartMovement", MovementDependencies.Start, true);
         RegisterToggle(registration, "StopMovement", MovementDependencies.Stop, false);
 
-        var steps = new[] { typeof(CheckFuelCommand), typeof(MoveCommand), typeof(BurnFuelCommand) }
-            .Select(GeneratedNames.CommandDependency).ToArray();
+        var steps = commands.Select(GeneratedNames.CommandDependency).ToArray();
         registration.RegisterAction(new GamePluginAction("Movement", steps, steps, fixedSequence: true));
         registration.RegisterMacroStep(BattleMechanicDependencies.MovementMacro, MovementDependencies.Advance, (services, args) =>
             new CallbackCommand(() => services.Resolve<WorldMovement>(Movement.Key).Advance((IReadOnlyCollection<IGameItem>)args[0],
