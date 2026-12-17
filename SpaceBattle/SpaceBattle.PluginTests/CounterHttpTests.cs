@@ -17,6 +17,41 @@ public sealed class CounterHttpTests
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
 
     [Fact]
+    public async Task Legacy_Counter_Snapshot_And_Uninterrupted_Game_Reach_The_Same_Count()
+    {
+        var storage = Path.Combine(AppContext.BaseDirectory, "counter-library", Guid.NewGuid().ToString("N"));
+        var store = new MemorySnapshotStore(new());
+        store.Save("count", File.ReadAllText(Path.Combine(AppContext.BaseDirectory,
+            "../../../../SpaceBattle.PluginTests/Fixtures/Counter-25ddda0.json")));
+        await using (var host = new Factory(storage, "empty"))
+        {
+            using var admin = host.CreateClient();
+            admin.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Factory.OperatorToken);
+            using var binary = new ByteArrayContent(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "TestPlugins", "CounterProbe.dll")));
+            await Succeeds(admin.PutAsync("/rule-library/plugins/counter-v1", binary));
+            using var alice = host.ClientFor("alice");
+            const string rules = "/games/count/rules";
+            await Succeeds(alice.PostAsJsonAsync(rules + "/lobby", new[] { "alice" }));
+            await Succeeds(alice.PutAsJsonAsync(rules, new { actions = new { }, plugins = new[] { "counter-v1" } }));
+            await Succeeds(alice.PostAsync(rules + "/1/confirm", null));
+            await Succeeds(alice.PostAsync(rules + "/1/start", null));
+            await Increment(host, 1);
+            await Increment(host, 2);
+            var loaded = Assert.Single(AppDomain.CurrentDomain.GetAssemblies(), assembly =>
+                !assembly.IsDynamic && assembly.Location.StartsWith(storage, StringComparison.OrdinalIgnoreCase));
+            Assert.Equal("CounterProbe", loaded.GetName().Name);
+            Assert.Same(typeof(SpaceBattle.Contracts.IGameModule),
+                Assert.Single(Assert.Single(loaded.GetExportedTypes()).GetInterfaces()));
+        }
+        await using var target = new Factory(storage, "other");
+        using var client = target.ClientFor("alice");
+        await target.App.Runtime.Restore(store).WaitAsync(Timeout);
+        await Increment(target, 2);
+        var state = await client.GetFromJsonAsync<JsonObject>("/games/count/state");
+        Assert.Equal(2, state!["count"]!.GetValue<int>());
+    }
+
+    [Fact]
     public async Task Only_The_Participant_Can_Increment_Before_And_After_Restoration()
     {
         var storage = Path.Combine(AppContext.BaseDirectory, "counter-library", Guid.NewGuid().ToString("N"));
