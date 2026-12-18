@@ -51,6 +51,8 @@ public sealed partial class ExecutionTests
             sections.RemoveAt(sections.Count - 1);
             sections[0]!["Module"] = "foreign";
             Reject();
+            sections[0] = null;
+            Reject();
             sections.Clear();
             Reject();
             File.Delete(target);
