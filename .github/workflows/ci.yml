@@ -39,6 +39,8 @@ jobs:
       - name: Build
         run: dotnet build SpaceBattle/SpaceBattle.slnx --configuration Release --no-restore
 
+      - name: Audit assembly boundaries
+        run: python SpaceBattle/SpaceBattle.PluginTests/check_boundaries.py boundaries.json
       - name: Build isolated core and external game
         run: |
           dotnet publish SpaceBattle/PluginFixtures/CoreProbe -c Release -o "$RUNNER_TEMP/core-probe"
@@ -93,6 +95,7 @@ jobs:
         with:
           name: core-validation-${{ github.event.pull_request.head.sha }}
           path: |
+            boundaries.json
             coverage/merged/Cobertura.xml
             SpaceBattle/SpaceBattle.PluginTests/Fixtures/Counter-25ddda0.json
 

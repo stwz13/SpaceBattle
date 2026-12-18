@@ -1,0 +1,63 @@
+"""Inventory direct build edges and possible runtime registrations before publication."""
+import json
+from pathlib import Path
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[1]
+ALLOWED = {
+    "Game.Contracts": set(),
+    "Game.ModuleRuntime": {"Game.Contracts"},
+    "Game.PluginRuntime": {"Game.ModuleRuntime", "SpaceBattle.Lib"},  # U05 integration boundary
+    "Platform.Contracts": set(),
+    "Platform.Runtime": {"Platform.Contracts"},
+    "Platform.Loader": {"Platform.Contracts"},
+}
+
+
+def validate(graph):
+    def visit(name, path):
+        if name in path:
+            raise ValueError("cycle " + " -> ".join(path + [name]))
+        for target in graph.get(name, []):
+            if target not in ALLOWED.get(name, set()):
+                raise ValueError("forbidden " + " -> ".join(path + [name, target]))
+            if target in ALLOWED:
+                visit(target, path + [name])
+    for name in graph:
+        if name in ALLOWED or name.startswith("Platform.") and name != "Platform.Tests":
+            visit(name, [])
+
+
+def inventory(root):
+    graph, packages, sites = {}, {}, []
+    for project in sorted(root.rglob("*.csproj")):
+        tree = ET.parse(project)
+        graph[project.stem] = sorted(
+            Path(item.attrib["Include"].replace("\\", "/")).stem if item.tag == "ProjectReference"
+            else item.tag + "/" + item.attrib["Include"]
+            for item in tree.iter() if item.tag in ("Reference", "ProjectReference", "FrameworkReference", "PackageReference")
+            and "Include" in item.attrib)
+        assets = project.parent / "obj/project.assets.json"
+        if assets.exists():
+            packages[project.stem] = sorted(json.loads(assets.read_text(encoding="utf-8-sig"))["libraries"])
+    for file in sorted(root.rglob("*.cs")):
+        if {"obj", "bin"}.intersection(file.parts):
+            continue
+        for number, line in enumerate(file.read_text(encoding="utf-8-sig").splitlines(), 1):
+            if re.search(r"Io[Cc]\w*\.|\.RegisterService|\.RequireDependency|Assembly\.Load|GetExportedTypes|static readonly", line):
+                sites.append([file.relative_to(root).as_posix(), number, line.strip()])
+    return dict(graph=graph, restored=packages, sites=sites)
+
+
+if __name__ == "__main__":
+    report = inventory(ROOT)
+    validate(report["graph"])
+    try:
+        validate({"Game.Contracts": ["SpaceBattle.Lib"]})
+    except ValueError as error:
+        assert "Game.Contracts -> SpaceBattle.Lib" in str(error)
+    else:
+        raise AssertionError("forbidden dependency accepted")
+    Path(sys.argv[1]).write_text(json.dumps(report, indent=2), encoding="utf-8")
