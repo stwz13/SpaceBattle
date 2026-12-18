@@ -111,7 +111,8 @@ public sealed partial class Instance
         _store.Transact<bool>(_address, current =>
         {
             Demand(subject, Permission.Transfer);
-            if (current == null || _owner != new Owner(move.Target, checked(move.Source.Generation + 1)))
+            if (current == null || current.Address != _address || current.Package != _package ||
+                _owner != new Owner(move.Target, checked(move.Source.Generation + 1)))
                 throw new Rejection(Failure.Conflict);
             if (current.Decisions.TryGetValue(move.Id, out var decision) && decision == move)
             {
