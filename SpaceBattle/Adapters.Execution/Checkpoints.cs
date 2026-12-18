@@ -30,14 +30,24 @@ public static class Checkpoints
             document.Checksum != Wire.Hash(section)) throw new InvalidDataException();
         return section.Data;
     }
-    public static void Save(string path, Journal journal, ICheckpointCodec codec)
+    internal static void SaveBytes(string path, ICheckpointCodec codec, byte[] packed, Func<byte[], Journal> read)
     {
+        if (packed.Length > Limit) throw new InvalidDataException();
         using var guard = FileStore.Acquire(path + ".lock");
-        FileStore.Publish(path, codec.Encode(Pack(journal)), data => Unpack(codec.Decode(data)));
+        var encoded = codec.Encode(packed);
+        if (encoded.Length > Limit * 2) throw new InvalidDataException();
+        FileStore.Publish(path, encoded, data => read(codec.Decode(data)));
     }
-    public static Journal Read(string path, ICheckpointCodec codec)
+
+    internal static byte[] LoadBytes(string path, ICheckpointCodec codec)
     {
         if (new FileInfo(path).Length > Limit * 2) throw new InvalidDataException();
-        return Unpack(codec.Decode(File.ReadAllBytes(path)));
+        var data = codec.Decode(File.ReadAllBytes(path));
+        return data.Length <= Limit ? data : throw new InvalidDataException();
     }
+
+    public static void Save(string path, Journal journal, ICheckpointCodec codec) =>
+        SaveBytes(path, codec, Pack(journal), Unpack);
+
+    public static Journal Read(string path, ICheckpointCodec codec) => Unpack(LoadBytes(path, codec));
 }

@@ -39,12 +39,17 @@ public sealed partial class Instance
         _app.Validate(Wire.Read(journal.State, _app.StateType));
     }
 
-    public void Restore(string subject, Journal snapshot)
+    public void ValidateSnapshot(string subject, Journal snapshot)
     {
         Demand(subject, Permission.Manage);
         Check(snapshot);
         Verify(snapshot);
         if (snapshot.Preparing != null) throw new Rejection(Failure.Conflict);
+    }
+
+    public void Restore(string subject, Journal snapshot)
+    {
+        ValidateSnapshot(subject, snapshot);
         _store.Transact<bool>(_address, current =>
         {
             if (current == null) return (true, snapshot);
@@ -84,6 +89,20 @@ public sealed partial class Instance
             return (true, current);
         });
         Recover();
+    }
+
+    public void ResumeTransfer(string subject, Guid id)
+    {
+        Demand(subject, Permission.Transfer);
+        var move = _store.Transact<Move>(_address, current =>
+        {
+            if (current == null || current.Package != _package || current.Address != _address)
+                throw new Rejection(Failure.Conflict);
+            var decision = current.Decisions.GetValueOrDefault(id) ?? current.Preparing;
+            if (decision == null || decision.Id != id) throw new Rejection(Failure.Conflict);
+            return (decision, null);
+        });
+        TakeOver(subject, move);
     }
 
     public void TakeOver(string subject, Move move)
