@@ -31,6 +31,28 @@ public sealed class VersionTests
         }
     }
 
+    private sealed class SecondOnly : IApplicationModule
+    {
+        public string Id => "second";
+        public int SdkVersion => 1;
+        public void Configure(IModuleRegistration registration) =>
+            registration.Provide<IHandler<int, int>, Two>(Lifetime.Instance, 2);
+    }
+
+    [Fact]
+    public async Task Missing_entry_fails_before_publication_and_version_two_can_stand_alone()
+    {
+        using var empty = new ProfileBuilder().Build().Start();
+        Assert.Throws<InvalidOperationException>(() =>
+            new SerialInstance<int, int>(empty, "a", "i", new QueueScheduler(), 1));
+        using var root = new ProfileBuilder().Add(new SecondOnly()).Build().Start();
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            SerialInstance<int, int>.CreateAsync(root, "a", "i", new QueueScheduler(), 1, 1).AsTask());
+        await using var target = await SerialInstance<int, int>.CreateAsync(root, "a", "i", new QueueScheduler(), 1, 2);
+        Assert.Equal(new Outcome<int>.Success(2, 1),
+            await target.Execute(new CallContext("a", "i", Guid.NewGuid(), "s", 2), 1));
+    }
+
     [Fact]
     public async Task Unknown_version_does_not_execute_another_handler()
     {

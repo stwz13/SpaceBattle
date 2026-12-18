@@ -80,6 +80,17 @@ public sealed class ProfileScope : IDisposable, IAsyncDisposable
         _parent?.Check();
     }
 
+    internal void RequireEntry<T>(int? version, string application)
+    {
+        Check();
+        var versions = _profile.Providers.Where(p => p.Contract == typeof(T))
+            .Select(p => p.Version).Distinct().ToArray();
+        if (version is { } requested) versions = [requested];
+        if (versions.Length == 0)
+            throw new InvalidOperationException($"{application} requires a registered {typeof(T)}.");
+        foreach (var number in versions) _profile.Select(typeof(T), number, false, false, application);
+    }
+
     internal bool Supports<T>(int version) =>
         _profile.Select(typeof(T), version, false, true, "command").Length == 1;
 
