@@ -45,6 +45,9 @@ public sealed class ProfileScope : IDisposable
         _parent?.Check();
     }
 
+    internal bool Supports<T>(int version) =>
+        _profile.Select(typeof(T), version, false, true, "command").Length == 1;
+
     public T Get<T>(int version = 1) where T : class
     {
         Check();
