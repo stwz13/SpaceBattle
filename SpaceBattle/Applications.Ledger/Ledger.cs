@@ -24,8 +24,19 @@ public sealed class Book
     public bool CanRead(string id, string user) => Accounts.TryGetValue(id, out var account) && account.Owner == user;
 }
 
-public sealed class Ledger : IApplication
+public sealed class Ledger : ISectionedApplication
 {
+    public IReadOnlyList<StateSection> Sections { get; } = [
+        new("ledger", "accounts", 1, true, typeof(Dictionary<string, AccountInfo>),
+            state => ((Book)state).Accounts, (state, data) =>
+            {
+                foreach (var account in (Dictionary<string, AccountInfo>)data)
+                    ((Book)state).Accounts.Add(account.Key, account.Value);
+            }),
+        new("ledger", "postings", 1, true, typeof(List<Entry>),
+            state => ((Book)state).Journal, (state, data) => ((Book)state).Journal.AddRange((List<Entry>)data))
+    ];
+
     public Type StateType => typeof(Book);
     public object Create() => new Book();
     private static bool Valid(string value) => !string.IsNullOrWhiteSpace(value) && value.Length <= 64 && !value.StartsWith('$');
