@@ -14,8 +14,11 @@ public sealed class ProfileBuilder
         return this;
     }
 
-    public ApplicationProfile Build()
+    public ApplicationProfile Build() => Build(new ConstructorActivator());
+
+    public ApplicationProfile Build(IServiceActivator activator)
     {
+        ArgumentNullException.ThrowIfNull(activator);
         var ids = new HashSet<string>(StringComparer.Ordinal);
         var providers = new List<Provider>();
         var path = new Stack<string>();
@@ -37,6 +40,6 @@ public sealed class ProfileBuilder
             module.Configure(new Registration(module.Id, providers));
         }
         foreach (var module in _modules) Visit(module);
-        return new ApplicationProfile(providers.ToArray());
+        return new ApplicationProfile(providers.ToArray(), activator);
     }
 }
