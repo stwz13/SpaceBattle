@@ -34,6 +34,7 @@ public sealed class SerialInstance<T, TResult> : IHandler<T, TResult>, IAsyncDis
     {
         if (context.ApplicationId != _application || context.InstanceId != _id)
             return Reject(Failure.InvalidInput);
+        if (!_scope.Supports<IHandler<T, TResult>>(context.CommandVersion)) return Reject(Failure.UnknownCommand);
         lock (_gate)
         {
             if (_closing || _pending >= _capacity) return Reject(Failure.Overloaded);
@@ -60,7 +61,7 @@ public sealed class SerialInstance<T, TResult> : IHandler<T, TResult>, IAsyncDis
             context.Cancellation.ThrowIfCancellationRequested();
             Outcome<TResult> outcome;
             using (var call = _scope.OpenCall())
-                outcome = await call.Get<IHandler<T, TResult>>().Execute(context, command).ConfigureAwait(false);
+                outcome = await call.Get<IHandler<T, TResult>>(context.CommandVersion).Execute(context, command).ConfigureAwait(false);
             completion.SetResult(outcome);
         }
         catch (OperationCanceledException) when (context.Cancellation.IsCancellationRequested)
