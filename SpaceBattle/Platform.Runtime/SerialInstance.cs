@@ -18,15 +18,39 @@ public sealed class SerialInstance<T, TResult> : IHandler<T, TResult>, IAsyncDis
     private bool _closing;
 
     public SerialInstance(ProfileScope process, string application, string id, IScheduler queue, int capacity)
+        : this(application, id, queue, capacity, Open(process, application, id, queue, capacity)) { }
+
+    private static ProfileScope Open(ProfileScope process, string application, string id, IScheduler queue, int capacity)
     {
+        Validate(process, application, id, queue, capacity, null);
+        return process.OpenInstance();
+    }
+
+    public static async ValueTask<SerialInstance<T, TResult>> CreateAsync(ProfileScope process,
+        string application, string id, IScheduler queue, int capacity, int? requiredVersion = null)
+    {
+        Validate(process, application, id, queue, capacity, requiredVersion);
+        return new(application, id, queue, capacity, await process.OpenInstanceAsync().ConfigureAwait(false));
+    }
+
+    private static void Validate(ProfileScope process, string application, string id, IScheduler queue,
+        int capacity, int? requiredVersion)
+    {
+        ArgumentNullException.ThrowIfNull(process);
+        ArgumentNullException.ThrowIfNull(queue);
         ArgumentException.ThrowIfNullOrWhiteSpace(application);
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
-        _queue = queue ?? throw new ArgumentNullException(nameof(queue));
+        process.RequireEntry<IHandler<T, TResult>>(requiredVersion, application);
+    }
+
+    private SerialInstance(string application, string id, IScheduler queue, int capacity, ProfileScope scope)
+    {
+        _queue = queue;
         _capacity = capacity;
         _application = application;
         _id = id;
-        _scope = process.OpenInstance();
+        _scope = scope;
         _shutdown = new(Drain);
     }
 
