@@ -35,6 +35,10 @@ if (args.Length > 3)
 {
     switch (args[3])
     {
+        case "migrate-v1":
+            if (!access.Allows(subject, Permission.Manage)) throw new Rejection(Failure.Forbidden);
+            Checkpoints.MigrateV1(args[4], args[5], codec);
+            break;
         case "prepare": Console.WriteLine(Wire.Write(instance.Prepare(subject, Guid.Parse(args[4]), args[5]))); break;
         case "take": instance.TakeOver(subject, Wire.Read<Move>(File.ReadAllText(args[4]))); break;
         case "cancel": instance.Cancel(subject, Guid.Parse(args[4])); break;

@@ -30,14 +30,42 @@ public static class Checkpoints
             document.Checksum != Wire.Hash(section)) throw new InvalidDataException();
         return section.Data;
     }
-    public static void Save(string path, Journal journal, ICheckpointCodec codec)
+    public static void Save(string path, Journal journal, ICheckpointCodec codec, CheckpointCatalog? catalog = null)
     {
         using var guard = FileStore.Acquire(path + ".lock");
-        FileStore.Publish(path, codec.Encode(Pack(journal)), data => Unpack(codec.Decode(data)));
+        Publish(path, journal, codec, catalog ?? new());
     }
-    public static Journal Read(string path, ICheckpointCodec codec)
+
+    private static void Publish(string path, Journal journal, ICheckpointCodec codec, CheckpointCatalog catalog)
+    {
+        var payload = catalog.Encode(journal);
+        if (payload.Length > Limit) throw new InvalidDataException();
+        var encoded = codec.Encode(payload);
+        if (encoded.Length > Limit * 2) throw new InvalidDataException();
+        FileStore.Publish(path, encoded, data =>
+        {
+            if (Wire.Hash(catalog.Decode(codec.Decode(data))) != Wire.Hash(journal)) throw new InvalidDataException();
+        });
+    }
+
+    public static Journal Read(string path, ICheckpointCodec codec, CheckpointCatalog? catalog = null)
+    {
+        var bytes = Load(path, codec);
+        return (catalog ?? new()).Decode(bytes);
+    }
+
+    private static byte[] Load(string path, ICheckpointCodec codec)
     {
         if (new FileInfo(path).Length > Limit * 2) throw new InvalidDataException();
-        return Unpack(codec.Decode(File.ReadAllBytes(path)));
+        var bytes = codec.Decode(File.ReadAllBytes(path));
+        return bytes.Length <= Limit ? bytes : throw new InvalidDataException();
+    }
+
+    public static void MigrateV1(string source, string destination, ICheckpointCodec codec)
+    {
+        var journal = Unpack(Load(source, codec));
+        using var guard = FileStore.Acquire(destination + ".lock");
+        if (File.Exists(destination)) throw new IOException("Destination exists.");
+        Publish(destination, journal, codec, new());
     }
 }
