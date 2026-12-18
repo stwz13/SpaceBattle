@@ -1,3 +1,4 @@
+using Platform.Loader;
 using System.Reflection;
 using System.Text.Json;
 using SpaceBattle.Contracts;
@@ -15,22 +16,15 @@ public sealed class GamePackageReader : IGamePackageReader
         _capabilities = registered.OfType<IMatchSchedules>().Any() ? registered : [new MatchSchedules(), .. registered];
     }
 
-    private static Assembly LoadAssembly(GamePluginLoadContext context, string path, bool validateOnly)
-    {
-        if (!validateOnly) return context.LoadFromAssemblyPath(path);
-        using var stream = File.OpenRead(path);
-        return context.LoadFromStream(stream);
-    }
-
     public GamePluginPackage Read(string name, string path, string? settings = null,
         Func<AssemblyName, Assembly?>? shared = null, bool validateOnly = false)
     {
-        GamePluginLoadContext? context = null;
+        PackageLoadContext? context = null;
         try
         {
             var absolute = Path.GetFullPath(path);
-            context = new GamePluginLoadContext(absolute, validateOnly, shared);
-            var assembly = LoadAssembly(context, absolute, validateOnly);
+            context = new PackageLoadContext(absolute, validateOnly, new GameAssemblyPolicy(shared).Resolve);
+            var assembly = context.Read(absolute, validateOnly);
             var plugins = assembly.GetExportedTypes().Where(type => type.IsClass && !type.IsAbstract
                 && !type.ContainsGenericParameters && (typeof(IGamePlugin).IsAssignableFrom(type) || typeof(IGameModule).IsAssignableFrom(type)
                     || typeof(IDataGameModule).IsAssignableFrom(type))).ToArray();

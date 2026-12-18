@@ -39,6 +39,14 @@ jobs:
       - name: Build
         run: dotnet build SpaceBattle/SpaceBattle.slnx --configuration Release --no-restore
 
+      - name: Run trusted application without game or HTTP assemblies
+        run: |
+          dotnet publish SpaceBattle/PluginFixtures/PlatformProbe -c Release -o "$RUNNER_TEMP/platform"
+          dotnet build SpaceBattle/PluginFixtures/EchoModule -c Release
+          dll="$PWD/SpaceBattle/PluginFixtures/EchoModule/bin/Release/net10.0/EchoModule.dll"
+          cd "$RUNNER_TEMP/platform"
+          test -z "$(find . -name 'SpaceBattle*.dll' -o -name 'Game.*.dll' -o -name 'EchoModule.dll')"
+          dotnet PlatformProbe.dll "$dll" EchoModule 1.0.0.0 "$(sha256sum "$dll" | cut -d' ' -f1)"
       - name: Audit assembly boundaries
         run: python SpaceBattle/SpaceBattle.PluginTests/check_boundaries.py boundaries.json
       - name: Build isolated core and external game

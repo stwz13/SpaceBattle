@@ -7,6 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="core"><HintPath>../../Assemblies/core.dll</HintPath></Reference>
-    <ProjectReference Include="../../Game.PluginRuntime/Game.PluginRuntime.csproj" />
+    <ProjectReference Include="../../SpaceBattle.GameIntegration/SpaceBattle.GameIntegration.csproj" />
   </ItemGroup>
 </Project>
