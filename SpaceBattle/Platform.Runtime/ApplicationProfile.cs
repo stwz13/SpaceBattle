@@ -43,5 +43,6 @@ public sealed class ApplicationProfile
             foreach (var dependency in Dependencies(parameter, path)) Validate(dependency, [.. parents, item]);
     }
 
-    public ProfileScope Start() => new(this, Lifetime.Process, null);
+    public ProfileScope Start() => ProfileScope.Create(this, Lifetime.Process, null);
+    public ValueTask<ProfileScope> StartAsync() => ProfileScope.CreateAsync(this, Lifetime.Process, null);
 }

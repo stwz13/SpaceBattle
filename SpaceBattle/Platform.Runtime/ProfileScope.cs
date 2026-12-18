@@ -3,30 +3,60 @@ using System.Reflection;
 
 namespace Platform.Runtime;
 
-public sealed class ProfileScope : IDisposable
+public sealed class ProfileScope : IDisposable, IAsyncDisposable
 {
     private readonly ApplicationProfile _profile;
     private readonly ProfileScope? _parent;
     private readonly Lifetime _lifetime;
     private readonly Dictionary<Provider, object> _values = [];
-    private readonly Stack<IDisposable> _owned = [];
-    private bool _disposed;
+    private readonly ScopeResources _resources = new();
 
-    internal ProfileScope(ApplicationProfile profile, Lifetime lifetime, ProfileScope? parent)
+    private ProfileScope(ApplicationProfile profile, Lifetime lifetime, ProfileScope? parent)
     {
         _profile = profile;
         _parent = parent;
         _lifetime = lifetime;
-        try
-        {
-            foreach (var entry in profile.Providers.Where(p => p.Lifetime == lifetime)) Resolve(entry);
-        }
+    }
+
+    internal static ProfileScope Create(ApplicationProfile profile, Lifetime lifetime, ProfileScope? parent)
+    {
+        if (profile.Providers.Any(p => p.Lifetime == lifetime && typeof(IAsyncDisposable).IsAssignableFrom(p.Implementation)
+            && !typeof(IDisposable).IsAssignableFrom(p.Implementation)))
+            throw new InvalidOperationException("Use asynchronous activation for async-only resources.");
+        var scope = new ProfileScope(profile, lifetime, parent);
+        try { return scope.Activate(); }
         catch (Exception failure)
         {
-            try { Dispose(); }
+            try { scope.Dispose(); }
             catch (Exception cleanup) { throw new AggregateException(failure, cleanup); }
             throw;
         }
+    }
+
+    internal static async ValueTask<ProfileScope> CreateAsync(ApplicationProfile profile, Lifetime lifetime, ProfileScope? parent)
+    {
+        var scope = new ProfileScope(profile, lifetime, parent);
+        try { return scope.Activate(); }
+        catch (Exception failure)
+        {
+            try { await scope.DisposeAsync().ConfigureAwait(false); }
+            catch (Exception cleanup) { throw new AggregateException(failure, cleanup); }
+            throw;
+        }
+    }
+
+    private ProfileScope Activate()
+    {
+        foreach (var entry in _profile.Providers.Where(p => p.Lifetime == _lifetime)) Resolve(entry);
+        return this;
+    }
+
+    public ValueTask<ProfileScope> OpenInstanceAsync() => OpenAsync(Lifetime.Instance);
+    public ValueTask<ProfileScope> OpenCallAsync() => OpenAsync(Lifetime.Call);
+    private ValueTask<ProfileScope> OpenAsync(Lifetime next)
+    {
+        Validate(next);
+        return CreateAsync(_profile, next, this);
     }
 
     public ProfileScope OpenInstance() => Open(Lifetime.Instance);
@@ -34,14 +64,19 @@ public sealed class ProfileScope : IDisposable
 
     private ProfileScope Open(Lifetime next)
     {
+        Validate(next);
+        return Create(_profile, next, this);
+    }
+
+    private void Validate(Lifetime next)
+    {
         Check();
         if ((int)next != (int)_lifetime + 1) throw new InvalidOperationException("Invalid scope order.");
-        return new ProfileScope(_profile, next, this);
     }
 
     private void Check()
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(_resources.Closing, this);
         _parent?.Check();
     }
 
@@ -61,7 +96,7 @@ public sealed class ProfileScope : IDisposable
         if (_values.TryGetValue(entry, out var existing)) return existing;
         var constructor = entry.Constructor;
         var instance = constructor.Invoke(constructor.GetParameters().Select(Argument).ToArray());
-        if (instance is IDisposable owned) _owned.Push(owned);
+        _resources.Own(instance);
         _values.Add(entry, instance);
         return instance;
     }
@@ -75,13 +110,6 @@ public sealed class ProfileScope : IDisposable
         return array;
     }
 
-    public void Dispose()
-    {
-        if (_disposed) return;
-        _disposed = true;
-        var errors = new List<Exception>();
-        while (_owned.TryPop(out var item))
-            try { item.Dispose(); } catch (Exception error) { errors.Add(error); }
-        if (errors.Count != 0) throw new AggregateException(errors);
-    }
+    public ValueTask DisposeAsync() => new(_resources.Close(true));
+    public void Dispose() => _resources.Close(false).GetAwaiter().GetResult();
 }
