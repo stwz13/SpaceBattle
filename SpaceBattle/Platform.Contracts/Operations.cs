@@ -54,6 +54,7 @@ public interface IMeasurements
 }
 public interface IEventSink
 {
+    /// <summary>Delivery is at least once. Deduplicate by eventId across retries and ownership changes.</summary>
     void Deliver(string eventId, string name, long version);
 }
 

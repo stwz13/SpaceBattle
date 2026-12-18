@@ -134,18 +134,7 @@ public sealed partial class Instance
     public void Deliver(IEventSink sink)
     {
         var start = Stopwatch.GetTimestamp();
-        while (_store.Transact<bool>(_address, current =>
-        {
-            if (current == null) return (false, null);
-            Check(current);
-            if (current.Preparing != null || current.Quarantined) return (false, null);
-            var index = current.Entries.FindIndex(e => !e.Delivered && e.Result is { Error: null });
-            if (index < 0) return (false, null);
-            var entry = current.Entries[index];
-            sink.Deliver(Wire.Hash(new { _address, entry.Request.Id }), entry.Request.Name, entry.Result!.Version);
-            current.Entries[index] = entry with { Delivered = true };
-            return (true, current);
-        })) { }
+        new EventOutbox(_address, _store, Check).Drain(sink);
         Measure("outbox.ms", Stopwatch.GetElapsedTime(start).TotalMilliseconds);
     }
 
