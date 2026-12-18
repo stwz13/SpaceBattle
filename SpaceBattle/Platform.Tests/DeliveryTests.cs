@@ -1,5 +1,6 @@
 using Adapters.Execution;
 using Platform.Contracts;
+using Adapters.Http;
 
 namespace Platform.Tests;
 
@@ -8,6 +9,21 @@ public sealed partial class ExecutionTests
     private sealed record CallbackSink(Action<string> Send) : IEventSink
     {
         public void Deliver(string eventId, string name, long version) => Send(eventId);
+    }
+
+    [Fact]
+    public async Task Retrying_a_rejected_ack_does_not_repeat_the_callback()
+    {
+        var link = new Link(new RegistryBridge(new FileStore(_directory)));
+        using var client = new HttpClient(link) { BaseAddress = new Uri("https://registry.test") };
+        await using var instance = Start(new RemoteStore(client));
+        await Seed(instance);
+        link.RejectNextSave = true;
+        var ids = new List<string>();
+        instance.Deliver(new CallbackSink(ids.Add));
+        Assert.False(link.RejectNextSave);
+        Assert.Equal(3, ids.Count);
+        Assert.Equal(3, ids.Distinct().Count());
     }
 
     [Fact]

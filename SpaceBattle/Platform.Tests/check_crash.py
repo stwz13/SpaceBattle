@@ -52,6 +52,7 @@ class Proxy(BaseHTTPRequestHandler):
             release.wait(10)
             return
         self.send_response(response.status)
+        self.send_header('Connection', 'close')
         self.send_header('Content-Length', str(len(body)))
         self.end_headers()
         self.wfile.write(body)
