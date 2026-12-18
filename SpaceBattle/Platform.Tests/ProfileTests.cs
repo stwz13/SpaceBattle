@@ -10,6 +10,29 @@ public sealed class ProfileTests
         public void Configure(IModuleRegistration registration) => Register(registration);
     }
 
+    private sealed record External(string Id, IReadOnlyList<IApplicationModule> Members) : IModuleGroup
+    {
+        public int SdkVersion => 1;
+    }
+
+    [Fact]
+    public void External_groups_cannot_bypass_validation()
+    {
+        var members = new List<IApplicationModule>();
+        var group = new External("external", members);
+        var builder = new ProfileBuilder().Add(new ModuleGroup("root", group));
+        members.Add(group);
+        Assert.Contains("cycle root -> external -> external", Assert.Throws<InvalidOperationException>(() => builder.Build()).Message);
+        members[0] = new Module("bad", _ => { }, 2);
+        Assert.Contains("root -> external -> bad", Assert.Throws<InvalidOperationException>(() => builder.Build()).Message);
+        members[0] = new Module("ok", r => r.Provide<Root, Root>(Lifetime.Process));
+        var profile = builder.Build();
+        members.Add(members[0]);
+        Assert.Contains("Duplicate", Assert.Throws<InvalidOperationException>(() => builder.Build()).Message);
+        using var root = profile.Start();
+        Assert.NotNull(root.Get<Root>());
+    }
+
     private sealed class Root;
     private sealed class State(Root root) { public Root Owner => root; }
     private sealed class Request([Requires(2)] State state, object[] all, string? optional = null)

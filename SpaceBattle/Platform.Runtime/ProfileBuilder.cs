@@ -18,14 +18,20 @@ public sealed class ProfileBuilder
     {
         var ids = new HashSet<string>(StringComparer.Ordinal);
         var providers = new List<Provider>();
+        var path = new Stack<string>();
         void Visit(IApplicationModule module)
         {
+            ArgumentNullException.ThrowIfNull(module);
             ArgumentException.ThrowIfNullOrWhiteSpace(module.Id);
-            if (!ids.Add(module.Id) || module.SdkVersion != 1)
-                throw new InvalidOperationException($"Duplicate module or incompatible SDK in {module.Id}.");
-            if (module is ModuleGroup group)
+            var trace = string.Join(" -> ", path.Reverse().Append(module.Id));
+            if (path.Contains(module.Id)) throw new InvalidOperationException($"Module cycle {trace}.");
+            if (!ids.Add(module.Id)) throw new InvalidOperationException($"Duplicate module {trace}.");
+            if (module.SdkVersion != 1) throw new InvalidOperationException($"Incompatible SDK in {trace}.");
+            if (module is IModuleGroup group)
             {
+                path.Push(module.Id);
                 foreach (var member in group.Members) Visit(member);
+                path.Pop();
                 return;
             }
             module.Configure(new Registration(module.Id, providers));
