@@ -37,23 +37,28 @@ public sealed class Resident(Func<Instance> create, TimeProvider clock) : IEndpo
 
     public async Task<Reply> Invoke(string subject, Request request, CancellationToken cancellation = default)
     {
+        Instance? starting = null;
         Instance instance;
-        lock (_gate)
+        try
         {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_active == null)
+            lock (_gate)
             {
-                _active = create();
-                try { _active.Recover(); }
-                catch
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                if (_active == null)
                 {
-                    _active.DisposeAsync().AsTask().GetAwaiter().GetResult();
-                    _active = null;
-                    throw;
+                    starting = create();
+                    starting.Recover();
+                    _active = starting;
                 }
+                instance = _active;
+                _users++;
             }
-            instance = _active;
-            _users++;
+        }
+        catch (Exception failure) when (starting != null)
+        {
+            try { await starting.DisposeAsync().ConfigureAwait(false); }
+            catch (Exception cleanup) { throw new AggregateException(failure, cleanup); }
+            throw;
         }
         try { return await instance.Invoke(subject, request, cancellation); }
         finally

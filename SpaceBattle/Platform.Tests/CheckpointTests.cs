@@ -1,58 +1,59 @@
 using Adapters.Execution;
 using Adapters.Extensions;
 using Platform.Contracts;
-using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Platform.Tests;
 
 public sealed partial class ExecutionTests
 {
-    private sealed record Stamp(int Schema, bool Required) : ICheckpointPart
+    private sealed class Plain(IApplication inner) : IApplication
     {
-        public string Name => "stamp";
-        public string Module => "sample";
-        public string Save(Journal source) => Wire.Hash(source.State);
-        public void Restore(Journal target, string data)
-        {
-            if (data != Save(target)) throw new InvalidDataException();
-        }
+        public Type StateType => inner.StateType;
+        public object Create() => inner.Create();
+        public void Validate(object state) => inner.Validate(state);
+        public IReadOnlyDictionary<string, IOperation> Operations => inner.Operations;
     }
 
     [Theory, InlineData(false), InlineData(true)]
-    public async Task Sections_and_offline_upgrade(bool xml)
+    public async Task Offline_upgrade_preserves_source_and_validates_sections(bool xml)
     {
-        Directory.CreateDirectory(_directory);
         var path = Path.Combine(_directory, "source");
         var target = path + ".v2";
         ICheckpointCodec codec = xml ? new XmlCheckpoint() : new JsonCheckpoint();
         await using var source = Start(new MemoryStore());
         await Seed(source);
         var journal = source.Export("operator");
-        var section = new { Module = journal.Package, Name = "instance", Schema = 1, Required = true, Data = journal };
-        var bytes = codec.Encode(JsonSerializer.SerializeToUtf8Bytes(new { Platform = 1,
-            Position = journal.Entries.Count, Section = section, Checksum = Wire.Hash(section) }));
-        File.WriteAllBytes(path, bytes);
-        Assert.Throws<JsonException>(() => Checkpoints.Read(path, codec));
-        Checkpoints.MigrateV1(path, target, codec);
-        Assert.Throws<IOException>(() => Checkpoints.MigrateV1(path, target, codec));
-        Assert.Equal(bytes, File.ReadAllBytes(path));
-        Assert.Equal(Wire.Hash(journal), Wire.Hash(Checkpoints.Read(target, codec)));
-        var stamp = new Stamp(1, true);
-        Assert.Throws<ArgumentException>(() => new CheckpointCatalog(stamp, stamp));
-        Assert.Throws<ArgumentException>(() => new CheckpointCatalog(new Stamp(0, true)));
-        var catalog = new CheckpointCatalog(stamp);
-        Assert.Throws<InvalidDataException>(() => Checkpoints.Read(target, codec, catalog));
-        Checkpoints.Save(target, journal, codec, catalog);
-        Assert.Throws<InvalidDataException>(() => Checkpoints.Read(target, codec));
-        Assert.Throws<InvalidDataException>(() => Checkpoints.Read(target, codec, new(new Stamp(2, true))));
-        await using var restored = Start(new MemoryStore());
-        restored.Restore("operator", Checkpoints.Read(target, codec, catalog));
-        await Balances(restored, 10000, 0);
-        Checkpoints.Save(target, journal, codec, new(new Stamp(1, false)));
-        Assert.Equal(journal.State, Checkpoints.Read(target, codec).State);
-        var raw = Encoding.UTF8.GetString(codec.Decode(File.ReadAllBytes(target)));
-        File.WriteAllBytes(target, codec.Encode(Encoding.UTF8.GetBytes(raw.Replace("stamp", "changed"))));
-        Assert.Throws<InvalidDataException>(() => Checkpoints.Read(target, codec));
+        Checkpoints.Save(path, journal, codec);
+        var bytes = File.ReadAllBytes(path);
+        var app = _root.Get<IApplication>();
+        foreach (var reader in new[] { new ModuleSnapshots(new Plain(app)), new ModuleSnapshots(app) })
+        {
+            Assert.Throws<JsonException>(() => reader.Read(path, codec));
+            var original = Checkpoints.Read(path, codec);
+            source.ValidateSnapshot("operator", original);
+            reader.Save(target, original, codec, true);
+            Assert.Throws<IOException>(() => reader.Save(target, original, codec, true));
+            Assert.Equal(bytes, File.ReadAllBytes(path));
+            Assert.Equal(Wire.Hash(journal), Wire.Hash(reader.Read(target, codec)));
+            var doc = JsonNode.Parse(codec.Decode(File.ReadAllBytes(target)))!;
+            var image = doc["Image"]!;
+            var sections = image["Sections"]!.AsArray();
+            void Reject()
+            {
+                doc["Checksum"] = Wire.Hash(image);
+                File.WriteAllBytes(target, codec.Encode(JsonSerializer.SerializeToUtf8Bytes(doc)));
+                Assert.Throws<InvalidDataException>(() => reader.Read(target, codec));
+            }
+            sections.Add(sections[0]!.DeepClone());
+            Reject();
+            sections.RemoveAt(sections.Count - 1);
+            sections[0]!["Module"] = "foreign";
+            Reject();
+            sections.Clear();
+            Reject();
+            File.Delete(target);
+        }
     }
 }

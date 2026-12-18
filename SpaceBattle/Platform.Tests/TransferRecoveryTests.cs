@@ -11,19 +11,21 @@ public sealed partial class ExecutionTests
         var store = new FileStore(_directory);
         var id = Guid.NewGuid();
         await using var target = Start(store, Second);
-        Assert.Throws<Rejection>(() => target.RecoverTransfer("operator", id));
+        Assert.Throws<Rejection>(() => target.ResumeTransfer("operator", id));
         await using (var source = Start(store))
         {
             await Seed(source);
             source.Prepare("operator", id, Second.Node);
-            Assert.Throws<Rejection>(() => source.RecoverTransfer("operator", id));
+            Assert.Throws<Rejection>(() => source.ResumeTransfer("operator", id));
         }
         await using var wrong = new Instance(_root, Key, "other", Second, store, new LocalAccess());
-        Assert.Throws<Rejection>(() => wrong.RecoverTransfer("operator", id));
-        Assert.Throws<Rejection>(() => target.RecoverTransfer("alice", id));
-        Assert.Throws<Rejection>(() => target.RecoverTransfer("operator", Guid.NewGuid()));
-        target.RecoverTransfer("operator", id);
-        target.RecoverTransfer("operator", id);
+        var prepared = store.Transact<Move>(Key, j => (j!.Preparing!, null));
+        Assert.Throws<Rejection>(() => wrong.TakeOver("operator", prepared));
+        Assert.Throws<Rejection>(() => wrong.ResumeTransfer("operator", id));
+        Assert.Throws<Rejection>(() => target.ResumeTransfer("alice", id));
+        Assert.Throws<Rejection>(() => target.ResumeTransfer("operator", Guid.NewGuid()));
+        target.ResumeTransfer("operator", id);
+        target.ResumeTransfer("operator", id);
         await Balances(target, 10000, 0);
         await using var stale = Start(store);
         Assert.Equal(Failure.Conflict, (await stale.Invoke("alice", Pay(1))).Error);

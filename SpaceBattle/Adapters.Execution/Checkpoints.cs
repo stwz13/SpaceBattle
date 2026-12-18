@@ -30,42 +30,25 @@ public static class Checkpoints
             document.Checksum != Wire.Hash(section)) throw new InvalidDataException();
         return section.Data;
     }
-    public static void Save(string path, Journal journal, ICheckpointCodec codec, CheckpointCatalog? catalog = null)
+    internal static void SaveBytes(string path, ICheckpointCodec codec, byte[] packed, Func<byte[], Journal> read, bool createOnly = false)
     {
+        if (packed.Length > Limit) throw new InvalidDataException();
         using var guard = FileStore.Acquire(path + ".lock");
-        Publish(path, journal, codec, catalog ?? new());
-    }
-
-    private static void Publish(string path, Journal journal, ICheckpointCodec codec, CheckpointCatalog catalog)
-    {
-        var payload = catalog.Encode(journal);
-        if (payload.Length > Limit) throw new InvalidDataException();
-        var encoded = codec.Encode(payload);
+        if (createOnly && File.Exists(path)) throw new IOException("Destination exists.");
+        var encoded = codec.Encode(packed);
         if (encoded.Length > Limit * 2) throw new InvalidDataException();
-        FileStore.Publish(path, encoded, data =>
-        {
-            if (Wire.Hash(catalog.Decode(codec.Decode(data))) != Wire.Hash(journal)) throw new InvalidDataException();
-        });
+        FileStore.Publish(path, encoded, data => read(codec.Decode(data)));
     }
 
-    public static Journal Read(string path, ICheckpointCodec codec, CheckpointCatalog? catalog = null)
-    {
-        var bytes = Load(path, codec);
-        return (catalog ?? new()).Decode(bytes);
-    }
-
-    private static byte[] Load(string path, ICheckpointCodec codec)
+    internal static byte[] LoadBytes(string path, ICheckpointCodec codec)
     {
         if (new FileInfo(path).Length > Limit * 2) throw new InvalidDataException();
-        var bytes = codec.Decode(File.ReadAllBytes(path));
-        return bytes.Length <= Limit ? bytes : throw new InvalidDataException();
+        var data = codec.Decode(File.ReadAllBytes(path));
+        return data.Length <= Limit ? data : throw new InvalidDataException();
     }
 
-    public static void MigrateV1(string source, string destination, ICheckpointCodec codec)
-    {
-        var journal = Unpack(Load(source, codec));
-        using var guard = FileStore.Acquire(destination + ".lock");
-        if (File.Exists(destination)) throw new IOException("Destination exists.");
-        Publish(destination, journal, codec, new());
-    }
+    public static void Save(string path, Journal journal, ICheckpointCodec codec) =>
+        SaveBytes(path, codec, Pack(journal), Unpack);
+
+    public static Journal Read(string path, ICheckpointCodec codec) => Unpack(LoadBytes(path, codec));
 }

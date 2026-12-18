@@ -12,7 +12,7 @@ using var app = Open(profile.Application);
 using var extensions = profile.Extensions == null ? null : Open(profile.Extensions);
 var builder = new ProfileBuilder().Add(new ExecutionModule());
 foreach (var module in app.Modules.Concat(extensions?.Modules ?? [])) builder.Add(module);
-using var root = builder.Build().Start();
+await using var root = await builder.Build().StartAsync();
 var address = new Address(app.Modules.Single().Id, profile.Tenant, profile.Instance);
 using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
 IJournalStore store;
@@ -27,6 +27,7 @@ if (Uri.TryCreate(args[1], UriKind.Absolute, out var url) && !url.IsFile)
 }
 else store = new FileStore(args[1]);
 var subject = args[2];
+var snapshots = new ModuleSnapshots(root.Get<IApplication>());
 var access = extensions == null ? new LocalAccess() : root.Get<IAccess>();
 var codec = extensions == null ? new JsonCheckpoint() : root.Get<ICheckpointCodec>();
 await using var instance = new Instance(root, address, Wire.Hash(new { profile.Application, profile.Extensions }),
@@ -36,15 +37,18 @@ if (args.Length > 3)
     switch (args[3])
     {
         case "migrate-v1":
-            if (!access.Allows(subject, Permission.Manage)) throw new Rejection(Failure.Forbidden);
-            Checkpoints.MigrateV1(args[4], args[5], codec);
+            if (!access.Allows(subject, Permission.Manage) || !access.Allows(subject, Permission.Export))
+                throw new Rejection(Failure.Forbidden);
+            var legacy = Checkpoints.Read(args[4], codec);
+            instance.ValidateSnapshot(subject, legacy);
+            snapshots.Save(args[5], legacy, codec, createOnly: true);
             break;
         case "prepare": Console.WriteLine(Wire.Write(instance.Prepare(subject, Guid.Parse(args[4]), args[5]))); break;
-        case "recover-transfer": instance.RecoverTransfer(subject, Guid.Parse(args[4])); break;
+        case "resume-transfer": instance.ResumeTransfer(subject, Guid.Parse(args[4])); break;
         case "take": instance.TakeOver(subject, Wire.Read<Move>(File.ReadAllText(args[4]))); break;
         case "cancel": instance.Cancel(subject, Guid.Parse(args[4])); break;
-        case "save": Checkpoints.Save(args[4], instance.Export(subject), codec); break;
-        case "restore": instance.Restore(subject, Checkpoints.Read(args[4], codec)); break;
+        case "save": snapshots.Save(args[4], instance.Export(subject), codec); break;
+        case "restore": instance.Restore(subject, snapshots.Read(args[4], codec)); break;
         case "resume": instance.Resume(subject, Guid.Parse(args[4])); break;
         case "deliver":
             if (!access.Allows(subject, Permission.Manage)) throw new Rejection(Failure.Forbidden);

@@ -1,0 +1,85 @@
+using System.Text.Json;
+using Platform.Contracts;
+
+namespace Adapters.Execution;
+
+public sealed class ModuleSnapshots
+{
+    private sealed record Part(string Module, string Name, int Schema, bool Required, string Data);
+    private sealed record Image(int Platform, int Position, Journal Journal, Part[] Sections);
+    private sealed record Document(Image Image, string Checksum);
+    private readonly IApplication _application;
+    private readonly Dictionary<string, StateSection> _catalog = new(StringComparer.Ordinal);
+
+    public ModuleSnapshots(IApplication application)
+    {
+        _application = application;
+        if (application is not ISectionedApplication module) return;
+        foreach (var section in module.Sections)
+        {
+            if (string.IsNullOrWhiteSpace(section.Module) || string.IsNullOrWhiteSpace(section.Name) ||
+                section.Schema < 1 || !_catalog.TryAdd(section.Name, section))
+                throw new InvalidOperationException($"Invalid or duplicate section {section.Name}.");
+        }
+        if (_catalog.Count == 0) throw new InvalidOperationException("Empty section catalog.");
+    }
+
+    public void Save(string path, Journal journal, ICheckpointCodec codec, bool createOnly = false)
+    {
+        var copy = Wire.Read<Journal>(Wire.Write(journal));
+        var state = Wire.Read(copy.State, _application.StateType);
+        _application.Validate(state);
+        var parts = _catalog.Count == 0 ? new[] { new Part(copy.Package, "state", 1, true, copy.State) }
+            : _catalog.Values.Select(section => new Part(section.Module, section.Name, section.Schema,
+            section.Required, Wire.Write(section.Capture(state)))).ToArray();
+        copy.State = string.Empty;
+        var image = new Image(2, copy.Entries.Count, copy, parts);
+        var data = JsonSerializer.SerializeToUtf8Bytes(new Document(image, Wire.Hash(image)));
+        Checkpoints.SaveBytes(path, codec, data, bytes =>
+        {
+            var restored = Decode(bytes);
+            if (restored.State != journal.State) throw new InvalidDataException("Incomplete snapshot.");
+            return restored;
+        }, createOnly);
+    }
+
+    public Journal Read(string path, ICheckpointCodec codec) => Decode(Checkpoints.LoadBytes(path, codec));
+
+    private Journal Decode(byte[] bytes)
+    {
+        var document = Wire.Read<Document>(System.Text.Encoding.UTF8.GetString(bytes));
+        var image = document.Image;
+        if (image.Platform != 2 || image.Position != image.Journal.Entries.Count ||
+            image.Journal.State != string.Empty || document.Checksum != Wire.Hash(image))
+            throw new InvalidDataException("Invalid snapshot header or checksum.");
+        if (_catalog.Count == 0)
+        {
+            if (image.Sections is not [{ Name: "state", Schema: 1, Required: true } part] || part.Module != image.Journal.Package)
+                throw new InvalidDataException();
+            _application.Validate(Wire.Read(part.Data, _application.StateType));
+            image.Journal.State = part.Data;
+            return image.Journal;
+        }
+        var parts = new Dictionary<string, Part>(StringComparer.Ordinal);
+        foreach (var part in image.Sections)
+        {
+            if (part == null || !parts.TryAdd(part.Name, part) || part.Required && !_catalog.ContainsKey(part.Name))
+                throw new InvalidDataException($"Unsupported section {part.Name}.");
+        }
+        var state = _application.Create();
+        foreach (var section in _catalog.Values)
+        {
+            if (!parts.TryGetValue(section.Name, out var part))
+            {
+                if (section.Required) throw new InvalidDataException($"Missing section {section.Name}.");
+                continue;
+            }
+            if (part.Module != section.Module || part.Schema != section.Schema || part.Required != section.Required)
+                throw new InvalidDataException($"Incompatible section {part.Name}.");
+            section.Restore(state, Wire.Read(part.Data, section.DataType));
+        }
+        _application.Validate(state);
+        image.Journal.State = Wire.Write(state);
+        return image.Journal;
+    }
+}
