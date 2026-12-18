@@ -39,6 +39,9 @@ public sealed class ShootingPlugin : IGamePlugin
             settingsValue.Deserialize<ShootingOptions>() ?? throw new ArgumentException("Expected shooting settings.");
         var factory = new ProjectileLifetimeFactory(options.MaxTicks);
         registration.RegisterService(BattleServices.Projectiles, services => factory.Create(Storage(services)));
+        registration.RequireDependency(CollisionDependencies.FrameDetector);
+        registration.RequireDependency(BattleServices.Ships);
+        registration.RequireDependency<ICommand>("Context.Hit");
         RegisterProjectileHits(registration);
         registration.RegisterMacroStep(BattleMechanicDependencies.MovementMacro, "Plugins.Shooting.Flight", (services, args) =>
             new CallbackCommand(() =>
@@ -69,11 +72,8 @@ public sealed class ShootingPlugin : IGamePlugin
             });
     }
 
-    private static void RegisterProjectileHits(IGamePluginRegistration registration)
+    private static void RegisterProjectileHits(IPluginMacroRegistration registration)
     {
-        registration.RequireDependency(CollisionDependencies.FrameDetector);
-        registration.RequireDependency(BattleServices.Ships);
-        registration.RequireDependency<ICommand>("Context.Hit");
         registration.RegisterMacroStep(BattleMechanicDependencies.CollisionFrameMacro, "Plugins.Collisions.ProjectileHits",
             (services, args) =>
             {
