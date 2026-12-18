@@ -56,3 +56,11 @@ public interface IEventSink
 {
     void Deliver(string eventId, string name, long version);
 }
+
+public interface ISectionedApplication : IApplication
+{
+    IReadOnlyList<StateSection> Sections { get; }
+}
+
+public sealed record StateSection(string Module, string Name, int Schema, bool Required, Type DataType,
+    Func<object, object> Capture, Action<object, object> Restore);
