@@ -15,9 +15,15 @@ public sealed partial class ExecutionTests
         public bool Authorized = true;
         public bool LostCommit;
         public bool Conflict;
+        public bool RejectNextSave;
         protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (Offline) throw new HttpRequestException();
+            if (RejectNextSave && Wire.Read<RegistryCall>(request.Content!.ReadAsStringAsync().Result).Proposed != null)
+            {
+                RejectNextSave = false;
+                return new HttpResponseMessage(HttpStatusCode.Conflict);
+            }
             var context = new DefaultHttpContext();
             if (Authorized) context.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, "node")], "node"));
             context.Request.Body = request.Content!.ReadAsStream();

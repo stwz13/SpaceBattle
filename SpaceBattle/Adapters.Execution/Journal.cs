@@ -40,6 +40,7 @@ public static class Wire
 public interface IJournalStore
 {
     bool Durable { get; }
+    /// <summary>The action may run repeatedly on contention. Keep external effects outside it.</summary>
     T Transact<T>(Address address, Func<Journal?, (T Result, Journal? Save)> action);
 }
 
