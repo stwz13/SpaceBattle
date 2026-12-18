@@ -1,0 +1,109 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Platform.Contracts;
+
+namespace Adapters.Execution;
+
+public sealed record Address(string Application, string Tenant, string Instance);
+public sealed record Owner(string Node, long Generation);
+public sealed record Move(Guid Id, Owner Source, string Target, long Position, string Digest);
+public sealed record Message(string Subject, Request Request, string Fingerprint, Reply? Result = null, bool Delivered = false);
+public sealed class Journal
+{
+    public required Address Address { get; init; }
+    public required string Package { get; init; }
+    public required Owner Owner { get; set; }
+    public required string State { get; set; }
+    public long Version { get; set; }
+    public Move? Preparing { get; set; }
+    public Dictionary<Guid, Move> Decisions { get; init; } = [];
+    public List<Message> Entries { get; init; } = [];
+    public bool Quarantined { get; set; }
+}
+
+public static class Wire
+{
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        RespectRequiredConstructorParameters = true,
+        RespectNullableAnnotations = true,
+        AllowDuplicateProperties = false
+    };
+    public static string Write(object value) => JsonSerializer.Serialize(value, Options);
+    public static object Read(string data, Type type) => JsonSerializer.Deserialize(data, type, Options) ?? throw new JsonException();
+    public static T Read<T>(string data) => (T)Read(data, typeof(T));
+    public static string Hash(object value) => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value, Options)));
+}
+
+public interface IJournalStore
+{
+    bool Durable { get; }
+    T Transact<T>(Address address, Func<Journal?, (T Result, Journal? Save)> action);
+}
+
+public sealed class MemoryStore : IJournalStore
+{
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Address, Slot> _slots = new();
+    private sealed class Slot { public string? Data; }
+    public bool Durable => false;
+    public T Transact<T>(Address address, Func<Journal?, (T Result, Journal? Save)> action)
+    {
+        var slot = _slots.GetOrAdd(address, _ => new Slot());
+        lock (slot)
+        {
+            var change = action(slot.Data == null ? null : Wire.Read<Journal>(slot.Data));
+            if (change.Save != null) slot.Data = Wire.Write(change.Save);
+            return change.Result;
+        }
+    }
+}
+
+public sealed class FileStore(string directory) : IJournalStore
+{
+    private readonly string _root = Directory.CreateDirectory(directory).FullName;
+    public bool Durable => true;
+    public T Transact<T>(Address address, Func<Journal?, (T Result, Journal? Save)> action)
+    {
+        var path = Path.Combine(_root, Wire.Hash(address));
+        using var guard = Acquire(path + ".lock");
+        Journal? current = null;
+        try { current = Checkpoints.Unpack(File.ReadAllBytes(path)); }
+        catch (FileNotFoundException) when (guard.Length == 0) { }
+        var change = action(current);
+        if (change.Save != null)
+        {
+            Publish(path, Checkpoints.Pack(change.Save), bytes => Checkpoints.Unpack(bytes));
+            if (guard.Length == 0)
+            {
+                guard.WriteByte(1);
+                guard.Flush(true);
+            }
+        }
+        return change.Result;
+    }
+
+    internal static FileStream Acquire(string path)
+    {
+        foreach (var attempt in Enumerable.Range(1, 200))
+        {
+            try { return File.Open(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+            catch (IOException) when (attempt < 200) { Thread.Sleep(5); }
+        }
+        throw new IOException();
+    }
+
+    internal static void Publish(string path, byte[] bytes, Action<byte[]> validate)
+    {
+        var temp = path + ".new";
+        using (var stream = File.Create(temp))
+        {
+            stream.Write(bytes);
+            stream.Flush(true);
+        }
+        validate(File.ReadAllBytes(temp));
+        if (File.Exists(path)) File.Replace(temp, path, path + ".previous");
+        else File.Move(temp, path);
+    }
+}

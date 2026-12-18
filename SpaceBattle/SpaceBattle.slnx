@@ -1,4 +1,11 @@
 <Solution>
+  <Project Path="RegistryHost/RegistryHost.csproj" />
+  <Project Path="Applications.Ledger/Applications.Ledger.csproj" />
+  <Project Path="Applications.Tickets/Applications.Tickets.csproj" />
+  <Project Path="Adapters.Execution/Adapters.Execution.csproj" />
+  <Project Path="UniversalHost/UniversalHost.csproj" />
+  <Project Path="Adapters.Http/Adapters.Http.csproj" />
+  <Project Path="Adapters.Extensions/Adapters.Extensions.csproj" />
   <Project Path="Platform.Loader/Platform.Loader.csproj" />
   <Project Path="Platform.Runtime/Platform.Runtime.csproj" />
   <Project Path="Platform.Tests/Platform.Tests.csproj" />

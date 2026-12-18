@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Platform.Loader/Platform.Loader.csproj" />
+    <ProjectReference Include="../Platform.Runtime/Platform.Runtime.csproj" />
+    <ProjectReference Include="../Adapters.Execution/Adapters.Execution.csproj" />
+  </ItemGroup>
+</Project>

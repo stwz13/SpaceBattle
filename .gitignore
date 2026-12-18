@@ -339,4 +339,5 @@ ASALocalRun/
 **/.DS_Store
 
 !/README.md
-/docs/
+/docs/*
+!/docs/universal-execution.md
