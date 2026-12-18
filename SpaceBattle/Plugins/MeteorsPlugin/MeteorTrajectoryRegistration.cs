@@ -12,7 +12,6 @@ public static class MeteorTrajectoryRegistration
         IoCRegistrar.Register(Key, _ => create());
     }
 
-    public static IMeteorTrajectory Resolve(bool roundBased, int width) =>
-        ScopeExecution.TryResolve<IMeteorTrajectory>(Key, out var custom) ? custom :
-            roundBased ? new RoundMeteorTrajectory() : new ElapsedMeteorTrajectory(width);
+    public static IMeteorTrajectory Resolve() =>
+        ScopeExecution.TryResolve<IMeteorTrajectory>(Key, out var custom) ? custom : new RoundMeteorTrajectory();
 }

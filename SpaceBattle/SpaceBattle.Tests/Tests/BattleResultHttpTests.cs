@@ -380,7 +380,7 @@ public sealed partial class BattleResultHttpTests
     {
         public IServerApplication Application => Services.GetRequiredService<IServerApplication>();
 
-        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.WithBattlePackages()
+        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.WithLongRunningBattle()
             .ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Server:GamePlugins:Packages:single-step-v1"] = pathPlugin ?? "SingleStepPathsPlugin.dll",

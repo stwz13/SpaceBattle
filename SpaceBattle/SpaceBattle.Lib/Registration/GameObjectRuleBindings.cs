@@ -7,7 +7,7 @@ internal sealed class GameObjectRuleBindings
     public const string Dependency = "GameRules.ObjectBindings";
     private readonly Dictionary<string, PropertyRules> _properties = new(StringComparer.Ordinal);
 
-    public void Add(string key, string kind, Func<IGameItem, object> value, bool legacy)
+    public void Add(string key, string kind, Func<IGameItem, object> value, bool isDefault)
     {
         if (!_properties.TryGetValue(key, out var rules))
         {
@@ -21,22 +21,23 @@ internal sealed class GameObjectRuleBindings
             });
         }
 
-        (legacy ? rules.Legacy : rules.Configured).Add(kind, value);
+        rules.Add(kind, value, isDefault);
     }
 
     private sealed class PropertyRules
     {
-        public Dictionary<string, Func<IGameItem, object>> Configured { get; } = new(StringComparer.Ordinal);
-        public Dictionary<string, Func<IGameItem, object>> Legacy { get; } = new(StringComparer.Ordinal);
+        private readonly GamePropertyBindingBuilder _builder = new();
 
-        public object Read(IGameItem item, Func<object> fallback)
+        private Func<string, Func<IGameItem, object>?> _select = _ => null;
+
+        public void Add(string kind, Func<IGameItem, object> value, bool isDefault)
         {
-            var kind = ReadKind(item);
-            if (Configured.TryGetValue(kind, out var value) || Legacy.TryGetValue(kind, out value) ||
-                Legacy.TryGetValue(string.Empty, out value))
-                return value(item);
-            return fallback();
+            _builder.Add(kind, value, isDefault);
+            _select = _builder.Build();
         }
+
+        public object Read(IGameItem item, Func<object> fallback) =>
+            _select(ReadKind(item)) is { } read ? read(item) : fallback();
 
         private static string ReadKind(IGameItem item)
         {

@@ -3,8 +3,13 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Meteors;
 
-public sealed class MeteorsPlugin : IGamePlugin
+public sealed class MeteorsPlugin : IVersionedGamePlugin
 {
+    public PluginProfile Profile { get; } = new(Rules: 2)
+    {
+        Sections = [new PluginSectionSchema("Battle.Meteors", 2, true, MeteorFieldSnapshot.Valid)]
+    };
+
     private const string Parameter = "Battle.Meteors";
     private static readonly GamePluginService<MeteorField> Field = GamePluginService<MeteorField>.Declare("Plugins.Meteors.Field");
     private static readonly GamePluginService<IMeteorSchedule> Schedule =
@@ -23,7 +28,7 @@ public sealed class MeteorsPlugin : IGamePlugin
             ? new MeteorFieldOptions { LeftX = -30, RightX = 50, MinY = -4, MaxY = 4, MaxActive = 32 }
             : registration.ServerSettings.Deserialize<MeteorFieldOptions>() ?? throw new ArgumentException("Expected field options.");
         var region = options.Read();
-        var defaults = JsonSerializer.SerializeToElement(new { intervalSeconds = 2, speed = 2, maxActive = Math.Min(2, region.MaxActive) });
+        var defaults = JsonSerializer.SerializeToElement(new { intervalRounds = 2, speed = 2, maxActive = Math.Min(2, region.MaxActive) });
         registration.RequireDependency(BattleRoundDependencies.Rounds);
         registration.RegisterItemKind(new GamePluginItemKind(Meteor.Kind, Meteor.Properties, serverManaged: true));
         registration.RegisterRuleParameter(new GamePluginRule(Parameter, defaults, value => MeteorRule.Read(value, region)));
@@ -32,9 +37,7 @@ public sealed class MeteorsPlugin : IGamePlugin
         {
             var rounds = services.Resolve<IBattleRounds>(BattleRoundDependencies.Rounds.Key);
             var settings = MeteorRule.Read(services.Resolve<JsonElement>(GamePluginRule.SettingsKey(Parameter)), region);
-            if (UsesRounds(rounds, settings)) return new RoundMeteorSchedule(rounds, settings.Interval);
-            return new ElapsedMeteorSchedule(services.Resolve<IBattleElapsed>(BattleMechanicDependencies.Clock.Key),
-                settings.Interval);
+            return new RoundMeteorSchedule(rounds, settings.IntervalRounds);
         });
         registration.RegisterLifecycle(services => new FieldActivation(() => services.Resolve<MeteorField>(Field.Key)));
         registration.RegisterMacroStep(BattleMechanicDependencies.BeforeMovementMacro, "Plugins.Meteors.Move",
@@ -50,21 +53,17 @@ public sealed class MeteorsPlugin : IGamePlugin
             (services, data) => services.Resolve<MeteorField>(Field.Key).Restore(data.Deserialize<MeteorFieldSnapshot>()!));
     }
 
-    private static bool UsesRounds(IBattleRounds rounds, MeteorRuleSettings settings) =>
-        rounds.IsTurnDriven || settings.RoundBased;
-
     private static MeteorField Create(IGamePluginServices services, MeteorRegion region)
     {
         var settings = MeteorRule.Read(services.Resolve<JsonElement>(GamePluginRule.SettingsKey(Parameter)), region);
-        var roundBased = UsesRounds(services.Resolve<IBattleRounds>(BattleRoundDependencies.Rounds.Key), settings);
         var policy = new MeteorSpawnPolicy(settings.Speed, settings.MaxActive, region);
         var objects = new MeteorObjects(policy, services.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage),
             (id, properties) => services.Resolve<IGameItem>(ItemDependencies.Create, Meteor.Kind, id, properties))
         { NextId = services.Resolve<IGameObjectIds>(Ids.Key).Next };
         var motion = new MeteorMotion(region,
-            (item, position) => services.Resolve<ICommand>(PositionSetter, item, position).Execute(), roundBased)
+            (item, position) => services.Resolve<ICommand>(PositionSetter, item, position).Execute())
         {
-            Trajectory = MeteorTrajectoryRegistration.Resolve(roundBased, region.Width)
+            Trajectory = MeteorTrajectoryRegistration.Resolve()
         };
         return new MeteorField(policy, objects, motion,
             services.Resolve<IBattleShipClassifier>(BattleServices.Ships.Key),

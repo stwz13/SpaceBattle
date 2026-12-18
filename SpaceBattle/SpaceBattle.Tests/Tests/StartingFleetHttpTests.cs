@@ -215,7 +215,7 @@ public sealed partial class StartingFleetHttpTests
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            builder.WithBattlePackages();
+            builder.WithLongRunningBattle();
             configure?.Invoke(builder);
             if (planner is not null)
                 builder.WithTestPackage(GamePluginPackage.Prepare("starting-fleet-v1", [new StartingFleetPlugin(planner)]));

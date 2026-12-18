@@ -32,8 +32,27 @@ internal static class CurrentBattleTestConfiguration
             package => $"Server:GamePlugins:Packages:{package.Key}",
             package => (string?)((package.Key == "multi-step-v1" ? "TestPlugins/" : "") + package.Value + ".dll"))));
 
-    public static IWebHostBuilder WithBattleClock(this IWebHostBuilder builder, TimeProvider clock) =>
-        builder.WithTestPackage(GamePluginPackage.Prepare("battle-v1", [new BattleRulesPlugin(clock)]));
+    // These hosts run unpaced ticks while HTTP clients and a second host are starting.
+    public static IWebHostBuilder WithLongRunningBattle(this IWebHostBuilder builder) =>
+        builder.WithBattlePackages().ConfigureAppConfiguration((_, configuration) =>
+            configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Server:GamePlugins:Settings:battle-limits-v1"] =
+                    JsonSerializer.Serialize(new { battleRounds = 10_000_000, projectileRounds = 1_000_000 })
+            }));
+
+    public static IWebHostBuilder WithControlledRounds(this IWebHostBuilder builder, TimeProvider clock) =>
+        builder.WithTestPackage(GamePluginPackage.Prepare("battle-v1", [new BattleRulesPlugin(clock),
+            new GameMechanic(registration => registration.RegisterService(BattleRoundDependencies.TurnDriven, _ => () => true))]));
+
+    public static void AdvanceRounds(int count)
+    {
+        foreach (var _ in Enumerable.Range(0, count))
+        {
+            App.Ioc.Resolve<IBattleRoundControl>(BattleRoundDependencies.Control.Key).Release();
+            App.Ioc.Resolve<SpaceBattle.Lib.ICommand>(GameTickDependencies.Step).Execute();
+        }
+    }
 
     public static IWebHostBuilder WithTestPackage(this IWebHostBuilder builder, string name, Action<IGamePluginRegistration> configure) =>
         builder.WithTestPackage(GamePluginPackage.Prepare(name, [new GameMechanic(configure)]));

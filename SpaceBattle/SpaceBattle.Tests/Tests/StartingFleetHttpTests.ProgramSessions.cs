@@ -62,7 +62,7 @@ public sealed partial class StartingFleetHttpTests
         using var first = Player(factory, "p1");
         using var second = Player(factory, "p2");
         var rules = JsonNode.Parse(ProgramBattle)!;
-        rules["parameters"]!["Battle.Limits"] = new JsonObject { ["battleSeconds"] = 2, ["projectileSeconds"] = 1 };
+        rules["parameters"]!["Battle.Limits"] = new JsonObject { ["battleRounds"] = 2, ["projectileRounds"] = 1 };
         await StartSessionGame(first, second, rules.ToJsonString());
         await language.BothClosing.Task.WaitAsync(Timeout);
         var result = await first.GetFromJsonAsync<JsonObject>($"/games/{GameId}/result");

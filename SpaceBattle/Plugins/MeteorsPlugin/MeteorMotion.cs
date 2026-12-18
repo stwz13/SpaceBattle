@@ -2,15 +2,12 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Meteors;
 
-internal sealed class MeteorMotion(MeteorRegion region, Action<IGameItem, Vector> writePosition, bool roundBased) : IMeteorMotion
+internal sealed class MeteorMotion(MeteorRegion region, Action<IGameItem, Vector> writePosition) : IMeteorMotion
 {
     private readonly MeteorRegion _region = region ?? throw new ArgumentNullException(nameof(region));
     private readonly Action<IGameItem, Vector> _writePosition = writePosition ?? throw new ArgumentNullException(nameof(writePosition));
 
-    public IMeteorTrajectory Trajectory { private get; init; } = roundBased ? new RoundMeteorTrajectory() :
-        new ElapsedMeteorTrajectory((region ?? throw new ArgumentNullException(nameof(region))).Width);
-
-    public MeteorMotion(MeteorRegion region, Action<IGameItem, Vector> writePosition) : this(region, writePosition, false) { }
+    public IMeteorTrajectory Trajectory { private get; init; } = new RoundMeteorTrajectory();
 
     public void Move(IGameItem item, long timestamp)
     {

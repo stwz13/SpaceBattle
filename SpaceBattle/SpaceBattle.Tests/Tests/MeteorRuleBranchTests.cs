@@ -14,7 +14,7 @@ public sealed class MeteorRuleBranchTests
         var meteor = Item("Meteor", new Vector(0, 0));
         meteor.SetProperty("Velocity", new Vector(3, 0));
         Action<IGameItem, Vector> write = (item, position) => item.SetProperty("Position", position);
-        var motion = CreatePlugin("MeteorMotion", [region, write, true]);
+        var motion = CreatePlugin("MeteorMotion", [region, write]);
         var move = motion.GetType().GetMethod("Move")!;
 
         move.Invoke(motion, [meteor, 200L]);

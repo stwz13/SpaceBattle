@@ -45,12 +45,13 @@ public sealed class SimulationClockTests
     }
 
     [Fact]
-    public void One_Tick_Rounds_Preserve_Legacy_Numeric_Snapshots()
+    public void One_Tick_Rounds_Require_Structured_Snapshots()
     {
         var clock = new BattleRounds(false, 1);
-        BattleRoundSnapshot.Restore(clock, JsonNode.Parse("17")!);
+        Assert.Throws<FormatException>(() => BattleRoundSnapshot.Restore(clock, JsonNode.Parse("17")!));
+        clock.Restore(17);
         clock.Begin(true);
-        Assert.Equal("18", BattleRoundSnapshot.Save(clock).ToJsonString());
+        Assert.Equal(18, BattleRoundSnapshot.Save(clock)["tick"]!.GetValue<long>());
         Assert.Equal(18, clock.Number);
         Assert.Throws<ArgumentOutOfRangeException>(() => clock.Restore(-1));
         Assert.Equal(18, clock.Tick);

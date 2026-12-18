@@ -1,9 +1,9 @@
 namespace SpaceBattle.Lib;
 
-internal sealed class BattleLimitsMechanic(IGameParameterReader<BattleLimits> parameter, Func<BattleLimits?> defaults) : IGamePlugin
+internal sealed class BattleLimitsMechanic(IGameParameterReader<BattleLimits> parameter, Func<BattleLimits> defaults) : IGamePlugin
 {
     private readonly IGameParameterReader<BattleLimits> _parameter = parameter ?? throw new ArgumentNullException(nameof(parameter));
-    private readonly Func<BattleLimits?> _defaults = defaults ?? throw new ArgumentNullException(nameof(defaults));
+    private readonly Func<BattleLimits> _defaults = defaults ?? throw new ArgumentNullException(nameof(defaults));
     private static readonly GamePluginService<IBattleTiming> Timing = GamePluginService<IBattleTiming>.Declare("Plugins.BattleLimits.Timing");
 
     public void Configure(IGamePluginRegistration registration)
@@ -28,8 +28,6 @@ internal sealed class BattleLimitsMechanic(IGameParameterReader<BattleLimits> pa
         var limits = services.ReadParameter(_parameter, _defaults);
         var projectiles = services.Resolve<IProjectileLifecycle>(BattleServices.Projectiles.Key);
         var rounds = services.Resolve<IBattleRounds>(BattleRoundDependencies.Rounds.Key);
-        return limits is not null && (limits.RoundBased || rounds.IsTurnDriven)
-            ? new RoundBattleTiming(projectiles, limits, rounds)
-            : new BattleTiming(projectiles, limits, services.Resolve<IBattleElapsed>(BattleMechanicDependencies.Clock.Key));
+        return new RoundBattleTiming(projectiles, limits ?? throw new InvalidOperationException("Missing round limits."), rounds);
     }
 }

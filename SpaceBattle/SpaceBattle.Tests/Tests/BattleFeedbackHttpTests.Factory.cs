@@ -20,7 +20,7 @@ public sealed partial class BattleFeedbackHttpTests
         public Action<IServiceCollection>? RegisterProjections { get; init; }
         public IOrderFailureClassifier[] Classifiers { get; init; } = [];
 
-        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.WithBattlePackages().ConfigureServices((context, services) =>
+        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.WithLongRunningBattle().ConfigureServices((context, services) =>
         {
             services.AddShared(new OrderReceiptOptions { Capacity = 32, Retention = TimeSpan.FromMinutes(1) });
             if (Archive is not null)

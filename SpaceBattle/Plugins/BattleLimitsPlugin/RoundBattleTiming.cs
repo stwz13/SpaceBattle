@@ -7,7 +7,7 @@ internal sealed class RoundBattleTiming(IProjectileLifecycle projectiles, Battle
 {
     private Dictionary<string, long> _firstMovementRound = new(StringComparer.Ordinal);
 
-    public bool RequestsDraw() => rounds.Number >= limits.BattleSeconds;
+    public bool RequestsDraw() => rounds.Number >= limits.BattleRounds;
 
     public void ExpireProjectiles(IReadOnlyCollection<IGameItem> items)
     {
@@ -17,7 +17,7 @@ internal sealed class RoundBattleTiming(IProjectileLifecycle projectiles, Battle
             _firstMovementRound.Remove(id);
         foreach (var (id, item) in flying)
         {
-            if (_firstMovementRound.TryAdd(id, rounds.Number) || rounds.Number - _firstMovementRound[id] < limits.ProjectileSeconds)
+            if (_firstMovementRound.TryAdd(id, rounds.Number) || rounds.Number - _firstMovementRound[id] < limits.ProjectileRounds)
                 continue;
             projectiles.Retire(item);
             _firstMovementRound.Remove(id);
@@ -28,9 +28,8 @@ internal sealed class RoundBattleTiming(IProjectileLifecycle projectiles, Battle
 
     public void Restore(JsonNode data)
     {
-        // Old snapshots contain wall-clock TimeSpan strings rather than round numbers.
-        _firstMovementRound = data.AsObject()
-            .Where(entry => entry.Value is JsonValue value && value.TryGetValue<long>(out _))
-            .ToDictionary(entry => entry.Key, entry => entry.Value!.GetValue<long>(), StringComparer.Ordinal);
+        var restored = data.Deserialize<Dictionary<string, long>>() ?? throw new FormatException("Missing projectile rounds.");
+        if (restored.Values.Any(round => round < 0)) throw new FormatException("Invalid projectile round.");
+        _firstMovementRound = restored;
     }
 }

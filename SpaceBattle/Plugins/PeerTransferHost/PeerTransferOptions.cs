@@ -2,6 +2,7 @@ namespace SpaceBattle.Http;
 
 internal sealed class PeerTransferOptions
 {
+    public string RoutesPath { get; set; } = "data/transfer-routes.json";
     public string SharedKey { get; set; } = string.Empty;
     public Dictionary<string, string> Peers { get; set; } = new(StringComparer.Ordinal);
     public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(10);

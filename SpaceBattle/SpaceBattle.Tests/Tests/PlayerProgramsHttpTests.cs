@@ -246,7 +246,7 @@ public sealed class PlayerProgramsHttpTests
     {
         public DockerDouble Engine { get; } = new();
 
-        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.WithBattlePackages().ConfigureServices(services =>
+        protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.WithLongRunningBattle().ConfigureServices(services =>
         {
             services.AddShared<IProgramProcess>(Engine);
             services.AddShared(new ServerOptions

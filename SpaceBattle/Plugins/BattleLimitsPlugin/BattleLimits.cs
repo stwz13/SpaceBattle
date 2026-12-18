@@ -2,15 +2,14 @@ namespace SpaceBattle.Lib;
 
 public sealed class BattleLimits
 {
-    public BattleLimits(int battleSeconds, int projectileSeconds)
+    public BattleLimits(int battleRounds, int projectileRounds)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(battleSeconds);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(projectileSeconds);
-        BattleSeconds = battleSeconds;
-        ProjectileSeconds = projectileSeconds;
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(battleRounds);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(projectileRounds);
+        BattleRounds = battleRounds;
+        ProjectileRounds = projectileRounds;
     }
 
-    public int BattleSeconds { get; }
-    public int ProjectileSeconds { get; }
-    internal bool RoundBased { get; init; }
+    public int BattleRounds { get; }
+    public int ProjectileRounds { get; }
 }

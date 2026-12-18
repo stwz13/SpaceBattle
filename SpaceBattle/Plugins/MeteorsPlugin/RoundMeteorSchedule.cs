@@ -17,16 +17,8 @@ internal sealed class RoundMeteorSchedule : IMeteorSchedule
 
     public long Now => _rounds.Number;
     public long NextAfter(long current) => checked(current + _interval);
-    public MeteorFieldSnapshot Save(long next, long index) => new(null, index, true, next);
+    public MeteorFieldSnapshot Save(long next, long index) => new(next, index);
 
-    public long ReadNext(MeteorFieldSnapshot snapshot)
-    {
-        if (!snapshot.RoundBased) return NextAfter(Now);
-        if (snapshot.NextRound is long next && next >= 0 && snapshot.NextSpawn is null) return next;
-        // The previous format stored one whole second per round.
-        if (snapshot.NextRound is null && snapshot.NextSpawn is TimeSpan legacy &&
-            legacy.Ticks >= 0 && legacy.Ticks % TimeSpan.TicksPerSecond == 0)
-            return legacy.Ticks / TimeSpan.TicksPerSecond;
-        throw new FormatException("Invalid meteor round in snapshot.");
-    }
+    public long ReadNext(MeteorFieldSnapshot snapshot) => snapshot.NextRound >= 0
+        ? snapshot.NextRound : throw new FormatException("Invalid meteor round in snapshot.");
 }
