@@ -26,6 +26,7 @@ public sealed partial class Instance : IEndpoint, IAsyncDisposable
 {
     private readonly SerialInstance<Func<Reply>, Reply> _queue;
     private readonly IApplication _app;
+    private readonly ValidatedState _states;
     private readonly IAccess _access;
     private readonly IJournalStore _store;
     private readonly IMeasurements? _metrics;
@@ -44,6 +45,7 @@ public sealed partial class Instance : IEndpoint, IAsyncDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(owner.Node);
         ArgumentException.ThrowIfNullOrWhiteSpace(package);
         _app = root.Get<IApplication>();
+        _states = new(_app);
         _address = address;
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(owner.Generation);
         _owner = owner;
@@ -56,7 +58,7 @@ public sealed partial class Instance : IEndpoint, IAsyncDisposable
         _queue = new(root, address.Application, address.Instance, new QueueScheduler(), capacity);
     }
 
-    private Journal New() => new() { Address = _address, Package = _package, Owner = _owner, State = Wire.Write(_app.Create()) };
+    private Journal New() => new() { Address = _address, Package = _package, Owner = _owner, State = _states.Encode(_app.Create()) };
     private void Check(Journal journal)
     {
         if (journal.Address != _address || journal.Package != _package || journal.Owner != _owner)
@@ -212,7 +214,7 @@ public sealed partial class Instance : IEndpoint, IAsyncDisposable
             var work = Task.Run(() => operation.Apply(state, context, input, version), timeout.Token);
             var value = Wire.Write(work.WaitAsync(timeout.Token).GetAwaiter().GetResult());
             timeout.Token.ThrowIfCancellationRequested();
-            journal.State = Wire.Write(state);
+            journal.State = _states.Encode(state);
             journal.Version = version;
             return new(request.Id, version, value);
         }

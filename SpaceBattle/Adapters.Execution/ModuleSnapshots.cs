@@ -64,7 +64,7 @@ public sealed class ModuleSnapshots
         foreach (var part in image.Sections)
         {
             if (part == null || !parts.TryAdd(part.Name, part) || part.Required && !_catalog.ContainsKey(part.Name))
-                throw new InvalidDataException($"Unsupported section {part.Name}.");
+                throw new InvalidDataException($"Unsupported section {part?.Name}.");
         }
         var state = _application.Create();
         foreach (var section in _catalog.Values)
