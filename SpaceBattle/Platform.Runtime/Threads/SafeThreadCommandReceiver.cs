@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-internal sealed class SafeThreadCommandReceiver(IExceptionHandler handler) : ICommandReceiver
+public sealed class SafeThreadCommandReceiver(IExceptionHandler handler) : ICommandReceiver
 {
     private readonly IExceptionHandler _handler = handler ?? throw new ArgumentNullException(nameof(handler));
 

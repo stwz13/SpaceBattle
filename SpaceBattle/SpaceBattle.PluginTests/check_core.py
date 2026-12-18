@@ -5,7 +5,7 @@ import sys
 
 
 def check(folder):
-    expected = {"CoreProbe", "SpaceBattle.Lib", "core", "scopes"}
+    expected = {"CoreProbe", "SpaceBattle.Lib", "Platform.Runtime", "Platform.Contracts", "core", "scopes"}
     graph = json.loads((folder / "CoreProbe.deps.json").read_text(encoding="utf-8-sig"))
     dependencies = {item.split("/")[0] for item in graph["libraries"]}
     binaries = {item.stem for item in folder.rglob("*.dll")}
