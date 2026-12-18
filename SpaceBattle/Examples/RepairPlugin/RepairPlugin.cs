@@ -3,9 +3,9 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Examples;
 
-public sealed class RepairPlugin : IGamePlugin
+public sealed class RepairPlugin : ICommandContribution
 {
-    public void Configure(IGamePluginRegistration registration) =>
+    public void RegisterCommands(IPluginCommandRegistration registration) =>
         registration.RegisterCommand(MessageDependencies.CommandKey("Repair"), Create);
 
     private static ICommand Create(IGamePluginServices services, object[] args)

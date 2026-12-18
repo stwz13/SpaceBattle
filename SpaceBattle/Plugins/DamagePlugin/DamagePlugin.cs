@@ -11,6 +11,11 @@ public sealed class DamagePlugin : IGamePlugin
         registration.RegisterItemProperties("Tanker", "Health?", "Destroyed?");
         registration.RegisterGeneratedAdapters([typeof(IDamageTarget), typeof(IDamageSource)], []);
         registration.RegisterGeneratedCommands(typeof(DestroyIfDeadCommand));
+        RegisterCommands(registration);
+    }
+
+    private static void RegisterCommands(IPluginCommandRegistration registration)
+    {
         registration.RegisterCommand("Context.ApplyDamage", (services, args) =>
         {
             var context = (ICommandContext)args[0];
