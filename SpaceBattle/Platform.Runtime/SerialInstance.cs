@@ -60,7 +60,7 @@ public sealed class SerialInstance<T, TResult> : IHandler<T, TResult>, IAsyncDis
         {
             context.Cancellation.ThrowIfCancellationRequested();
             Outcome<TResult> outcome;
-            using (var call = _scope.OpenCall())
+            await using (var call = await _scope.OpenCallAsync().ConfigureAwait(false))
                 outcome = await call.Get<IHandler<T, TResult>>(context.CommandVersion).Execute(context, command).ConfigureAwait(false);
             completion.SetResult(outcome);
         }
@@ -92,6 +92,6 @@ public sealed class SerialInstance<T, TResult> : IHandler<T, TResult>, IAsyncDis
             }
         }
         await _drained.Task.ConfigureAwait(false);
-        _scope.Dispose();
+        await _scope.DisposeAsync().ConfigureAwait(false);
     }
 }
