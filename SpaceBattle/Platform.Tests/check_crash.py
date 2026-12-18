@@ -102,10 +102,10 @@ with HTTPServer(('127.0.0.1', 0), Proxy) as proxy:
         assert len([p for p in inbox.iterdir() if not p.suffix]) == 2
         target = str(work / "host/modules/target.json")
         move = subprocess.check_output(base + ["operator", "prepare", str(uuid.uuid4()), "b"], env=env, timeout=20)
-        receipt = work / "remote-move.json"
-        receipt.write_bytes(move)
+        move_id = json.loads(move)["Id"]
         successor = [base[0], base[1], target, endpoint]
-        subprocess.run(successor + ["operator", "take", str(receipt)], check=True, env=env, timeout=20)
+        for _ in range(2):
+            subprocess.run(successor + ["operator", "recover-transfer", move_id], check=True, env=env, timeout=20)
         assert json.loads(subprocess.check_output(successor + ["admin"], input=request, env=env, text=True, timeout=20)) == result
         print('Crash recovery passed at acceptance, commit, event receipt and acknowledgement.')
     finally:

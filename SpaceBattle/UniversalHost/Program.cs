@@ -40,6 +40,7 @@ if (args.Length > 3)
             Checkpoints.MigrateV1(args[4], args[5], codec);
             break;
         case "prepare": Console.WriteLine(Wire.Write(instance.Prepare(subject, Guid.Parse(args[4]), args[5]))); break;
+        case "recover-transfer": instance.RecoverTransfer(subject, Guid.Parse(args[4])); break;
         case "take": instance.TakeOver(subject, Wire.Read<Move>(File.ReadAllText(args[4]))); break;
         case "cancel": instance.Cancel(subject, Guid.Parse(args[4])); break;
         case "save": Checkpoints.Save(args[4], instance.Export(subject), codec); break;

@@ -86,13 +86,26 @@ public sealed partial class Instance
         Recover();
     }
 
+    public void RecoverTransfer(string subject, Guid id)
+    {
+        Demand(subject, Permission.Transfer);
+        var move = _store.Transact<Move>(_address, data =>
+        {
+            if (data?.Preparing is Move pending && pending.Id == id) return (pending, null);
+            if (data != null && data.Decisions.TryGetValue(id, out var decision)) return (decision, null);
+            throw new Rejection(Failure.Conflict);
+        });
+        TakeOver(subject, move);
+    }
+
     public void TakeOver(string subject, Move move)
     {
         var start = Stopwatch.GetTimestamp();
         _store.Transact<bool>(_address, current =>
         {
             Demand(subject, Permission.Transfer);
-            if (current == null || _owner != new Owner(move.Target, checked(move.Source.Generation + 1)))
+            if (current == null || current.Address != _address || current.Package != _package ||
+                _owner != new Owner(move.Target, checked(move.Source.Generation + 1)))
                 throw new Rejection(Failure.Conflict);
             if (current.Decisions.TryGetValue(move.Id, out var decision) && decision == move)
             {
