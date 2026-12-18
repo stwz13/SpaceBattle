@@ -1,0 +1,98 @@
+using Platform.Contracts;
+
+namespace Adapters.Execution;
+
+public sealed class LocalAccess : IAccess
+{
+    public bool Allows(string subject, Permission permission) => permission switch
+    {
+        Permission.Execute or Permission.Result or Permission.View => true,
+        Permission.Export or Permission.Manage or Permission.Transfer => subject == "operator",
+        _ => false
+    };
+}
+
+public sealed class Router(Func<Owner> locate, Func<Owner, IEndpoint?> connect) : IEndpoint
+{
+    public async Task<Reply> Invoke(string subject, Request request, CancellationToken cancellation = default)
+    {
+        var owner = locate();
+        var endpoint = connect(owner);
+        if (endpoint == null) return new(request.Id, 0, Error: Failure.Overloaded);
+        var result = await endpoint.Invoke(subject, request, cancellation);
+        if (result.Error != Failure.Conflict) return result;
+        var next = locate();
+        if (owner == next || connect(next) is not { } target) return result;
+        return await target.Invoke(subject, request, cancellation);
+    }
+}
+
+public sealed class Resident(Func<Instance> create, TimeProvider clock) : IEndpoint, IAsyncDisposable
+{
+    private readonly object _gate = new();
+    private Instance? _active;
+    private int _users;
+    private long _last;
+    private bool _disposed;
+
+    public async Task<Reply> Invoke(string subject, Request request, CancellationToken cancellation = default)
+    {
+        Instance instance;
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_active == null)
+            {
+                _active = create();
+                try { _active.Recover(); }
+                catch
+                {
+                    _active.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                    _active = null;
+                    throw;
+                }
+            }
+            instance = _active;
+            _users++;
+        }
+        try { return await instance.Invoke(subject, request, cancellation); }
+        finally
+        {
+            lock (_gate)
+            {
+                _users--;
+                _last = clock.GetTimestamp();
+            }
+        }
+    }
+
+    public ValueTask Evict(TimeSpan idle)
+    {
+        lock (_gate)
+        {
+            if (_active == null || _users != 0 || clock.GetElapsedTime(_last) < idle || !_active.CanEvict())
+                return ValueTask.CompletedTask;
+            return Release();
+        }
+    }
+    public ValueTask DisposeAsync()
+    {
+        lock (_gate)
+        {
+            _disposed = true;
+            return Release();
+        }
+    }
+    private ValueTask Release()
+    {
+        var instance = _active;
+        _active = null;
+        return instance?.DisposeAsync() ?? ValueTask.CompletedTask;
+    }
+}
+
+public sealed partial class Instance
+{
+    internal bool CanEvict() => _store.Transact<bool>(_address, data =>
+        (data?.Preparing == null && data?.Entries.Any(m => m.Result == null) != true, null));
+}

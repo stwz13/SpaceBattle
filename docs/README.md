@@ -103,3 +103,5 @@ InterpretMessageCommand → [проверка прав игрока] → [пол
 [Метеориты](14-meteors.md)
 
 [Подключаемые пакеты HTTP-сервера](20-host-packages.md)
+
+- [Исполнение команд, установка и восстановление U06–U14](universal-execution.md)

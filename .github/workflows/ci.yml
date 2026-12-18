@@ -47,6 +47,10 @@ jobs:
           cd "$RUNNER_TEMP/platform"
           test -z "$(find . -name 'SpaceBattle*.dll' -o -name 'Game.*.dll' -o -name 'EchoModule.dll')"
           dotnet PlatformProbe.dll "$dll" EchoModule 1.0.0.0 "$(sha256sum "$dll" | cut -d' ' -f1)"
+      - name: Check standalone deployment and process handoff
+        run: |
+          python SpaceBattle/Platform.Tests/check_install.py installation.json
+          python SpaceBattle/Platform.Tests/check_crash.py installation.json
       - name: Audit assembly boundaries
         run: python SpaceBattle/SpaceBattle.PluginTests/check_boundaries.py boundaries.json
       - name: Build isolated core and external game
@@ -104,6 +108,7 @@ jobs:
           name: core-validation-${{ github.event.pull_request.head.sha }}
           path: |
             boundaries.json
+            installation.json
             coverage/merged/Cobertura.xml
             SpaceBattle/SpaceBattle.PluginTests/Fixtures/Counter-25ddda0.json
 

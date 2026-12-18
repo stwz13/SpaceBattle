@@ -12,6 +12,13 @@ ALLOWED = {
     "SpaceBattle.GameIntegration": {"Game.ModuleRuntime", "SpaceBattle.Lib", "Platform.Loader"},
     "Platform.Contracts": set(),
     "Platform.Runtime": {"Platform.Contracts"},
+    "Applications.Ledger": {"Platform.Contracts"},
+    "Applications.Tickets": {"Platform.Contracts"},
+    "Adapters.Http": {"Adapters.Execution", "FrameworkReference/Microsoft.AspNetCore.App"},
+    "RegistryHost": {"Adapters.Http"},
+    "Adapters.Extensions": {"Platform.Contracts"},
+    "Adapters.Execution": {"Platform.Contracts", "Platform.Runtime"},
+    "UniversalHost": {"Platform.Runtime", "Platform.Loader", "Adapters.Execution"},
     "Platform.Loader": {"Platform.Contracts"},
 }
 

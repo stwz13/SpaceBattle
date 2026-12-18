@@ -5,6 +5,11 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../Applications.Ledger/Applications.Ledger.csproj" />
+    <ProjectReference Include="../Applications.Tickets/Applications.Tickets.csproj" />
+    <ProjectReference Include="../Adapters.Execution/Adapters.Execution.csproj" />
+    <ProjectReference Include="../Adapters.Http/Adapters.Http.csproj" />
+    <ProjectReference Include="../Adapters.Extensions/Adapters.Extensions.csproj" />
     <ProjectReference Include="../Platform.Contracts/Platform.Contracts.csproj" />
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
