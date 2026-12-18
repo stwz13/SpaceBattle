@@ -18,6 +18,7 @@ public sealed partial class Instance
         if (journal.Address != _address || journal.Package != _package || journal.Version < 0)
             throw new InvalidDataException();
         JournalInvariants.Validate(journal);
+        var history = new TransferHistory(journal, prefix);
         var replay = New();
         if (prefix != null)
         {
@@ -28,14 +29,19 @@ public sealed partial class Instance
         var pending = false;
         var skip = prefix?.Entries.TakeWhile(item => item.Result != null).Count() ?? 0;
         foreach (var item in journal.Entries.Take(skip)) ids.Add(item.Request.Id);
+        var position = skip;
+        history.Observe(position, replay.State);
         foreach (var item in journal.Entries.Skip(skip))
         {
             if (!ids.Add(item.Request.Id) || item.Fingerprint != Wire.Hash(item.Request)) throw new InvalidDataException();
+            JournalInvariants.ValidateCommand(item, Resolve);
             if (item.Result == null) { pending = true; continue; }
             if (pending || item.Result.Id != item.Request.Id || item.Result.Pending) throw new InvalidDataException();
             if (item.Result.Error == null && Apply(replay, item, true) != item.Result) throw new InvalidDataException();
             if (item.Result.Version != replay.Version) throw new InvalidDataException();
+            history.Observe(++position, replay.State);
         }
+        history.Complete();
         if (journal.Version != replay.Version || journal.State != replay.State) throw new InvalidDataException();
         _app.Validate(Wire.Read(journal.State, _app.StateType));
     }
@@ -43,6 +49,11 @@ public sealed partial class Instance
     public void ValidateSnapshot(string subject, Journal snapshot)
     {
         Demand(subject, Permission.Manage);
+        ValidateOwnedSnapshot(snapshot);
+    }
+
+    private void ValidateOwnedSnapshot(Journal snapshot)
+    {
         Check(snapshot);
         Verify(snapshot);
         if (snapshot.Preparing != null) throw new Rejection(Failure.Conflict);
@@ -50,7 +61,9 @@ public sealed partial class Instance
 
     public void Restore(string subject, Journal snapshot)
     {
-        ValidateSnapshot(subject, snapshot);
+        Demand(subject, Permission.Manage);
+        snapshot = Wire.Read<Journal>(Wire.Write(snapshot));
+        ValidateOwnedSnapshot(snapshot);
         _store.Transact<bool>(_address, current =>
         {
             if (current == null) return (true, snapshot);
