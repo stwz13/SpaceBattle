@@ -30,10 +30,11 @@ public static class Checkpoints
             document.Checksum != Wire.Hash(section)) throw new InvalidDataException();
         return section.Data;
     }
-    internal static void SaveBytes(string path, ICheckpointCodec codec, byte[] packed, Func<byte[], Journal> read)
+    internal static void SaveBytes(string path, ICheckpointCodec codec, byte[] packed, Func<byte[], Journal> read, bool createOnly = false)
     {
         if (packed.Length > Limit) throw new InvalidDataException();
         using var guard = FileStore.Acquire(path + ".lock");
+        if (createOnly && File.Exists(path)) throw new IOException("Destination exists.");
         var encoded = codec.Encode(packed);
         if (encoded.Length > Limit * 2) throw new InvalidDataException();
         FileStore.Publish(path, encoded, data => read(codec.Decode(data)));

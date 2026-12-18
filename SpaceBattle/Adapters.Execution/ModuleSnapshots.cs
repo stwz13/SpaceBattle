@@ -24,17 +24,13 @@ public sealed class ModuleSnapshots
         if (_catalog.Count == 0) throw new InvalidOperationException("Empty section catalog.");
     }
 
-    public void Save(string path, Journal journal, ICheckpointCodec codec)
+    public void Save(string path, Journal journal, ICheckpointCodec codec, bool createOnly = false)
     {
-        if (_catalog.Count == 0)
-        {
-            Checkpoints.Save(path, journal, codec);
-            return;
-        }
         var copy = Wire.Read<Journal>(Wire.Write(journal));
         var state = Wire.Read(copy.State, _application.StateType);
         _application.Validate(state);
-        var parts = _catalog.Values.Select(section => new Part(section.Module, section.Name, section.Schema,
+        var parts = _catalog.Count == 0 ? new[] { new Part(copy.Package, "state", 1, true, copy.State) }
+            : _catalog.Values.Select(section => new Part(section.Module, section.Name, section.Schema,
             section.Required, Wire.Write(section.Capture(state)))).ToArray();
         copy.State = string.Empty;
         var image = new Image(2, copy.Entries.Count, copy, parts);
@@ -44,11 +40,10 @@ public sealed class ModuleSnapshots
             var restored = Decode(bytes);
             if (restored.State != journal.State) throw new InvalidDataException("Incomplete snapshot.");
             return restored;
-        });
+        }, createOnly);
     }
 
-    public Journal Read(string path, ICheckpointCodec codec) => _catalog.Count == 0
-        ? Checkpoints.Read(path, codec) : Decode(Checkpoints.LoadBytes(path, codec));
+    public Journal Read(string path, ICheckpointCodec codec) => Decode(Checkpoints.LoadBytes(path, codec));
 
     private Journal Decode(byte[] bytes)
     {
@@ -57,10 +52,18 @@ public sealed class ModuleSnapshots
         if (image.Platform != 2 || image.Position != image.Journal.Entries.Count ||
             image.Journal.State != string.Empty || document.Checksum != Wire.Hash(image))
             throw new InvalidDataException("Invalid snapshot header or checksum.");
+        if (_catalog.Count == 0)
+        {
+            if (image.Sections is not [{ Name: "state", Schema: 1, Required: true } part] || part.Module != image.Journal.Package)
+                throw new InvalidDataException();
+            _application.Validate(Wire.Read(part.Data, _application.StateType));
+            image.Journal.State = part.Data;
+            return image.Journal;
+        }
         var parts = new Dictionary<string, Part>(StringComparer.Ordinal);
         foreach (var part in image.Sections)
         {
-            if (!parts.TryAdd(part.Name, part) || part.Required && !_catalog.ContainsKey(part.Name))
+            if (part == null || !parts.TryAdd(part.Name, part) || part.Required && !_catalog.ContainsKey(part.Name))
                 throw new InvalidDataException($"Unsupported section {part.Name}.");
         }
         var state = _application.Create();

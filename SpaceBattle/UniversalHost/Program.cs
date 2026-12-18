@@ -39,10 +39,9 @@ if (args.Length > 3)
         case "migrate-v1":
             if (!access.Allows(subject, Permission.Manage) || !access.Allows(subject, Permission.Export))
                 throw new Rejection(Failure.Forbidden);
-            if (File.Exists(args[5])) throw new IOException("Destination exists.");
             var legacy = Checkpoints.Read(args[4], codec);
             instance.ValidateSnapshot(subject, legacy);
-            snapshots.Save(args[5], legacy, codec);
+            snapshots.Save(args[5], legacy, codec, createOnly: true);
             break;
         case "prepare": Console.WriteLine(Wire.Write(instance.Prepare(subject, Guid.Parse(args[4]), args[5]))); break;
         case "resume-transfer": instance.ResumeTransfer(subject, Guid.Parse(args[4])); break;
