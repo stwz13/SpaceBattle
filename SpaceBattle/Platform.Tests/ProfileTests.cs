@@ -33,6 +33,31 @@ public sealed class ProfileTests
         Assert.NotNull(root.Get<Root>());
     }
 
+    private sealed class Factory : IServiceActivator
+    {
+        public int Count { get; private set; }
+        public object Create(System.Reflection.ConstructorInfo constructor, object?[] arguments)
+        {
+            Count++;
+            return constructor.Invoke(arguments);
+        }
+    }
+
+    [Fact]
+    public void Alternate_factory_uses_the_same_plan_and_cache()
+    {
+        var factory = new Factory();
+        using var root = new ProfileBuilder().Add(new Module("custom", r =>
+        {
+            r.Provide<Root, Root>(Lifetime.Process);
+            r.Provide<State, State>(Lifetime.Instance);
+        })).Build(factory).Start();
+        using var child = root.OpenInstance();
+        Assert.Same(root.Get<Root>(), child.Get<State>().Owner);
+        Assert.Same(child.Get<State>(), child.Get<State>());
+        Assert.Equal(2, factory.Count);
+    }
+
     private sealed class Root;
     private sealed class State(Root root) { public Root Owner => root; }
     private sealed class Request([Requires(2)] State state, object[] all, string? optional = null)

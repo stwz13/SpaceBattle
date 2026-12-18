@@ -6,13 +6,17 @@ namespace Platform.Runtime;
 public sealed class ApplicationProfile
 {
     private readonly ILookup<(Type, int), Provider> _catalog;
-    internal ApplicationProfile(Provider[] providers)
+    private readonly IReadOnlyDictionary<Provider, ActivationPlan> _plans;
+    internal ActivationPlan Plan(Provider entry) => _plans[entry];
+
+    internal ApplicationProfile(Provider[] providers, IServiceActivator activator)
     {
         _catalog = providers.ToLookup(p => (p.Contract, p.Version));
         foreach (var group in _catalog)
             if (group.Count() > 1 && (group.Any(p => !p.Multiple) || group.Distinct().Count() != group.Count()))
                 throw new InvalidOperationException($"Duplicate provider for {group.Key} in {string.Join(", ", group.Select(p => p.Module))}.");
         foreach (var provider in providers) Validate(provider, []);
+        _plans = providers.ToDictionary(entry => entry, entry => new ActivationPlan(entry, this, activator));
     }
 
     internal IEnumerable<Provider> Providers => _catalog.SelectMany(group => group);

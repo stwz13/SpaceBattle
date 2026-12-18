@@ -105,20 +105,10 @@ public sealed class ProfileScope : IDisposable, IAsyncDisposable
         if (entry.Lifetime != _lifetime)
             return _parent?.Resolve(entry) ?? throw new InvalidOperationException("Service outside its scope.");
         if (_values.TryGetValue(entry, out var existing)) return existing;
-        var constructor = entry.Constructor;
-        var instance = constructor.Invoke(constructor.GetParameters().Select(Argument).ToArray());
+        var instance = _profile.Plan(entry).Create(Resolve);
         _resources.Own(instance);
         _values.Add(entry, instance);
         return instance;
-    }
-
-    private object? Argument(ParameterInfo parameter)
-    {
-        var items = _profile.Dependencies(parameter, parameter.Name!);
-        if (!parameter.ParameterType.IsSZArray) return items.Length == 0 ? parameter.DefaultValue : Resolve(items[0]);
-        var array = Array.CreateInstance(parameter.ParameterType.GetElementType()!, items.Length);
-        foreach (var index in Enumerable.Range(0, items.Length)) array.SetValue(Resolve(items[index]), index);
-        return array;
     }
 
     public ValueTask DisposeAsync() => new(_resources.Close(true));
