@@ -23,14 +23,19 @@ public sealed class GamePackageReader : IGamePackageReader
             var absolute = Path.GetFullPath(path);
             context = new PackageLoadContext(absolute, validateOnly, new GameAssemblyPolicy(shared).Resolve);
             var assembly = context.Read(absolute, validateOnly);
-            var plugins = assembly.GetExportedTypes().SelectMany(_catalog.Bind).ToArray();
+            var types = assembly.GetExportedTypes();
+            var legacy = types.Where(type => !ApplicationModuleDiscovery.IsModule(type)).SelectMany(_catalog.Bind).ToArray();
+            using var document = settings is null ? null : JsonDocument.Parse(settings);
+            var builder = new ProfileBuilder();
+            if (legacy.Length != 0) builder.Add(new GameApplicationModule(name, legacy));
+            foreach (var module in ApplicationModuleDiscovery.Create(types)) builder.Add(module);
+            using var profile = builder.Build().Start();
+            var plugins = profile.GetAll<IGamePluginSource>().SelectMany(source => source.Create()).ToArray();
             if (plugins.Length == 0)
                 throw new FormatException($"Game plugin '{name}' exports no IGamePlugin implementations or supported game modules.");
-            using var document = settings is null ? null : JsonDocument.Parse(settings);
-            return GamePluginPackage.Prepare(name, plugins.Select(create => create()),
-                document?.RootElement ?? default);
+            return GamePluginPackage.Prepare(name, plugins, document?.RootElement ?? default);
         }
-        catch (Exception error) when (error is IOException or BadImageFormatException or ReflectionTypeLoadException
+        catch (Exception error) when (error is IOException or InvalidDataException or BadImageFormatException or ReflectionTypeLoadException
             or TargetInvocationException or MissingMethodException or ArgumentException or InvalidOperationException or JsonException)
         {
             throw new FormatException($"Cannot prepare game plugin '{name}': {error.Message}", error);
