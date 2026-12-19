@@ -75,7 +75,7 @@ RuntimeBoundaryTests проверяет прямые ссылки тестовы
 
 ## Именованные профили HTTP
 
-Переменная Server__Profile выбирает описание из Server:Profiles в appsettings.json. Без неё сохраняется прежняя загрузка HostPlugins и штатных пакетов. minimal не выбирает ни одной DLL из HostPackage, demo подключает библиотеку правил, лобби, проекции и выдачу токенов, full выбирает весь штатный набор. Профиль управляет модулями HTTP. Он не исключает типы из SpaceBattle.Lib и не меняет состав publish.
+Переменная Server__Profile выбирает описание из Server:Profiles в appsettings.json. Без неё сохраняется прежняя загрузка HostPlugins и штатных пакетов. В штатном appsettings.json minimal включает JwtValidation, portable — JwtValidation, RuleLibrary, Lobby и Projections, demo дополнительно включает PlayerTokens и FleetOrders, full выбирает перечисленный в своём профиле расширенный набор. Профиль управляет модулями HTTP. Он не исключает типы из SpaceBattle.Lib и не меняет состав publish.
 
 В Server:Profiles:<имя>:Modules ключ задаёт имя пакета. Для внешней сборки укажите Path, для штатной достаточно пустого объекта. Массив Provides задаёт дополнительные уникальные имена возможностей, Requires перечисляет обязательные имена. Например, для Docker укажите Requires со значением ["PlayerPrograms"]. В выбранном профиле перечислите и поставщика, и потребителя. Путь можно получить из Server:HostPlugins или из включённых штатных пакетов. Явный Path имеет приоритет.
 

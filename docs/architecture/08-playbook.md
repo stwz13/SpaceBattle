@@ -65,7 +65,7 @@ docker pull python:3.12-alpine
 dotnet run --no-build -c Release --project SpaceBattle/SpaceBattle.Http --no-launch-profile -- --urls http://127.0.0.1:5000
 ```
 
-`automatic-program-battle-v1` появляется в каталоге из регистрации `AutomaticProgramBattleHost.dll`. Назначать тому же ID отдельный путь в `Server:GamePlugins:Packages` не требуется. Идентификатор `duel` отличается от штатной пустой игры `demo` из конфигурации. Это позволяет создать лобби и стартовать с согласованным набором пакетов. Тестовые пароли относятся к локальному примеру. [Загрузка модулей](../../SpaceBattle/SpaceBattle.Http/Extensions/HttpHostModules.cs) · [Каталог пакетов](../../SpaceBattle/SpaceBattle.Http/Plugins/GamePluginLoader.cs) · [Проверка пароля](../../SpaceBattle/SpaceBattle.Http/PlayerTokens/ConfiguredPlayerCredentialVerifier.cs)
+`automatic-program-battle-v1` появляется в каталоге из регистрации `AutomaticProgramBattleHost.dll`. Назначать тому же ID отдельный путь в `Server:GamePlugins:Packages` не требуется. Идентификатор `duel` отличается от штатной пустой игры `demo` из конфигурации. Это позволяет создать лобби и стартовать с согласованным набором пакетов. Тестовые пароли относятся к локальному примеру. [Загрузка модулей](../../SpaceBattle/SpaceBattle.Http/Extensions/HttpHostModules.cs) · [Каталог пакетов](../../SpaceBattle/Plugins/RuleLibraryHost/GamePluginLoader.cs) · [Проверка пароля](../../SpaceBattle/Plugins/PlayerTokenHost/ConfiguredPlayerCredentialVerifier.cs)
 
 ## 3. Сыграть дуэль через API
 

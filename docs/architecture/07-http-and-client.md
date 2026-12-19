@@ -38,7 +38,7 @@
 
 ## Наблюдение с клиентской стороны
 
-Клиент с токеном нужной партии читает `state` и `result`. `GameProjectionEndpoints` ставит чтение на игровой поток и вызывает делегат, зарегистрированный по `GameProjections.State` или `GameProjections.Result`. Поставщик получает `PlayerIdentity` и определяет состав доступных данных. При отсутствии поставщика возможен ответ архивного адаптера. Если поставщик вернул `null`, маршрут возвращает `404`. Для временно недоступного хоста без ответа архива используется `503`. Это важно убедиться при переносе, когда игра меняет владельца. [GameProjectionEndpoints](../../SpaceBattle/SpaceBattle.Http/GameProjectionEndpoints.cs) · [Ключи проекций](../../SpaceBattle/SpaceBattle.Lib/Registration/GameProjections.cs)
+Клиент с токеном нужной партии читает `state` и `result`. `GameProjectionEndpoints` ставит чтение на игровой поток и вызывает делегат, зарегистрированный по `GameProjections.State` или `GameProjections.Result`. Поставщик получает `PlayerIdentity` и определяет состав доступных данных. При отсутствии поставщика возможен ответ архивного адаптера. Если поставщик вернул `null`, маршрут возвращает `404`. Для временно недоступного хоста без ответа архива используется `503`. Это важно убедиться при переносе, когда игра меняет владельца. [GameProjectionEndpoints](../../SpaceBattle/Plugins/GameProjectionHost/GameProjectionEndpoints.cs) · [Ключи проекций](../../SpaceBattle/SpaceBattle.Lib/Registration/GameProjections.cs)
 
 `BattlePresentationPlugin` публикует космическое представление. `ProgramGameComposition.Turn` даёт данные для программы игрока. Для старых модулей адаптер читает `GameProjections.ProgramTurn` при отсутствии новой проекции. Совместимость наблюдателя определяется схемой выбранной проекции. Например, тестовый шахматный пакет публикует доску через тот же маршрут, поэтому интерфейсу для шахмат нужен иной рендерер. [Поставщик космического боя](../../SpaceBattle/Plugins/BattlePresentationPlugin/BattlePresentationPlugin.cs) · [Тест шахматного пакета](../../SpaceBattle/SpaceBattle.PluginTests/ChessProjectionHttpTests.cs)
 
@@ -70,7 +70,7 @@
 | `soft` | Используется штатный жизненный цикл `ServerLifetime`. Если включён `SnapshotOnStop`, партии приостанавливаются и сохраняются перед мягкой остановкой |
 | `hard` | `StoppingAsync` запускает `IServer.HardStop` раньше штатного `ServerLifetime.StopAsync`. Приложение видит остановленный движок, запись нового снимка этим запросом пропускается |
 
-`202` означает приём запроса управления. Контроль фактического завершения делается по состоянию процесса. [ServerStopEndpoints](../../SpaceBattle/SpaceBattle.Http/ServerOperations/ServerStopEndpoints.cs) · [ServerStopLifecycle](../../SpaceBattle/SpaceBattle.Http/ServerOperations/ServerStopLifecycle.cs) · [ServerApplication](../../SpaceBattle/SpaceBattle.Lib/Runtime/ServerApplication.cs) · [Тесты остановки](../../SpaceBattle/SpaceBattle.Tests/Tests/ServerStopHttpTests.cs)
+`202` означает приём запроса управления. Контроль фактического завершения делается по состоянию процесса. [ServerStopEndpoints](../../SpaceBattle/Plugins/ServerStopHost/ServerStopEndpoints.cs) · [ServerStopLifecycle](../../SpaceBattle/Plugins/ServerStopHost/ServerStopLifecycle.cs) · [ServerApplication](../../SpaceBattle/SpaceBattle.Lib/Runtime/ServerApplication.cs) · [Тесты остановки](../../SpaceBattle/SpaceBattle.Tests/Tests/ServerStopHttpTests.cs)
 
 ## Просмотр предложения до подтверждения
 
