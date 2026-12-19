@@ -113,6 +113,34 @@ public sealed class ReceiptAdapterBranchTests
     }
 
     [Fact]
+    public void Tracking_Abandons_A_Receipt_If_The_Receiver_Fails_After_Authentication()
+    {
+        var identity = new PlayerIdentity("player", "game", false);
+        var message = new Message("game", FleetOrderCommand.Name, JsonSerializer.SerializeToElement(new { id = "ship" }));
+        var failure = new IOException("order rejected by receiver");
+        var id = Guid.NewGuid();
+        var book = new Mock<IOrderReceiptBook>(MockBehavior.Strict);
+        book.Setup(value => value.Begin(identity)).Returns(id);
+        book.Setup(value => value.Abandon(id));
+        Func<Func<IMessage, PlayerIdentity, IMessage>, IMessageReceiver> create = decorate =>
+        {
+            var receiver = new Mock<IMessageReceiver>();
+            receiver.Setup(value => value.Receive("order")).Callback(() =>
+            {
+                decorate(message, identity);
+                throw failure;
+            });
+            return receiver.Object;
+        };
+        var adapter = Assert.IsAssignableFrom<IOrderMessageReceiver>(ExtensionDependencyBranchTests.CreateLib("OrderTrackingReceiver",
+            [Mock.Of<IMessageReceiver>(), create, (Func<IMessage, PlayerIdentity, IMessage>)((value, player) =>
+                new AuthenticatedMessage(value, player.PlayerId)), book.Object, (Func<IMessage, bool>)(_ => true)]));
+
+        Assert.Same(failure, Assert.Throws<IOException>(() => adapter.ReceiveWithReceipt("order")));
+        book.Verify(value => value.Abandon(id), Times.Once);
+    }
+
+    [Fact]
     public void Tracking_Rejects_A_Submitter_That_Fails_To_Authenticate_The_Order()
     {
         var identity = new PlayerIdentity("player", "game", false);

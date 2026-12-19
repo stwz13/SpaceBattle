@@ -6,6 +6,16 @@ namespace SpaceBattle.Tests;
 public sealed class TransactionalStorageCoverageTests
 {
     [Fact]
+    public void Insertion_tracking_requires_the_same_active_journal()
+    {
+        var active = Mock.Of<ITransactionUndo>();
+        var tracking = Assert.IsAssignableFrom<IInsertionJournal>(Wrap(new GameItemStorage(), active));
+        Assert.False(tracking.RecordsInsertionsFor(null!));
+        Assert.False(tracking.RecordsInsertionsFor(Mock.Of<ITransactionUndo>()));
+        Assert.True(tracking.RecordsInsertionsFor(active));
+    }
+
+    [Fact]
     public void Rolling_Back_An_Insertion_Preserves_The_Replacement_With_The_Same_Id()
     {
         var inner = new GameItemStorage();

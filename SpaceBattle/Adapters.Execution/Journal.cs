@@ -87,12 +87,11 @@ public sealed class FileStore(string directory) : IJournalStore
 
     internal static FileStream Acquire(string path)
     {
-        foreach (var attempt in Enumerable.Range(1, 200))
+        for (var attempt = 1; ; attempt++)
         {
             try { return File.Open(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
             catch (IOException) when (attempt < 200) { Thread.Sleep(5); }
         }
-        throw new IOException();
     }
 
     internal static void Publish(string path, byte[] bytes, Action<byte[]> validate)

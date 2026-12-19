@@ -16,12 +16,13 @@ public partial class PeerTransferHttpTests
     public async Task Forwarded_Orders_Map_The_Receiver_Error_To_A_Peer_Response(HttpStatusCode expected)
     {
         var runtime = new Mock<IGameRuntime>();
-        runtime.Setup(value => value.Send(It.IsAny<IMessage>())).Throws(expected switch
+        var failures = new Dictionary<HttpStatusCode, Exception>
         {
-            HttpStatusCode.ServiceUnavailable => new ServerOverloadedException("inbox full"),
-            HttpStatusCode.Forbidden => new UnauthorizedAccessException("not permitted"),
-            _ => new IOException("forwarding failed")
-        });
+            [HttpStatusCode.ServiceUnavailable] = new ServerOverloadedException("inbox full"),
+            [HttpStatusCode.Forbidden] = new UnauthorizedAccessException("not permitted"),
+            [HttpStatusCode.BadGateway] = new IOException("forwarding failed")
+        };
+        runtime.Setup(value => value.Send(It.IsAny<IMessage>())).Throws(failures[expected]);
         var server = Mock.Of<IServerApplication>(value => value.Runtime == runtime.Object);
         await using var target = new Host("other", configure: services => services.AddShared(server));
         using var client = PeerClient(target);
@@ -218,6 +219,32 @@ public partial class PeerTransferHttpTests
         Assert.Equal(HttpStatusCode.NoContent, transfer.StatusCode);
         Assert.Equal(2, commits);
         Assert.Contains(target.Runtime.Games, game => game.Id == "demo");
+    }
+
+    [Fact]
+    public async Task Definitively_Expired_Commit_Restores_The_Source_Without_Retrying()
+    {
+        await using var target = new Host("other");
+        var commits = 0;
+        await using var source = new Host("demo", () => new PeerHandler(target.Server.CreateHandler(),
+            (_, response) => Task.FromResult(response),
+            request =>
+            {
+                if (!request.RequestUri!.AbsolutePath.EndsWith("/commit", StringComparison.Ordinal)) return null;
+                Interlocked.Increment(ref commits);
+                return HttpStatusCode.Gone;
+            }));
+        using var client = source.CreateClient();
+        await CreateShip(client, "retained", 17);
+        var original = Assert.IsAssignableFrom<IManagedGameHost>(source.Runtime.Find("demo"));
+
+        using var response = await StartTransfer(client).WaitAsync(Timeout);
+
+        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
+        Assert.Equal(1, commits);
+        Assert.Equal(GameHostState.Running, original.State);
+        Assert.DoesNotContain(target.Runtime.Games, game => game.Id == "demo");
+        await original.Enqueue(() => Assert.Equal(17, Fuel("retained"))).WaitAsync(Timeout);
     }
 
     [Theory]

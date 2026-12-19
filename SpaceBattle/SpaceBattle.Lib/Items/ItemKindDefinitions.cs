@@ -6,10 +6,10 @@ internal sealed class ItemKindDefinitions(IReadOnlyDictionary<string, ItemKindDe
 
     public ItemKindDefinition? Find(string kind) => kinds.GetValueOrDefault(kind);
 
-    public static IReadOnlyDictionary<string, ItemKindDefinition> LoadCatalog(string? path, IValueCodec codec, IGameInputFacade input)
+    public static IReadOnlyDictionary<string, ItemKindDefinition> LoadCatalog(string builtInDirectory, string? path, IValueCodec codec, IGameInputFacade input)
     {
-        var definitions = Directory.Exists(DefaultPath) ? Load(DefaultPath, codec, input) : new(StringComparer.Ordinal);
-        if (path is not null && !string.Equals(path, DefaultPath, StringComparison.OrdinalIgnoreCase))
+        var definitions = Directory.Exists(builtInDirectory) ? Load(builtInDirectory, codec, input) : new(StringComparer.Ordinal);
+        if (path is not null && !string.Equals(path, builtInDirectory, StringComparison.OrdinalIgnoreCase))
         {
             foreach (var (kind, definition) in Load(path, codec, input))
                 definitions[kind] = definition;

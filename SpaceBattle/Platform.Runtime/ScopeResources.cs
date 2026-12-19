@@ -17,12 +17,9 @@ internal sealed class ScopeResources
         TaskCompletionSource completion;
         lock (_gate)
         {
-            if (_closed is not null)
-            {
-                if (!asynchronous && !_closed.Task.IsCompleted)
-                    throw new InvalidOperationException("Await DisposeAsync to finish closing.");
-                return _closed.Task;
-            }
+            if (!asynchronous && _closed is { Task.IsCompleted: false })
+                throw new InvalidOperationException("Await DisposeAsync to finish closing.");
+            if (_closed is not null) return _closed.Task;
             if (!asynchronous && _owned.Any(item => item is not IDisposable))
                 throw new InvalidOperationException("Async resources require DisposeAsync.");
             completion = _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -35,11 +35,7 @@ internal sealed class FleetOrderActionFactory : IFleetOrderActionFactory
         if (!AllowsAction(action))
             throw new UnauthorizedAccessException("The action is not available in this game.");
         if (!_schemas.TryGetValue(action, out var schema))
-        {
-            if (roles.Count != 0)
-                throw new MessageFormatException($"Action '{action}' has no additional roles.");
-            return _single.Create(player, action, OperationalActor(actor));
-        }
+            return CreateSingle(player, action, actor, roles);
 
         if (roles.Count != schema.OtherRoles.Count || schema.OtherRoles.Any(role => !roles.ContainsKey(role)))
             throw new MessageFormatException($"Action '{action}' expects these additional roles: {string.Join(", ", schema.OtherRoles)}.");
@@ -52,6 +48,13 @@ internal sealed class FleetOrderActionFactory : IFleetOrderActionFactory
         }
 
         return schema.Binding.Bind(player, (actor, roles), Resolve, _policy, context => _compose(action, context));
+    }
+
+    private ICommand CreateSingle(string player, string action, string actor, IReadOnlyDictionary<string, string> roles)
+    {
+        if (roles.Count != 0)
+            throw new MessageFormatException($"Action '{action}' has no additional roles.");
+        return _single.Create(player, action, OperationalActor(actor));
     }
 
     private IGameItem OperationalActor(string id)

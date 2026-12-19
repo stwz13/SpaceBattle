@@ -31,15 +31,7 @@ public sealed class GameInputFacade : IGameInputFacade
 
     public GameRulesInput ReadRules(string content, string? format = null)
     {
-        var root = ReadDocument(content, format);
-        // A list here can be a legacy action literally named "schemaVersion".
-        if (root.TryGetValue("schemaVersion", out var version) && version is not IReadOnlyList<object?>)
-        {
-            var number = Integer(version, "schemaVersion");
-            if (number is null || !_schemas.TryGetValue(number.Value, out var schema))
-                throw new FormatException("Unsupported game rules schema version.");
-            root = schema.Normalize(root);
-        }
+        var root = NormalizeRules(ReadDocument(content, format));
         if (!root.ContainsKey("plugins") && !root.ContainsKey("availableActions")
             && root.GetValueOrDefault("actions") is not IReadOnlyDictionary<string, object?>
             && root.GetValueOrDefault("parameters") is not IReadOnlyDictionary<string, object?>)
@@ -53,6 +45,15 @@ public sealed class GameInputFacade : IGameInputFacade
         };
     }
 
+    private IReadOnlyDictionary<string, object?> NormalizeRules(IReadOnlyDictionary<string, object?> root)
+    {
+        // A list here can be a legacy action literally named "schemaVersion".
+        if (!root.TryGetValue("schemaVersion", out var version) || version is IReadOnlyList<object?>) return root;
+        if (Integer(version, "schemaVersion") is { } number && _schemas.TryGetValue(number, out var schema))
+            return schema.Normalize(root);
+        throw new FormatException("Unsupported game rules schema version.");
+    }
+
     public GameItemInput ReadItem(string content, string? format = null) => Item(ReadDocument(content, format));
 
     public IReadOnlyDictionary<string, ItemFieldInput> ReadItemKind(string content, string? format = null) =>
@@ -63,12 +64,10 @@ public sealed class GameInputFacade : IGameInputFacade
         ArgumentNullException.ThrowIfNull(content);
         var (format, body) = SnapshotDocumentFormat.Read(content);
         var root = ReadDocument(body, format);
-        var extensions = root.GetValueOrDefault("extensions") switch
-        {
-            null => null,
-            IReadOnlyDictionary<string, object?> fields => fields,
-            _ => throw new FormatException("Snapshot 'extensions' must be an object.")
-        };
+        var value = root.GetValueOrDefault("extensions");
+        var extensions = value as IReadOnlyDictionary<string, object?>;
+        if (value is not null && extensions is null)
+            throw new FormatException("Snapshot 'extensions' must be an object.");
         return new GameSnapshotInput(Text(root, "gameId"), Array(root.GetValueOrDefault("items")).Select(value => Item(Object(value))).ToArray(),
             Array(root.GetValueOrDefault("commands")), extensions);
     }
@@ -84,16 +83,20 @@ public sealed class GameInputFacade : IGameInputFacade
         return new(fields.GetValueOrDefault("default"), Flag(fields, "required"), Flag(fields, "snapshot"), Integer(fields.GetValueOrDefault("minimum"), "minimum"));
     }
 
-    private static bool Flag(IReadOnlyDictionary<string, object?> fields, string name) =>
-        fields.TryGetValue(name, out var value) ? value is bool flag ? flag : throw new FormatException($"'{name}' must be a boolean.") : false;
-
-    private static int? Integer(object? value, string name) => value switch
+    private static bool Flag(IReadOnlyDictionary<string, object?> fields, string name)
     {
-        null => null,
-        int integer => integer,
-        GameInputNumber number when int.TryParse(number.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) => parsed,
-        _ => throw new FormatException($"'{name}' must be an integer.")
-    };
+        if (!fields.TryGetValue(name, out var value)) return false;
+        return value is bool flag ? flag : throw new FormatException($"'{name}' must be a boolean.");
+    }
+
+    private static int? Integer(object? value, string name)
+    {
+        if (value is null) return null;
+        if (value is int integer) return integer;
+        if (value is GameInputNumber number && int.TryParse(number.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
+            return parsed;
+        throw new FormatException($"'{name}' must be an integer.");
+    }
 
     private static string[] Names(object? value) => Array(value).Select(entry =>
         entry as string ?? throw new FormatException("Expected a list of names.")).ToArray();

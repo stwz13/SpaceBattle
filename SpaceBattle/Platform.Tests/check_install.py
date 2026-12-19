@@ -51,6 +51,15 @@ def run(config, subject, *options, request=None, directory=store):
     return json.loads(result.stdout) if result.stdout else None
 
 
+def reject(config, subject, *options, expected):
+    try:
+        run(config, subject, *options)
+    except RuntimeError as error:
+        assert expected in str(error), error
+        return
+    raise AssertionError(f'Unexpected success for {options[0]}')
+
+
 def command(name, **args):
     return json.dumps(dict(Id=str(uuid.uuid4()), Name=name, Arguments=json.dumps(args))) + '\n'
 
@@ -90,6 +99,22 @@ for account, expected in [('A', '7500'), ('B', '2500')]:
 copy = work / 'restored.json'
 run(a, 'operator', 'save', str(copy), directory=restored)
 assert digest(copy) == digest(Path(snapshot))
+# Exercise management commands through the published host and the on-disk v1 journal.
+legacy, = [file for file in store.iterdir() if not file.suffix]
+migrated = work / 'migrated.json'
+reject(a, 'alice', 'migrate-v1', str(legacy), str(migrated), expected='Rejection')
+assert not migrated.exists()
+run(a, 'operator', 'migrate-v1', str(legacy), str(migrated))
+assert digest(migrated) == digest(Path(snapshot))
+reject(a, 'operator', 'migrate-v1', str(legacy), str(migrated), expected='Destination exists')
+reject(a, 'operator', 'unknown', expected='Unknown management operation')
+reject(a, 'operator', 'resume', result['Id'], expected='Rejection')
+reject(a, 'alice', 'deliver', str(work / 'blocked'), expected='Rejection')
+assert not (work / 'blocked').exists()
+cancelled = str(uuid.uuid4())
+run(a, 'operator', 'prepare', cancelled, 'b')
+run(a, 'operator', 'cancel', cancelled)
+reject(b, 'operator', 'resume-transfer', cancelled, expected='Rejection')
 start = time.perf_counter()
 move = run(a, 'operator', 'prepare', str(uuid.uuid4()), 'b')
 receipt = work / 'move.json'
@@ -98,6 +123,7 @@ pending = command('Transfer', From='A', To='B', Currency='RUB', Amount=1)
 assert send(a, 'alice', pending)['Pending']
 run(b, 'operator', 'take', str(receipt))
 pause = time.perf_counter() - start
+run(b, 'operator', 'resume-transfer', move['Id'])
 run(b, 'operator', 'take', str(receipt))
 assert send(b, 'alice', transfer) == result
 assert send(b, 'alice', pending)['Version'] == 5

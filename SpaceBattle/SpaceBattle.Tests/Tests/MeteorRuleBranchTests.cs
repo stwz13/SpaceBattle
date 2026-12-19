@@ -54,7 +54,7 @@ public sealed class MeteorRuleBranchTests
         var stationary = Item("Ship", new Vector(2, 0));
         var invalid = Item("Ship", new Vector(3));
         var disabled = Item("Ship", new Vector(1, 0), destroyed: true);
-        var items = new IGameItem[] { mine, swept, stationary, invalid, disabled };
+        var items = new IGameItem[] { mine, swept, stationary, invalid, disabled, Item("Ship", null) };
         var sweptPath = new MovementSegment(new Vector(-1, 0), new Vector(1, 0));
         var frame = new WorldCollisionFrame(items, new Dictionary<IGameItem, MovementSegment> { [swept] = sweptPath });
         var detector = new Mock<IProjectileCollisionDetector>();

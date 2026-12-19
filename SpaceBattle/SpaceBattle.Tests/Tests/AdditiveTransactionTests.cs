@@ -9,6 +9,27 @@ public sealed class AdditiveTransactionTests
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     [Fact]
+    public async Task An_Effect_Cannot_Record_Undo_After_The_Transaction_Ends()
+    {
+        await using var fixture = new RuntimeFixture(1);
+        Configure(fixture);
+        await fixture.Runtime.Start("match").Execute(() =>
+        {
+            ITransactionUndo? captured = null;
+            RegisterRules(("Atomic", [Failure]));
+            EnableTransactions(new TestEffect(Failure, (command, undo) => new CallbackCommand(() =>
+            {
+                captured = undo;
+                command.Execute();
+            })));
+            Assert.Throws<InvalidOperationException>(Action("Atomic", new GameItem(new Dictionary<string, object>())).Execute);
+            var journal = Assert.IsAssignableFrom<ITransactionUndo>(captured);
+            var error = Assert.Throws<InvalidOperationException>(() => journal.Record(() => { }));
+            Assert.Contains("No game action transaction", error.Message);
+        }).WaitAsync(Timeout);
+    }
+
+    [Fact]
     public async Task A_Command_Can_Roll_Back_Insertions_And_Reused_Ids_Without_A_Command_Effect()
     {
         await using var fixture = new RuntimeFixture(1);
@@ -113,6 +134,37 @@ public sealed class AdditiveTransactionTests
             Assert.Equal(8, target.GetProperty("Fuel"));
             Assert.Equal(6, source.GetProperty("FuelReserve"));
         }).WaitAsync(Timeout);
+    }
+
+    [Fact]
+    public async Task Stop_failure_preserves_both_the_command_and_compensation_errors()
+    {
+        await using var fixture = new RuntimeFixture(1);
+        Configure(fixture);
+        var registry = new Moq.Mock<IManagedGameRegistry>();
+        var stopFailure = new IOException("Registry unavailable");
+        registry.Setup(value => value.FindManaged("match")).Throws(stopFailure);
+        var undoFailure = new IOException("Compensation failed");
+        var effect = new TestEffect(Failure, (command, undo) => new CallbackCommand(() =>
+        {
+            undo.Record(() => throw undoFailure);
+            command.Execute();
+        }));
+
+        await fixture.Runtime.Start("match").Execute(() =>
+        {
+            RegisterRules(("Atomic", [Failure]));
+            RuntimeFixture.Register(RuntimeServiceDependencies.Registry, _ => registry.Object);
+            EnableTransactions(effect);
+            var action = Action("Atomic", new GameItem(new Dictionary<string, object>()));
+            var error = Assert.Throws<TransactionRollbackException>(action.Execute);
+            var rollback = Assert.IsType<TransactionRollbackException>(error.InnerExceptions[0]);
+            Assert.IsType<InvalidOperationException>(rollback.InnerExceptions[0]);
+            Assert.Same(undoFailure, rollback.InnerExceptions[1]);
+            Assert.Same(stopFailure, error.InnerExceptions[1]);
+            Assert.Same(error, Assert.Throws<TransactionRollbackException>(action.Execute));
+        }).WaitAsync(Timeout);
+        registry.Verify(value => value.FindManaged("match"), Moq.Times.Once);
     }
 
     [Fact]

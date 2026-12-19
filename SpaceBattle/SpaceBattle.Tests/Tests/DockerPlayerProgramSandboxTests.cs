@@ -177,15 +177,16 @@ public sealed class DockerPlayerProgramSandboxTests
             cancellationToken.ThrowIfCancellationRequested();
             var args = arguments.ToArray();
             _calls.Enqueue(args);
-            return args[0] switch
-            {
-                "create" when create is not null => create(args, cancellationToken),
-                "create" => Task.FromResult((0, "created")),
-                "rm" when removalError is not null => Task.FromException<(int, string)>(removalError),
-                "rm" => Task.FromResult((removalExitCode, "")),
-                "container" => Task.FromResult((listExitCode, listOutput)),
-                _ => execute(args, cancellationToken)
-            };
+            return _handlers.GetValueOrDefault(args[0], execute)(args, cancellationToken);
         }
+
+        private readonly Dictionary<string, Func<string[], CancellationToken, Task<(int, string)>>> _handlers = new()
+        {
+            ["create"] = create ?? ((_, _) => Task.FromResult((0, "created"))),
+            ["rm"] = (_, _) => removalError is null
+                ? Task.FromResult((removalExitCode, ""))
+                : Task.FromException<(int, string)>(removalError),
+            ["container"] = (_, _) => Task.FromResult((listExitCode, listOutput))
+        };
     }
 }

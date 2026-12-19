@@ -9,6 +9,52 @@ public sealed class DashboardApiBoundaryTests
 {
     private const string Runs = "/dashboard/lab/runs";
 
+    [Theory]
+    [InlineData("127.0.0.1", HttpStatusCode.OK)]
+    [InlineData("[::1]", HttpStatusCode.OK)]
+    [InlineData("192.0.2.1", HttpStatusCode.Forbidden)]
+    public async Task Dashboard_Allows_Only_Loopback_Addresses_In_The_Host_Header(string address, HttpStatusCode expected)
+    {
+        await using var host = LocalHostModulesHttpTests.DashboardHost();
+        using var client = host.CreateClient();
+        client.DefaultRequestHeaders.Host = address;
+
+        using var response = await client.GetAsync("/dashboard/api");
+
+        Assert.Equal(expected, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Dashboard_Applies_Time_Window_And_Only_Uses_Cursors_From_The_Current_Epoch()
+    {
+        await using var host = LocalHostModulesHttpTests.DashboardHost();
+        using var client = host.CreateClient();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(50));
+        JsonElement snapshot;
+        do
+        {
+            snapshot = await client.GetFromJsonAsync<JsonElement>("/dashboard/api", timeout.Token);
+        }
+        while (snapshot.GetProperty("points").GetArrayLength() == 0 &&
+               await timer.WaitForNextTickAsync(timeout.Token));
+
+        var point = snapshot.GetProperty("points").EnumerateArray().First();
+        var sequence = point.GetProperty("sequence").GetInt64();
+        var capturedAt = point.GetProperty("at").GetInt64();
+        var epoch = snapshot.GetProperty("epoch").GetString();
+        var current = await client.GetFromJsonAsync<JsonElement>(
+            $"/dashboard/api?epoch={epoch}&after={sequence}&until={capturedAt}", timeout.Token);
+        var stale = await client.GetFromJsonAsync<JsonElement>(
+            $"/dashboard/api?epoch=previous&after={sequence}&until={capturedAt}", timeout.Token);
+        var earlier = await client.GetFromJsonAsync<JsonElement>(
+            $"/dashboard/api?until={capturedAt - 1}", timeout.Token);
+
+        Assert.Empty(current.GetProperty("points").EnumerateArray());
+        Assert.Contains(stale.GetProperty("points").EnumerateArray(), entry => entry.GetProperty("sequence").GetInt64() == sequence);
+        Assert.Empty(earlier.GetProperty("points").EnumerateArray());
+    }
+
     [Fact]
     public async Task Invalid_Scenarios_Return_All_Field_Errors_And_Leave_History_Empty()
     {
@@ -116,6 +162,11 @@ public sealed class DashboardApiBoundaryTests
         client.DefaultRequestHeaders.Host = "external.example";
         using var remote = await client.GetAsync("/dashboard/api");
         Assert.Equal(HttpStatusCode.Forbidden, remote.StatusCode);
+        using var unconfigured = LocalHostModulesHttpTests.DashboardHost();
+        using var external = unconfigured.CreateClient();
+        external.DefaultRequestHeaders.Host = "external.example";
+        using var forbidden = await external.GetAsync("/dashboard/api");
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
         client.DefaultRequestHeaders.Host = "localhost";
         using var local = await client.GetAsync("/dashboard/api");
         Assert.Equal(HttpStatusCode.OK, local.StatusCode);

@@ -15,17 +15,19 @@ foreach (var module in app.Modules.Concat(extensions?.Modules ?? [])) builder.Ad
 await using var root = await builder.Build().StartAsync();
 var address = new Address(app.Modules.Single().Id, profile.Tenant, profile.Instance);
 using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
-IJournalStore store;
-if (Uri.TryCreate(args[1], UriKind.Absolute, out var url) && !url.IsFile)
+IJournalStore OpenStore(string location)
 {
+    if (!Uri.TryCreate(location, UriKind.Absolute, out var url) || url.IsFile)
+        return new FileStore(location);
     if (url.Scheme != Uri.UriSchemeHttps && !(url.IsLoopback && url.Scheme == Uri.UriSchemeHttp))
         throw new ArgumentException("Registry requires HTTPS.");
     client.BaseAddress = url;
     var token = Environment.GetEnvironmentVariable("REGISTRY_TOKEN") ?? throw new InvalidOperationException("Missing node credential.");
     client.DefaultRequestHeaders.Authorization = new("Bearer", token);
-    store = new RemoteStore(client);
+    return new RemoteStore(client);
 }
-else store = new FileStore(args[1]);
+
+var store = OpenStore(args[1]);
 var subject = args[2];
 var snapshots = new ModuleSnapshots(root.Get<IApplication>());
 var access = extensions == null ? new LocalAccess() : root.Get<IAccess>();
@@ -34,31 +36,37 @@ await using var instance = new Instance(root, address, Wire.Hash(new { profile.A
     profile.Owner, store, access, metrics: extensions == null ? null : root.Get<IMeasurements>());
 if (args.Length > 3)
 {
-    switch (args[3])
+    void Migrate()
     {
-        case "migrate-v1":
-            if (!access.Allows(subject, Permission.Manage) || !access.Allows(subject, Permission.Export))
-                throw new Rejection(Failure.Forbidden);
-            var legacy = Checkpoints.Read(args[4], codec);
-            instance.ValidateSnapshot(subject, legacy);
-            snapshots.Save(args[5], legacy, codec, createOnly: true);
-            break;
-        case "prepare": Console.WriteLine(Wire.Write(instance.Prepare(subject, Guid.Parse(args[4]), args[5]))); break;
-        case "resume-transfer": instance.ResumeTransfer(subject, Guid.Parse(args[4])); break;
-        case "take": instance.TakeOver(subject, Wire.Read<Move>(File.ReadAllText(args[4]))); break;
-        case "cancel": instance.Cancel(subject, Guid.Parse(args[4])); break;
-        case "save": snapshots.Save(args[4], instance.Export(subject), codec); break;
-        case "restore": instance.Restore(subject, snapshots.Read(args[4], codec)); break;
-        case "resume": instance.Resume(subject, Guid.Parse(args[4])); break;
-        case "deliver":
-            if (!access.Allows(subject, Permission.Manage)) throw new Rejection(Failure.Forbidden);
-            instance.Deliver(new EventInbox(args[4]));
-            break;
-        case "assemblies":
-            Console.WriteLine(Wire.Write(AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetName().Name).Order().ToArray()));
-            break;
-        default: throw new ArgumentException("Unknown management operation.");
+        if (!access.Allows(subject, Permission.Manage) || !access.Allows(subject, Permission.Export))
+            throw new Rejection(Failure.Forbidden);
+        var legacy = Checkpoints.Read(args[4], codec);
+        instance.ValidateSnapshot(subject, legacy);
+        snapshots.Save(args[5], legacy, codec, createOnly: true);
     }
+
+    void Deliver()
+    {
+        if (!access.Allows(subject, Permission.Manage)) throw new Rejection(Failure.Forbidden);
+        instance.Deliver(new EventInbox(args[4]));
+    }
+
+    var commands = new Dictionary<string, Action>(StringComparer.Ordinal)
+    {
+        ["migrate-v1"] = Migrate,
+        ["prepare"] = () => Console.WriteLine(Wire.Write(instance.Prepare(subject, Guid.Parse(args[4]), args[5]))),
+        ["resume-transfer"] = () => instance.ResumeTransfer(subject, Guid.Parse(args[4])),
+        ["take"] = () => instance.TakeOver(subject, Wire.Read<Move>(File.ReadAllText(args[4]))),
+        ["cancel"] = () => instance.Cancel(subject, Guid.Parse(args[4])),
+        ["save"] = () => snapshots.Save(args[4], instance.Export(subject), codec),
+        ["restore"] = () => instance.Restore(subject, snapshots.Read(args[4], codec)),
+        ["resume"] = () => instance.Resume(subject, Guid.Parse(args[4])),
+        ["deliver"] = Deliver,
+        ["assemblies"] = () => Console.WriteLine(Wire.Write(
+            AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetName().Name).Order().ToArray()))
+    };
+    var execute = commands.GetValueOrDefault(args[3]) ?? throw new ArgumentException("Unknown management operation.");
+    execute();
     return;
 }
 instance.Recover();

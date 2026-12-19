@@ -59,11 +59,19 @@ public sealed partial class Instance : IEndpoint, IAsyncDisposable
     }
 
     private Journal New() => new() { Address = _address, Package = _package, Owner = _owner, State = _states.Encode(_app.Create()) };
-    private void Check(Journal journal)
+    private static void RequireMatch([System.Diagnostics.CodeAnalysis.DoesNotReturnIf(false)] bool matches)
     {
-        if (journal.Address != _address || journal.Package != _package || journal.Owner != _owner)
-            throw new Rejection(Failure.Conflict);
+        if (!matches) throw new Rejection(Failure.Conflict);
     }
+
+    private Journal CheckIdentity(Journal? journal)
+    {
+        RequireMatch(journal != null && journal.Address == _address && journal.Package == _package);
+        return journal;
+    }
+
+    private void Check(Journal journal) => RequireMatch(CheckIdentity(journal).Owner == _owner);
+
     private void Demand(string subject, Permission permission)
     {
         if (string.IsNullOrWhiteSpace(subject) || !_access.Allows(subject, permission)) throw new Rejection(Failure.Forbidden);
@@ -81,13 +89,13 @@ public sealed partial class Instance : IEndpoint, IAsyncDisposable
             throw new Rejection(Failure.UnknownCommand);
         return operation;
     }
-    private static Failure Error(Exception error) => error switch
+    private static Failure Error(Exception error)
     {
-        Rejection refusal => refusal.Reason,
-        JsonException or ArgumentException or OverflowException => Failure.InvalidInput,
-        OperationCanceledException => Failure.Canceled,
-        _ => Failure.Internal
-    };
+        if (error is Rejection refusal) return refusal.Reason;
+        if (error is OperationCanceledException) return Failure.Canceled;
+        if (error is JsonException or ArgumentException or OverflowException) return Failure.InvalidInput;
+        return Failure.Internal;
+    }
 
     public async Task<Reply> Invoke(string subject, Request request, CancellationToken cancellation = default)
     {
@@ -120,12 +128,11 @@ public sealed partial class Instance : IEndpoint, IAsyncDisposable
 
     private Reply Retry(Func<Reply> operation)
     {
-        foreach (var attempt in Enumerable.Range(1, 3))
+        for (var attempt = 1; ; attempt++)
         {
             try { return operation(); }
             catch (IOException) when (attempt < 3) { Measure("storage.retry", 1); }
         }
-        throw new IOException();
     }
 
     private Reply Process(string subject, Request request)
@@ -137,26 +144,16 @@ public sealed partial class Instance : IEndpoint, IAsyncDisposable
         var hash = Wire.Hash(normalized);
         var receipt = _store.Transact<Reply?>(_address, existing =>
         {
-            if (existing == null && _owner.Generation != 1) throw new Rejection(Failure.Conflict);
+            RequireMatch(existing != null || _owner.Generation == 1);
             var journal = existing ?? New();
             Check(journal);
             Demand(subject, operation.Query ? Permission.View : Permission.Execute);
             var state = Wire.Read(journal.State, _app.StateType);
             if (operation.Query)
-            {
-                if (!operation.Allows(state, subject, input)) throw new Rejection(Failure.Forbidden);
-                var value = operation.Apply(state, Context(subject, request), input, journal.Version);
-                return (new(request.Id, journal.Version, Wire.Write(value)), null);
-            }
+                return (Query(operation, state, subject, request, input, journal.Version), null);
             var prior = journal.Entries.Find(m => m.Request.Id == request.Id);
-            if (prior != null)
-            {
-                Demand(subject, Permission.Result);
-                if (prior.Subject != subject) throw new Rejection(Failure.Forbidden);
-                if (prior.Fingerprint != hash) throw new Rejection(Failure.Conflict);
-                return (prior.Result, null);
-            }
-            if (!operation.Allows(state, subject, input)) throw new Rejection(Failure.Forbidden);
+            if (prior != null) return (PriorResult(prior, subject, hash), null);
+            RequireAccess(operation, state, subject, input);
             if (journal.Quarantined || journal.Entries.Count(m => m.Result == null) >= _capacity)
                 throw new Rejection(Failure.Overloaded);
             journal.Entries.Add(new(subject, normalized, hash));
@@ -166,6 +163,26 @@ public sealed partial class Instance : IEndpoint, IAsyncDisposable
         Recover();
         return _store.Transact<Reply>(_address, current => (current!.Entries.Single(m => m.Request.Id == request.Id).Result ??
             new Reply(request.Id, current.Version, Pending: true), null));
+    }
+
+    private static void RequireAccess(IOperation operation, object state, string subject, object input)
+    {
+        if (!operation.Allows(state, subject, input)) throw new Rejection(Failure.Forbidden);
+    }
+
+    private Reply Query(IOperation operation, object state, string subject, Request request, object input, long version)
+    {
+        RequireAccess(operation, state, subject, input);
+        var value = operation.Apply(state, Context(subject, request), input, version);
+        return new(request.Id, version, Wire.Write(value));
+    }
+
+    private Reply? PriorResult(Message prior, string subject, string hash)
+    {
+        Demand(subject, Permission.Result);
+        if (prior.Subject != subject) throw new Rejection(Failure.Forbidden);
+        RequireMatch(prior.Fingerprint == hash);
+        return prior.Result;
     }
 
     private Reply Find(string subject, Guid id) => _store.Transact<Reply>(_address, journal =>
@@ -205,8 +222,9 @@ public sealed partial class Instance : IEndpoint, IAsyncDisposable
             var input = Wire.Read(request.Arguments, operation.Input);
             var state = Wire.Read(journal.State, _app.StateType);
             if (!replay) Demand(entry.Subject, Permission.Execute);
-            if (operation.Query || !operation.Allows(state, entry.Subject, input)) throw new Rejection(Failure.Forbidden);
-            if (request.Expected is long expected && expected != journal.Version) throw new Rejection(Failure.Conflict);
+            if (operation.Query) throw new Rejection(Failure.Forbidden);
+            RequireAccess(operation, state, entry.Subject, input);
+            RequireMatch(request.Expected is not long expected || expected == journal.Version);
             using var timeout = new CancellationTokenSource(_timeout);
             if (_timeout == TimeSpan.Zero) timeout.Cancel();
             var version = checked(journal.Version + 1);

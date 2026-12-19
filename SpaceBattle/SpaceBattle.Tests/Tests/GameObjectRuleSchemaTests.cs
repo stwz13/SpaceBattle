@@ -7,6 +7,22 @@ namespace SpaceBattle.Tests;
 public sealed class GameObjectRuleSchemaTests
 {
     [Theory]
+    [InlineData("objects.", "{}", "Expected object settings")]
+    [InlineData("objects.Ship", "[]", "Expected object settings")]
+    [InlineData("objects.Ship", """{"unknown":1}""", "Unknown object rule field")]
+    [InlineData("objects.Ship", """{"speed":-1}""", "must be at least 0")]
+    [InlineData("objects.Ship", """{"speed":"fast"}""", "Invalid value")]
+    public void Invalid_Object_Rules_Report_The_Failing_Constraint(string name, string json, string expected)
+    {
+        IGameObjectRuleSchema schema = GameObjectRuleSchema.Load(GameObjectRuleSchema.DefaultPath);
+        using var settings = JsonDocument.Parse(json);
+
+        var error = Assert.Throws<ArgumentException>(() => schema.Validate(name, settings.RootElement));
+
+        Assert.Contains(expected, error.Message);
+    }
+
+    [Theory]
     [InlineData("null")]
     [InlineData("""{"turn":{"view":"Unknown","property":"AngularVelocity","type":"angleSteps"}}""")]
     [InlineData("""{"turn":{"view":"SpaceBattle.Lib.IRotating","property":"AngularVelocity","type":"integer"}}""")]

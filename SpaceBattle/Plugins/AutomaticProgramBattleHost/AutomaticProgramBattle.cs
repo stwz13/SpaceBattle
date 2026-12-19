@@ -37,17 +37,21 @@ internal sealed class AutomaticProgramBattle(string gameId, IReadOnlyList<string
     public void Tick()
     {
         if (_active is not { } active) return;
-        if (_round is { } round)
+        if (_round is not { } round)
         {
-            if (!round.IsCompleted) return;
-            _round = null;
-            humanOrders.Close();
-            if (round.IsCompletedSuccessfully) Dispatch(round.GetAwaiter().GetResult());
-            else if (round.Exception is { } error) _report($"Automatic turn failed in {gameId}.", error);
-            _rounds.Release();
+            BeginRound(active.Token);
             return;
         }
-        var token = active.Token;
+        if (!round.IsCompleted) return;
+        _round = null;
+        humanOrders.Close();
+        if (round.IsCompletedSuccessfully) Dispatch(round.GetAwaiter().GetResult());
+        else if (round.Exception is { } error) _report($"Automatic turn failed in {gameId}.", error);
+        _rounds.Release();
+    }
+
+    private void BeginRound(CancellationToken token)
+    {
         humanOrders.Open();
         _round = Task.Run(() => Task.WhenAll(_players.Select(player => ReadOrder(player, token))), token);
     }

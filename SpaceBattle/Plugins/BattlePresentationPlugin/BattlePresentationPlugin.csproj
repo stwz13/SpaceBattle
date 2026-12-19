@@ -11,4 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="../FleetContracts/FleetContracts.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SpaceBattle.Tests" />
+  </ItemGroup>
 </Project>

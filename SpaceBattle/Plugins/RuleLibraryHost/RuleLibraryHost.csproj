@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../SpaceBattle.GameIntegration/SpaceBattle.GameIntegration.csproj" />
+    <InternalsVisibleTo Include="SpaceBattle.Tests" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../../SpaceBattle.Http.Contracts/SpaceBattle.Http.Contracts.csproj" />
     <Using Include="Microsoft.AspNetCore.Builder" />

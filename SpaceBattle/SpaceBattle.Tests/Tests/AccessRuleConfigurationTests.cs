@@ -28,14 +28,14 @@ public class AccessRuleConfigurationTests
     [InlineData("missing-rule")]
     public void An_Incomplete_Access_Rule_Configuration_Is_Rejected(string problem)
     {
-        IReadOnlyList<IAccessRule> rules = problem switch
+        var cases = new Dictionary<string, (string Command, IReadOnlyList<IAccessRule> Rules)>
         {
-            "missing-list" => null!,
-            "empty-list" => [],
-            "missing-rule" => [null!],
-            _ => [new ExistingItemOwnerRule()]
+            ["missing-list"] = ("Known", null!),
+            ["empty-list"] = ("Known", []),
+            ["missing-rule"] = ("Known", [null!]),
+            ["unknown-command"] = ("Unknown", [new ExistingItemOwnerRule()])
         };
-        var command = problem == "unknown-command" ? "Unknown" : "Known";
+        var (command, rules) = cases[problem];
         var registration = new RegisterIoCDependencyPlayerAuthorization(
             new Dictionary<string, string> { ["Known"] = "id" },
             new Dictionary<string, PlayerAccessOptions>(),

@@ -3,7 +3,14 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Dashboard;
 
-internal sealed class LoadWorker
+internal interface ILoadWorker
+{
+    Task Completion { get; }
+    void Submit(bool priority);
+    void Drain();
+}
+
+internal sealed class LoadWorker : ILoadWorker
 {
     private readonly ServerThread _thread;
     private readonly IGameRunner? _game;
@@ -14,13 +21,15 @@ internal sealed class LoadWorker
     private int _depth;
 
     public LoadWorker(LoadScenario scenario, LoadMeasurements measurements)
+        : this(scenario, measurements, scenario.Queue == "priority"
+            ? new PriorityCommandQueue(scenario.Capacity, new object(), new SemaphoreSlim(0), new())
+            : new BlockingCommandQueue(scenario.Capacity)) { }
+
+    internal LoadWorker(LoadScenario scenario, LoadMeasurements measurements, ICommandQueue inbox)
     {
         _scenario = scenario;
         _measurements = measurements;
-        _work = CreateWork(scenario.Workload);
-        ICommandQueue inbox = scenario.Queue == "priority"
-            ? new PriorityCommandQueue(scenario.Capacity, new object(), new SemaphoreSlim(0), new())
-            : new BlockingCommandQueue(scenario.Capacity);
+        _work = LoadWorkloads.Create(scenario.Workload);
         _thread = new ServerThread(inbox, new BlockingCommandQueue(), new QueueScheduler(), new BenchmarkErrors(), _exceptions);
         if (scenario.Workload != "inbox")
             _game = new GameRunner(new Game("load-lab", new GameQueue(), BenchmarkScope.Instance,
@@ -41,7 +50,14 @@ internal sealed class LoadWorker
         ICommand command = new Operation(this, Stopwatch.GetTimestamp(), priority);
         if (_game is not null) command = new PostToGameCommand(_game, command);
         if (priority && _scenario.Queue == "priority") command = new PrioritizedCommand(command, 1);
-        if (_thread.TryAdd(command)) return;
+        try
+        {
+            if (_thread.TryAdd(command)) return;
+        }
+        catch (InvalidOperationException) when (_thread.IsStopping)
+        {
+            // The queue closed between admission and enqueue.
+        }
         Interlocked.Decrement(ref _depth);
         _measurements.RejectQueued();
     }
@@ -58,11 +74,7 @@ internal sealed class LoadWorker
         try
         {
             _work();
-            if (_scenario.WorkMicroseconds > 0)
-            {
-                var end = started + (long)(_scenario.WorkMicroseconds * Stopwatch.Frequency / 1_000_000d);
-                while (Stopwatch.GetTimestamp() < end) Thread.SpinWait(12);
-            }
+            SimulateWork(started);
         }
         catch
         {
@@ -77,27 +89,11 @@ internal sealed class LoadWorker
         }
     }
 
-    private static Action CreateWork(string workload) => workload switch
+    private void SimulateWork(long started)
     {
-        "messages" => ParseMessage(),
-        "collisions" => TraceProjectiles(),
-        _ => static () => { }
-    };
-
-    private static Action ParseMessage()
-    {
-        var parser = new JsonMessageParser();
-        return () => parser.Parse("""{"gameId":"load-lab","command":"FleetOrder","args":{"id":"fighter","action":"Movement"}}""");
-    }
-
-    private static Action TraceProjectiles()
-    {
-        var detector = new SegmentProjectileCollisionDetector();
-        IGameItem target = new GameItem(new Dictionary<string, object>());
-        var paths = Enumerable.Range(1, 32).Select(index => (target,
-            new MovementSegment(new Vector(index, index % 3), new Vector(index - 1, index % 3)))).ToArray();
-        var projectile = new MovementSegment(new Vector(0, 0), new Vector(35, 0));
-        return () => detector.FirstHit(projectile, paths);
+        if (_scenario.WorkMicroseconds <= 0) return;
+        var end = started + (long)(_scenario.WorkMicroseconds * Stopwatch.Frequency / 1_000_000d);
+        while (Stopwatch.GetTimestamp() < end) Thread.SpinWait(12);
     }
 
     private sealed class BenchmarkErrors : IExceptionHandler

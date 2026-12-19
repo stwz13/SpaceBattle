@@ -35,7 +35,14 @@ public class HttpApiTests
         var host = fixture.Runtime.Start("a");
         await using var factory = new GameApiFactory(fixture);
         using var client = factory.CreateClient();
-        var token = tokenKind switch { "none" => null, "invalid" => "bad", "missing" => AuthenticationTests.Token("p", "missing"), _ => AuthenticationTests.Token("p", "a") };
+        var tokens = new Dictionary<string, Func<string?>>
+        {
+            ["none"] = () => null,
+            ["invalid"] = () => "bad",
+            ["missing"] = () => AuthenticationTests.Token("p", "missing"),
+            ["valid"] = () => AuthenticationTests.Token("p", "a")
+        };
+        var token = tokens[tokenKind]();
         using var response = await Post(client, $$"""{"gameId":"{{game}}","command":"{{command}}","args":7}""", token);
         Assert.Equal(expected, response.StatusCode);
         await host.Enqueue(() => { });

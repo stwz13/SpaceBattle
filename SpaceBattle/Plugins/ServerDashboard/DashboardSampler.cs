@@ -11,8 +11,10 @@ internal sealed class DashboardSampler(DashboardMetrics metrics, IServerApplicat
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(DashboardMetrics.StepSeconds));
         var previous = ProcessSample.Capture(process);
         long sequence = 0;
-        while (await timer.WaitForNextTickAsync(stoppingToken))
+        // The timer is private to this loop and disposed after cancellation.
+        while (true)
         {
+            await timer.WaitForNextTickAsync(stoppingToken);
             var current = ProcessSample.Capture(process);
             var seconds = Stopwatch.GetElapsedTime(previous.Timestamp, current.Timestamp).TotalSeconds;
             var cpu = 100 * (current.Cpu - previous.Cpu).TotalSeconds / (seconds * Environment.ProcessorCount);
@@ -31,25 +33,16 @@ internal sealed class DashboardSampler(DashboardMetrics metrics, IServerApplicat
         var members = runtime.Server.Threads;
         var workerIds = members.ToDictionary(member => member.Thread, member => member.Id);
         var gamesByThread = games.Where(game => IsActive(game.State)).ToLookup(game => game.Thread);
-        var workers = members.Select(member =>
-        {
-            var state = member.Completion switch
-            {
-                { IsFaulted: true } => "Faulted",
-                { IsCompleted: true } => "Stopped",
-                null => "Created",
-                _ => member.Thread is ServerThread { IsStopping: true } ? "Stopping" : "Running"
-            };
-            return new DashboardWorker(member.Id, member.Thread.ThreadId, state, gamesByThread[member.Thread].Count());
-        }).ToArray();
-        var serverState = runtime.Server.IsRunning ? "Running"
-            : workers.Any(worker => worker.State is "Running" or "Stopping") ? "Stopping"
-            : workers.Any(worker => worker.State is "Stopped" or "Faulted") ? "Stopped" : "Created";
-        return new(serverState, runtime.Server.ThreadCount, workers, games.Select(game =>
-            new DashboardGame(game.Id, game.State.ToString(),
-                IsActive(game.State) ? workerIds.GetValueOrDefault(game.Thread) : null))
+        var workers = members.Select(member => new DashboardWorker(member.Id, member.Thread.ThreadId,
+            DashboardRuntimeState.Worker(member.Thread, member.Completion), gamesByThread[member.Thread].Count())).ToArray();
+        var serverState = DashboardRuntimeState.Server(runtime.Server.IsRunning, workers);
+        return new(serverState, runtime.Server.ThreadCount, workers, games.Select(game => Describe(game, workerIds))
             .OrderBy(game => game.Id, StringComparer.Ordinal).ToArray());
     }
+
+    internal static DashboardGame Describe((string Id, GameHostState State, IServerThread Thread) game,
+        IReadOnlyDictionary<IServerThread, string> workerIds) =>
+        new(game.Id, game.State.ToString(), IsActive(game.State) ? workerIds.GetValueOrDefault(game.Thread) : null);
 
     private static bool IsActive(GameHostState state) => state is GameHostState.Running or GameHostState.Moving;
 

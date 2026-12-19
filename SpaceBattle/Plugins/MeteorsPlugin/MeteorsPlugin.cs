@@ -70,13 +70,15 @@ public sealed class MeteorsPlugin : IVersionedGamePlugin
             services.Resolve<IProjectileCollisionDetector>(BattleServices.Detector.Key), services.Resolve<IMeteorSchedule>(Schedule.Key))
         {
             Contact = (meteor, target) => RegisterIoCDependencyCollisionReactions.Contact(services, meteor, target,
-                () => new CallbackCommand(() =>
-                {
-                    var previous = BattleItemProperties.IsDestroyed(target);
-                    services.Undo?.Record(() => target.SetProperty(nameof(IDestructible.Destroyed), previous));
-                    target.SetProperty(nameof(IDestructible.Destroyed), true);
-                }), () => objects.Remove(meteor))
+                () => new CallbackCommand(() => Destroy(target, services.Undo)), () => objects.Remove(meteor))
         };
+    }
+
+    internal static void Destroy(IGameItem target, ITransactionUndo? undo)
+    {
+        var previous = BattleItemProperties.IsDestroyed(target);
+        undo?.Record(() => target.SetProperty(nameof(IDestructible.Destroyed), previous));
+        target.SetProperty(nameof(IDestructible.Destroyed), true);
     }
 
     private sealed class FieldActivation(Func<MeteorField> field) : IGameMechanicLifecycle

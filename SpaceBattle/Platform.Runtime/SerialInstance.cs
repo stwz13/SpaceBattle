@@ -109,11 +109,8 @@ public sealed class SerialInstance<T, TResult> : IHandler<T, TResult>, IAsyncDis
     {
         lock (_gate)
         {
-            if (!_closing)
-            {
-                _closing = true;
-                if (_pending == 0) _drained.TrySetResult();
-            }
+            _closing = true;
+            if (_pending == 0) _drained.TrySetResult();
         }
         await _drained.Task.ConfigureAwait(false);
         await _scope.DisposeAsync().ConfigureAwait(false);

@@ -6,9 +6,10 @@ namespace SpaceBattle.Tests;
 public sealed class SnapshotRestoreRecoveryTests
 {
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Failed_Batch_Cleans_Up_Activated_Games_And_Can_Be_Retried(bool failCleanup)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task Failed_Batch_Cleans_Up_Activated_Games_And_Can_Be_Retried(bool failCleanup, bool cancelCleanup)
     {
         using var gate = new SemaphoreSlim(1);
         var registry = new ManagedGameRegistry(new());
@@ -16,7 +17,8 @@ public sealed class SnapshotRestoreRecoveryTests
         var attempts = 0;
         var hooks = new Mock<IGameActivation>();
         var cleanup = hooks.As<IGameSuspensionCleanup>();
-        cleanup.SetupGet(x => x.SuspensionCleanup).Returns(failCleanup
+        cleanup.SetupGet(x => x.SuspensionCleanup).Returns(cancelCleanup
+            ? Task.FromCanceled(new CancellationToken(true)) : failCleanup
             ? Task.FromException(new IOException("cleanup failed")) : Task.CompletedTask);
         var life = new GameLifecycle(available.Object, registry, gate, _ => throw new NotSupportedException(), (game, _) =>
         {
@@ -34,11 +36,12 @@ public sealed class SnapshotRestoreRecoveryTests
         var store = new MemorySnapshotStore(new());
         store.Save("one", "one");
         store.Save("two", "two");
-        if (failCleanup)
+        if (failCleanup || cancelCleanup)
         {
             var failure = await Assert.ThrowsAsync<AggregateException>(() => service.Restore(store));
             Assert.Equal(2, failure.Flatten().InnerExceptions.Count);
-            Assert.Contains("cleanup failed", failure.ToString());
+            if (cancelCleanup) Assert.Contains(failure.InnerExceptions, e => e is OperationCanceledException);
+            else Assert.Contains("cleanup failed", failure.ToString());
         }
         else await Assert.ThrowsAsync<IOException>(() => service.Restore(store));
         hooks.Verify(x => x.Suspend(), Times.Once);

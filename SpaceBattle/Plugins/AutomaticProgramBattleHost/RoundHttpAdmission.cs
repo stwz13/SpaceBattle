@@ -28,10 +28,10 @@ internal sealed class RoundHttpAdmission(IServerApplication server, IProgramOrde
         return order is not null && inbox.Submit(player.PlayerId, roundId, order) ? Results.Accepted() : Results.Conflict();
     }
 
-    internal static HumanRoundOrders? FindOrders(IManagedGameHost host)
+    internal static IHumanRoundInbox? FindOrders(IManagedGameHost host)
     {
         using var scope = host.Game.Scope.Enter();
-        return ScopeExecution.TryResolve<HumanRoundOrders>(AutomaticProgramBattleMechanic.HumanOrders.Key, out var orders)
+        return ScopeExecution.TryResolve<IHumanRoundInbox>(AutomaticProgramBattleMechanic.HumanOrders.Key, out var orders)
             ? orders : null;
     }
 

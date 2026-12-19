@@ -14,6 +14,32 @@ namespace SpaceBattle.Tests;
 
 public sealed class ServerStopHttpTests
 {
+    [Fact]
+    public void Shutdown_Composition_Requires_All_Of_Its_Dependencies()
+    {
+        var access = new ServerStopAccess(new ConfigurationBuilder().Build());
+        var shutdown = new ServerStopLifecycle(() => Moq.Mock.Of<IServer>());
+        var lifetime = Moq.Mock.Of<IHostApplicationLifetime>();
+        Assert.Throws<ArgumentNullException>("configuration", () => new ServerStopAccess(null!));
+        Assert.Throws<ArgumentNullException>("server", () => new ServerStopLifecycle(null!));
+        Assert.Throws<ArgumentNullException>("access", () => new ServerStopEndpoints(null!, shutdown, lifetime));
+        Assert.Throws<ArgumentNullException>("shutdown", () => new ServerStopEndpoints(access, null!, lifetime));
+        Assert.Throws<ArgumentNullException>("lifetime", () => new ServerStopEndpoints(access, shutdown, null!));
+    }
+
+    [Fact]
+    public async Task Only_The_First_Shutdown_Mode_Is_Accepted()
+    {
+        var server = new Moq.Mock<IServer>(Moq.MockBehavior.Strict);
+        var shutdown = new ServerStopLifecycle(() => server.Object);
+        Assert.True(shutdown.TryRequest(ServerStopMode.Soft));
+        Assert.False(shutdown.TryRequest(ServerStopMode.Hard));
+
+        await shutdown.StoppingAsync(CancellationToken.None);
+
+        server.VerifyNoOtherCalls();
+    }
+
     private const string Token = "server-stop-test-operator-token-012345";
     private const string StopPath = "/operations/server/stop";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
@@ -94,6 +120,22 @@ public sealed class ServerStopHttpTests
         });
 
         Assert.Equal(StatusCodes.Status403Forbidden, response.Response.StatusCode);
+        Assert.True(app.Services.GetRequiredService<IServerApplication>().Runtime.Server.IsRunning);
+    }
+
+    [Theory]
+    [InlineData("Bearer")]
+    [InlineData("Basic server-stop-test-operator-token-012345")]
+    public async Task Stop_Rejects_Authorization_Without_A_Bearer_Value(string authorization)
+    {
+        await using var app = new StopHost();
+        using var client = CreateClient(app, null);
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{StopPath}/hard");
+        request.Headers.TryAddWithoutValidation("Authorization", authorization);
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.True(app.Services.GetRequiredService<IServerApplication>().Runtime.Server.IsRunning);
     }
 

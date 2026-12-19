@@ -2,29 +2,36 @@ namespace SpaceBattle.Lib;
 
 internal sealed class OrderFailureClassification : IOrderFailureClassifier
 {
-    private readonly IOrderFailureClassifier[] _extensions;
+    private static readonly IOrderFailureClassifier[] DefaultClassifiers =
+    [
+        new ExceptionClassification<UnauthorizedAccessException>(new(true, "forbidden")),
+        new ExceptionClassification<MessageFormatException>(new(true, "invalid_order")),
+        new ExceptionClassification<KeyNotFoundException>(new(true, "resource_not_found")),
+        new ExceptionClassification<InvalidOperationException>(new(false, "operation_failed")),
+    ];
+
+    private readonly IOrderFailureClassifier[] _classifiers;
 
     public OrderFailureClassification(IEnumerable<IOrderFailureClassifier> extensions)
     {
         ArgumentNullException.ThrowIfNull(extensions);
-        _extensions = extensions.ToArray();
+        _classifiers = extensions.Concat(DefaultClassifiers).ToArray();
     }
 
     public OrderFailure Classify(Exception error)
     {
-        foreach (var extension in _extensions)
+        foreach (var classifier in _classifiers)
         {
-            if (extension.Classify(error) is { } failure)
+            if (classifier.Classify(error) is { } failure)
                 return failure;
         }
 
-        return error switch
-        {
-            UnauthorizedAccessException => new OrderFailure(true, "forbidden"),
-            MessageFormatException => new OrderFailure(true, "invalid_order"),
-            KeyNotFoundException => new OrderFailure(true, "resource_not_found"),
-            InvalidOperationException => new OrderFailure(false, "operation_failed"),
-            _ => new OrderFailure(false, "execution_failed")
-        };
+        return new OrderFailure(false, "execution_failed");
+    }
+
+    private sealed class ExceptionClassification<TException>(OrderFailure failure) : IOrderFailureClassifier
+        where TException : Exception
+    {
+        public OrderFailure? Classify(Exception error) => error is TException ? failure : null;
     }
 }

@@ -7,6 +7,17 @@ namespace SpaceBattle.Tests;
 
 public class ThreadRebalanceTests
 {
+    [Fact]
+    public void A_Moved_Host_Without_A_Destination_Cannot_Accept_Messages()
+    {
+        var lifecycle = Mock.Of<IGameHostLifecycle>(host => host.State == GameHostState.Moved);
+        var transfer = new GameHostTransferService(lifecycle, new object(),
+            () => throw new NotSupportedException(), _ => throw new NotSupportedException());
+        var error = Assert.Throws<InvalidOperationException>(() => transfer.TrySend(Mock.Of<IMessage>()));
+        Assert.Contains("destination", error.Message);
+        Assert.Empty(transfer.Buffered);
+    }
+
     internal static void Configure(RuntimeFixture fixture)
     {
         GameTransferTests.Configure(fixture);
@@ -14,8 +25,10 @@ public class ThreadRebalanceTests
         new RegisterIoCDependencyRebalancing().Execute();
     }
 
-    [Fact]
-    public async Task Relocated_Host_Uses_The_Target_Activation_Through_Its_Contract()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Relocated_Host_Uses_The_Target_Activation_Through_Its_Contract(bool withCleanup)
     {
         await using var fixture = new RuntimeFixture(2);
         Configure(fixture);
@@ -29,7 +42,7 @@ public class ThreadRebalanceTests
         var activation = new Mock<IGameActivation>();
         var cleanupRead = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseCleanup = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        activation.As<IGameSuspensionCleanup>().SetupGet(value => value.SuspensionCleanup).Returns(() =>
+        if (withCleanup) activation.As<IGameSuspensionCleanup>().SetupGet(value => value.SuspensionCleanup).Returns(() =>
         {
             cleanupRead.SetResult();
             return releaseCleanup.Task;
@@ -51,8 +64,11 @@ public class ThreadRebalanceTests
         var timeout = TimeSpan.FromSeconds(10);
         try
         {
-            await cleanupRead.Task.WaitAsync(timeout);
-            Assert.False(snapshot.IsCompleted);
+            if (withCleanup)
+            {
+                await cleanupRead.Task.WaitAsync(timeout);
+                Assert.False(snapshot.IsCompleted);
+            }
         }
         finally { releaseCleanup.TrySetResult(); }
         await snapshot.WaitAsync(timeout);

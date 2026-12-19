@@ -10,31 +10,37 @@ internal sealed class AutomaticProgramBattleHttpAccess(RequestDelegate next)
     public async Task InvokeAsync(HttpContext context, IConfiguration configuration, AutomaticProgramBattlePresence presence)
     {
         var programOnly = configuration.GetValue<bool>("PlayerPrograms:Automatic:Only");
-        if ((programOnly || presence.HasActivated) && IsManualOrder(context.Request))
+        if ((!programOnly && !presence.HasActivated) || !IsManualOrder(context.Request, out var message))
         {
-            var tokens = context.RequestServices.GetRequiredService<HttpGameServices>().Tokens;
-            var player = await PlayerRequestAuthentication.Authenticate(context, tokens);
-            if (player is not null && (programOnly || RequiresProgram(
-                context.RequestServices.GetRequiredService<IServerApplication>().Runtime, player, context.Request)))
-            {
-                context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                await context.Response.WriteAsJsonAsync(new { error = "Приказы в этой партии выдаются программами игроков." });
-                return;
-            }
+            await _next(context);
+            return;
         }
-        await _next(context);
+
+        var tokens = context.RequestServices.GetRequiredService<HttpGameServices>().Tokens;
+        var player = await PlayerRequestAuthentication.Authenticate(context, tokens);
+        if (player is null || (!programOnly && !RequiresProgram(
+            context.RequestServices.GetRequiredService<IServerApplication>().Runtime, player, message)))
+        {
+            await _next(context);
+            return;
+        }
+
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        await context.Response.WriteAsJsonAsync(new { error = "Приказы в этой партии выдаются программами игроков." });
     }
 
-    private static bool IsManualOrder(HttpRequest request)
+    private static bool IsManualOrder(HttpRequest request, out bool message)
     {
+        message = false;
         if (!HttpMethods.IsPost(request.Method)) return false;
-        var path = request.Path.Value?.TrimEnd('/');
-        return string.Equals(path, "/messages", StringComparison.OrdinalIgnoreCase) ||
-            (path?.StartsWith("/games/", StringComparison.OrdinalIgnoreCase) == true &&
+        var path = request.Path.ToString().TrimEnd('/');
+        message = string.Equals(path, "/messages", StringComparison.OrdinalIgnoreCase);
+        return message ||
+            (path.StartsWith("/games/", StringComparison.OrdinalIgnoreCase) &&
                 path.EndsWith("/program/run", StringComparison.OrdinalIgnoreCase));
     }
 
-    private static bool RequiresProgram(IGameRegistry games, PlayerIdentity player, HttpRequest request)
+    private static bool RequiresProgram(IGameRegistry games, PlayerIdentity player, bool message)
     {
         IGameHost host;
         try { host = games.Find(player.GameId); }
@@ -43,7 +49,7 @@ internal sealed class AutomaticProgramBattleHttpAccess(RequestDelegate next)
         using var scope = managed.Game.Scope.Enter();
         var rules = RegisterIoCDependencyGamePlugins.ReadConfiguration().Rules;
         if (!AutomaticProgramBattleRule.IsEnabled(rules)) return false;
-        return !string.Equals(request.Path.Value?.TrimEnd('/'), "/messages", StringComparison.OrdinalIgnoreCase)
+        return !message
             || !ProgramSourcesRule.Humans(rules).Contains(player.PlayerId, StringComparer.Ordinal);
     }
 }

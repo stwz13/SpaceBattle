@@ -16,4 +16,7 @@
     <Content Include="@(HostPackage->'../Plugins/%(Identity)/bin/$(Configuration)/$(TargetFramework)/%(Identity).dll')"
              Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SpaceBattle.Tests" />
+  </ItemGroup>
 </Project>

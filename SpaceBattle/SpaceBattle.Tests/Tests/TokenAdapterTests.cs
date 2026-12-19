@@ -1,5 +1,8 @@
 using System.Net;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using SpaceBattle.Http;
 using Microsoft.Extensions.DependencyInjection;
 using SpaceBattle.Lib;
 
@@ -61,10 +64,14 @@ public sealed class TokenAdapterTests
     [Fact]
     public async Task Missing_Validation_Fails_At_Startup_Even_When_Issuance_Is_Available()
     {
-        await using var standard = new ServerHostTests.ConfiguredFactory(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()));
-        await using var host = standard.WithWebHostBuilder(builder =>
-            builder.UseSetting("Server:Modules:JwtValidation", "false"));
-        var error = Assert.Throws<InvalidOperationException>(() => host.CreateClient());
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Configuration["Server:Modules:JwtValidation"] = "false";
+        builder.Configuration["Server:Jwt:Secret"] = AuthenticationTests.Secret;
+        HostComposition.Configure(builder.Services, builder.Configuration);
+        await using var app = builder.Build();
+        Assert.NotNull(app.Services.GetRequiredService<IPlayerCredentialVerifier>());
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => app.StartAsync());
         Assert.Contains("no player token validator", error.Message);
     }
 

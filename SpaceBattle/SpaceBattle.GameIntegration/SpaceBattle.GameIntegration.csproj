@@ -9,4 +9,7 @@
     <ProjectReference Include="../SpaceBattle.Lib/SpaceBattle.Lib.csproj" />
     <ProjectReference Include="../Platform.Loader/Platform.Loader.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SpaceBattle.Tests" />
+  </ItemGroup>
 </Project>

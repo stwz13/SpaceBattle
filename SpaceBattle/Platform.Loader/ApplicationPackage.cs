@@ -40,7 +40,7 @@ public sealed class ApplicationPackage : IDisposable
         {
             var assembly = context.LoadFromStream(file);
             var name = assembly.GetName();
-            if (name.Name != expected.Id || name.Version?.ToString() != expected.Version)
+            if (name.Name != expected.Id || name.Version!.ToString() != expected.Version)
                 throw new InvalidDataException("Wrong package identity.");
             var modules = assembly.GetExportedTypes()
                 .Where(type => type.IsClass && !type.IsAbstract && !type.ContainsGenericParameters &&

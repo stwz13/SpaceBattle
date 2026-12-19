@@ -14,7 +14,7 @@ internal sealed class ConfiguredPlayerCredentialVerifier : IPlayerCredentialVeri
     private const int SaltBytes = 16;
     private const int HashBytes = 32;
     private const int Iterations = 600_000;
-    private static readonly byte[] UnknownAccountHash = new byte[SaltBytes + HashBytes];
+    private static readonly Account UnknownAccount = new(null, new byte[SaltBytes + HashBytes]);
     private readonly IReadOnlyDictionary<string, Account> _accounts;
 
     public ConfiguredPlayerCredentialVerifier(IReadOnlyDictionary<string, PlayerAccountOptions> accounts)
@@ -28,13 +28,13 @@ internal sealed class ConfiguredPlayerCredentialVerifier : IPlayerCredentialVeri
         cancellationToken.ThrowIfCancellationRequested();
         if (_accounts.Count == 0) return ValueTask.FromResult<string?>(null);
 
-        _accounts.TryGetValue(login, out var account);
-        var stored = account?.PasswordHash ?? UnknownAccountHash;
+        var account = _accounts.GetValueOrDefault(login, UnknownAccount);
+        var stored = account.PasswordHash;
         Span<byte> derived = stackalloc byte[HashBytes];
         Rfc2898DeriveBytes.Pbkdf2(password.AsSpan(), stored.AsSpan(0, SaltBytes), derived, Iterations, HashAlgorithmName.SHA256);
         var matches = CryptographicOperations.FixedTimeEquals(derived, stored.AsSpan(SaltBytes));
         CryptographicOperations.ZeroMemory(derived);
-        return ValueTask.FromResult(matches ? account?.PlayerId : null);
+        return ValueTask.FromResult(matches ? account.PlayerId : null);
     }
 
     private static Account ReadAccount(PlayerAccountOptions options)
@@ -46,5 +46,5 @@ internal sealed class ConfiguredPlayerCredentialVerifier : IPlayerCredentialVeri
         return new Account(options.PlayerId, bytes);
     }
 
-    private sealed record Account(string PlayerId, byte[] PasswordHash);
+    private sealed record Account(string? PlayerId, byte[] PasswordHash);
 }

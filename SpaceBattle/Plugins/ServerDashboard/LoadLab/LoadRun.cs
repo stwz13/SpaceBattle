@@ -55,13 +55,18 @@ internal sealed class LoadRun(LoadScenario scenario)
     {
         lock (_gate)
         {
-            _status = failed ? "failed" : _stop.IsCancellationRequested ? "stopped" : "complete";
-            _verdict = _status == "complete"
-                ? _totals.Wait.P95 <= Scenario.WaitBudgetMs && _totals.RejectionPct <= Scenario.RejectionBudgetPct
-                    && _totals.Failed == 0 ? "passed" : "exceeded"
-                : _status;
+            (_status, _verdict) = CompletionResult(failed);
             _stop.Dispose();
         }
+    }
+
+    private (string Status, string Verdict) CompletionResult(bool failed)
+    {
+        if (failed) return ("failed", "failed");
+        if (_stop.IsCancellationRequested) return ("stopped", "stopped");
+        var passed = _totals.Wait.P95 <= Scenario.WaitBudgetMs &&
+                     _totals.RejectionPct <= Scenario.RejectionBudgetPct && _totals.Failed == 0;
+        return ("complete", passed ? "passed" : "exceeded");
     }
 
     public LoadRunSummary Summary()
