@@ -108,8 +108,10 @@ public sealed partial class CounterHttpTests
         await game.Resume().WaitAsync(Timeout);
     }
 
-    [Fact]
-    public async Task GameModuleContractTests_Lamp_Resumes_Without_Sharing_State_Or_Accepting_Strangers()
+    [Theory]
+    [InlineData("LampProbe.dll")]
+    [InlineData("ProfileLampProbe.dll")]
+    public async Task GameModuleContractTests_Lamp_Resumes_Without_Sharing_State_Or_Accepting_Strangers(string assembly)
     {
         var storage = Path.Combine(AppContext.BaseDirectory, "lamp-library", Guid.NewGuid().ToString("N"));
         var store = new MemorySnapshotStore(new());
@@ -133,7 +135,7 @@ public sealed partial class CounterHttpTests
         {
             using var admin = source.CreateClient();
             admin.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Factory.OperatorToken);
-            using var binary = new ByteArrayContent(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "TestPlugins", "LampProbe.dll")));
+            using var binary = new ByteArrayContent(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "TestPlugins", assembly)));
             await Succeeds(admin.PutAsync("/rule-library/plugins/lamp", binary));
             using var alice = source.ClientFor("alice");
             const string rules = "/games/count/rules";

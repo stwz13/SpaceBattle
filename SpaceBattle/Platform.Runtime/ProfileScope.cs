@@ -107,6 +107,12 @@ public sealed class ProfileScope : IDisposable, IAsyncDisposable
         return providers.Length == 0 ? null : (T)Resolve(providers[0]);
     }
 
+    public IReadOnlyList<T> GetAll<T>(int version = 1) where T : class
+    {
+        Check();
+        return _profile.Select(typeof(T), version, true, true, "entry").Select(entry => (T)Resolve(entry)).ToArray();
+    }
+
     private object Resolve(Provider entry)
     {
         if (entry.Lifetime != _lifetime)
