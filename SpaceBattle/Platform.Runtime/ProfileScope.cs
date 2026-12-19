@@ -100,6 +100,13 @@ public sealed class ProfileScope : IDisposable, IAsyncDisposable
         return (T)Resolve(_profile.Select(typeof(T), version, false, false, "entry")[0]);
     }
 
+    public T? GetOptional<T>(int version = 1) where T : class
+    {
+        Check();
+        var providers = _profile.Select(typeof(T), version, false, true, "entry");
+        return providers.Length == 0 ? null : (T)Resolve(providers[0]);
+    }
+
     private object Resolve(Provider entry)
     {
         if (entry.Lifetime != _lifetime)

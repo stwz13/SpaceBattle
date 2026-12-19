@@ -25,11 +25,10 @@ public sealed class InstallationTests
         Assert.Equal(Wire.Hash(new { Application = pin, Extensions = extension }), legacy.Fingerprint());
         Assert.Equal(legacy, Wire.Read<Installation>(Wire.Write(legacy)));
         using var first = InstallationPackages.Open(PathFor(app), legacy with { Extensions = null });
-        Assert.False(first.HasExtensions);
+        Assert.Single(first.Modules);
         Assert.Equal("tickets", first.ApplicationId);
         var profile = legacy with { Packages = [extra], ApplicationModule = "tickets" };
         using var packages = InstallationPackages.Open(PathFor(app), profile);
-        Assert.True(packages.HasExtensions);
         Assert.Equal("tickets", packages.ApplicationId);
         Assert.Equal(new[] { "tickets", "access", "metrics", "xml", "echo" }, packages.Modules.Select(module => module.Id));
         var builder = new ProfileBuilder();
@@ -53,7 +52,7 @@ public sealed class InstallationTests
         var profile = new Installation(pin, "tenant", "instance", new Owner("a", 1));
         try
         {
-            foreach (var installation in new[] { profile, profile with { Packages = [extension, extra] } })
+            foreach (var installation in new[] { profile, profile with { Packages = [extra] }, profile with { Packages = [extension, extra] } })
             {
                 File.WriteAllText(config, Wire.Write(installation));
                 var entry = typeof(Installation).Assembly.EntryPoint!;
