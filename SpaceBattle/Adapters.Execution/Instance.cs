@@ -36,7 +36,8 @@ public sealed class Instance : IEndpoint, IAsyncDisposable
         var executor = new OperationExecutor(journal, timeout ?? TimeSpan.FromSeconds(30));
         _recovery = new JournalRecovery(journal, executor, observer);
         _lifecycle = new InstanceLifecycle(journal, _recovery, observer);
-        _dispatcher = new RequestDispatcher(root, journal, executor, _recovery, observer, capacity);
+        _dispatcher = new RequestDispatcher(root, journal, executor, _recovery, observer, capacity,
+            root.GetOptional<IArgumentDecoder>() ?? new JsonArgumentDecoder());
     }
 
     public Task<Reply> Invoke(string subject, Request request, CancellationToken cancellation = default) =>
