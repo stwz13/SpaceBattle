@@ -1,13 +1,12 @@
 using Adapters.Execution;
 using Platform.Contracts;
-using Platform.Loader;
 using Platform.Runtime;
 
 if (args.Length < 3) throw new ArgumentException("Supply profile, data directory and trusted local subject.");
 var path = Path.GetFullPath(args[0]);
 var profile = Wire.Read<Installation>(File.ReadAllText(path));
 using var packages = InstallationPackages.Open(path, profile);
-var builder = new ProfileBuilder().Add(new ExecutionModule());
+var builder = new ProfileBuilder().Add(new ExecutionModule()).Add(ManagementProfile.Create());
 foreach (var module in packages.Modules) builder.Add(module);
 await using var root = await builder.Build().StartAsync();
 var address = new Address(packages.ApplicationId, profile.Tenant, profile.Instance);
@@ -31,31 +30,8 @@ await using var instance = new Instance(root, address, profile.Fingerprint(),
     profile.Owner, store, access, metrics: root.GetOptional<IMeasurements>());
 if (args.Length > 3)
 {
-    switch (args[3])
-    {
-        case "migrate-v1":
-            if (!access.Allows(subject, Permission.Manage) || !access.Allows(subject, Permission.Export))
-                throw new Rejection(Failure.Forbidden);
-            var legacy = Checkpoints.Read(args[4], codec);
-            instance.ValidateSnapshot(subject, legacy);
-            snapshots.Save(args[5], legacy, codec, createOnly: true);
-            break;
-        case "prepare": Console.WriteLine(Wire.Write(instance.Prepare(subject, Guid.Parse(args[4]), args[5]))); break;
-        case "resume-transfer": instance.ResumeTransfer(subject, Guid.Parse(args[4])); break;
-        case "take": instance.TakeOver(subject, Wire.Read<Move>(File.ReadAllText(args[4]))); break;
-        case "cancel": instance.Cancel(subject, Guid.Parse(args[4])); break;
-        case "save": snapshots.Save(args[4], instance.Export(subject), codec); break;
-        case "restore": instance.Restore(subject, snapshots.Read(args[4], codec)); break;
-        case "resume": instance.Resume(subject, Guid.Parse(args[4])); break;
-        case "deliver":
-            if (!access.Allows(subject, Permission.Manage)) throw new Rejection(Failure.Forbidden);
-            instance.Deliver(new EventInbox(args[4]));
-            break;
-        case "assemblies":
-            Console.WriteLine(Wire.Write(AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetName().Name).Order().ToArray()));
-            break;
-        default: throw new ArgumentException("Unknown management operation.");
-    }
+    root.Get<ManagementCommands>().Execute(args[3],
+        new ManagementContext(instance, subject, snapshots, codec, access, Console.Out), args[4..]);
     return;
 }
 instance.Recover();
