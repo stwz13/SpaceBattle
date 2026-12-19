@@ -3,7 +3,7 @@ using App.Scopes;
 using Moq;
 using SpaceBattle.Lib;
 using System.Text.Json;
-using Command = SpaceBattle.Lib.ICommand;
+using Command = Platform.Runtime.ICommand;
 
 namespace SpaceBattle.Tests;
 

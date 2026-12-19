@@ -21,7 +21,7 @@ public class ExtensionTests
         Ioc.Resolve<App.ICommand>("IoC.Register", key, strategy).Execute();
 
     private static void Execute<T>(IGameItem item) =>
-        Ioc.Resolve<Lib.ICommand>(GeneratedNames.CommandDependency(typeof(T)), item).Execute();
+        Ioc.Resolve<global::Platform.Runtime.ICommand>(GeneratedNames.CommandDependency(typeof(T)), item).Execute();
 
     [Fact]
     public void Same_Name_Properties_Have_Independent_Strategies_And_Types()
@@ -116,12 +116,12 @@ public class ExtensionTests
             item.Properties["Step"] = 2;
             item.Properties["RecordedCounter"] = 0;
 
-            Ioc.Resolve<Lib.ICommand>("Commands.Action", "Counter", item).Execute();
+            Ioc.Resolve<global::Platform.Runtime.ICommand>("Commands.Action", "Counter", item).Execute();
             Assert.Equal(3, item.Properties["Counter"]);
             Assert.Equal(0, item.Properties["RecordedCounter"]);
 
             File.AppendAllText(path, "\n" + GeneratedNames.CommandDependency(typeof(RecordCounterCommand)));
-            Ioc.Resolve<Lib.ICommand>("Commands.Action", "Counter", item).Execute();
+            Ioc.Resolve<global::Platform.Runtime.ICommand>("Commands.Action", "Counter", item).Execute();
 
             Assert.Equal(5, item.Properties["Counter"]);
             Assert.Equal(5, item.Properties["RecordedCounter"]);

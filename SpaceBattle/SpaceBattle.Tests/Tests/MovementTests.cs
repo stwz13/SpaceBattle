@@ -27,8 +27,8 @@ public class MovementTests
         return ship;
     }
 
-    private static Lib.ICommand Movement(IGameItem ship) =>
-        Ioc.Resolve<Lib.ICommand>("Commands.Action", "Movement", ship);
+    private static global::Platform.Runtime.ICommand Movement(IGameItem ship) =>
+        Ioc.Resolve<global::Platform.Runtime.ICommand>("Commands.Action", "Movement", ship);
 
     [Fact]
     public void Movement_Moves_Object_And_Burns_Fuel()

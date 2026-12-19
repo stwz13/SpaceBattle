@@ -155,7 +155,7 @@ public sealed partial class BattleArchiveHttpTests
             ship.SetProperty("Speed", 1);
             ship.SetProperty("Fuel", 0);
             ship.SetProperty("FuelConsumption", 1);
-            Ioc.Resolve<Lib.ICommand>(MovementDependencies.Start, ship).Execute();
+            Ioc.Resolve<global::Platform.Runtime.ICommand>(MovementDependencies.Start, ship).Execute();
             CurrentBattleTestConfiguration.AdvanceRounds(1);
         }).WaitAsync(Timeout);
         Assert.Equal(new Vector(0, 0), await Read(game, () => Position("s1")));

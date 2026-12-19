@@ -75,7 +75,7 @@ public sealed class BattleLimitsHttpTests
             target.SetProperty("Health", 1);
             var end = new Vector(10, 0);
             var projectile = AddProjectile(end);
-            Ioc.Resolve<Lib.ICommand>(MovementDependencies.RecordPath, projectile, new MovementSegment(new Vector(-10, 0), end)).Execute();
+            Ioc.Resolve<global::Platform.Runtime.ICommand>(MovementDependencies.RecordPath, projectile, new MovementSegment(new Vector(-10, 0), end)).Execute();
             CurrentBattleTestConfiguration.AdvanceRounds(8);
             Tick();
             Assert.Equal(true, target.GetProperty("Destroyed"));
@@ -97,7 +97,7 @@ public sealed class BattleLimitsHttpTests
         await host.Game(Match).Enqueue(() =>
         {
             Tick();
-            Ioc.Resolve<Lib.ICommand>(MovementDependencies.Start, Ship("p1")).Execute();
+            Ioc.Resolve<global::Platform.Runtime.ICommand>(MovementDependencies.Start, Ship("p1")).Execute();
             CurrentBattleTestConfiguration.AdvanceRounds(598);
             Tick();
         }).WaitAsync(Timeout);

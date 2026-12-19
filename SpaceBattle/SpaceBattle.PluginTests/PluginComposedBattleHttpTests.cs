@@ -52,7 +52,7 @@ public sealed class PluginComposedBattleHttpTests
         await bare.Enqueue(() =>
         {
             Assert.Null(BattleState.ReadProgress());
-            Assert.ThrowsAny<Exception>(() => App.Ioc.Resolve<Lib.ICommand>(MovementDependencies.Move, new GameItem(new Dictionary<string, object>())));
+            Assert.ThrowsAny<Exception>(() => App.Ioc.Resolve<global::Platform.Runtime.ICommand>(MovementDependencies.Move, new GameItem(new Dictionary<string, object>())));
         }).WaitAsync(Timeout);
         var first = host.App.Runtime.Games.Single(game => game.Id == "single");
         var second = host.App.Runtime.Games.Single(game => game.Id == "multi");
@@ -97,7 +97,7 @@ public sealed class PluginComposedBattleHttpTests
             {
                 id = "tanker", action = "Refuel", roles = new { Target = "attacker" }
             })), "p1");
-            App.Ioc.Resolve<Lib.ICommand>(MessageDependencies.CommandKey(FleetOrderCommand.Name), refuel).Execute();
+            App.Ioc.Resolve<global::Platform.Runtime.ICommand>(MessageDependencies.CommandKey(FleetOrderCommand.Name), refuel).Execute();
             Assert.Equal(53, first.GetProperty("Fuel"));
 
             var orders = App.Ioc.Resolve<IAuthorizedActionFactory>(AuthorizationDependencies.Factory);
@@ -115,7 +115,7 @@ public sealed class PluginComposedBattleHttpTests
         Assert.DoesNotContain(ships, ship => ship.GetProperty("id").GetString() == "target");
         await game.Execute(() =>
         {
-            App.Ioc.Resolve<Lib.ICommand>(GameTickDependencies.Step).Execute();
+            App.Ioc.Resolve<global::Platform.Runtime.ICommand>(GameTickDependencies.Step).Execute();
             Assert.Equal(true, Items().Get("target").GetProperty("Destroyed"));
             Assert.Equal("p1", BattleState.ReadOutcome()?.Winner);
         }).WaitAsync(Timeout);
@@ -151,7 +151,7 @@ public sealed class PluginComposedBattleHttpTests
             var source = new GameItem(new Dictionary<string, object>());
             Assert.Equal(0.75m, pairs.FirstContact(source, new(new Vector(0, 0), new Vector(2, 0)),
                 target, new(new Vector(2, 1), new Vector(2, 1))));
-            App.Ioc.Resolve<Lib.ICommand>(GameTickDependencies.Step).Execute();
+            App.Ioc.Resolve<global::Platform.Runtime.ICommand>(GameTickDependencies.Step).Execute();
             Assert.Equal(true, target.GetProperty("Destroyed"));
         }).WaitAsync(Timeout);
     }
@@ -335,7 +335,7 @@ public sealed class PluginComposedBattleHttpTests
         Assert.Equal("p1", projectile.GetProperty("Owner"));
     }
 
-    private static void Step() => App.Ioc.Resolve<Lib.ICommand>(GameTickDependencies.Step).Execute();
+    private static void Step() => App.Ioc.Resolve<global::Platform.Runtime.ICommand>(GameTickDependencies.Step).Execute();
 
     // Drive the real phases explicitly, without the scheduler racing the snapshot.
     private sealed class ManualTicks : IServerExtension, IGameRunnerFactory
@@ -346,7 +346,7 @@ public sealed class PluginComposedBattleHttpTests
 
         private sealed class ManualRunner(IGameRunner inner) : IGameRunner
         {
-            public void Post(Lib.ICommand command)
+            public void Post(global::Platform.Runtime.ICommand command)
             {
                 if (command is not ITransientGameCommand) inner.Post(command);
             }

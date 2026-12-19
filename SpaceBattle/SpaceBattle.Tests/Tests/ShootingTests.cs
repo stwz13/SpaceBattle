@@ -51,8 +51,8 @@ public class ShootingTests
         ["Ammo"] = ammo
     });
 
-    private static Lib.ICommand Shooting(IGameItem ship) =>
-        Ioc.Resolve<Lib.ICommand>("Commands.Action", "Shooting", ship);
+    private static global::Platform.Runtime.ICommand Shooting(IGameItem ship) =>
+        Ioc.Resolve<global::Platform.Runtime.ICommand>("Commands.Action", "Shooting", ship);
 
     [Fact]
     public void Shooting_Command_Rejects_Missing_View_At_Construction()
@@ -270,7 +270,7 @@ public class ShootingTests
         Ioc.Resolve<App.ICommand>("IoC.Register", "ContextShooting.Config",
             (object[] args) => new[] { "Context.Shoot" }).Execute();
 
-        Ioc.Resolve<Lib.ICommand>(CommandContextDependencies.Action, "ContextShooting", context).Execute();
+        Ioc.Resolve<global::Platform.Runtime.ICommand>(CommandContextDependencies.Action, "ContextShooting", context).Execute();
 
         Assert.Single(_storage.GetSnapshot());
         Assert.Equal(1, ship.GetProperty("Ammo"));

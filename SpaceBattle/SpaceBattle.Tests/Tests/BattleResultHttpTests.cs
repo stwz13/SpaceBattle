@@ -105,7 +105,7 @@ public sealed partial class BattleResultHttpTests
             var factory = Ioc.Resolve<IProjectileFactory>(ShootingDependencies.Factory, items.Get("s1"));
             var projectile = factory.Create(new Vector(10, 0), new Angle(0), 3, 1);
             items.Add((string)projectile.GetProperty("Id"), projectile);
-            Ioc.Resolve<Lib.ICommand>(MovementDependencies.RecordPath, projectile,
+            Ioc.Resolve<global::Platform.Runtime.ICommand>(MovementDependencies.RecordPath, projectile,
                 new MovementSegment(new Vector(0, 0), new Vector(10, 0))).Execute();
             game.Game.Paused = true;
         }).WaitAsync(Timeout);
@@ -147,7 +147,7 @@ public sealed partial class BattleResultHttpTests
             target.SetProperty("Direction", new Angle(2));
             target.SetProperty("Speed", 10);
             var projectile = AddProjectile(shooter, new Vector(10, 0));
-            Ioc.Resolve<Lib.ICommand>(MovementDependencies.RecordPath, projectile,
+            Ioc.Resolve<global::Platform.Runtime.ICommand>(MovementDependencies.RecordPath, projectile,
                 new MovementSegment(new Vector(0, 0), new Vector(10, 0))).Execute();
 
             Order("p2", "s2", "Movement");
@@ -271,10 +271,10 @@ public sealed partial class BattleResultHttpTests
         }).WaitAsync(Timeout);
     }
 
-    private static void Tick() => Ioc.Resolve<Lib.ICommand>(GameTickDependencies.Step).Execute();
+    private static void Tick() => Ioc.Resolve<global::Platform.Runtime.ICommand>(GameTickDependencies.Step).Execute();
 
     private static void Order(string player, string itemId, string action) =>
-        Ioc.Resolve<Lib.ICommand>(MessageDependencies.CommandKey(FleetOrderCommand.Name),
+        Ioc.Resolve<global::Platform.Runtime.ICommand>(MessageDependencies.CommandKey(FleetOrderCommand.Name),
             FleetOrder(player, itemId, action)).Execute();
 
     private static AuthenticatedMessage FleetOrder(string player, string itemId, string action)

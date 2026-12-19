@@ -27,8 +27,8 @@ public class RotationActionTests
         return ship;
     }
 
-    private static Lib.ICommand Rotation(IGameItem ship) =>
-        Ioc.Resolve<Lib.ICommand>("Commands.Action", "Rotation", ship);
+    private static global::Platform.Runtime.ICommand Rotation(IGameItem ship) =>
+        Ioc.Resolve<global::Platform.Runtime.ICommand>("Commands.Action", "Rotation", ship);
 
     [Theory]
     [InlineData(1, 2, 3)]

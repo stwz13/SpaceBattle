@@ -43,8 +43,8 @@ public class RefuelTests
     private static ICommandContext Context(IGameItem target, IGameItem source) => new CommandContext(
         new Dictionary<string, IGameItem> { ["Target"] = target, ["Source"] = source });
 
-    private static Lib.ICommand Refuel(ICommandContext context) =>
-        Ioc.Resolve<Lib.ICommand>(CommandContextDependencies.Action, "Refuel", context);
+    private static global::Platform.Runtime.ICommand Refuel(ICommandContext context) =>
+        Ioc.Resolve<global::Platform.Runtime.ICommand>(CommandContextDependencies.Action, "Refuel", context);
 
     [Fact]
     public void Refuel_Moves_Fuel_From_The_Tanker_To_The_Ship()
@@ -239,8 +239,8 @@ public class RefuelTests
     [Fact]
     public void Anything_But_A_Context_Is_Rejected()
     {
-        Assert.Throws<ArgumentException>(() => Ioc.Resolve<Lib.ICommand>("Context.Refuel", Ship(1)));
-        Assert.Throws<ArgumentException>(() => Ioc.Resolve<Lib.ICommand>("Context.Refuel"));
+        Assert.Throws<ArgumentException>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>("Context.Refuel", Ship(1)));
+        Assert.Throws<ArgumentException>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>("Context.Refuel"));
     }
 
     [Theory]

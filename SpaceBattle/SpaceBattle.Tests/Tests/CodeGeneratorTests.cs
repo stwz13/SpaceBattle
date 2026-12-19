@@ -33,7 +33,7 @@ public class CodeGeneratorTests
     public void IsAdaptable_Rejects_Interfaces_With_Methods_And_Classes()
     {
         Assert.True(InterfaceInspector.IsAdaptable(typeof(ICounterView)));
-        Assert.False(InterfaceInspector.IsAdaptable(typeof(Lib.ICommand)));
+        Assert.False(InterfaceInspector.IsAdaptable(typeof(global::Platform.Runtime.ICommand)));
         Assert.False(InterfaceInspector.IsAdaptable(typeof(Vector)));
     }
 
@@ -78,7 +78,7 @@ public class CodeGeneratorTests
         item.Setup(i => i.GetProperty("Counter")).Returns(12);
         Ioc.Resolve<App.ICommand>("IoC.Register", "Test.Step", (object[] args) => (object)3).Execute();
 
-        var command = Ioc.Resolve<Lib.ICommand>(GeneratedNames.CommandDependency(typeof(IncrementCommand)), item.Object);
+        var command = Ioc.Resolve<global::Platform.Runtime.ICommand>(GeneratedNames.CommandDependency(typeof(IncrementCommand)), item.Object);
         command.Execute();
 
         Assert.IsType<IncrementCommand>(command);
@@ -92,7 +92,7 @@ public class CodeGeneratorTests
         var item = new Mock<IGameItem>();
         item.Setup(i => i.GetProperty("Counter")).Returns(4);
 
-        Ioc.Resolve<Lib.ICommand>(GeneratedNames.CommandDependency(typeof(RecordCounterCommand)), item.Object).Execute();
+        Ioc.Resolve<global::Platform.Runtime.ICommand>(GeneratedNames.CommandDependency(typeof(RecordCounterCommand)), item.Object).Execute();
 
         item.Verify(i => i.SetProperty("RecordedCounter", 4), Times.Once);
     }

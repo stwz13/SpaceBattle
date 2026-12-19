@@ -87,7 +87,7 @@ public class GameItemCreationTests
         game.Execute();
 
         string? json = null;
-        game.Post(Ioc.Resolve<Lib.ICommand>(SerializationDependencies.Snapshot, game, (Action<string>)(text => json = text)));
+        game.Post(Ioc.Resolve<global::Platform.Runtime.ICommand>(SerializationDependencies.Snapshot, game, (Action<string>)(text => json = text)));
         game.Execute();
 
         var item = JsonDocument.Parse(json!).RootElement.GetProperty("items")[0];
@@ -108,7 +108,7 @@ public class GameItemCreationTests
         Assert.Throws<MessageFormatException>(game.Execute);
         game.Post(interpreter.Interpret(new Message("Battle", ItemDependencies.CreateCommandKey, JsonSerializer.SerializeToElement(5))));
         Assert.ThrowsAny<Exception>(game.Execute);
-        Assert.Throws<ArgumentException>(() => Ioc.Resolve<Lib.ICommand>(MessageDependencies.CommandKey("CreateItem")));
+        Assert.Throws<ArgumentException>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>(MessageDependencies.CommandKey("CreateItem")));
     }
 
     [Fact]

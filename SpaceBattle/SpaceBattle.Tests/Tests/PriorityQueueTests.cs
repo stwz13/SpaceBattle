@@ -7,7 +7,7 @@ namespace SpaceBattle.Tests;
 public class PriorityQueueTests
 {
     private static PriorityCommandQueue Queue(int capacity = 10000) => new(capacity,
-        new object(), new SemaphoreSlim(0), new PriorityQueue<Lib.ICommand, (long, long)>());
+        new object(), new SemaphoreSlim(0), new PriorityQueue<global::Platform.Runtime.ICommand, (long, long)>());
 
     [Fact]
     public void Highest_Priority_First_With_Fifo_Ties_And_Emergency_Override()
@@ -57,11 +57,11 @@ public class PriorityQueueTests
         var thread = Ioc.Resolve<IServerThread>(ServerThreadDependencies.Create);
         var seen = new List<int>();
         foreach (var i in Enumerable.Range(0, 20)) thread.Add(new PrioritizedCommand(new CallbackCommand(() => seen.Add(i)), -10));
-        thread.Add(Ioc.Resolve<Lib.ICommand>("Commands.Priority", Ioc.Resolve<Lib.ICommand>(ServerThreadDependencies.SoftStop, thread), 100));
+        thread.Add(Ioc.Resolve<global::Platform.Runtime.ICommand>("Commands.Priority", Ioc.Resolve<global::Platform.Runtime.ICommand>(ServerThreadDependencies.SoftStop, thread), 100));
         await thread.Start().WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(Enumerable.Range(0, 20), seen);
         Assert.Empty(errors.Handled);
         using var entered = scope.Enter();
-        Assert.Throws<ArgumentException>(() => Ioc.Resolve<Lib.ICommand>("Commands.Priority", "invalid"));
+        Assert.Throws<ArgumentException>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>("Commands.Priority", "invalid"));
     }
 }

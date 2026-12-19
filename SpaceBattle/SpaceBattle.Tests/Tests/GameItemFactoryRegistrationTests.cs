@@ -54,7 +54,7 @@ public class GameItemFactoryRegistrationTests
         var properties = new Dictionary<string, object> { ["CustomValue"] = 42 };
         var context = Factory().Create(new Dictionary<string, object> { ["InitialProperties"] = properties });
 
-        var action = Ioc.Resolve<Lib.ICommand>("Commands.Action", "CreateItem", context);
+        var action = Ioc.Resolve<global::Platform.Runtime.ICommand>("Commands.Action", "CreateItem", context);
         Assert.Throws<KeyNotFoundException>(() => context.GetProperty("CreatedItem"));
         action.Execute();
 
@@ -71,7 +71,7 @@ public class GameItemFactoryRegistrationTests
         Generate();
         var item = Factory().Create(new Dictionary<string, object> { ["Counter"] = 1, ["Step"] = 2 });
 
-        Ioc.Resolve<Lib.ICommand>(GeneratedNames.CommandDependency(typeof(IncrementCommand)), item).Execute();
+        Ioc.Resolve<global::Platform.Runtime.ICommand>(GeneratedNames.CommandDependency(typeof(IncrementCommand)), item).Execute();
 
         Assert.Equal(3, item.GetProperty("Counter"));
     }
@@ -84,7 +84,7 @@ public class GameItemFactoryRegistrationTests
             ComputedVelocityDependencies.Velocity));
         var item = Factory().Create(new Dictionary<string, object> { ["Speed"] = 10, ["Direction"] = new Angle(1) });
 
-        Ioc.Resolve<Lib.ICommand>(GeneratedNames.CommandDependency(typeof(CaptureVelocityCommand)), item).Execute();
+        Ioc.Resolve<global::Platform.Runtime.ICommand>(GeneratedNames.CommandDependency(typeof(CaptureVelocityCommand)), item).Execute();
 
         Assert.Equal(new Vector(7, 7), item.GetProperty("VelocitySnapshot"));
         Assert.Throws<KeyNotFoundException>(() => item.GetProperty("Velocity"));
@@ -96,7 +96,7 @@ public class GameItemFactoryRegistrationTests
         Generate();
         var properties = new Dictionary<string, object> { ["Value"] = 1 };
         var context = Factory().Create(new Dictionary<string, object> { ["InitialProperties"] = properties });
-        var command = Ioc.Resolve<Lib.ICommand>(GeneratedNames.CommandDependency(typeof(CreateGameItemCommand)), context);
+        var command = Ioc.Resolve<global::Platform.Runtime.ICommand>(GeneratedNames.CommandDependency(typeof(CreateGameItemCommand)), context);
         var replacement = new Mock<IGameItemFactory>(MockBehavior.Strict);
         var replacementItem = new Mock<IGameItem>().Object;
         replacement.Setup(factory => factory.Create(properties)).Returns(replacementItem);

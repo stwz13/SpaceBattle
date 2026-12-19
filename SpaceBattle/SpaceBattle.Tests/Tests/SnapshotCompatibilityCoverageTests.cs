@@ -5,7 +5,7 @@ using App;
 using App.Scopes;
 using Moq;
 using SpaceBattle.Lib;
-using Command = SpaceBattle.Lib.ICommand;
+using Command = Platform.Runtime.ICommand;
 
 namespace SpaceBattle.Tests;
 

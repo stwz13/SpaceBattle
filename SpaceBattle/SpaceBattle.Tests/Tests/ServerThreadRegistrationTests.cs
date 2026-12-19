@@ -22,7 +22,7 @@ public class ServerThreadRegistrationTests
 
     private static IServerThread Create() => Ioc.Resolve<IServerThread>(ServerThreadDependencies.Create);
 
-    private static Lib.ICommand Stop(string key, IServerThread thread) => Ioc.Resolve<Lib.ICommand>(key, thread);
+    private static global::Platform.Runtime.ICommand Stop(string key, IServerThread thread) => Ioc.Resolve<global::Platform.Runtime.ICommand>(key, thread);
 
     [Fact]
     public void Created_Thread_Is_New_Every_Time_And_Is_Not_Started()
@@ -101,9 +101,9 @@ public class ServerThreadRegistrationTests
     [InlineData("Commands.SoftStop")]
     public void Stop_Commands_Need_Exactly_One_Server_Thread(string key)
     {
-        Assert.Throws<ArgumentException>(() => Ioc.Resolve<Lib.ICommand>(key));
-        Assert.Throws<ArgumentException>(() => Ioc.Resolve<Lib.ICommand>(key, "thread"));
-        Assert.Throws<ArgumentException>(() => Ioc.Resolve<Lib.ICommand>(key, Create(), Create()));
+        Assert.Throws<ArgumentException>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>(key));
+        Assert.Throws<ArgumentException>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>(key, "thread"));
+        Assert.Throws<ArgumentException>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>(key, Create(), Create()));
     }
 
     [Fact]

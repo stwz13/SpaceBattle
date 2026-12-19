@@ -2,7 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using App;
 using SpaceBattle.Lib;
-using Command = SpaceBattle.Lib.ICommand;
+using Command = Platform.Runtime.ICommand;
 
 namespace SpaceBattle.Tests;
 
