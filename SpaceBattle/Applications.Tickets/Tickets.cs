@@ -6,14 +6,21 @@ public sealed class TicketsModule : IApplicationModule
 {
     public string Id => "tickets";
     public int SdkVersion => 1;
-    public void Configure(IModuleRegistration registration) => registration.Provide<IApplication, Tickets>(Lifetime.Process);
+    public void Configure(IModuleRegistration registration)
+    {
+        registration.Provide<IApplication, Tickets>(Lifetime.Process);
+        registration.Provide<INamedOperation, CreateOperation>(Lifetime.Process, multiple: true);
+        registration.Provide<INamedOperation, AssignOperation>(Lifetime.Process, multiple: true);
+        registration.Provide<INamedOperation, CloseOperation>(Lifetime.Process, multiple: true);
+        registration.Provide<INamedOperation, ListOperation>(Lifetime.Process, multiple: true);
+    }
 }
 
 public record Ticket(string Id, string Creator, string? Assignee = null, bool Closed = false);
 public record SelectTicket(string Id);
 public record ListTickets();
 public sealed class Board : Dictionary<string, Ticket>;
-public sealed class Tickets : IApplication
+public sealed class Tickets(INamedOperation[] operations) : IApplication
 {
     public Type StateType => typeof(Board);
     public object Create() => new Board();
@@ -23,21 +30,7 @@ public sealed class Tickets : IApplication
             string.IsNullOrWhiteSpace(p.Value.Creator) || p.Value.Closed && p.Value.Assignee == null))
             throw new Rejection(Failure.InvalidInput);
     }
-    public IReadOnlyDictionary<string, IOperation> Operations { get; } = new Dictionary<string, IOperation>
-    {
-        ["Create"] = new Operation<Board, SelectTicket>((_, _, _) => true, (board, call, input, _) =>
-        {
-            if (string.IsNullOrWhiteSpace(input.Id) || !board.TryAdd(input.Id, new(input.Id, call.Subject)))
-                throw new Rejection(Failure.Conflict);
-            return input.Id;
-        }),
-        ["Assign"] = new Operation<Board, SelectTicket>((board, _, input) =>
-            board.TryGetValue(input.Id, out var item) && item.Assignee == null,
-            (board, call, input, _) => board[input.Id] = board[input.Id] with { Assignee = call.Subject }),
-        ["Close"] = new Operation<Board, SelectTicket>((board, user, input) =>
-            board.TryGetValue(input.Id, out var item) && item.Assignee == user && !item.Closed,
-            (board, _, input, _) => board[input.Id] = board[input.Id] with { Closed = true }),
-        ["List"] = new Operation<Board, ListTickets>((_, _, _) => true, (board, call, _, _) =>
-            board.Values.Where(t => t.Assignee == null || t.Assignee == call.Subject || t.Creator == call.Subject).ToArray(), true)
-    };
+    public IReadOnlyDictionary<string, IOperation> Operations { get; } =
+        (operations ?? throw new ArgumentNullException(nameof(operations))).ToDictionary(operation => operation.Name,
+            operation => (IOperation)operation, StringComparer.Ordinal);
 }
