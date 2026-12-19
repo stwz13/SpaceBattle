@@ -8,7 +8,7 @@ internal static class JournalInvariants
     {
         var request = entry.Request;
         if (request.Id == Guid.Empty || request.Expected < 0 || string.IsNullOrWhiteSpace(entry.Subject) ||
-            string.IsNullOrWhiteSpace(request.Name) || request.Name == "GetOperation" ||
+            string.IsNullOrWhiteSpace(request.Name) ||
             entry.Result is { Error: { } error } && (!Enum.IsDefined(error) || entry.Result.Value != null))
             throw new InvalidDataException("Invalid journal entry.");
         try

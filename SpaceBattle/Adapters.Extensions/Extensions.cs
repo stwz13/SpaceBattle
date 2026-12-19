@@ -44,6 +44,11 @@ public sealed class AccessModule : IApplicationModule
 }
 public sealed class StaffAccess : IAccess
 {
-    public bool Allows(string subject, Permission permission) => subject == "operator" ||
-        subject != "guest" && permission is Permission.Execute or Permission.Result or Permission.View;
+    private static readonly IAccess Profile = new PermissionProfile(
+        [Permission.Execute, Permission.View, Permission.Result],
+        ("operator", [Permission.Execute, Permission.View, Permission.Result,
+            Permission.Export, Permission.Manage, Permission.Transfer]),
+        ("guest", []));
+
+    public bool Allows(string subject, Permission permission) => Profile.Allows(subject, permission);
 }

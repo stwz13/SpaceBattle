@@ -26,6 +26,14 @@ public sealed class Book
 
 public sealed class Ledger : ISectionedApplication
 {
+    private readonly ILedgerPolicy _policy;
+
+    public Ledger(ILedgerPolicy? policy = null)
+    {
+        _policy = policy ?? new LedgerPolicy();
+        Operations = BuildOperations();
+    }
+
     public IReadOnlyList<StateSection> Sections { get; } = [
         new("ledger", "accounts", 1, true, typeof(Dictionary<string, AccountInfo>),
             state => ((Book)state).Accounts, (state, data) =>
@@ -40,31 +48,32 @@ public sealed class Ledger : ISectionedApplication
     public Type StateType => typeof(Book);
     public object Create() => new Book();
     private static bool Valid(string value) => !string.IsNullOrWhiteSpace(value) && value.Length <= 64 && !value.StartsWith('$');
-    private static bool Currency(string code) => code is "RUB" or "USD" or "EUR";
     private static void Require(bool condition)
     {
         if (!condition) throw new Rejection(Failure.InvalidInput);
     }
 
-    public IReadOnlyDictionary<string, IOperation> Operations { get; } = new Dictionary<string, IOperation>
+    public IReadOnlyDictionary<string, IOperation> Operations { get; }
+
+    private IReadOnlyDictionary<string, IOperation> BuildOperations() => new Dictionary<string, IOperation>
     {
-        ["OpenAccount"] = new Operation<Book, Open>((_, user, _) => user == "admin", (book, _, input, _) =>
+        ["OpenAccount"] = new Operation<Book, Open>((_, user, _) => _policy.Allows(user, LedgerDuty.ManageAccounts), (book, _, input, _) =>
         {
-            Require(Valid(input.Id) && Valid(input.Owner) && Currency(input.Currency));
+            Require(Valid(input.Id) && Valid(input.Owner) && _policy.Supports(input.Currency));
             Require(book.Accounts.TryAdd(input.Id, new(input.Currency, input.Owner)));
             return input.Id;
         }),
-        ["CloseAccount"] = new Operation<Book, Account>((_, user, _) => user == "admin", (book, _, input, _) =>
+        ["CloseAccount"] = new Operation<Book, Account>((_, user, _) => _policy.Allows(user, LedgerDuty.ManageAccounts), (book, _, input, _) =>
         {
             Require(book.Accounts.ContainsKey(input.Id) && !book.Accounts[input.Id].Closed && book.Balance(input.Id) == 0);
             book.Accounts[input.Id] = book.Accounts[input.Id] with { Closed = true };
             return input.Id;
         }),
-        ["FundAccount"] = new Operation<Book, Fund>((_, user, _) => user == "cashier", (book, call, input, version) =>
+        ["FundAccount"] = new Operation<Book, Fund>((_, user, _) => _policy.Allows(user, LedgerDuty.Fund), (book, call, input, version) =>
             Post(book, call, new("$" + input.Currency, input.Id, input.Currency, input.Amount), version, null, true)),
         ["Transfer"] = new Operation<Book, Transfer>((book, user, input) => book.CanRead(input.From, user),
             (book, call, input, version) => Post(book, call, input, version, null, false)),
-        ["ReverseTransfer"] = new Operation<Book, Reverse>((_, user, _) => user == "auditor", ReversePair),
+        ["ReverseTransfer"] = new Operation<Book, Reverse>((_, user, _) => _policy.Allows(user, LedgerDuty.Reverse), ReversePair),
         ["GetBalance"] = new Operation<Book, Account>((book, user, input) => book.CanRead(input.Id, user),
             (book, _, input, _) => book.Balance(input.Id), true),
         ["Statement"] = new Operation<Book, Account>((book, user, input) => book.CanRead(input.Id, user),
@@ -97,7 +106,7 @@ public sealed class Ledger : ISectionedApplication
     public void Validate(object state)
     {
         var book = (Book)state;
-        Require(book.Accounts.All(a => Valid(a.Key) && Valid(a.Value.Owner) && Currency(a.Value.Currency)));
+        Require(book.Accounts.All(a => Valid(a.Key) && Valid(a.Value.Owner) && _policy.Supports(a.Value.Currency)));
         var replay = new Book { Accounts = book.Accounts.ToDictionary(p => p.Key, p => p.Value with { Closed = false }) };
         long previous = 0;
         var ids = new HashSet<Guid>();

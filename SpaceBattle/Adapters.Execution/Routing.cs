@@ -4,12 +4,12 @@ namespace Adapters.Execution;
 
 public sealed class LocalAccess : IAccess
 {
-    public bool Allows(string subject, Permission permission) => permission switch
-    {
-        Permission.Execute or Permission.Result or Permission.View => true,
-        Permission.Export or Permission.Manage or Permission.Transfer => subject == "operator",
-        _ => false
-    };
+    private static readonly IAccess Profile = new PermissionProfile(
+        [Permission.Execute, Permission.View, Permission.Result],
+        ("operator", [Permission.Execute, Permission.View, Permission.Result,
+            Permission.Export, Permission.Manage, Permission.Transfer]));
+
+    public bool Allows(string subject, Permission permission) => Profile.Allows(subject, permission);
 }
 
 public sealed class Router(Func<Owner> locate, Func<Owner, IEndpoint?> connect) : IEndpoint
