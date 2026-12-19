@@ -17,6 +17,7 @@ public sealed partial class Instance
     {
         if (journal.Address != _address || journal.Package != _package || journal.Version < 0)
             throw new InvalidDataException();
+        JournalInvariants.Validate(journal);
         var replay = New();
         if (prefix != null)
         {
@@ -72,7 +73,8 @@ public sealed partial class Instance
         if (id == Guid.Empty || string.IsNullOrWhiteSpace(target) || target == _owner.Node || journal.Quarantined)
             throw new Rejection(Failure.InvalidInput);
         if (journal.Preparing is Move prior && prior.Id == id && prior.Target == target) return (prior, null);
-        if (journal.Preparing != null || journal.Decisions.ContainsKey(id)) throw new Rejection(Failure.Conflict);
+        if (journal.Preparing != null || journal.Decisions.ContainsKey(id) ||
+            journal.CanceledTransfers?.Contains(id) == true) throw new Rejection(Failure.Conflict);
         var move = new Move(id, _owner, target, journal.Entries.Count, Wire.Hash(journal.State));
         journal.Preparing = move;
         return (move, journal);
@@ -83,8 +85,11 @@ public sealed partial class Instance
         _store.Transact<bool>(_address, current =>
         {
             Demand(subject, Permission.Transfer);
-            if (current?.Preparing?.Id != id) throw new Rejection(Failure.Conflict);
+            if (current == null) throw new Rejection(Failure.Conflict);
             Check(current);
+            if (current.CanceledTransfers?.Contains(id) == true) return (true, null);
+            if (current.Preparing?.Id != id) throw new Rejection(Failure.Conflict);
+            (current.CanceledTransfers ??= []).Add(id);
             current.Preparing = null;
             return (true, current);
         });
@@ -111,7 +116,8 @@ public sealed partial class Instance
         _store.Transact<bool>(_address, current =>
         {
             Demand(subject, Permission.Transfer);
-            if (current == null || current.Address != _address || current.Package != _package ||
+            if (current == null || current.CanceledTransfers?.Contains(move.Id) == true ||
+                current.Address != _address || current.Package != _package ||
                 _owner != new Owner(move.Target, checked(move.Source.Generation + 1)))
                 throw new Rejection(Failure.Conflict);
             if (current.Decisions.TryGetValue(move.Id, out var decision) && decision == move)
@@ -143,7 +149,7 @@ public sealed partial class Instance
         _store.Transact<bool>(_address, current =>
         {
             Demand(subject, Permission.Manage);
-            if (current == null || !current.Quarantined || current.Entries.Last(e => e.Result != null).Request.Id != failed)
+            if (current == null || !current.Quarantined || current.Entries.LastOrDefault(e => e.Result != null)?.Request.Id != failed)
                 throw new Rejection(Failure.Conflict);
             Check(current);
             Verify(current);

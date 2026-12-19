@@ -14,6 +14,7 @@ public sealed class SerialInstance<T, TResult> : IHandler<T, TResult>, IAsyncDis
     private readonly string _id;
     private readonly TaskCompletionSource _drained = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Lazy<Task> _shutdown;
+    private readonly HashSet<TaskCompletionSource<Outcome<TResult>>> _waiting = [];
     private int _pending;
     private bool _closing;
 
@@ -63,8 +64,20 @@ public sealed class SerialInstance<T, TResult> : IHandler<T, TResult>, IAsyncDis
         {
             if (_closing || _pending >= _capacity) return Reject(Failure.Overloaded);
             var completion = new TaskCompletionSource<Outcome<TResult>>(TaskCreationOptions.RunContinuationsAsynchronously);
-            _queue.Add(new DispatchCommand(() => Invoke(context, command, completion)));
-            if (++_pending == 1) Schedule();
+            _waiting.Add(completion);
+            _pending++;
+            try
+            {
+                _queue.Add(new DispatchCommand(() => Invoke(context, command, completion)));
+                if (_pending == 1) Schedule();
+            }
+            catch (Exception error)
+            {
+                _waiting.Remove(completion);
+                _pending--;
+                FailScheduler(error);
+                throw;
+            }
             return new(completion.Task);
         }
     }
@@ -75,11 +88,26 @@ public sealed class SerialInstance<T, TResult> : IHandler<T, TResult>, IAsyncDis
     private void Schedule()
     {
         var next = _queue.Select();
-        ThreadPool.UnsafeQueueUserWorkItem(static item => item.Execute(), next, preferLocal: false);
+        if (!ThreadPool.UnsafeQueueUserWorkItem(static item => item.Execute(), next, preferLocal: false))
+            throw new InvalidOperationException("Dispatch failed.");
+    }
+
+    // Add and Select may have mutated the scheduler before throwing. Never reuse it.
+    private void FailScheduler(Exception error)
+    {
+        _closing = true;
+        foreach (var item in _waiting) item.TrySetException(error);
+        _pending -= _waiting.Count;
+        _waiting.Clear();
+        if (_pending == 0) _drained.TrySetResult();
     }
 
     private async Task Invoke(CallContext context, T command, TaskCompletionSource<Outcome<TResult>> completion)
     {
+        lock (_gate)
+        {
+            if (!_waiting.Remove(completion)) return;
+        }
         try
         {
             context.Cancellation.ThrowIfCancellationRequested();
@@ -97,7 +125,11 @@ public sealed class SerialInstance<T, TResult> : IHandler<T, TResult>, IAsyncDis
         {
             lock (_gate)
             {
-                if (--_pending != 0) Schedule();
+                if (--_pending != 0)
+                {
+                    try { Schedule(); }
+                    catch (Exception error) { FailScheduler(error); }
+                }
                 else if (_closing) _drained.TrySetResult();
             }
         }
