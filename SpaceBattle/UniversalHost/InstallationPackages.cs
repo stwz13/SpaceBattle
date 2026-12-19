@@ -6,7 +6,6 @@ public sealed class InstallationPackages : IDisposable
     private readonly List<ApplicationPackage> _packages = [];
     public IEnumerable<IApplicationModule> Modules => _packages.SelectMany(package => package.Modules);
     public string ApplicationId { get; private set; } = null!;
-    public bool HasExtensions => _packages.Count > 1;
 
     private InstallationPackages() { }
 

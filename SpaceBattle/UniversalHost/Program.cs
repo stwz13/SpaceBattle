@@ -25,10 +25,10 @@ if (Uri.TryCreate(args[1], UriKind.Absolute, out var url) && !url.IsFile)
 else store = new FileStore(args[1]);
 var subject = args[2];
 var snapshots = new ModuleSnapshots(root.Get<IApplication>());
-var access = packages.HasExtensions ? root.Get<IAccess>() : new LocalAccess();
-var codec = packages.HasExtensions ? root.Get<ICheckpointCodec>() : new JsonCheckpoint();
+var access = root.GetOptional<IAccess>() ?? new LocalAccess();
+var codec = root.GetOptional<ICheckpointCodec>() ?? new JsonCheckpoint();
 await using var instance = new Instance(root, address, profile.Fingerprint(),
-    profile.Owner, store, access, metrics: packages.HasExtensions ? root.Get<IMeasurements>() : null);
+    profile.Owner, store, access, metrics: root.GetOptional<IMeasurements>());
 if (args.Length > 3)
 {
     switch (args[3])
