@@ -1,4 +1,4 @@
-namespace SpaceBattle.Lib;
+namespace Platform.Runtime;
 
 /// <summary>Posts a command for later execution.</summary>
 public interface ICommandReceiver

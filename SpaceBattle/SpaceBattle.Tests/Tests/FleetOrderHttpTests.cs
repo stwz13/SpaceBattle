@@ -52,7 +52,7 @@ public sealed class FleetOrderHttpTests
         {
             Assert.Equal(["a"], host.Inspections);
             Assert.Equal(60, Items().Get("tanker").GetProperty("FuelReserve"));
-            Assert.Throws<UnauthorizedAccessException>(() => Ioc.Resolve<Lib.ICommand>(
+            Assert.Throws<UnauthorizedAccessException>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>(
                 MessageDependencies.CommandKey("InspectPair"), new Message(GameId, "InspectPair", default)));
         }).WaitAsync(Timeout);
 
@@ -86,7 +86,7 @@ public sealed class FleetOrderHttpTests
             Assert.Throws<UnauthorizedAccessException>(() => factory.Create("p1", "Rotation", items.Get("c")).Execute());
             Assert.Throws<UnauthorizedAccessException>(() => factory.Create("p1", "Rotation",
                 new GameItem(new Dictionary<string, object>())).Execute());
-            Assert.Throws<UnauthorizedAccessException>(() => Ioc.Resolve<Lib.ICommand>(
+            Assert.Throws<UnauthorizedAccessException>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>(
                 MessageDependencies.CommandKey(FleetOrderCommand.Name), new Message(GameId, FleetOrderCommand.Name, default)));
         }).WaitAsync(Timeout);
 

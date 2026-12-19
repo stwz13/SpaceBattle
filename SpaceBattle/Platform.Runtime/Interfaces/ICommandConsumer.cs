@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 
-namespace SpaceBattle.Lib;
+namespace Platform.Runtime;
 
 public interface ICommandConsumer
 {

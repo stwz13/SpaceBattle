@@ -1,7 +1,6 @@
 using Adapters.Execution;
 using Applications.Tickets;
 using Platform.Contracts;
-using Platform.Runtime;
 
 namespace Platform.Tests;
 

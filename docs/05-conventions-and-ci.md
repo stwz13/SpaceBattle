@@ -64,7 +64,7 @@ DOTNET_CLI_UI_LANGUAGE=en VSLANG=1033 dotnet test ...
 
 ## 6. Частые ловушки
 
-1. Два `ICommand`: `App.ICommand` (с префиксом) и `Lib.ICommand`.
+1. Два `ICommand`: `App.ICommand` (с префиксом) и `Platform.Runtime.ICommand`.
 2. `CommandFinder` находит только команды с **одним** адаптируемым параметром и именем на `Command`. `RefuelCommand(target, source)` и `ApplyDamageCommand` ей не видны: адаптеры заказывают явно (`WithAdapters`), команды создают `…ContextCommand`-регистрации.
 3. Адаптируемый интерфейс — **только свойства**. Нельзя адаптировать интерфейс с методами (`IProjectileFactory`): такие зависимости подаются через `Dependency`.
 4. Порядок шагов в `.config` — порядок выполнения; отката нет.

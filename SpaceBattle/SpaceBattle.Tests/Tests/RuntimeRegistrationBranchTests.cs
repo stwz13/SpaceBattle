@@ -1,7 +1,7 @@
 using App;
 using Moq;
 using SpaceBattle.Lib;
-using GameCommand = SpaceBattle.Lib.ICommand;
+using GameCommand = Platform.Runtime.ICommand;
 
 namespace SpaceBattle.Tests;
 

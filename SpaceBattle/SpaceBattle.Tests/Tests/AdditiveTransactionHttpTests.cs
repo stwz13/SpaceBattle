@@ -108,13 +108,13 @@ public sealed class AdditiveTransactionHttpTests
             Assert.Equal(new Vector(enabled ? 0 : 3, 0), atomic.GetProperty("Position"));
             Assert.Equal(new Angle(1), atomic.GetProperty("Direction"));
             Assert.Equal(false, atomic.GetProperty("Destroyed"));
-            var move = Ioc.Resolve<Lib.ICommand>("Commands.Action", "Advance", atomic);
+            var move = Ioc.Resolve<global::Platform.Runtime.ICommand>("Commands.Action", "Advance", atomic);
             if (enabled) Assert.Throws<KeyNotFoundException>(move.Execute);
             else Assert.Throws<InvalidOperationException>(move.Execute);
-            var startMoving = Ioc.Resolve<Lib.ICommand>("Commands.Action", "StartThenFail", atomic);
+            var startMoving = Ioc.Resolve<global::Platform.Runtime.ICommand>("Commands.Action", "StartThenFail", atomic);
             Assert.Throws<KeyNotFoundException>(startMoving.Execute);
             string? json = null;
-            Ioc.Resolve<Lib.ICommand>(SerializationDependencies.Snapshot, game.Game, (Action<string>)(value => json = value)).Execute();
+            Ioc.Resolve<global::Platform.Runtime.ICommand>(SerializationDependencies.Snapshot, game.Game, (Action<string>)(value => json = value)).Execute();
             using var snapshot = JsonDocument.Parse(json!);
             var battle = snapshot.RootElement.GetProperty("extensions").GetProperty("pluginState");
             var paths = battle.GetProperty("movementSegments");
@@ -123,7 +123,7 @@ public sealed class AdditiveTransactionHttpTests
 
             var projectile = new GameItem(new Dictionary<string, object> { ["Damage"] = 4 });
             var context = new CommandContext(new Dictionary<string, IGameItem> { ["Target"] = atomic, ["Source"] = projectile });
-            Ioc.Resolve<Lib.ICommand>(CommandContextDependencies.Action, "Hit", context).Execute();
+            Ioc.Resolve<global::Platform.Runtime.ICommand>(CommandContextDependencies.Action, "Hit", context).Execute();
             Assert.Equal(0, atomic.GetProperty("Health"));
             Assert.Equal(true, atomic.GetProperty("Destroyed"));
         }).WaitAsync(Timeout);
@@ -250,7 +250,7 @@ public sealed class AdditiveTransactionHttpTests
         }
     }
 
-    private sealed class AdvanceCommand(IMoving moving) : Lib.ICommand
+    private sealed class AdvanceCommand(IMoving moving) : global::Platform.Runtime.ICommand
     {
         public void Execute() => moving.Position = new Vector(3, 0);
     }

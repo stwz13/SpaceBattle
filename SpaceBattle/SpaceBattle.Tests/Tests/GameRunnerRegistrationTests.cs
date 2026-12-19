@@ -33,8 +33,8 @@ public class GameRunnerRegistrationTests
         var seen = new System.Collections.Concurrent.ConcurrentQueue<(int Thread, IGameWorld Context)>();
         var message = new DelegateStep(() => seen.Enqueue((Environment.CurrentManagedThreadId,
             Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context))));
-        thread.Add(Ioc.Resolve<Lib.ICommand>(GameDependencies.Post, runner, message));
-        thread.Add(Ioc.Resolve<Lib.ICommand>(ServerThreadDependencies.SoftStop, thread));
+        thread.Add(Ioc.Resolve<global::Platform.Runtime.ICommand>(GameDependencies.Post, runner, message));
+        thread.Add(Ioc.Resolve<global::Platform.Runtime.ICommand>(ServerThreadDependencies.SoftStop, thread));
 
         await thread.Start().WaitAsync(Timeout);
 
@@ -71,7 +71,7 @@ public class GameRunnerRegistrationTests
         var game = Ioc.Resolve<IGame>(GameDependencies.Create, "Battle");
         var runner = Ioc.Resolve<IGameRunner>(GameDependencies.Runner, game, thread);
 
-        Assert.Throws<ArgumentException>(() => Ioc.Resolve<Lib.ICommand>(GameDependencies.Post, runner));
-        Assert.Throws<ArgumentException>(() => Ioc.Resolve<Lib.ICommand>(GameDependencies.Post, "runner", runner));
+        Assert.Throws<ArgumentException>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>(GameDependencies.Post, runner));
+        Assert.Throws<ArgumentException>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>(GameDependencies.Post, "runner", runner));
     }
 }

@@ -105,10 +105,10 @@ public class GameRulesLobbyTests
             await custom.Execute(() =>
             {
                 var ship = new GameItem(new Dictionary<string, object> { ["Position"] = new Vector(0, 0) });
-                Ioc.Resolve<Lib.ICommand>("Commands.Action", "Movement", ship).Execute();
+                Ioc.Resolve<global::Platform.Runtime.ICommand>("Commands.Action", "Movement", ship).Execute();
                 Assert.Equal(new Vector(4, 2), ship.GetProperty("Position"));
             }).WaitAsync(TimeSpan.FromSeconds(10));
-            await standard.Execute(() => Assert.False(ScopeExecution.TryResolve<Lib.ICommand>(move, out _)))
+            await standard.Execute(() => Assert.False(ScopeExecution.TryResolve<global::Platform.Runtime.ICommand>(move, out _)))
                 .WaitAsync(TimeSpan.FromSeconds(10));
         }
         finally { await app.Stop().WaitAsync(TimeSpan.FromSeconds(10)); }

@@ -1,4 +1,4 @@
-namespace SpaceBattle.Lib;
+namespace Platform.Runtime;
 
 public class ConsistentHashRing<TNode> : IConsistentHashRing<TNode>
     where TNode : class

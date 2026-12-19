@@ -1,6 +1,4 @@
 using Platform.Contracts;
-using Platform.Runtime;
-using SpaceBattle.Lib;
 using System.Diagnostics;
 
 namespace Adapters.Execution;

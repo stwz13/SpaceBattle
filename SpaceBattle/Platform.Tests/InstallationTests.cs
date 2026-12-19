@@ -3,7 +3,6 @@ using System.Security.Cryptography;
 using Adapters.Execution;
 using Applications.Tickets;
 using Platform.Loader;
-using Platform.Runtime;
 
 namespace Platform.Tests;
 

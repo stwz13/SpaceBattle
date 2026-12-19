@@ -48,8 +48,8 @@ public class SpecificCommandExtensionTests
     private static ICommandContext Context(IGameItem first, IGameItem second) => new CommandContext(
         new Dictionary<string, IGameItem> { ["First"] = first, ["Second"] = second });
 
-    private static Lib.ICommand Action(ICommandContext context) =>
-        Ioc.Resolve<Lib.ICommand>(CommandContextDependencies.Action, "CapturePair", context);
+    private static global::Platform.Runtime.ICommand Action(ICommandContext context) =>
+        Ioc.Resolve<global::Platform.Runtime.ICommand>(CommandContextDependencies.Action, "CapturePair", context);
 
     [Fact]
     public void Two_Participants_Of_The_Same_Interface_Use_Their_Own_Computed_Properties()
