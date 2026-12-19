@@ -102,7 +102,7 @@ public sealed partial class Instance : IEndpoint, IAsyncDisposable
             {
                 Measure("queue.ms", Stopwatch.GetElapsedTime(start).TotalMilliseconds);
                 var execution = Stopwatch.GetTimestamp();
-                try { return Retry(() => Process(subject, request)); }
+                try { return Process(subject, request); }
                 finally { Measure("execution.ms", Stopwatch.GetElapsedTime(execution).TotalMilliseconds); }
             });
             var reply = result is Outcome<Reply>.Success success ? success.Value :
@@ -118,7 +118,7 @@ public sealed partial class Instance : IEndpoint, IAsyncDisposable
         finally { Interlocked.Decrement(ref _pending); }
     }
 
-    private Reply Retry(Func<Reply> operation)
+    private T Retry<T>(Func<T> operation)
     {
         foreach (var attempt in Enumerable.Range(1, 3))
         {
@@ -130,24 +130,42 @@ public sealed partial class Instance : IEndpoint, IAsyncDisposable
 
     private Reply Process(string subject, Request request)
     {
-        if (request.Name == "GetOperation") return Find(subject, request.Id);
+        if (request.Name == "GetOperation") return Retry(() => Find(subject, request.Id));
         var operation = Resolve(request);
         var input = Wire.Read(request.Arguments, operation.Input);
+        if (operation.Query)
+        {
+            var view = Retry(() => _store.Transact<(string State, long Version)>(_address, existing =>
+            {
+                var current = Current(existing);
+                return ((current.State, current.Version), null);
+            }));
+            Demand(subject, Permission.View);
+            var state = Wire.Read(view.State, _app.StateType);
+            if (!operation.Allows(state, subject, input)) throw new Rejection(Failure.Forbidden);
+            var value = operation.Apply(state, Context(subject, request), input, view.Version);
+            return new(request.Id, view.Version, Wire.Write(value));
+        }
+        return Retry(() => Submit(subject, request, operation, input));
+    }
+
+    private Journal Current(Journal? existing)
+    {
+        if (existing == null && _owner.Generation != 1) throw new Rejection(Failure.Conflict);
+        var journal = existing ?? New();
+        Check(journal);
+        return journal;
+    }
+
+    private Reply Submit(string subject, Request request, IOperation operation, object input)
+    {
         var normalized = request with { Arguments = Wire.Write(input) };
         var hash = Wire.Hash(normalized);
         var receipt = _store.Transact<Reply?>(_address, existing =>
         {
-            if (existing == null && _owner.Generation != 1) throw new Rejection(Failure.Conflict);
-            var journal = existing ?? New();
-            Check(journal);
-            Demand(subject, operation.Query ? Permission.View : Permission.Execute);
+            var journal = Current(existing);
+            Demand(subject, Permission.Execute);
             var state = Wire.Read(journal.State, _app.StateType);
-            if (operation.Query)
-            {
-                if (!operation.Allows(state, subject, input)) throw new Rejection(Failure.Forbidden);
-                var value = operation.Apply(state, Context(subject, request), input, journal.Version);
-                return (new(request.Id, journal.Version, Wire.Write(value)), null);
-            }
             var prior = journal.Entries.Find(m => m.Request.Id == request.Id);
             if (prior != null)
             {
