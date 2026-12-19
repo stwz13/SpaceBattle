@@ -34,31 +34,11 @@ await using var instance = new Instance(root, address, Wire.Hash(new { profile.A
     profile.Owner, store, access, metrics: extensions == null ? null : root.Get<IMeasurements>());
 if (args.Length > 3)
 {
-    switch (args[3])
-    {
-        case "migrate-v1":
-            if (!access.Allows(subject, Permission.Manage) || !access.Allows(subject, Permission.Export))
-                throw new Rejection(Failure.Forbidden);
-            var legacy = Checkpoints.Read(args[4], codec);
-            instance.ValidateSnapshot(subject, legacy);
-            snapshots.Save(args[5], legacy, codec, createOnly: true);
-            break;
-        case "prepare": Console.WriteLine(Wire.Write(instance.Prepare(subject, Guid.Parse(args[4]), args[5]))); break;
-        case "resume-transfer": instance.ResumeTransfer(subject, Guid.Parse(args[4])); break;
-        case "take": instance.TakeOver(subject, Wire.Read<Move>(File.ReadAllText(args[4]))); break;
-        case "cancel": instance.Cancel(subject, Guid.Parse(args[4])); break;
-        case "save": snapshots.Save(args[4], instance.Export(subject), codec); break;
-        case "restore": instance.Restore(subject, snapshots.Read(args[4], codec)); break;
-        case "resume": instance.Resume(subject, Guid.Parse(args[4])); break;
-        case "deliver":
-            if (!access.Allows(subject, Permission.Manage)) throw new Rejection(Failure.Forbidden);
-            instance.Deliver(new EventInbox(args[4]));
-            break;
-        case "assemblies":
-            Console.WriteLine(Wire.Write(AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetName().Name).Order().ToArray()));
-            break;
-        default: throw new ArgumentException("Unknown management operation.");
-    }
+    var commands = new ManagementCommands();
+    new TransferCommands(instance, subject).Register(commands);
+    new SnapshotCommands(instance, subject, snapshots, codec, access).Register(commands);
+    new MaintenanceCommands(instance, subject, access).Register(commands);
+    commands.Execute(args[3], args[4..]);
     return;
 }
 instance.Recover();

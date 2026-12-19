@@ -10,8 +10,12 @@ public sealed class ExecutionModule : IApplicationModule
 {
     public string Id => "execution";
     public int SdkVersion => 1;
-    public void Configure(IModuleRegistration registration) =>
+    public void Configure(IModuleRegistration registration)
+    {
         registration.Provide<IHandler<Func<Reply>, Reply>, Dispatch>(Lifetime.Call);
+        registration.Provide<IReceiptQuery, GetOperation>(Lifetime.Process, multiple: true);
+        registration.Provide<ReceiptQueries, ReceiptQueries>(Lifetime.Process);
+    }
     public sealed class Dispatch : IHandler<Func<Reply>, Reply>
     {
         public ValueTask<Outcome<Reply>> Execute(CallContext context, Func<Reply> command)
@@ -26,6 +30,7 @@ public sealed partial class Instance : IEndpoint, IAsyncDisposable
 {
     private readonly SerialInstance<Func<Reply>, Reply> _queue;
     private readonly IApplication _app;
+    private readonly ReceiptQueries _queries;
     private readonly ValidatedState _states;
     private readonly IAccess _access;
     private readonly IJournalStore _store;
@@ -45,6 +50,8 @@ public sealed partial class Instance : IEndpoint, IAsyncDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(owner.Node);
         ArgumentException.ThrowIfNullOrWhiteSpace(package);
         _app = root.Get<IApplication>();
+        _queries = root.Get<ReceiptQueries>();
+        _queries.CheckNames(_app.Operations);
         _states = new(_app);
         _address = address;
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(owner.Generation);
@@ -77,7 +84,7 @@ public sealed partial class Instance : IEndpoint, IAsyncDisposable
         new(_address.Application, _address.Instance, request.Id, subject, request.Schema, request.Expected, token);
     private IOperation Resolve(Request request)
     {
-        if (request.Schema != 1 || !_app.Operations.TryGetValue(request.Name, out var operation))
+        if (request.Schema != 1 || _queries.Find(request.Name) != null || !_app.Operations.TryGetValue(request.Name, out var operation))
             throw new Rejection(Failure.UnknownCommand);
         return operation;
     }
@@ -130,7 +137,11 @@ public sealed partial class Instance : IEndpoint, IAsyncDisposable
 
     private Reply Process(string subject, Request request)
     {
-        if (request.Name == "GetOperation") return Retry(() => Find(subject, request.Id));
+        if (_queries.Find(request.Name) is { } query)
+        {
+            var receipt = Retry(() => Find(subject, request.Id));
+            return receipt.Error == null && !receipt.Pending ? receipt with { Value = query.Project(receipt.Value) } : receipt;
+        }
         var operation = Resolve(request);
         var input = Wire.Read(request.Arguments, operation.Input);
         if (operation.Query)
@@ -225,16 +236,17 @@ public sealed partial class Instance : IEndpoint, IAsyncDisposable
             if (!replay) Demand(entry.Subject, Permission.Execute);
             if (operation.Query || !operation.Allows(state, entry.Subject, input)) throw new Rejection(Failure.Forbidden);
             if (request.Expected is long expected && expected != journal.Version) throw new Rejection(Failure.Conflict);
-            using var timeout = new CancellationTokenSource(_timeout);
-            if (_timeout == TimeSpan.Zero) timeout.Cancel();
             var version = checked(journal.Version + 1);
-            var context = Context(entry.Subject, request, timeout.Token);
-            var work = Task.Run(() => operation.Apply(state, context, input, version), timeout.Token);
-            var value = Wire.Write(work.WaitAsync(timeout.Token).GetAwaiter().GetResult());
-            timeout.Token.ThrowIfCancellationRequested();
-            journal.State = _states.Encode(state);
+            var candidate = ExecutionDeadline.Run(_timeout, token =>
+            {
+                var context = Context(entry.Subject, request, token);
+                var value = Wire.Write(operation.Apply(state, context, input, version));
+                token.ThrowIfCancellationRequested();
+                return (State: _states.Encode(state), Value: value);
+            });
+            journal.State = candidate.State;
             journal.Version = version;
-            return new(request.Id, version, value);
+            return new(request.Id, version, candidate.Value);
         }
         catch (Exception error)
         {
