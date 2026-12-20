@@ -52,10 +52,18 @@ public sealed class HostSubstitutionTests
     }
 
     [Fact]
-    public void Pool_extension_creates_independent_items_outside_a_game_scope()
+    public async Task Pool_extension_creates_independent_items_outside_a_game_scope()
+    {
+        // A reused test worker can still have a thread-local game scope.
+        await Task.Factory.StartNew(CheckUnscopedFactory, CancellationToken.None,
+            TaskCreationOptions.LongRunning, TaskScheduler.Default).WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    private static void CheckUnscopedFactory()
     {
         new App.Scopes.InitCommand().Execute();
         using var scope = new GameScope(App.Ioc.Resolve<object>("IoC.Scope.Create")).Enter();
+        Assert.False(ScopeExecution.TryResolve<IGameItemStorage>(GameItemStorageDependencies.Storage, out _));
         var provider = new TrackingPoolProvider();
         var registration = new ServerExtensionRegistration();
         new ObjectPoolExtension(provider).Configure(registration);

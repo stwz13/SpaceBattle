@@ -50,7 +50,7 @@ internal static class CurrentBattleTestConfiguration
         foreach (var _ in Enumerable.Range(0, count))
         {
             App.Ioc.Resolve<IBattleRoundControl>(BattleRoundDependencies.Control.Key).Release();
-            App.Ioc.Resolve<SpaceBattle.Lib.ICommand>(GameTickDependencies.Step).Execute();
+            App.Ioc.Resolve<Platform.Runtime.ICommand>(GameTickDependencies.Step).Execute();
         }
     }
 

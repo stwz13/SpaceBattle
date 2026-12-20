@@ -17,7 +17,7 @@ public class CollisionRegistrationTests : IDisposable
 
     public void Dispose() => _directory.Delete(true);
 
-    private sealed class CountingCommand : Lib.ICommand
+    private sealed class CountingCommand : global::Platform.Runtime.ICommand
     {
         public int Count { get; private set; }
         public void Execute() => Count++;
@@ -41,8 +41,8 @@ public class CollisionRegistrationTests : IDisposable
         return ship;
     }
 
-    private static Lib.ICommand Collision(string tree, IGameItem first, IGameItem second, Lib.ICommand onCollision) =>
-        Ioc.Resolve<Lib.ICommand>("Commands.Collision", tree, first, second, onCollision);
+    private static global::Platform.Runtime.ICommand Collision(string tree, IGameItem first, IGameItem second, global::Platform.Runtime.ICommand onCollision) =>
+        Ioc.Resolve<global::Platform.Runtime.ICommand>("Commands.Collision", tree, first, second, onCollision);
 
     [Fact]
     public void The_Registered_Collision_Command_Accepts_Another_Index()

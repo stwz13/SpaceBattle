@@ -1,3 +1,4 @@
+using ICommand = Platform.Runtime.ICommand;
 using System.Collections.Concurrent;
 using System.Text.Json;
 using App;
@@ -40,7 +41,7 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
                 var host = new ManagedGameHost(game, thread, runner, gate,
                     (owner, message) => new PostToGameCommand(owner, new InterpretMessageCommand(
                         ScopeExecution.InScope(scope, () => Ioc.Resolve<IMessageInterpreter>(MessagePipelineDependencies.Interpreter)), Normalize(message))),
-                    Invoke, (value, sink) => Ioc.Resolve<Lib.ICommand>(SerializationDependencies.Snapshot, value, sink),
+                    Invoke, (value, sink) => Ioc.Resolve<global::Platform.Runtime.ICommand>(SerializationDependencies.Snapshot, value, sink),
                     (owner, targetThread, action) =>
                     {
                         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

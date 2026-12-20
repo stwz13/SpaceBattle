@@ -130,7 +130,7 @@ public class GameWorldRegistrationTests
         var secondShip = new TestGameItem();
         first.Storage.Add("Ship", firstShip);
         second.Storage.Add("Ship", secondShip);
-        var action = Ioc.Resolve<Lib.ICommand>("Commands.Action", "CaptureBattle", item);
+        var action = Ioc.Resolve<global::Platform.Runtime.ICommand>("Commands.Action", "CaptureBattle", item);
         var parent = Ioc.Resolve<object>("IoC.Scope.Current");
         var firstScope = Ioc.Resolve<object>("IoC.Scope.Create");
         var secondScope = Ioc.Resolve<object>("IoC.Scope.Create");

@@ -74,13 +74,13 @@ public sealed class AdditiveTransactionTests
             var position = ship.GetProperty("Position");
             Assert.IsType<GameWorld>(Context());
             Assert.Same(Context().Storage, Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage));
-            Assert.IsType<BurnFuelCommand>(Ioc.Resolve<Lib.ICommand>(Key<BurnFuelCommand>(), ship));
+            Assert.IsType<BurnFuelCommand>(Ioc.Resolve<global::Platform.Runtime.ICommand>(Key<BurnFuelCommand>(), ship));
 
             Assert.Throws<KeyNotFoundException>(() => Action("Atomic", ship).Execute());
             Assert.Equal(10, ship.GetProperty("Fuel"));
             Assert.Same(position, ship.GetProperty("Position"));
 
-            Ioc.Resolve<Lib.ICommand>(Key<BurnFuelCommand>(), ship).Execute();
+            Ioc.Resolve<global::Platform.Runtime.ICommand>(Key<BurnFuelCommand>(), ship).Execute();
             Assert.Equal(7, ship.GetProperty("Fuel"));
         }).WaitAsync(Timeout);
     }
@@ -126,11 +126,11 @@ public sealed class AdditiveTransactionTests
             var context = new CommandContext(new Dictionary<string, IGameItem> { ["Target"] = target, ["Source"] = source });
 
             Assert.Throws<InvalidOperationException>(() =>
-                Ioc.Resolve<Lib.ICommand>(CommandContextDependencies.Action, "Atomic", context).Execute());
+                Ioc.Resolve<global::Platform.Runtime.ICommand>(CommandContextDependencies.Action, "Atomic", context).Execute());
             Assert.Equal(5, target.GetProperty("Fuel"));
             Assert.Equal(9, source.GetProperty("FuelReserve"));
 
-            Ioc.Resolve<Lib.ICommand>(CommandContextDependencies.Action, "Refuel", context).Execute();
+            Ioc.Resolve<global::Platform.Runtime.ICommand>(CommandContextDependencies.Action, "Refuel", context).Execute();
             Assert.Equal(8, target.GetProperty("Fuel"));
             Assert.Equal(6, source.GetProperty("FuelReserve"));
         }).WaitAsync(Timeout);
@@ -280,7 +280,7 @@ public sealed class AdditiveTransactionTests
             var projectile = new GameItem(new Dictionary<string, object> { ["Damage"] = 4 });
             var context = new CommandContext(new Dictionary<string, IGameItem> { ["Target"] = ship, ["Source"] = projectile });
 
-            Ioc.Resolve<Lib.ICommand>(CommandContextDependencies.Action, "Hit", context).Execute();
+            Ioc.Resolve<global::Platform.Runtime.ICommand>(CommandContextDependencies.Action, "Hit", context).Execute();
             Assert.Equal(0, ship.GetProperty("Health"));
             Assert.Equal(true, ship.GetProperty("Destroyed"));
         }).WaitAsync(Timeout);
@@ -329,7 +329,7 @@ public sealed class AdditiveTransactionTests
                 Assert.Equal("Step failed.", error.Message);
                 Assert.Equal(8, item.GetProperty("Level"));
 
-                Ioc.Resolve<Lib.ICommand>(calibrate, item).Execute();
+                Ioc.Resolve<global::Platform.Runtime.ICommand>(calibrate, item).Execute();
                 Assert.Equal(20, item.GetProperty("Level"));
                 Assert.Throws<KeyNotFoundException>(() => item.GetProperty("Unused"));
             }).WaitAsync(Timeout);
@@ -374,7 +374,7 @@ public sealed class AdditiveTransactionTests
         int Unused { set; }
     }
 
-    public sealed class CalibrateCommand(ICalibration calibration) : Lib.ICommand
+    public sealed class CalibrateCommand(ICalibration calibration) : global::Platform.Runtime.ICommand
     {
         public void Execute()
         {
@@ -397,8 +397,8 @@ public sealed class AdditiveTransactionTests
 
     private static IGameWorld Context() => Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context);
 
-    private static Lib.ICommand Action(string name, IGameItem item) =>
-        Ioc.Resolve<Lib.ICommand>("Commands.Action", name, item);
+    private static global::Platform.Runtime.ICommand Action(string name, IGameItem item) =>
+        Ioc.Resolve<global::Platform.Runtime.ICommand>("Commands.Action", name, item);
 
     private static string Key<T>() => GeneratedNames.CommandDependency(typeof(T));
 
@@ -414,11 +414,11 @@ public sealed class AdditiveTransactionTests
     private static void EnableTransactions(params ITransactionCommandEffect[] effects) =>
         new RegisterIoCDependencyActionTransactions(effects).Execute();
 
-    private sealed class TestEffect(string key, Func<Lib.ICommand, ITransactionUndo, Lib.ICommand> decorate)
+    private sealed class TestEffect(string key, Func<global::Platform.Runtime.ICommand, ITransactionUndo, global::Platform.Runtime.ICommand> decorate)
         : ITransactionCommandEffect
     {
         public string CommandKey => key;
-        public Lib.ICommand Decorate(object[] args, Lib.ICommand command, ITransactionUndo undo) =>
+        public global::Platform.Runtime.ICommand Decorate(object[] args, global::Platform.Runtime.ICommand command, ITransactionUndo undo) =>
             decorate(command, undo);
     }
 }

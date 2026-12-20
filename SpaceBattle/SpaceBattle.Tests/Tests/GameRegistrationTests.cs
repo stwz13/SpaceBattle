@@ -15,7 +15,7 @@ public class GameRegistrationTests
         new RegisterIoCDependencyGame().Execute();
     }
 
-    private sealed class Step(Action action) : Lib.ICommand
+    private sealed class Step(Action action) : global::Platform.Runtime.ICommand
     {
         public void Execute() => action();
     }
@@ -37,7 +37,7 @@ public class GameRegistrationTests
 
     private static IGameWorld Context() => Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context);
 
-    private static Lib.ICommand Run(Action action) => new Step(action);
+    private static global::Platform.Runtime.ICommand Run(Action action) => new Step(action);
 
     private static T InChildScope<T>(Func<T> body)
     {

@@ -1,4 +1,4 @@
-namespace SpaceBattle.Lib;
+namespace Platform.Runtime;
 
 public class ServerThread : IServerThread, ICommand
 {

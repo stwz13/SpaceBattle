@@ -23,7 +23,7 @@ SpaceBattle.slnx
 ### Два разных `ICommand`
 
 - `App.ICommand` — из `core.dll`; только IoC возвращает его (`IoC.Register`, `IoC.Scope.Current.Set`). Пишется **всегда с префиксом**.
-- `SpaceBattle.Lib.ICommand` — доменный интерфейс; все команды игры реализуют его. В коде Lib без префикса `ICommand` означает именно его. В тестах (namespace `SpaceBattle.Tests`) пишут `Lib.ICommand`.
+- `Platform.Runtime.ICommand` — доменный интерфейс; все команды игры реализуют его. В коде Lib без префикса `ICommand` означает именно его. В тестах (namespace `SpaceBattle.Tests`) тип доступен через `Platform.Runtime` или явную квалификацию.
 
 Это самая частая ошибка в проекте.
 
@@ -79,7 +79,7 @@ SpaceBattle.slnx
 
 Конвейер (`RegisterIoCDependencyGeneratedStrategies`):
 
-1. `CommandFinder.Find(assembly)` ищет публичные неабстрактные классы, реализующие `Lib.ICommand`, с именем на `Command` и **ровно одним** параметром конструктора — адаптируемым интерфейсом.
+1. `CommandFinder.Find(assembly)` ищет публичные неабстрактные классы, реализующие `Platform.Runtime.ICommand`, с именем на `Command` и **ровно одним** параметром конструктора — адаптируемым интерфейсом.
 2. `InterfaceInspector.IsAdaptable`: интерфейс публичный, не generic, **только свойства** (ни методов, ни событий, ни индексаторов).
 3. `AdapterSourceBuilder` генерирует класс `SpaceBattle.Generated.<Имя>Adapter`, свойства которого ходят в IoC: `get` → `Ioc.Resolve<T>("Properties.<вид>.<объявляющий тип>.<Имя>", item)`, `set` → `Ioc.Resolve<ICommand>("Properties….<Имя>.Set", item, value).Execute()`.
 4. `StrategySourceBuilder` генерирует статический класс стратегий (адаптер + команда вокруг него).

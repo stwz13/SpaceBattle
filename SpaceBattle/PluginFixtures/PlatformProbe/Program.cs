@@ -1,7 +1,5 @@
 using Platform.Contracts;
 using Platform.Loader;
-using Platform.Runtime;
-using SpaceBattle.Lib;
 
 using var package = ApplicationPackage.Open(args[0], new PackageIdentity(args[1], args[2], args[3]));
 var builder = new ProfileBuilder();

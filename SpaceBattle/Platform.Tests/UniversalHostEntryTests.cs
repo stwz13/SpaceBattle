@@ -1,0 +1,105 @@
+using System.Security.Cryptography;
+using Adapters.Execution;
+using Applications.Tickets;
+using Platform.Contracts;
+using Platform.Loader;
+
+namespace Platform.Tests;
+
+[CollectionDefinition("Host process state", DisableParallelization = true)]
+public sealed class HostProcessCollection;
+
+[Collection("Host process state")]
+public sealed class UniversalHostEntryTests : IDisposable
+{
+    private readonly string _profile;
+
+    public UniversalHostEntryTests()
+    {
+        var assembly = typeof(Tickets).Assembly;
+        var name = assembly.GetName();
+        var pin = new PackageIdentity(name.Name!, name.Version!.ToString(),
+            Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(assembly.Location))));
+        _profile = Path.Combine(Path.GetDirectoryName(assembly.Location)!, $"{Guid.NewGuid()}.json");
+        File.WriteAllText(_profile, Wire.Write(new Installation(pin, "tenant", "instance", new Owner("a", 1))));
+    }
+
+    public void Dispose() => File.Delete(_profile);
+
+    private static async Task<string> Run(string input, params string[] args)
+    {
+        var entry = typeof(Installation).Assembly.EntryPoint!.CreateDelegate<Action<string[]>>();
+        var previousIn = Console.In;
+        var previousOut = Console.Out;
+        using var reader = new StringReader(input);
+        using var writer = new StringWriter();
+        try
+        {
+            Console.SetIn(reader);
+            Console.SetOut(writer);
+            await Task.Run(() => entry(args)).WaitAsync(TimeSpan.FromSeconds(30));
+            return writer.ToString();
+        }
+        finally
+        {
+            Console.SetIn(previousIn);
+            Console.SetOut(previousOut);
+        }
+    }
+
+    [Fact]
+    public async Task Missing_subject_rejects_the_command_before_opening_a_store()
+    {
+        var error = await Assert.ThrowsAsync<ArgumentException>(() => Run("", _profile, "."));
+        Assert.Contains("subject", error.Message);
+    }
+
+    [Theory]
+    [InlineData("http://registry.example/")]
+    [InlineData("ftp://127.0.0.1/")]
+    public async Task Insecure_registry_is_rejected_before_credentials_are_used(string address)
+    {
+        var error = await Assert.ThrowsAsync<ArgumentException>(() => Run("", _profile, address, "operator", "assemblies"));
+        Assert.Contains("HTTPS", error.Message);
+    }
+
+    [Theory]
+    [InlineData("http://127.0.0.1/")]
+    [InlineData("https://registry.example/")]
+    public async Task Allowed_registry_requires_a_node_credential(string address)
+    {
+        const string key = "REGISTRY_TOKEN";
+        var previous = Environment.GetEnvironmentVariable(key);
+        try
+        {
+            Environment.SetEnvironmentVariable(key, null);
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                Run("", _profile, address, "operator", "assemblies"));
+            Assert.Contains("credential", error.Message);
+            Environment.SetEnvironmentVariable(key, "test-node");
+            var output = await Run("", _profile, address, "operator", "assemblies");
+            Assert.Contains("Applications.Tickets", Wire.Read<string[]>(output));
+        }
+        finally { Environment.SetEnvironmentVariable(key, previous); }
+    }
+
+    [Fact]
+    public async Task Relative_store_serves_the_next_query_after_malformed_input_and_stops_at_eof()
+    {
+        var directory = $"test-store-{Guid.NewGuid():N}";
+        var query = new Request(Guid.NewGuid(), "List", "{}");
+        try
+        {
+            var output = await Run("invalid\n" + Wire.Write(query) + "\n", _profile, directory, "alice");
+            Assert.True(Directory.Exists(directory));
+            var replies = output.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).Select(Wire.Read<Reply>);
+            Assert.Collection(replies,
+                invalid => Assert.Equal(Failure.InvalidInput, invalid.Error),
+                result => Assert.Equal(new Reply(query.Id, 0, "[]"), result));
+        }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
+    }
+}

@@ -1,4 +1,3 @@
-using SpaceBattle.Lib;
 
 namespace Platform.Runtime;
 

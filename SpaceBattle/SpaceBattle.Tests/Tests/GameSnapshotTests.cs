@@ -92,7 +92,7 @@ public class GameSnapshotTests
     private static string Snapshot(IGame game)
     {
         string? json = null;
-        game.Post(Ioc.Resolve<Lib.ICommand>(SerializationDependencies.Snapshot, game, (Action<string>)(text => json = text)));
+        game.Post(Ioc.Resolve<global::Platform.Runtime.ICommand>(SerializationDependencies.Snapshot, game, (Action<string>)(text => json = text)));
         game.Execute();
         return json!;
     }
@@ -177,7 +177,7 @@ public class GameSnapshotTests
         var game = Create("Battle");
         var interpreter = new IoCMessageInterpreter();
         var json = string.Empty;
-        game.Post(Ioc.Resolve<Lib.ICommand>(SerializationDependencies.Snapshot, game, (Action<string>)(text => json = text)));
+        game.Post(Ioc.Resolve<global::Platform.Runtime.ICommand>(SerializationDependencies.Snapshot, game, (Action<string>)(text => json = text)));
         game.Post(new InterpretMessageCommand(interpreter, Echo("Battle", "first")));
         game.Post(new InterpretMessageCommand(interpreter, Echo("Battle", "second")));
         game.Execute();
@@ -195,7 +195,7 @@ public class GameSnapshotTests
     {
         var game = Create("Battle");
         var json = string.Empty;
-        game.Post(Ioc.Resolve<Lib.ICommand>(SerializationDependencies.Snapshot, game, (Action<string>)(text => json = text)));
+        game.Post(Ioc.Resolve<global::Platform.Runtime.ICommand>(SerializationDependencies.Snapshot, game, (Action<string>)(text => json = text)));
         game.Post(new DelegateStep(() => { }));
 
         var error = Assert.Throws<InvalidOperationException>(game.Execute);
@@ -227,7 +227,7 @@ public class GameSnapshotTests
     public void Registrations_Check_Their_Arguments()
     {
         Assert.Throws<ArgumentException>(() => Ioc.Resolve<IValueCodec>(SerializationDependencies.Codec, "x"));
-        Assert.Throws<ArgumentException>(() => Ioc.Resolve<Lib.ICommand>(SerializationDependencies.Snapshot, "x"));
+        Assert.Throws<ArgumentException>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>(SerializationDependencies.Snapshot, "x"));
         Assert.Throws<ArgumentException>(() => Ioc.Resolve<IGame>(SerializationDependencies.Restore));
     }
 
@@ -274,7 +274,7 @@ public class GameSnapshotTests
         Assert.Throws<ArgumentNullException>(() => registry.Register<Guid>("g", _ => JsonValue.Create(1), null!));
     }
 
-    private sealed class Ping : Lib.ICommand
+    private sealed class Ping : global::Platform.Runtime.ICommand
     {
         public static int Executed;
 
@@ -285,11 +285,11 @@ public class GameSnapshotTests
     {
         public string Tag => "ping";
 
-        public bool Handles(Lib.ICommand command) => command is Ping;
+        public bool Handles(global::Platform.Runtime.ICommand command) => command is Ping;
 
-        public JsonObject Write(Lib.ICommand command) => new();
+        public JsonObject Write(global::Platform.Runtime.ICommand command) => new();
 
-        public Lib.ICommand Read(JsonObject node) => new Ping();
+        public global::Platform.Runtime.ICommand Read(JsonObject node) => new Ping();
     }
 
     [Fact]
@@ -299,7 +299,7 @@ public class GameSnapshotTests
         Ping.Executed = 0;
         var game = Create("Battle");
         var json = string.Empty;
-        game.Post(Ioc.Resolve<Lib.ICommand>(SerializationDependencies.Snapshot, game, (Action<string>)(text => json = text)));
+        game.Post(Ioc.Resolve<global::Platform.Runtime.ICommand>(SerializationDependencies.Snapshot, game, (Action<string>)(text => json = text)));
         game.Post(new Ping());
         game.Execute();
         Ping.Executed = 0;
@@ -317,7 +317,7 @@ public class GameSnapshotTests
         var message = new Mock<IMessageCommand>();
         message.SetupGet(command => command.Message).Returns(Echo("Battle", "restored"));
         message.Setup(command => command.Execute()).Callback(() => _echoed.Add("original"));
-        game.Post(Ioc.Resolve<Lib.ICommand>(SerializationDependencies.Snapshot, game,
+        game.Post(Ioc.Resolve<global::Platform.Runtime.ICommand>(SerializationDependencies.Snapshot, game,
             (Action<string>)(snapshot => Ioc.Resolve<IGame>(SerializationDependencies.Restore, snapshot).Execute())));
         game.Post(executed.Object);
         game.Post(message.Object);

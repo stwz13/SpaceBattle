@@ -1,5 +1,3 @@
-using SpaceBattle.Lib;
-
 namespace Platform.Tests;
 
 public sealed class ServerThreadLoopTests

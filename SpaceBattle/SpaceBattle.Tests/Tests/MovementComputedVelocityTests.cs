@@ -30,8 +30,8 @@ public class MovementComputedVelocityTests
         return ship;
     }
 
-    private static Lib.ICommand Movement(IGameItem ship) =>
-        Ioc.Resolve<Lib.ICommand>("Commands.Action", "Movement", ship);
+    private static global::Platform.Runtime.ICommand Movement(IGameItem ship) =>
+        Ioc.Resolve<global::Platform.Runtime.ICommand>("Commands.Action", "Movement", ship);
 
     [Fact]
     public void Dependency_Binds_The_Velocity_Of_IMoving_To_The_Computed_Velocity_Strategy()

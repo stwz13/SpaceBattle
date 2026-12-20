@@ -1,3 +1,4 @@
+using ICommand = Platform.Runtime.ICommand;
 using App;
 
 namespace SpaceBattle.Lib;

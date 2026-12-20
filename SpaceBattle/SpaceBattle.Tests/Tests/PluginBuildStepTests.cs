@@ -33,7 +33,7 @@ public sealed class PluginBuildStepTests
                 events.Add("after");
                 if (packages.Count == 2 && rejected)
                 {
-                    Assert.True(ScopeExecution.TryResolve<SpaceBattle.Lib.ICommand>("Plugins.Builder.Next", out _));
+                    Assert.True(ScopeExecution.TryResolve<Platform.Runtime.ICommand>("Plugins.Builder.Next", out _));
                     throw new InvalidOperationException("late");
                 }
             }));
@@ -50,7 +50,7 @@ public sealed class PluginBuildStepTests
             Assert.Equal(["first"], RegisterIoCDependencyGamePlugins.ReadConfiguration().Packages);
             Assert.Equal("active", Ioc.Resolve<string>(key.Key));
             Assert.Equal("first", Ioc.Resolve<string>("Tests.Selection"));
-            Assert.False(ScopeExecution.TryResolve<SpaceBattle.Lib.ICommand>("Plugins.Builder.Next", out _));
+            Assert.False(ScopeExecution.TryResolve<Platform.Runtime.ICommand>("Plugins.Builder.Next", out _));
             events.Clear();
             rejected = false;
             RegisterIoCDependencyGamePlugins.Activate(next);

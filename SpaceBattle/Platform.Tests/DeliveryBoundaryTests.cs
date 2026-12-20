@@ -27,7 +27,10 @@ public sealed partial class ExecutionTests
             if (transfer) api.Prepare("operator", id, Second.Node);
             else store.Transact<bool>(Key, journal =>
             {
-                journal!.Quarantined = true;
+                var failed = Pay(1);
+                journal!.Entries.Add(new Message("alice", failed, Wire.Hash(failed),
+                    new Reply(failed.Id, journal.Version, Error: Failure.Canceled)));
+                journal.Quarantined = true;
                 return (true, journal);
             });
         }

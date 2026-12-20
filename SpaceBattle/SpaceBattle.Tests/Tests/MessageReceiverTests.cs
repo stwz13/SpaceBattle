@@ -12,11 +12,11 @@ public class MessageReceiverTests
         public void Send(IMessage message) => Sent.Add(message);
     }
 
-    private sealed class FakeInterpreter(Lib.ICommand command) : IMessageInterpreter
+    private sealed class FakeInterpreter(global::Platform.Runtime.ICommand command) : IMessageInterpreter
     {
         public List<IMessage> Interpreted { get; } = [];
 
-        public Lib.ICommand Interpret(IMessage message)
+        public global::Platform.Runtime.ICommand Interpret(IMessage message)
         {
             Interpreted.Add(message);
             return command;
@@ -25,7 +25,7 @@ public class MessageReceiverTests
 
     private sealed class FakeThread : IServerThread
     {
-        public List<Lib.ICommand> Added { get; } = [];
+        public List<global::Platform.Runtime.ICommand> Added { get; } = [];
 
         public bool Full { get; init; }
 
@@ -34,9 +34,9 @@ public class MessageReceiverTests
 
         public Task Start() => throw new NotSupportedException();
 
-        public void Add(Lib.ICommand command) => Added.Add(command);
+        public void Add(global::Platform.Runtime.ICommand command) => Added.Add(command);
 
-        public bool TryAdd(Lib.ICommand command)
+        public bool TryAdd(global::Platform.Runtime.ICommand command)
         {
             if (Full)
             {
@@ -46,9 +46,9 @@ public class MessageReceiverTests
             return true;
         }
 
-        public void Interrupt(Lib.ICommand command) => throw new NotSupportedException();
+        public void Interrupt(global::Platform.Runtime.ICommand command) => throw new NotSupportedException();
 
-        public void Schedule(Lib.ICommand command) => throw new NotSupportedException();
+        public void Schedule(global::Platform.Runtime.ICommand command) => throw new NotSupportedException();
 
         public void UpdateBehaviour(Action behaviour) => throw new NotSupportedException();
 
@@ -59,9 +59,9 @@ public class MessageReceiverTests
 
     private sealed class FakeRunner : IGameRunner
     {
-        public List<Lib.ICommand> Posted { get; } = [];
+        public List<global::Platform.Runtime.ICommand> Posted { get; } = [];
 
-        public void Post(Lib.ICommand command) => Posted.Add(command);
+        public void Post(global::Platform.Runtime.ICommand command) => Posted.Add(command);
 
         public void Wake() => throw new NotSupportedException();
 

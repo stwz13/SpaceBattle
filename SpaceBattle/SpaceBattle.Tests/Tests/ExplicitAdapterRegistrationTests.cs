@@ -67,7 +67,7 @@ public class ExplicitAdapterRegistrationTests
         item.SetProperty("Step", 2);
         item.SetProperty("Amount", 7);
 
-        Ioc.Resolve<Lib.ICommand>(GeneratedNames.CommandDependency(typeof(IncrementCommand)), item).Execute();
+        Ioc.Resolve<global::Platform.Runtime.ICommand>(GeneratedNames.CommandDependency(typeof(IncrementCommand)), item).Execute();
 
         Assert.Equal(3, item.GetProperty("Counter"));
         Assert.Equal(7, Adapt<ITransferTarget>(item).Amount);
@@ -152,7 +152,7 @@ public class ExplicitAdapterRegistrationTests
 
     [Theory]
     [InlineData(typeof(Vector))]
-    [InlineData(typeof(Lib.ICommand))]
+    [InlineData(typeof(global::Platform.Runtime.ICommand))]
     [InlineData(typeof(IList<>))]
     public void Unsupported_Interfaces_Fail_Before_Registering_Valid_Interfaces(Type unsupported)
     {

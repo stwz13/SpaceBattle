@@ -1,3 +1,4 @@
+using ICommand = Platform.Runtime.ICommand;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using App;

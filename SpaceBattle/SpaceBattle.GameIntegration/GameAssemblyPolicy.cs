@@ -10,6 +10,8 @@ internal sealed class GameAssemblyPolicy(Func<AssemblyName, Assembly?>? shared)
     {
         var contracts = typeof(SpaceBattle.Contracts.IGameModule).Assembly;
         if (name.Name == contracts.GetName().Name) return contracts;
+        var integration = typeof(IGamePluginSource).Assembly;
+        if (name.Name == integration.GetName().Name) return integration;
         var plugin = typeof(IGamePlugin).Assembly;
         if (name.Name == plugin.GetName().Name) return plugin;
         if (name.Name is "core" or "scopes" or "Platform.Runtime" ||

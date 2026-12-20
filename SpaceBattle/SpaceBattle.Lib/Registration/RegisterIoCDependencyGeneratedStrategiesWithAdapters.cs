@@ -1,3 +1,4 @@
+using ICommand = Platform.Runtime.ICommand;
 using System.Reflection;
 using App;
 

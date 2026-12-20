@@ -33,7 +33,7 @@ public class CollisionContextCommandTests : IDisposable
         _configs.Delete(true);
     }
 
-    private sealed class CountingCommand : Lib.ICommand
+    private sealed class CountingCommand : global::Platform.Runtime.ICommand
     {
         public int Count { get; private set; }
         public void Execute() => Count++;
@@ -53,8 +53,8 @@ public class CollisionContextCommandTests : IDisposable
     private static ICommandContext Context(IGameItem ship, IGameItem torpedo) => new CommandContext(
         new Dictionary<string, IGameItem> { ["Ship"] = ship, ["Torpedo"] = torpedo });
 
-    private static Lib.ICommand Collision(ICommandContext context) =>
-        Ioc.Resolve<Lib.ICommand>("Commands.Hit.Collision", context);
+    private static global::Platform.Runtime.ICommand Collision(ICommandContext context) =>
+        Ioc.Resolve<global::Platform.Runtime.ICommand>("Commands.Hit.Collision", context);
 
     [Fact]
     public void Hit_Runs_The_Configured_Consequence_For_The_Same_Participants()
@@ -103,7 +103,7 @@ public class CollisionContextCommandTests : IDisposable
     [Fact]
     public void Collision_Can_Be_A_Step_Of_A_Configured_Context_Action()
     {
-        var action = Ioc.Resolve<Lib.ICommand>(CommandContextDependencies.Action, "Strike",
+        var action = Ioc.Resolve<global::Platform.Runtime.ICommand>(CommandContextDependencies.Action, "Strike",
             Context(Item(10, 3, 0, 0), Item(15, 3, -1, 0)));
 
         Assert.Equal(0, _consequence.Count);
@@ -152,8 +152,8 @@ public class CollisionContextCommandTests : IDisposable
     [Fact]
     public void Anything_But_A_Context_Is_Rejected()
     {
-        Assert.Throws<ArgumentException>(() => Ioc.Resolve<Lib.ICommand>("Commands.Hit.Collision", Item(0, 0, 0, 0)));
-        Assert.Throws<ArgumentException>(() => Ioc.Resolve<Lib.ICommand>("Commands.Hit.Collision"));
+        Assert.Throws<ArgumentException>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>("Commands.Hit.Collision", Item(0, 0, 0, 0)));
+        Assert.Throws<ArgumentException>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>("Commands.Hit.Collision"));
     }
 
     [Fact]

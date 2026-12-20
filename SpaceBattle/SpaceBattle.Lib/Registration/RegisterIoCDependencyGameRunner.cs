@@ -1,3 +1,4 @@
+using ICommand = Platform.Runtime.ICommand;
 using App;
 
 namespace SpaceBattle.Lib;
@@ -17,7 +18,7 @@ public class RegisterIoCDependencyGameRunner : ICommand
         });
         Register(GameDependencies.Post, args =>
         {
-            if (args.Length != 2 || args[0] is not IGameRunner runner || args[1] is not Lib.ICommand command)
+            if (args.Length != 2 || args[0] is not IGameRunner runner || args[1] is not global::Platform.Runtime.ICommand command)
             {
                 throw new ArgumentException("Posting requires a game runner and the command to post.");
             }

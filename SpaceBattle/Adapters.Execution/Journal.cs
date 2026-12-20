@@ -18,6 +18,9 @@ public sealed class Journal
     public long Version { get; set; }
     public Move? Preparing { get; set; }
     public Dictionary<Guid, Move> Decisions { get; init; } = [];
+    // Omit absent decisions so pre-upgrade journal checksums remain valid.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public HashSet<Guid>? CanceledTransfers { get; set; }
     public List<Message> Entries { get; init; } = [];
     public bool Quarantined { get; set; }
 }
@@ -94,16 +97,26 @@ public sealed class FileStore(string directory) : IJournalStore
         }
     }
 
-    internal static void Publish(string path, byte[] bytes, Action<byte[]> validate)
+    internal static void Publish(string path, byte[] bytes, Action<byte[]> validate, bool createOnly = false)
     {
-        var temp = path + ".new";
-        using (var stream = File.Create(temp))
+        var temp = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, Path.GetRandomFileName());
+        var owned = false;
+        try
         {
-            stream.Write(bytes);
-            stream.Flush(true);
+            using (var stream = File.Open(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                owned = true;
+                stream.Write(bytes);
+                stream.Flush(true);
+            }
+            validate(File.ReadAllBytes(temp));
+            if (!createOnly && File.Exists(path)) File.Replace(temp, path, path + ".previous");
+            else File.Move(temp, path, overwrite: false);
+            owned = false;
         }
-        validate(File.ReadAllBytes(temp));
-        if (File.Exists(path)) File.Replace(temp, path, path + ".previous");
-        else File.Move(temp, path);
+        finally
+        {
+            if (owned) File.Delete(temp);
+        }
     }
 }

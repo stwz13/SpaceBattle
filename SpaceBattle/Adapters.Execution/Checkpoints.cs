@@ -43,7 +43,7 @@ public static class Checkpoints
         if (createOnly && File.Exists(path)) throw new IOException("Destination exists.");
         var encoded = codec.Encode(packed);
         CheckSize(encoded.Length, Limit * 2);
-        FileStore.Publish(path, encoded, data => read(codec.Decode(data)));
+        FileStore.Publish(path, encoded, data => read(codec.Decode(data)), createOnly);
     }
 
     internal static byte[] LoadBytes(string path, ICheckpointCodec codec)

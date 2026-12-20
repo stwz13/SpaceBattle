@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace SpaceBattle.Lib;
+namespace Platform.Runtime;
 
 public class Sha256HashFunction : IHashFunction
 {

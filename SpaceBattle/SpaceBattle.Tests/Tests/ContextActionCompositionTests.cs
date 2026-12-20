@@ -59,8 +59,8 @@ public class ContextActionCompositionTests
     private static ICommandContext Context(IGameItem target, IGameItem source) =>
         new CommandContext(new Dictionary<string, IGameItem> { ["Target"] = target, ["Source"] = source });
 
-    private static Lib.ICommand Action(string name, ICommandContext context) =>
-        Ioc.Resolve<Lib.ICommand>(CommandContextDependencies.Action, name, context);
+    private static global::Platform.Runtime.ICommand Action(string name, ICommandContext context) =>
+        Ioc.Resolve<global::Platform.Runtime.ICommand>(CommandContextDependencies.Action, name, context);
 
     private static void Config(string name, params string[] commands) => Register(name + ".Config", _ => commands);
 
@@ -112,7 +112,7 @@ public class ContextActionCompositionTests
             Register(key, args =>
             {
                 received.Add(args[0]);
-                var command = new Mock<Lib.ICommand>();
+                var command = new Mock<global::Platform.Runtime.ICommand>();
                 command.Setup(value => value.Execute()).Callback(() => executed.Add(key));
                 return command.Object;
             });
@@ -226,7 +226,7 @@ public class ContextActionCompositionTests
         Config("Transfer", "Context.Transfer");
         var target = Item(3);
 
-        Ioc.Resolve<Lib.ICommand>("Commands.Action", "Counter", target).Execute();
+        Ioc.Resolve<global::Platform.Runtime.ICommand>("Commands.Action", "Counter", target).Execute();
         Action("Transfer", Context(target, Item(5))).Execute();
 
         Assert.Equal(3, target.GetProperty("Counter"));
@@ -240,7 +240,7 @@ public class ContextActionCompositionTests
         var target = Item(3);
         var source = Item(5);
         var context = Context(target, source);
-        var replacement = new Mock<Lib.ICommand>();
+        var replacement = new Mock<global::Platform.Runtime.ICommand>();
         var parent = Ioc.Resolve<object>("IoC.Scope.Current");
         SetScope(Ioc.Resolve<object>("IoC.Scope.Create"));
         try
@@ -291,15 +291,15 @@ public class ContextActionCompositionTests
 
         foreach (var args in invalidArguments)
         {
-            Assert.ThrowsAny<ArgumentException>(() => Ioc.Resolve<Lib.ICommand>(CommandContextDependencies.Action, args));
+            Assert.ThrowsAny<ArgumentException>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>(CommandContextDependencies.Action, args));
         }
     }
 
     [Fact]
     public void Context_Bridge_Requires_A_Context_And_A_Configured_Role()
     {
-        Assert.Throws<ArgumentException>(() => Ioc.Resolve<Lib.ICommand>("Context.Increment", Item(3)));
-        Assert.Throws<KeyNotFoundException>(() => Ioc.Resolve<Lib.ICommand>("Context.Increment",
+        Assert.Throws<ArgumentException>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>("Context.Increment", Item(3)));
+        Assert.Throws<KeyNotFoundException>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>("Context.Increment",
             new CommandContext(new Dictionary<string, IGameItem> { ["Source"] = Item(5) })));
         Assert.Throws<ArgumentException>(() => new RegisterIoCDependencyContextCommand("Same", "Same", "Target"));
     }

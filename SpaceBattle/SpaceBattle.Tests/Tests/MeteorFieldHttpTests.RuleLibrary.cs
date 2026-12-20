@@ -97,7 +97,7 @@ public sealed partial class MeteorFieldHttpTests
             Assert.Equal(new Angle(2), ship.GetProperty("Direction"));
             var message = new AuthenticatedMessage(new Message(GameId, FleetOrderCommand.Name,
                 JsonSerializer.SerializeToElement(new { id = "s1", action = "Shooting" })), "p1");
-            var command = Ioc.Resolve<Lib.ICommand>(MessageDependencies.CommandKey(FleetOrderCommand.Name), message);
+            var command = Ioc.Resolve<global::Platform.Runtime.ICommand>(MessageDependencies.CommandKey(FleetOrderCommand.Name), message);
             Assert.Throws<UnauthorizedAccessException>(command.Execute);
         }).WaitAsync(Timeout);
     }

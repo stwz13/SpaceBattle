@@ -7,6 +7,27 @@ namespace Platform.Tests;
 public sealed partial class ExecutionTests
 {
     [Fact]
+    public async Task Missing_or_empty_journal_rejects_recovery_without_a_failed_entry()
+    {
+        var store = new MemoryStore();
+        await using var target = Start(store, Second);
+        Assert.Equal(Failure.Conflict, (await target.Invoke("alice", Pay(1))).Error);
+        Assert.Throws<Rejection>(() => target.Resume("operator", Guid.NewGuid()));
+        store.Transact<bool>(Key, _ => (true, new Journal
+        {
+            Address = Key, Owner = Second, State = "{}", Package = "v1", Quarantined = true
+        }));
+        Assert.Throws<Rejection>(() => target.Resume("operator", Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void Application_catalogs_require_a_collection_of_operations()
+    {
+        Assert.Throws<ArgumentNullException>("operations", () => new Applications.Ledger.Ledger(null!));
+        Assert.Throws<ArgumentNullException>("operations", () => new Applications.Tickets.Tickets(null!));
+    }
+
+    [Fact]
     public async Task Corrupt_snapshot_cannot_replace_the_live_journal()
     {
         await using var api = Start(new MemoryStore());
@@ -55,8 +76,11 @@ public sealed partial class ExecutionTests
         Assert.Throws<Rejection>(() => api.Restore("operator", original));
         Assert.Throws<Rejection>(() => api.ValidateSnapshot("operator", api.Export("operator")));
         Assert.Equal(move, api.Export("operator").Preparing);
+        Assert.Throws<Rejection>(() => api.Cancel("operator", Guid.NewGuid()));
         api.Cancel("operator", id);
+        original.CanceledTransfers = [id];
         Assert.Equal(Wire.Hash(original), Wire.Hash(api.Export("operator")));
+        Assert.Throws<Rejection>(() => api.Cancel("operator", Guid.NewGuid()));
     }
 
     [Fact]

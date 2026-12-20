@@ -1,5 +1,4 @@
 using Platform.Contracts;
-using SpaceBattle.Lib;
 
 namespace Platform.Runtime;
 
@@ -9,19 +8,31 @@ public sealed class SerialInstance<T, TResult> : IHandler<T, TResult>, IAsyncDis
     private readonly object _gate = new();
     private readonly ProfileScope _scope;
     private readonly IScheduler _queue;
+    private readonly Func<ICommand, bool> _dispatch;
     private readonly int _capacity;
     private readonly string _application;
     private readonly string _id;
     private readonly TaskCompletionSource _drained = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Lazy<Task> _shutdown;
+    private readonly HashSet<TaskCompletionSource<Outcome<TResult>>> _waiting = [];
     private int _pending;
     private bool _closing;
 
     public SerialInstance(ProfileScope process, string application, string id, IScheduler queue, int capacity)
-        : this(application, id, queue, capacity, Open(process, application, id, queue, capacity)) { }
+        : this(process, application, id, queue, capacity, QueueOnThreadPool) { }
 
-    private static ProfileScope Open(ProfileScope process, string application, string id, IScheduler queue, int capacity)
+    /// <summary>Dispatch must queue the selected command asynchronously or return false on refusal.</summary>
+    public SerialInstance(ProfileScope process, string application, string id, IScheduler queue, int capacity,
+        Func<ICommand, bool> dispatch)
+        : this(application, id, queue, capacity, dispatch, Open(process, application, id, queue, capacity, dispatch)) { }
+
+    private static readonly Func<ICommand, bool> QueueOnThreadPool = static command =>
+        ThreadPool.UnsafeQueueUserWorkItem(static item => item.Execute(), command, preferLocal: false);
+
+    private static ProfileScope Open(ProfileScope process, string application, string id, IScheduler queue, int capacity,
+        Func<ICommand, bool> dispatch)
     {
+        ArgumentNullException.ThrowIfNull(dispatch);
         Validate(process, application, id, queue, capacity, null);
         return process.OpenInstance();
     }
@@ -30,7 +41,7 @@ public sealed class SerialInstance<T, TResult> : IHandler<T, TResult>, IAsyncDis
         string application, string id, IScheduler queue, int capacity, int? requiredVersion = null)
     {
         Validate(process, application, id, queue, capacity, requiredVersion);
-        return new(application, id, queue, capacity, await process.OpenInstanceAsync().ConfigureAwait(false));
+        return new(application, id, queue, capacity, QueueOnThreadPool, await process.OpenInstanceAsync().ConfigureAwait(false));
     }
 
     private static void Validate(ProfileScope process, string application, string id, IScheduler queue,
@@ -44,8 +55,10 @@ public sealed class SerialInstance<T, TResult> : IHandler<T, TResult>, IAsyncDis
         process.RequireEntry<IHandler<T, TResult>>(requiredVersion, application);
     }
 
-    private SerialInstance(string application, string id, IScheduler queue, int capacity, ProfileScope scope)
+    private SerialInstance(string application, string id, IScheduler queue, int capacity,
+        Func<ICommand, bool> dispatch, ProfileScope scope)
     {
+        _dispatch = dispatch;
         _queue = queue;
         _capacity = capacity;
         _application = application;
@@ -63,8 +76,20 @@ public sealed class SerialInstance<T, TResult> : IHandler<T, TResult>, IAsyncDis
         {
             if (_closing || _pending >= _capacity) return Reject(Failure.Overloaded);
             var completion = new TaskCompletionSource<Outcome<TResult>>(TaskCreationOptions.RunContinuationsAsynchronously);
-            _queue.Add(new DispatchCommand(() => Invoke(context, command, completion)));
-            if (++_pending == 1) Schedule();
+            _waiting.Add(completion);
+            _pending++;
+            try
+            {
+                _queue.Add(new DispatchCommand(() => Invoke(context, command, completion)));
+                if (_pending == 1) Schedule();
+            }
+            catch (Exception error)
+            {
+                _waiting.Remove(completion);
+                _pending--;
+                FailScheduler(error);
+                throw;
+            }
             return new(completion.Task);
         }
     }
@@ -75,11 +100,26 @@ public sealed class SerialInstance<T, TResult> : IHandler<T, TResult>, IAsyncDis
     private void Schedule()
     {
         var next = _queue.Select();
-        ThreadPool.UnsafeQueueUserWorkItem(static item => item.Execute(), next, preferLocal: false);
+        if (!_dispatch(next))
+            throw new InvalidOperationException("Dispatch failed.");
+    }
+
+    // Add and Select may have mutated the scheduler before throwing. Never reuse it.
+    private void FailScheduler(Exception error)
+    {
+        _closing = true;
+        foreach (var item in _waiting) item.TrySetException(error);
+        _pending -= _waiting.Count;
+        _waiting.Clear();
+        if (_pending == 0) _drained.TrySetResult();
     }
 
     private async Task Invoke(CallContext context, T command, TaskCompletionSource<Outcome<TResult>> completion)
     {
+        lock (_gate)
+        {
+            if (!_waiting.Remove(completion)) return;
+        }
         try
         {
             context.Cancellation.ThrowIfCancellationRequested();
@@ -97,7 +137,11 @@ public sealed class SerialInstance<T, TResult> : IHandler<T, TResult>, IAsyncDis
         {
             lock (_gate)
             {
-                if (--_pending != 0) Schedule();
+                if (--_pending != 0)
+                {
+                    try { Schedule(); }
+                    catch (Exception error) { FailScheduler(error); }
+                }
                 else if (_closing) _drained.TrySetResult();
             }
         }

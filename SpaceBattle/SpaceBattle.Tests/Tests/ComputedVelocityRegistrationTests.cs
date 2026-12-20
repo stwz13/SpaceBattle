@@ -90,8 +90,8 @@ public class ComputedVelocityRegistrationTests
         var first = Item(10, 1);
         var second = Item(4, 2);
 
-        Ioc.Resolve<Lib.ICommand>(GeneratedNames.CommandDependency(typeof(CaptureVelocityCommand)), first).Execute();
-        Ioc.Resolve<Lib.ICommand>(GeneratedNames.CommandDependency(typeof(CaptureDisplacementCommand)), second).Execute();
+        Ioc.Resolve<global::Platform.Runtime.ICommand>(GeneratedNames.CommandDependency(typeof(CaptureVelocityCommand)), first).Execute();
+        Ioc.Resolve<global::Platform.Runtime.ICommand>(GeneratedNames.CommandDependency(typeof(CaptureDisplacementCommand)), second).Execute();
 
         Assert.Equal(new Vector(7, 7), first.Properties["VelocitySnapshot"]);
         Assert.Equal(new Vector(0, 4), second.Properties["DisplacementSnapshot"]);
