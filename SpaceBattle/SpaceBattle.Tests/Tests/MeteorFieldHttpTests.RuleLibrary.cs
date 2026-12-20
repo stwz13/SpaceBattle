@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.AspNetCore.TestHost;
 using System.Net.Http.Json;
 using System.Text.Json;
 using App;
@@ -8,6 +9,57 @@ namespace SpaceBattle.Tests;
 
 public sealed partial class MeteorFieldHttpTests
 {
+    [Theory]
+    [InlineData("invalid~name")]
+    [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    public async Task Publishing_Rejects_Invalid_Package_Identifiers(string name)
+    {
+        await using var host = new Factory(new TestClock());
+        using var caller = host.CreateClient();
+        caller.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", OperatorToken);
+
+        using var response = await caller.PutAsync($"/rule-library/plugins/{name}", new ByteArrayContent([]));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("versioned plugin identifier", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Publishing_Rejects_Large_Declared_Uploads_Before_Processing_The_Assembly()
+    {
+        await using var host = new Factory(new TestClock());
+        using var caller = host.CreateClient();
+        caller.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", OperatorToken);
+        using var content = new ByteArrayContent(new byte[8 * 1024 * 1024 + 1]);
+
+        using var response = await caller.PutAsync("/rule-library/plugins/large@1", content);
+
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Publishing_Rejects_Oversized_Streams_And_Leaves_No_Published_Package()
+    {
+        await using var host = new Factory(new TestClock());
+        using var caller = host.CreateClient();
+        caller.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", OperatorToken);
+        const string name = "large-test_plugin.v1@1";
+        using var body = new MemoryStream(new byte[8 * 1024 * 1024 + 1]);
+        var response = await host.Server.SendAsync(context =>
+        {
+            context.Request.Method = "PUT";
+            context.Request.Path = $"/rule-library/plugins/{name}";
+            context.Request.Headers.Authorization = $"Bearer {OperatorToken}";
+            context.Request.Body = body;
+        });
+
+        Assert.Equal(400, response.Response.StatusCode);
+        using var reader = new StreamReader(response.Response.Body);
+        Assert.Contains("upload size limit", await reader.ReadToEndAsync());
+        var library = await caller.GetFromJsonAsync<JsonElement>("/rule-library");
+        Assert.DoesNotContain(library.GetProperty("plugins").EnumerateArray(), entry => entry.GetString() == name);
+    }
+
     [Fact]
     public async Task Published_Packages_Are_Selected_Before_Start_And_Actions_Are_Limited_To_The_Agreed_List()
     {

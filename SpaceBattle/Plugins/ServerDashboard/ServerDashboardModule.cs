@@ -25,27 +25,24 @@ internal sealed class DashboardRoutes(DashboardMetrics metrics, DashboardAccess 
     {
         var routes = (IEndpointRouteBuilder)app;
         app.Lifetime.ApplicationStarted.Register(() => metrics.Http.RegisterRoutes(
-            routes.DataSources.SelectMany(source => source.Endpoints)
-                .Where(endpoint => endpoint is RouteEndpoint { RoutePattern.RawText: { } path } &&
-                    !path.StartsWith("/dashboard/", StringComparison.OrdinalIgnoreCase))));
+            routes.DataSources.SelectMany(source => source.Endpoints)));
 
         app.UseRouting();
-        app.Use(async (context, next) =>
-        {
-            if (context.Request.Path.StartsWithSegments("/dashboard"))
-            {
-                if (access.Allow(context)) await next(context);
-            }
-            else if (metrics.Http.FindRoute(context) is { } index)
-                await metrics.Http.Track(context, next, index);
-            else
-                await next(context);
-        });
+        app.Use(Dispatch);
 
         var dashboard = app.MapGroup("/dashboard");
         dashboard.MapGet("/api", (int? minutes, string? epoch, long? after, long? until) =>
             Results.Json(metrics.Read(Math.Clamp(minutes ?? 5, 1, 60), epoch, Math.Max(0, after ?? 0), until)));
         LoadLabEndpoints.Map(dashboard);
+    }
+
+    private Task Dispatch(HttpContext context, RequestDelegate next)
+    {
+        var dashboard = context.Request.Path.StartsWithSegments("/dashboard");
+        if (dashboard && !access.Allow(context)) return Task.CompletedTask;
+        if (!dashboard && metrics.Http.FindRoute(context) is { } index)
+            return metrics.Http.Track(context, next, index);
+        return next(context);
     }
 }
 
@@ -63,7 +60,7 @@ internal sealed class DashboardAccess
     {
         context.Response.Headers.CacheControl = "no-store";
         var local = IsLocal(context);
-        if (_keyHash is null ? !local : !local && !context.Request.IsHttps)
+        if (!local && (_keyHash is null || !context.Request.IsHttps))
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             return false;

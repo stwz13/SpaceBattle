@@ -47,8 +47,9 @@ internal sealed class BattleHistory
                 if (_last is { } last && last.Round == round && JsonNode.DeepEquals(last.Frame, frame)) return;
                 var size = Encoding.UTF8.GetByteCount(frame.ToJsonString()) + 64;
                 if (size > ByteLimit) return;
-                var at = Math.Max((long)Stopwatch.GetElapsedTime(_started).TotalMilliseconds, (_last?.At ?? -1) + 1);
-                var entry = new Entry((_last?.Step ?? 0) + 1, at, frame, size, Stopwatch.GetTimestamp(), round);
+                var (previousStep, previousTime) = _last is { } previous ? (previous.Step, previous.At) : (0L, -1L);
+                var at = Math.Max((long)Stopwatch.GetElapsedTime(_started).TotalMilliseconds, previousTime + 1);
+                var entry = new Entry(previousStep + 1, at, frame, size, Stopwatch.GetTimestamp(), round);
                 while (_frames.Count == FrameLimit || _bytes + size > ByteLimit)
                     _bytes -= _frames.Dequeue().Size;
                 _frames.Enqueue(entry);

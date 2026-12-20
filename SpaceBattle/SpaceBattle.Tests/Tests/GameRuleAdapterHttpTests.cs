@@ -89,6 +89,36 @@ public sealed class GameRuleAdapterHttpTests
         Assert.Throws<KeyNotFoundException>(() => fixture.Resolve<IRefuelSource>(key, OfKind("Ship")));
     }
 
+    [Fact]
+    public async Task Kind_adapter_overrides_the_default_only_for_its_kind_in_a_running_game()
+    {
+        var standard = Mock.Of<IExternalCharge>();
+        var specialized = Mock.Of<IExternalCharge>();
+        var module = new GameRuleAdapterModule([
+            RegisterIoCDependencyGameRuleAdapter.Explicit<IExternalCharge>(_ => standard),
+            RegisterIoCDependencyGameRuleAdapter.ForKind<IExternalCharge>("Tanker", _ => specialized)
+        ]);
+        var options = new ServerOptions
+        {
+            ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
+            World = { Games = ["demo"] }
+        };
+        var application = JwtServerComposition.Create(options, modules: [module]);
+        await application.Start();
+        try
+        {
+            await Assert.Single(application.Runtime.Games).Enqueue(() =>
+            {
+                var key = GeneratedNames.AdapterDependency(typeof(IExternalCharge));
+                IExternalCharge Resolve(string kind) => Ioc.Resolve<IExternalCharge>(key,
+                    new GameItem(new Dictionary<string, object> { ["Kind"] = kind }));
+                Assert.Same(specialized, Resolve("Tanker"));
+                Assert.Same(standard, Resolve("Ship"));
+            }).WaitAsync(Timeout);
+        }
+        finally { await application.Stop(); }
+    }
+
     private static void Configure(IServiceCollection services)
     {
         services.AddShared(new GameRuleSchemaView(typeof(IExternalCharge)));

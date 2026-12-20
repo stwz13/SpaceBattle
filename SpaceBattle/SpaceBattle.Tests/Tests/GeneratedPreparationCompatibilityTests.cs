@@ -16,19 +16,14 @@ public class GeneratedPreparationCompatibilityTests
 
     private static void Prepare(int mode, Type[] interfaces, Dependency[] dependencies)
     {
-        switch (mode)
-        {
-            case 0:
-                new RegisterIoCDependencyGeneratedStrategies(typeof(ReadHiddenCommand).Assembly, dependencies).Execute();
-                break;
-            case 1:
-                new RegisterIoCDependencyGeneratedStrategiesWithAdapters([typeof(ReadHiddenCommand).Assembly],
-                    interfaces, dependencies).Execute();
-                break;
-            default:
-                new RegisterIoCDependencyGeneratedAdapters(interfaces, dependencies).Execute();
-                break;
-        }
+        var assembly = typeof(ReadHiddenCommand).Assembly;
+        Action[] prepare =
+        [
+            () => new RegisterIoCDependencyGeneratedStrategies(assembly, dependencies).Execute(),
+            () => new RegisterIoCDependencyGeneratedStrategiesWithAdapters([assembly], interfaces, dependencies).Execute(),
+            () => new RegisterIoCDependencyGeneratedAdapters(interfaces, dependencies).Execute()
+        ];
+        prepare[mode]();
     }
 
     private static T Adapt<T>(IGameItem item) =>

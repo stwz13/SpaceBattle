@@ -20,15 +20,17 @@ internal sealed class BattleRecordingPlugin(BattleHistory history) : IGamePlugin
             var identity = new PlayerIdentity(participants[0], game, false);
             var recording = history.Open(game, participants);
             var rounds = services.Resolve<IBattleRounds>(BattleRoundDependencies.Rounds.Key);
-            return () =>
-            {
-                if (project(identity) is { } frame) recording.Add(frame, rounds.IsTurnDriven ? rounds.Number : null);
-            };
+            return () => CaptureFrame(recording, project(identity), rounds);
         });
         registration.RegisterMacroStep(BattleRoundDependencies.Maintenance, "Plugins.BattleReplay.BeforeMovement",
             BuildCapture, "Plugins.BattleReplay.CheckAbort", null);
         registration.RegisterMacroStep(BattleMechanicDependencies.Tick, "Plugins.BattleReplay.EndOfTick", BuildCapture,
             "Plugins.Battle.ResolveOutcome", null);
+    }
+
+    internal static void CaptureFrame(BattleHistory.Recording recording, System.Text.Json.Nodes.JsonObject? frame, IBattleRounds rounds)
+    {
+        if (frame is not null) recording.Add(frame, rounds.IsTurnDriven ? rounds.Number : null);
     }
 
     private static ICommand BuildCapture(IGamePluginServices services, object[] _) =>

@@ -72,6 +72,105 @@ public sealed class GamePluginRuntimeTests
     }
 
     [Fact]
+    public async Task Plugin_Restore_Rejects_Malformed_Package_Selections_And_Missing_Rule_Library()
+    {
+        await using var target = new RuntimeFixture(1);
+        var counter = GamePluginPackage.Prepare("counter", [new CounterPlugin()]);
+        using (target.Scope.Enter()) RegisterIoCDependencyGamePlugins.RegisterRestore(_ => counter);
+        var game = target.Runtime.Start("game");
+        await game.Enqueue(() =>
+        {
+            const string active = "Serialization.RestoreExtension.gamePlugins";
+            var malformed = new JsonNode[]
+            {
+                new JsonArray(" "),
+                new JsonArray("counter", "counter"),
+                new JsonArray()
+            };
+            foreach (var selection in malformed)
+            {
+                var invalid = Assert.Throws<FormatException>(() => Ioc.Resolve<Command>(active, selection).Execute());
+                Assert.Contains("Invalid game plugin package list", invalid.Message);
+            }
+
+            var pending = new JsonObject
+            {
+                ["packages"] = new JsonArray(),
+                ["plan"] = new JsonObject { ["actions"] = new JsonObject() }
+            };
+            const string staged = "Serialization.RestoreExtension.pendingGamePlugins";
+            Assert.Throws<FormatException>(() => Ioc.Resolve<Command>(staged, new JsonObject()).Execute());
+            var noLibrary = Assert.Throws<FormatException>(() => Ioc.Resolve<Command>(staged, pending).Execute());
+            Assert.Contains("No rule library", noLibrary.Message);
+            Assert.Empty(RegisterIoCDependencyGamePlugins.ReadConfiguration().Packages);
+        }).WaitAsync(Timeout);
+    }
+
+    [Fact]
+    public async Task Reapplying_The_Same_Package_Leaves_The_Active_Mechanic_In_Place()
+    {
+        await using var source = new RuntimeFixture(1);
+        var counter = GamePluginPackage.Prepare("counter", [new CounterPlugin()]);
+        var replacement = GamePluginPackage.Prepare("replacement", [new IncrementExtension()]);
+        var library = Configure(source, counter, replacement);
+        var game = source.Runtime.Start("game");
+        await game.Enqueue(() =>
+        {
+            InstallCounter(library, counter);
+            Tick();
+            var state = ReadCounter();
+
+            RegisterIoCDependencyGamePlugins.Activate(counter);
+
+            Assert.Same(state, ReadCounter());
+            Assert.Equal(1, state.Value);
+            Assert.Equal(counter.Name,
+                Assert.Single(RegisterIoCDependencyGamePlugins.ReadConfiguration().Packages));
+        }).WaitAsync(Timeout);
+    }
+
+    [Fact]
+    public async Task Live_Rule_Changes_Cannot_Remove_Packages_Or_Change_Parameter_Keys_Or_Values()
+    {
+        await using var source = new RuntimeFixture(1);
+        var counter = GamePluginPackage.Prepare("counter", [new CounterPlugin()]);
+        var replacement = GamePluginPackage.Prepare("replacement", [new IncrementExtension()]);
+        var library = Configure(source, counter, replacement);
+        var game = source.Runtime.Start("game");
+        await game.Enqueue(() =>
+        {
+            GameRulePlan Plan(string[] packages, params (string Name, int Value)[] parameters) =>
+                library.Prepare(new GameActionRules(new Dictionary<string, string[]>(),
+                    parameters.ToDictionary(pair => pair.Name, pair => JsonSerializer.SerializeToElement(pair.Value)),
+                    plugins: packages));
+
+            var start = Plan([counter.Name], ("limit", 5));
+            RegisterIoCDependencyGamePlugins.Apply(start, running: false);
+
+            var removal = Assert.Throws<InvalidOperationException>(() =>
+                RegisterIoCDependencyGamePlugins.Apply(Plan([]), running: true));
+            Assert.Contains("cannot be removed", removal.Message);
+
+            var rename = Assert.Throws<InvalidOperationException>(() =>
+                RegisterIoCDependencyGamePlugins.Apply(Plan([counter.Name], ("other", 5)), running: true));
+            Assert.Contains("parameters", rename.Message);
+
+            var edit = Assert.Throws<InvalidOperationException>(() =>
+                RegisterIoCDependencyGamePlugins.Apply(Plan([counter.Name], ("limit", 8)), running: true));
+            Assert.Contains("parameters", edit.Message);
+
+            var addition = Assert.Throws<InvalidOperationException>(() =>
+                RegisterIoCDependencyGamePlugins.Apply(Plan([counter.Name], ("limit", 5), ("other", 8)), running: true));
+            Assert.Contains("parameters", addition.Message);
+
+            Assert.Same(start.Rules, RegisterIoCDependencyGamePlugins.ReadConfiguration().Rules);
+            var same = Plan([counter.Name], ("limit", 5));
+            RegisterIoCDependencyGamePlugins.Apply(same, running: true);
+            Assert.Same(same.Rules, RegisterIoCDependencyGamePlugins.ReadConfiguration().Rules);
+        }).WaitAsync(Timeout);
+    }
+
+    [Fact]
     public async Task Rejected_Registrations_And_A_Failed_Tick_Preserve_The_Active_Mechanic()
     {
         await using var source = new RuntimeFixture(1);
@@ -97,6 +196,61 @@ public sealed class GamePluginRuntimeTests
             Assert.Equal(1, state.Value);
             Tick();
             Assert.Equal(11, state.Value);
+        }).WaitAsync(Timeout);
+    }
+
+    [Theory]
+    [InlineData("Plugins.Missing", null)]
+    [InlineData(null, "Plugins.Missing")]
+    [InlineData("Plugins.Counter.Step", "Plugins.Counter.Step")]
+    public async Task Invalid_step_order_preserves_the_active_macro(string? after, string? before)
+    {
+        await using var runtime = new RuntimeFixture(1);
+        var counter = GamePluginPackage.Prepare("counter", [new CounterPlugin()]);
+        var invalid = GamePluginPackage.Prepare("invalid", [new GameMechanic(registration =>
+            registration.RegisterMacroStep(Increment, "Plugins.Tests.Ordered", (_, _) => new CallbackCommand(() => { }),
+                after, before))]);
+        var library = Configure(runtime, counter, invalid);
+        var game = runtime.Runtime.Start("game");
+        await game.Enqueue(() =>
+        {
+            InstallCounter(library, counter);
+            Assert.Throws<InvalidOperationException>(() => RegisterIoCDependencyGamePlugins.Activate(invalid));
+            Tick();
+            Assert.Equal(1, ReadCounter().Value);
+        }).WaitAsync(Timeout);
+    }
+
+    [Fact]
+    public async Task Game_rejects_direct_action_installation_and_wrong_macro_argument_count()
+    {
+        await using var runtime = new RuntimeFixture(1);
+        var actions = GamePluginPackage.Prepare("action", [new GameMechanic(registration =>
+            registration.RegisterAction(new GamePluginAction("move", ["step"], ["step"])))]);
+        var counter = GamePluginPackage.Prepare("counter", [new CounterPlugin()]);
+        var library = Configure(runtime, counter, actions);
+        await runtime.Runtime.Start("game").Enqueue(() =>
+        {
+            InstallCounter(library, counter);
+            Assert.Throws<InvalidOperationException>(() => RegisterIoCDependencyGamePlugins.Activate(actions));
+            Assert.Throws<ArgumentException>(() => RegisterIoCDependencyGamePlugins.ExecuteMacro(Increment, 1));
+            Assert.Equal(0, ReadCounter().Value);
+        }).WaitAsync(Timeout);
+    }
+
+    [Fact]
+    public async Task Null_service_factory_result_is_rejected_at_resolution()
+    {
+        var key = GamePluginService<string>.Declare("Plugins.Tests.Missing");
+        var package = GamePluginPackage.Prepare("missing", [new GameMechanic(registration =>
+            registration.RegisterService(key, _ => null!))]);
+        await using var runtime = new RuntimeFixture(1);
+        var game = runtime.Runtime.Start("game");
+        await game.Enqueue(() => RegisterIoCDependencyGamePlugins.Activate(package)).WaitAsync(Timeout);
+        await game.Enqueue(() =>
+        {
+            var failure = Assert.Throws<InvalidOperationException>(() => Ioc.Resolve<string>(key.Key));
+            Assert.Contains(key.Key, failure.Message);
         }).WaitAsync(Timeout);
     }
 

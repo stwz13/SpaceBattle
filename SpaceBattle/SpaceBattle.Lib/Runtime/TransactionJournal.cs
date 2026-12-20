@@ -39,17 +39,13 @@ internal sealed class TransactionJournal : ITransactionUndo
             if (undoErrors.Count > 0)
                 _failure = new TransactionRollbackException(actionError, undoErrors);
 
-            if (_failure is not null)
+            if (_failure is null) throw;
+            if (root)
             {
-                if (root)
-                {
-                    try { stopGame(); }
-                    catch (Exception error) { _failure = new TransactionRollbackException(_failure, [error]); }
-                }
-                throw _failure;
+                try { stopGame(); }
+                catch (Exception error) { _failure = new TransactionRollbackException(_failure, [error]); }
             }
-
-            throw;
+            throw _failure;
         }
         finally
         {

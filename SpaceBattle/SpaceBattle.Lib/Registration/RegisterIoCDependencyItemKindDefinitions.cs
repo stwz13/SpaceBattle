@@ -5,11 +5,13 @@ namespace SpaceBattle.Lib;
 
 public sealed class RegisterIoCDependencyItemKindDefinitions(string? path, IReadOnlyDictionary<string, string[]> schemas) : ICommand
 {
+    public string BuiltInDirectory { get; init; } = ItemKindDefinitions.DefaultPath;
+
     public void Execute()
     {
         var codec = Ioc.Resolve<IValueCodec>(SerializationDependencies.Codec);
         var input = Ioc.Resolve<IGameInputFacade>(GameInputDependencies.Facade);
-        var declared = ItemKindDefinitions.LoadCatalog(path, codec, input);
+        var declared = ItemKindDefinitions.LoadCatalog(BuiltInDirectory, path, codec, input);
         IItemKindDefinitions definitions = new ItemKindDefinitions(declared);
         var factory = new DefinedGameItemFactory(Ioc.Resolve<IGameItemFactory>(GameItemFactoryDependencies.Factory), definitions);
 

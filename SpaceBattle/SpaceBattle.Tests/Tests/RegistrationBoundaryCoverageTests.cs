@@ -10,6 +10,93 @@ namespace SpaceBattle.Tests;
 public sealed class RegistrationBoundaryCoverageTests
 {
     [Fact]
+    public void Whitelist_rejects_blank_names_before_registration()
+    {
+        Assert.Throws<ArgumentException>(() => new RegisterIoCDependencyCommandWhitelist(["move", " "]).Execute());
+    }
+
+    [Fact]
+    public async Task Runtime_factories_reject_extra_arguments_and_support_an_empty_server()
+    {
+        await using var fixture = new RuntimeFixture();
+        using (fixture.Scope.Enter())
+        {
+            Assert.Throws<InvalidOperationException>(() => new RegisterIoCDependencyThreadRemoval().Execute());
+            new RegisterIoCDependencyGameTransfer().Execute();
+            new RegisterIoCDependencyRebalancing().Execute();
+        }
+        Assert.Throws<ArgumentException>(() => fixture.Resolve<object>(GameDependencies.Queue, "extra"));
+        Assert.Throws<ArgumentException>(() => fixture.Resolve<object>(ItemDependencies.Creator, "extra"));
+        Assert.Throws<ArgumentException>(() => fixture.Resolve<object>(RuntimeDependencies.SnapshotAndStop));
+        await fixture.Resolve<Task>(RebalanceDependencies.Rebalance).WaitAsync(TimeSpan.FromSeconds(10));
+        var snapshots = await fixture.Resolve<Task<IReadOnlyDictionary<string, string>>>(
+            RuntimeDependencies.SnapshotAndStop, new MemorySnapshotStore(new())).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Empty(snapshots);
+        Assert.False(fixture.Runtime.Server.IsRunning);
+    }
+
+    [Fact]
+    public async Task Configured_step_rejects_bad_inputs_and_uses_defaults_until_overridden()
+    {
+        await using var runtime = new RuntimeFixture();
+        using var scope = runtime.Scope.Enter();
+        var values = new Dictionary<string, JsonElement>();
+        Ioc.Resolve<App.ICommand>("IoC.Register", "GameRules.ParameterValues",
+            (Func<object[], object>)(_ => values)).Execute();
+        var factory = new Mock<IConfiguredRuleCommandFactory<string, int>>();
+        var command = new EmptyCommand();
+        factory.Setup(f => f.Create("target", It.IsAny<int>())).Returns(command);
+        var step = RegisterIoCDependencyRuleCommand.For<string, string, int>(
+            "Speed", input => input, factory.Object, value => value.GetInt32(), 3);
+        step.Execute();
+        var create = Ioc.Resolve<Func<object[], Command>>("GameRules.Steps.Speed.Factory");
+        Assert.Throws<ArgumentException>(() => create([]));
+        Assert.Throws<ArgumentException>(() => create([12]));
+        Assert.Same(command, create(["target"]));
+        values.Add(step.Parameter!.Name, JsonSerializer.SerializeToElement(5));
+        Assert.Same(command, create(["target"]));
+        factory.Verify(f => f.Create("target", 3), Times.Once);
+        factory.Verify(f => f.Create("target", 5), Times.Once);
+    }
+
+    [Fact]
+    public async Task Startup_skips_existing_games_and_starts_the_others_when_admission_is_optional()
+    {
+        var runtime = new Mock<IGameRuntime>();
+        runtime.SetupGet(r => r.Server).Returns(Mock.Of<IServer>());
+        runtime.SetupGet(r => r.Games).Returns([Mock.Of<IManagedGameHost>(g => g.Id == "existing")]);
+        var options = new ServerOptions { World = { Games = ["existing", "new"] } };
+        var application = new ServerApplication(runtime.Object, Mock.Of<IPlayerTokenValidator>(),
+            _ => Mock.Of<IMessageReceiver>(), new MemorySnapshotStore(new()), options, new object());
+        Assert.Null(application.Denial("new"));
+        await application.Start();
+        runtime.Verify(r => r.Start("existing"), Times.Never);
+        runtime.Verify(r => r.Start("new"), Times.Once);
+    }
+
+    [Fact]
+    public void Runtime_Composition_Rejects_Missing_Required_Dependencies()
+    {
+        Assert.Throws<ArgumentNullException>("actions", () => RegisterIoCDependencyActionConfigurations.FromEntries(null!));
+        Assert.Throws<ArgumentNullException>("input", () => GameObjectRuleSchema.Load("unused", null, null, null!));
+        Assert.Throws<ArgumentNullException>("optionalProperties", () => new RegisterIoCDependencyGameSnapshot(null!));
+        Assert.Throws<ArgumentNullException>("tracks", () => new RegisterIoCDependencyOrderReceipts(null, null!));
+        Assert.Throws<ArgumentNullException>("prepare", () => new GameRulePreviewReader(null!));
+        Assert.Throws<ArgumentNullException>("directory", () => new DirectoryActionConfigurationSource(null!));
+        Assert.Throws<ArgumentNullException>("gate", () => new GameHostLifecycle(null!));
+        ExtensionDependencyBranchTests.VerifyGuards("GameTickCommand",
+            [(Func<Command>)(() => new EmptyCommand()), (Action)(() => { })], "compose", "completed");
+        ExtensionDependencyBranchTests.VerifyGuards("GameActivationWithCleanup",
+            [Mock.Of<IGameActivation>(), (Func<Task>)(() => Task.CompletedTask)], "activation", "cleanup");
+        ExtensionDependencyBranchTests.VerifyGuards("RegisterIoCDependencyErrorPolicy",
+            [new Dictionary<Type, (ErrorAction, int)>(), Mock.Of<ILog>(), (Func<IMessage, IErrorRecovery, IErrorRecovery>)((_, recovery) => recovery)], "decorate");
+        ExtensionDependencyBranchTests.VerifyGuards("RegisterIoCDependencyServerRuntime",
+            [new WorldOptions(), new QueueOptions(), new PlacementOptions(), Mock.Of<IGameIdAdmission>()], "admission");
+        ExtensionDependencyBranchTests.VerifyGuards("RegisterIoCDependencyServerPolicies",
+            [new AuthorizationOptions(), Mock.Of<ILog>(), (Func<IMessage, IErrorRecovery, IErrorRecovery>)((_, recovery) => recovery)], "recovery");
+    }
+
+    [Fact]
     public void A_Catalog_Without_An_Object_Schema_Still_Processes_Its_Known_Handlers()
     {
         var handler = new Mock<IGameRuleParameter>(MockBehavior.Strict);

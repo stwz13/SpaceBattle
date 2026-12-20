@@ -50,10 +50,13 @@ public partial class PeerTransferHttpTests
         using var reply = await result.WaitAsync(Timeout);
         Assert.Equal(HttpStatusCode.OK, reply.StatusCode);
         Assert.Equal("17", await reply.Content.ReadAsStringAsync());
-        using var loop = new HttpRequestMessage(HttpMethod.Get, "/games/demo/state");
-        loop.Headers.Add("X-Game-Transfer-Hops", "8");
-        using var rejected = await client.SendAsync(loop);
-        Assert.Equal(HttpStatusCode.LoopDetected, rejected.StatusCode);
+        foreach (var hops in new[] { "8", "-1", "invalid" })
+        {
+            using var loop = new HttpRequestMessage(HttpMethod.Get, "/games/demo/state");
+            loop.Headers.Add("X-Game-Transfer-Hops", hops);
+            using var rejected = await client.SendAsync(loop);
+            Assert.Equal(HttpStatusCode.LoopDetected, rejected.StatusCode);
+        }
         using var unauthorized = await client.GetAsync("/games/demo/result");
         Assert.Equal(HttpStatusCode.Unauthorized, unauthorized.StatusCode);
     }
@@ -102,6 +105,45 @@ public partial class PeerTransferHttpTests
             Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         }
         finally { File.Delete(path); }
+    }
+
+    [Theory]
+    [InlineData("/games/demo/result", true)]
+    [InlineData("https://peer.example/games/demo/result", false)]
+    public async Task Transferred_Reads_Preserve_Only_Relative_Peer_Redirects(string destination, bool retained)
+    {
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        try
+        {
+            await File.WriteAllTextAsync(path, """{"demo":{"Destination":"target","Committed":true}}""");
+            await using var source = new Host("demo", () => new RedirectPeer(destination), routesPath: path);
+            using var client = source.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+            {
+                AllowAutoRedirect = false,
+            });
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/games/demo/state");
+            request.Headers.Add("X-Game-Transfer-Hops", "1");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Basic", "dGVzdA==");
+
+            using var response = await client.SendAsync(request);
+
+            Assert.Equal(HttpStatusCode.TemporaryRedirect, response.StatusCode);
+            Assert.Equal(retained ? destination : null, response.Headers.Location?.OriginalString);
+        }
+        finally { File.Delete(path); }
+    }
+
+    private sealed class RedirectPeer(string destination) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Assert.Equal("2", Assert.Single(request.Headers.GetValues("X-Game-Transfer-Hops")));
+            Assert.Null(request.Headers.Authorization);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.TemporaryRedirect)
+            {
+                Headers = { Location = new Uri(destination, UriKind.RelativeOrAbsolute) }
+            });
+        }
     }
 
     private sealed class FuelProjection(IServerApplication server) : IHttpGameProjectionFallback

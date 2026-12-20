@@ -38,7 +38,7 @@ internal sealed class AutomaticProgramBattleMechanic(Func<IPlayerProgramStore, I
             var battle = new AutomaticProgramBattle(gameId, players, store,
                 new SessionAutomaticProgramOrders(sessions, dispatcher, report), report,
                 services.Resolve<IBattleRoundControl>(BattleRoundDependencies.Control.Key),
-                services.Resolve<HumanRoundOrders>(HumanOrders.Key), sources);
+                services.Resolve<IHumanRoundOrders>(HumanOrders.Key), sources);
             return new SessionAutomaticProgramBattle(battle, sessions, gameId, clock, interval, report);
         });
         registration.RegisterLifecycle(services =>

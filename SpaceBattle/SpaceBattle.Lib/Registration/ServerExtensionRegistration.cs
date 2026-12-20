@@ -12,7 +12,8 @@ public sealed partial class ServerExtensionRegistration
 
     internal void UseNamedErrorActions(NamedErrorActions actions)
     {
-        NamedActions = actions ?? throw new ArgumentNullException(nameof(actions));
+        ArgumentNullException.ThrowIfNull(actions);
+        NamedActions = actions;
         if (actions.Handles(FailureSite.Order))
             _recovery.Insert(0, (message, standard) => new NamedOrderErrorRecovery(standard, actions, message.GameId));
     }

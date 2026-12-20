@@ -5,28 +5,17 @@ namespace SpaceBattle.Http;
 
 internal sealed class DiagnosticProgramProcess(TimeSpan drainTimeout) : IProgramProcessDiagnostics
 {
-    private readonly ProgramProcess _process = new(drainTimeout);
+    private readonly ProgramProcess _process = new(drainTimeout, Process.Start);
 
     public Task<(int ExitCode, string Output)> Run(string executable, IEnumerable<string> arguments, string input,
         int outputLimit, CancellationToken cancellationToken) =>
         _process.Run(executable, arguments, input, outputLimit, cancellationToken);
 
-
     public async Task<(int ExitCode, string Output, string Error)> RunWithError(string executable,
         IEnumerable<string> arguments, string input, int outputLimit, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var start = new ProcessStartInfo(executable)
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardInputEncoding = new UTF8Encoding(false)
-        };
-        foreach (var argument in arguments) start.ArgumentList.Add(argument);
-        using var process = Process.Start(start) ?? throw new InvalidOperationException("The container client could not start.");
+        using var process = _process.Start(executable, arguments);
         var write = Write(process, input, cancellationToken);
         var errors = ReadError(process.StandardError.BaseStream, cancellationToken);
         try

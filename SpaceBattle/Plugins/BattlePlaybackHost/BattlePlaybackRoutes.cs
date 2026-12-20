@@ -31,7 +31,7 @@ internal sealed class BattlePlaybackRoutes(BattleHistory history) : IHttpRouteMo
             }));
     }
 
-    private static IResult Abort(PlayerIdentity player)
+    internal static IResult Abort(PlayerIdentity player)
     {
         if (!ScopeExecution.TryResolve<IReadOnlyList<string>>(GamePluginDependencies.Participants, out var participants)
             || !participants.Contains(player.PlayerId, StringComparer.Ordinal))

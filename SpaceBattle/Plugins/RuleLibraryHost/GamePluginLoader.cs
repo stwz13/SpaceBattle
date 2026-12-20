@@ -28,12 +28,14 @@ internal sealed class GamePluginLoader(IConfiguration configuration, PublishedPl
 
     public GamePluginPackage Load(string name)
     {
-        if (_installed.TryGetValue(name, out var provided))
-        {
-            if (Configured.Any(entry => entry.Key == name) || published.Names().Contains(name, StringComparer.Ordinal))
-                throw new InvalidOperationException($"More than one source provides game plugin '{name}'.");
-            return provided;
-        }
+        if (!_installed.TryGetValue(name, out var provided)) return LoadAssembly(name);
+        if (Configured.Any(entry => entry.Key == name) || published.Names().Contains(name, StringComparer.Ordinal))
+            throw new InvalidOperationException($"More than one source provides game plugin '{name}'.");
+        return provided;
+    }
+
+    private GamePluginPackage LoadAssembly(string name)
+    {
         var package = _packages.GetOrAdd(name, id => new Lazy<GamePluginPackage>(() => Read(id, Find(id))));
         try { return package.Value; }
         catch

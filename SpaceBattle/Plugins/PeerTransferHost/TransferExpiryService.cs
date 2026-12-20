@@ -7,8 +7,12 @@ internal sealed class TransferExpiryService(ITransferExpiry expiry, PeerTransfer
         using var timer = new PeriodicTimer(options.RequestTimeout, clock);
         try
         {
-            while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
+            // Cancellation interrupts the wait before this method disposes the timer.
+            while (true)
+            {
+                await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false);
                 expiry.Expire();
+            }
         }
         finally { expiry.AbortPending(); }
     }

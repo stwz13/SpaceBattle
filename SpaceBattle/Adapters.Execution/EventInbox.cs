@@ -10,14 +10,12 @@ public sealed class EventInbox(string directory) : IEventSink
         var path = Path.Combine(_root, Wire.Hash(eventId));
         using var guard = FileStore.Acquire(path + ".lock");
         var data = Wire.Write(new { eventId, name, version });
-        if (File.Exists(path))
+        void Verify(string stored)
         {
-            if (File.ReadAllText(path) != data) throw new InvalidDataException();
-            return;
+            if (stored != data) throw new InvalidDataException();
         }
-        FileStore.Publish(path, System.Text.Encoding.UTF8.GetBytes(data), bytes =>
-        {
-            if (System.Text.Encoding.UTF8.GetString(bytes) != data) throw new InvalidDataException();
-        });
+
+        if (File.Exists(path)) Verify(File.ReadAllText(path));
+        else FileStore.Publish(path, System.Text.Encoding.UTF8.GetBytes(data), bytes => Verify(System.Text.Encoding.UTF8.GetString(bytes)));
     }
 }

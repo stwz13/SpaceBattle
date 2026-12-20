@@ -30,9 +30,8 @@ internal static class GameActionRulesSnapshot
                 var participants = data["fleetParticipants"]?.Deserialize<string[]>() ?? [];
                 if (data.Any(field => field.Key != "fleetParticipants" && !RuleFields.Contains(field.Key)))
                     throw new FormatException("Unexpected fields in the game rules snapshot.");
-                var rules = new JsonObject();
-                foreach (var name in RuleFields)
-                    if (data.TryGetPropertyValue(name, out var value)) rules[name] = value?.DeepClone();
+                var rules = data.DeepClone().AsObject();
+                rules.Remove("fleetParticipants");
                 var input = App.Ioc.Resolve<IGameInputFacade>(GameInputDependencies.Facade);
                 restore(GameInputCompatibility.ToRules(input.ReadRules(rules.ToJsonString())), participants);
             }) : throw new FormatException("Expected an action rules object."), priority: -2);

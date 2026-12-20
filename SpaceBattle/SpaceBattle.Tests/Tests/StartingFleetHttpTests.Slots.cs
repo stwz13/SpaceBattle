@@ -44,11 +44,12 @@ public sealed partial class StartingFleetHttpTests
     }
 
     [Theory]
-    [InlineData("null")]
     [InlineData("""{"player":"other","slot":1,"properties":{"Fuel":5}}""")]
     [InlineData("""{"player":"p1","slot":0,"properties":{"Fuel":5}}""")]
     [InlineData("""{"player":"p1","slot":3,"properties":{"Fuel":5}}""")]
     [InlineData("""{"player":"p1","slot":1,"properties":{}}""")]
+    [InlineData("""{"player":"p1","slot":1,"properties":null}""")]
+    [InlineData("null")]
     [InlineData("""{"player":"p1","slot":1,"properties":{"Owner":"p2"}}""")]
     [InlineData("""{"player":"p1","slot":1,"properties":{"Fuel":101}}""")]
     [InlineData("""{"player":"p1","slot":1,"properties":{"Fuel":1}},{"player":"p1","slot":1,"properties":{"Ammo":2}}""")]

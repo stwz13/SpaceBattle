@@ -27,7 +27,8 @@ internal sealed class RequestDispatcher : IEndpoint, IAsyncDisposable
         _recovery = recovery;
         _observer = observer;
         _capacity = capacity;
-        _arguments = arguments ?? throw new ArgumentNullException(nameof(arguments));
+        ArgumentNullException.ThrowIfNull(arguments);
+        _arguments = arguments;
         _queue = new(root, journalAccess.Address.Application, journalAccess.Address.Instance, new QueueScheduler(), capacity);
     }
 
@@ -62,12 +63,11 @@ internal sealed class RequestDispatcher : IEndpoint, IAsyncDisposable
 
     private T Retry<T>(Func<T> operation)
     {
-        foreach (var attempt in Enumerable.Range(1, 3))
+        for (var attempt = 1; ; attempt++)
         {
             try { return operation(); }
             catch (IOException) when (attempt < 3) { _observer.Measure("storage.retry", 1); }
         }
-        throw new IOException();
     }
 
     private Reply Process(string subject, Request request)

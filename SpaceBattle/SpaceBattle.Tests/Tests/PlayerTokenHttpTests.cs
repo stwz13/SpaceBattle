@@ -162,6 +162,20 @@ public sealed class PlayerTokenHttpTests
         Assert.Equal(new PlayerIdentity("p2", Game, false), await application.Tokens.Validate(token));
     }
 
+    [Fact]
+    public async Task Verified_Player_Without_Configured_Game_Access_Cannot_Receive_A_Token()
+    {
+        await using var original = new Factory(configureAccounts: false);
+        await using var host = original.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.AddShared<IPlayerCredentialVerifier, ExternalCredentials>()));
+        using var client = host.CreateClient();
+
+        using var response = await client.PostAsJsonAsync(IssuePath,
+            new { login = "external", password = FirstPassword, game = Game });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
     private static async Task<string> SignIn(HttpClient client, object request)
     {
         using var response = await client.PostAsJsonAsync(IssuePath, request);

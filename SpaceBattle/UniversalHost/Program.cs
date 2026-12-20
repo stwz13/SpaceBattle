@@ -11,17 +11,19 @@ foreach (var module in packages.Modules) builder.Add(module);
 await using var root = await builder.Build().StartAsync();
 var address = new Address(packages.ApplicationId, profile.Tenant, profile.Instance);
 using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
-IJournalStore store;
-if (Uri.TryCreate(args[1], UriKind.Absolute, out var url) && !url.IsFile)
+IJournalStore OpenStore(string location)
 {
+    if (!Uri.TryCreate(location, UriKind.Absolute, out var url) || url.IsFile)
+        return new FileStore(location);
     if (url.Scheme != Uri.UriSchemeHttps && !(url.IsLoopback && url.Scheme == Uri.UriSchemeHttp))
         throw new ArgumentException("Registry requires HTTPS.");
     client.BaseAddress = url;
     var token = Environment.GetEnvironmentVariable("REGISTRY_TOKEN") ?? throw new InvalidOperationException("Missing node credential.");
     client.DefaultRequestHeaders.Authorization = new("Bearer", token);
-    store = new RemoteStore(client);
+    return new RemoteStore(client);
 }
-else store = new FileStore(args[1]);
+
+var store = OpenStore(args[1]);
 var subject = args[2];
 var snapshots = new ModuleSnapshots(root.Get<IApplication>());
 var access = root.GetOptional<IAccess>() ?? new LocalAccess();

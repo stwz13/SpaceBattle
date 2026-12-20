@@ -7,6 +7,67 @@ public class GameRuleParameterTests
 {
     private static readonly GameRuleParameterCatalog BattleParameters = new([new ShipSpeedRule(), new ProjectileSettingsRule()]);
 
+    [Fact]
+    public void Mixed_Rules_Use_Only_Their_Declared_Phases_In_Parameter_Order()
+    {
+        var calls = new List<string>();
+        var catalog = new GameRuleParameterCatalog([
+            new StartupRule("a", calls), new BasicRule("b", calls), new StartupRule("c", calls)
+        ]);
+        IGameRuleValidation validation = catalog;
+        IGameRuleInstallation installation = catalog;
+        var parameters = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(
+            """{"c":3,"unknown":0,"b":2,"a":1}""")!;
+
+        validation.ValidateRoster(parameters, ["p"]);
+        installation.Install(parameters);
+        installation.Initialize(parameters, ["p"]);
+
+        Assert.Equal(new[]
+        {
+            "roster c 3 p", "roster a 1 p",
+            "validate c 3", "validate b 2", "validate a 1",
+            "install c 3", "install b 2", "install a 1",
+            "start c 3 p", "start a 1 p"
+        }, calls);
+    }
+
+    private class BasicRule(string name, List<string> calls) : IGameRuleParameter
+    {
+        public string Name { get; } = name;
+        protected List<string> Calls { get; } = calls;
+        public void Validate(JsonElement value) => Calls.Add($"validate {Name} {value}");
+        public void Install(JsonElement value) => Calls.Add($"install {Name} {value}");
+    }
+
+    private sealed class StartupRule(string name, List<string> calls)
+        : BasicRule(name, calls), IRosterGameRuleParameter, IStartingGameRuleParameter
+    {
+        public void ValidateRoster(JsonElement value, IReadOnlyList<string> participants)
+            => Calls.Add($"roster {Name} {value} {participants.Single()}");
+
+        public void Initialize(JsonElement value, IReadOnlyList<string> participants)
+            => Calls.Add($"start {Name} {value} {participants.Single()}");
+    }
+
+    [Fact]
+    public void Custom_Schema_Handles_Only_Supported_Fields_Without_A_Registered_Rule()
+    {
+        var calls = new List<string>();
+        var catalog = new GameRuleParameterCatalog([new BasicRule("named", calls)], new TestSchema(calls));
+        catalog.Install(JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(
+            """{"named":1,"field":2,"ignored":3}""")!);
+
+        Assert.Equal(new[] { "validate named 1", "check field 2", "install named 1", "set field 2" }, calls);
+    }
+
+    private sealed class TestSchema(List<string> calls) : IGameObjectRuleSchema
+    {
+        public bool Supports(string name) => name != "ignored";
+        public void Validate(string name, JsonElement value) => calls.Add($"check {name} {value}");
+        public void Install(string name, JsonElement value) => calls.Add($"set {name} {value}");
+    }
+
     [Theory]
     [InlineData("""{"speed":8}""")]
     [InlineData("""{"speed":-1,"damage":4}""")]

@@ -11,11 +11,14 @@ internal sealed class GeneratedCollisionCatalog(
         (trees.SelectMany(row => row).Max(tree => Math.Max(-tree.Bounds.MinX, tree.Bounds.MaxX)) + 1) / 2,
         (trees.SelectMany(row => row).Max(tree => Math.Max(-tree.Bounds.MinY, tree.Bounds.MaxY)) + 1) / 2);
 
-    public static GeneratedCollisionCatalog Load(JsonElement settings)
+    public static GeneratedCollisionCatalog Load(JsonElement settings) =>
+        Load(settings, () => typeof(GeneratedCollisionCatalog).Assembly.GetManifestResourceStream("SpaceBattle.CollisionTrees.json"));
+
+    internal static GeneratedCollisionCatalog Load(JsonElement settings, Func<Stream?> openEmbedded)
     {
         using var stream = settings.ValueKind == JsonValueKind.Object && settings.TryGetProperty("catalogPath", out var path)
             ? File.OpenRead(Path.GetFullPath(path.GetString()!, AppContext.BaseDirectory))
-            : typeof(GeneratedCollisionCatalog).Assembly.GetManifestResourceStream("SpaceBattle.CollisionTrees.json")
+            : openEmbedded()
                 ?? throw new InvalidOperationException("The generated collision catalog is missing.");
         return Read(stream);
     }

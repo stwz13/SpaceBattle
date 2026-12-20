@@ -1,10 +1,24 @@
 using SpaceBattle.Lib;
+using Moq;
 
 namespace SpaceBattle.Tests;
 
 public class GameItemFactoryTests
 {
     private readonly IGameItemFactory _factory = new GameItemFactory();
+
+    [Fact]
+    public void Items_Without_A_Kind_Keep_Their_Original_Properties()
+    {
+        var definitions = new Mock<IItemKindDefinitions>(MockBehavior.Strict);
+        var factory = Assert.IsAssignableFrom<IGameItemFactory>(
+            ExtensionDependencyBranchTests.CreateLib("DefinedGameItemFactory", [_factory, definitions.Object]));
+
+        var item = factory.Create(new Dictionary<string, object> { ["Value"] = 1 });
+
+        Assert.Equal(1, item.GetProperty("Value"));
+        definitions.VerifyNoOtherCalls();
+    }
 
     [Fact]
     public void Empty_Item_Allows_Adding_And_Replacing_Properties()

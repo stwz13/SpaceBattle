@@ -10,10 +10,10 @@ internal sealed class GamePluginScope(GameScope game, IGamePluginConfigurationBu
 {
     public GamePluginScope(GameScope game) : this(game, new GamePluginConfigurationBuilder(game)) { }
 
-    private Configuration _active = new(game ?? throw new ArgumentNullException(nameof(game)), [], null,
+    private Configuration _active = new(game, [], null,
         new Dictionary<string, GamePluginSnapshotSection>(StringComparer.Ordinal), null, []);
     private Configuration? _pending;
-    private readonly IGamePluginConfigurationBuilder _builder = builder ?? throw new ArgumentNullException(nameof(builder));
+    private readonly IGamePluginConfigurationBuilder _builder = builder;
     private readonly Services _services = new();
     private readonly GameMechanicActivation _activation = new();
     private GameActionRules? _rules;
@@ -28,9 +28,11 @@ internal sealed class GamePluginScope(GameScope game, IGamePluginConfigurationBu
     public IDisposable Enter() => Volatile.Read(ref _active).Scope.Enter();
 
     public string[] PackageNames() => _active.Packages.Select(package => package.Name).ToArray();
-    public JsonNode? Versions() => _active.Packages.Length == 0 && _active.Plan?.AvailableActions is null && _pending == null
+    private bool HasActiveConfiguration => _active.Packages.Length != 0 || _active.Plan is not null;
+
+    public JsonNode? Versions() => !HasActiveConfiguration && _pending == null
         ? null : ModuleSnapshotAdapter.Capture(_active.Packages, _pending?.Packages ?? []);
-    public JsonNode? Save() => _active.Packages.Length == 0 && _active.Plan?.AvailableActions is null
+    public JsonNode? Save() => !HasActiveConfiguration
         ? null : JsonSerializer.SerializeToNode(PackageNames());
 
     public JsonNode? SavePending() => _pending is { } pending
@@ -122,25 +124,30 @@ internal sealed class GamePluginScope(GameScope game, IGamePluginConfigurationBu
         }
     }
 
-    public void SetConfiguration(GameActionRules rules, IReadOnlyList<string>? participants)
+    public void SetConfiguration(GameActionRules rules, IReadOnlyList<string> participants)
     {
         _rules = rules;
-        Participants = participants ?? [];
+        Participants = participants;
     }
 
     public void Apply(GameRulePlan plan, bool running)
     {
-        var currentPackages = (_pending ?? _active).Packages;
-        if (running && currentPackages.Any(package => !plan.Packages.Contains(package)))
-            throw new InvalidOperationException("An active plugin cannot be removed or replaced during a game.");
-        if (running) EnsureCanAddDuringGame(plan.Packages);
-        if (running && Rules is { } current && !SameParameters(current, plan.Rules))
-            throw new InvalidOperationException("Game parameters can only be changed before the start.");
+        if (running) ValidateLiveChange(plan);
         var candidate = Build(plan.Packages, plan);
         if (running && (_pending is not null || plan.Packages.Any(package => package.WaitForTick && !_active.Packages.Contains(package))))
             _pending = candidate;
         else
             Publish(candidate);
+    }
+
+    private void ValidateLiveChange(GameRulePlan plan)
+    {
+        var currentPackages = (_pending ?? _active).Packages;
+        if (currentPackages.Any(package => !plan.Packages.Contains(package)))
+            throw new InvalidOperationException("An active plugin cannot be removed or replaced during a game.");
+        EnsureCanAddDuringGame(plan.Packages);
+        if (Rules is { } current && !SameParameters(current, plan.Rules))
+            throw new InvalidOperationException("Game parameters can only be changed before the start.");
     }
 
     private void EnsureCanAddDuringGame(IEnumerable<GamePluginPackage> packages)

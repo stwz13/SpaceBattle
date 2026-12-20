@@ -13,10 +13,14 @@ public class MessageDecoratorRegistrationTests
     {
         await using var fixture = new RuntimeFixture();
         var original = fixture.Resolve<IMessageInterpreter>("Messages.Interpreter");
-        object[] arguments = invalidInput switch
+        var cases = new Dictionary<string, object[]>
         {
-            "missing" => [], "null" => [null!], "extra" => [42, 42], _ => [42]
+            ["missing"] = [],
+            ["null"] = [null!],
+            ["extra"] = [42, 42],
+            ["wrong"] = [42]
         };
+        var arguments = cases[invalidInput];
         Assert.Throws<ArgumentException>(() => fixture.Resolve<object>("Messages.Decorate", arguments));
         Assert.Same(original, fixture.Resolve<IMessageInterpreter>("Messages.Interpreter"));
     }

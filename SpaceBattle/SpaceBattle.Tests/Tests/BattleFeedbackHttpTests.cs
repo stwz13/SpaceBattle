@@ -17,6 +17,17 @@ public sealed partial class BattleFeedbackHttpTests
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     [Fact]
+    public async Task Order_Receipt_Is_Not_Found_When_Storage_Is_Disabled()
+    {
+        await using var factory = new Factory { EnableReceipts = false };
+        using var player = Player(factory, "p1");
+
+        using var response = await player.GetAsync($"{Path}/orders/{Guid.NewGuid():D}");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
     public async Task A_Queued_Order_Updates_Its_Owners_Receipt_And_The_Public_State()
     {
         await using var factory = new Factory();

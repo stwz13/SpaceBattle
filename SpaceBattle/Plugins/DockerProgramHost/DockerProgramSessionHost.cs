@@ -23,8 +23,10 @@ public sealed class DockerProgramSessionHost : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
-        while (await timer.WaitForNextTickAsync(stoppingToken))
+        // This method owns the timer. Only cancellation can interrupt its wait.
+        while (true)
         {
+            await timer.WaitForNextTickAsync(stoppingToken);
             DockerProgramSession[] closing;
             lock (_open) closing = _open.Values.Where(session => session.Closing).ToArray();
             await Task.WhenAll(closing.Select(RetryRemoval));

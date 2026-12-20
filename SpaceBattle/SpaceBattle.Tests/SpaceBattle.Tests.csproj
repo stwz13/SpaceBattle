@@ -86,4 +86,7 @@
   <ItemGroup>
     <ProjectReference Include="../Plugins/FleetOrdersHost/FleetOrdersHost.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../SpaceBattle.GameIntegration/SpaceBattle.GameIntegration.csproj" />
+  </ItemGroup>
 </Project>

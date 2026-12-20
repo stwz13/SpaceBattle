@@ -17,6 +17,7 @@
     <Using Include="Microsoft.Extensions.Logging" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="SpaceBattle.PluginTests" />
     <ProjectReference Include="../../Plugins/Geometry.GameValues/Geometry.GameValues.csproj" />
   </ItemGroup>
 </Project>

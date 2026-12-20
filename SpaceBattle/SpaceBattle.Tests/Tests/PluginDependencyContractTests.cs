@@ -5,6 +5,41 @@ namespace SpaceBattle.Tests;
 
 public sealed class PluginDependencyContractTests
 {
+    [Fact]
+    public void Missing_typed_provider_is_reported_by_key_during_planning()
+    {
+        const string key = "Plugins.Consumer.Missing";
+        var consumer = GamePluginPackage.Prepare("consumer", [new GameMechanic(r =>
+        {
+            r.RequireDependency<IDisposable>(key);
+            r.RegisterCommand("Plugins.Consumer.Use", (_, _) => new EmptyCommand());
+        })]);
+        var catalog = new Mock<IGamePluginCatalog>();
+        catalog.Setup(x => x.Load(consumer.Name)).Returns(consumer);
+        var library = new GameRuleLibrary(catalog.Object);
+        var rules = new GameActionRules(new Dictionary<string, string[]>(), plugins: [consumer.Name]);
+        Assert.Contains(key, Assert.Throws<InvalidOperationException>(() => library.Prepare(rules)).Message);
+    }
+
+    [Fact]
+    public void Independent_plugins_cannot_both_own_the_game_tick()
+    {
+        var catalog = new Mock<IGamePluginCatalog>();
+        foreach (var name in new[] { "first", "second" })
+        {
+            var tick = new GamePluginMacro($"Plugins.{name}.Tick");
+            var package = GamePluginPackage.Prepare(name, [new GameMechanic(r =>
+            {
+                r.RegisterMacro(tick);
+                r.RunTick(tick, _ => [], _ => true);
+            })]);
+            catalog.Setup(x => x.Load(name)).Returns(package);
+        }
+        var library = new GameRuleLibrary(catalog.Object);
+        var rules = new GameActionRules(new Dictionary<string, string[]>(), plugins: ["first", "second"]);
+        Assert.Contains("tick", Assert.Throws<ArgumentException>(() => library.Prepare(rules)).Message);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

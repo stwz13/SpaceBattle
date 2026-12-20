@@ -37,13 +37,10 @@ public sealed class GameTransferService(IServerAvailability server, IManagedGame
         IGameArrival? arrival = null;
         try
         {
-            if (_pending.TryGetValue(id, out var pending))
+            if (TakePendingTransfer(id, destination) is { } pending)
             {
-                if (!ReferenceEquals(destination, pending.Peer))
-                    throw new TransferConflictException();
                 source = pending.Host;
                 arrival = pending.Arrival;
-                _pending.Remove(id);
             }
             else
             {
@@ -72,6 +69,14 @@ public sealed class GameTransferService(IServerAvailability server, IManagedGame
             throw;
         }
         finally { _lifecycle.Release(); }
+    }
+
+    private (IManagedGameHost Host, IGameArrival Arrival)? TakePendingTransfer(string id, IRemoteServer destination)
+    {
+        if (!_pending.TryGetValue(id, out var pending)) return null;
+        if (!ReferenceEquals(destination, pending.Peer)) throw new TransferConflictException();
+        _pending.Remove(id);
+        return (pending.Host, pending.Arrival);
     }
 
     private static async Task RollBack(IGameArrival? arrival, IManagedGameHost? source)

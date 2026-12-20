@@ -52,14 +52,20 @@ public sealed class ModuleSnapshots
         if (image.Platform != 2 || image.Position != image.Journal.Entries.Count ||
             image.Journal.State != string.Empty || document.Checksum != Wire.Hash(image))
             throw new InvalidDataException("Invalid snapshot header or checksum.");
-        if (_catalog.Count == 0)
-        {
-            if (image.Sections is not [{ Name: "state", Schema: 1, Required: true } part] || part.Module != image.Journal.Package)
-                throw new InvalidDataException();
-            _application.Validate(Wire.Read(part.Data, _application.StateType));
-            image.Journal.State = part.Data;
-            return image.Journal;
-        }
+        image.Journal.State = _catalog.Count == 0 ? ReadSingleState(image) : ReadSections(image);
+        return image.Journal;
+    }
+
+    private string ReadSingleState(Image image)
+    {
+        if (image.Sections is not [{ Name: "state", Schema: 1, Required: true } part] || part.Module != image.Journal.Package)
+            throw new InvalidDataException();
+        _application.Validate(Wire.Read(part.Data, _application.StateType));
+        return part.Data;
+    }
+
+    private string ReadSections(Image image)
+    {
         var parts = new Dictionary<string, Part>(StringComparer.Ordinal);
         foreach (var part in image.Sections)
         {
@@ -69,17 +75,14 @@ public sealed class ModuleSnapshots
         var state = _application.Create();
         foreach (var section in _catalog.Values)
         {
-            if (!parts.TryGetValue(section.Name, out var part))
-            {
-                if (section.Required) throw new InvalidDataException($"Missing section {section.Name}.");
-                continue;
-            }
+            var part = parts.GetValueOrDefault(section.Name);
+            if (part is null && !section.Required) continue;
+            if (part is null) throw new InvalidDataException($"Missing section {section.Name}.");
             if (part.Module != section.Module || part.Schema != section.Schema || part.Required != section.Required)
                 throw new InvalidDataException($"Incompatible section {part.Name}.");
             section.Restore(state, Wire.Read(part.Data, section.DataType));
         }
         _application.Validate(state);
-        image.Journal.State = Wire.Write(state);
-        return image.Journal;
+        return Wire.Write(state);
     }
 }

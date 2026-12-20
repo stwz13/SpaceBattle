@@ -6,6 +6,74 @@ namespace SpaceBattle.Tests;
 public sealed class RuntimeRecoveryCoverageTests
 {
     [Fact]
+    public void Finishing_A_Priority_Queue_Twice_Does_Not_Add_A_Second_Completion_Signal()
+    {
+        using var available = new SemaphoreSlim(0, 1);
+        var queue = new PriorityCommandQueue(1, new object(), available, new());
+
+        queue.CompleteAdding();
+        queue.CompleteAdding();
+
+        Assert.Equal(1, available.CurrentCount);
+        Assert.Empty(queue.Consume());
+    }
+
+    [Fact]
+    public void Transaction_Journal_Rejects_A_Missing_Undo_Action()
+    {
+        var journal = Assert.IsAssignableFrom<ITransactionUndo>(
+            ExtensionDependencyBranchTests.CreateLib("TransactionJournal", []));
+
+        Assert.Throws<ArgumentNullException>("undo", () => journal.Record(null!));
+    }
+
+    [Theory]
+    [InlineData(GameHostState.Moved)]
+    [InlineData(GameHostState.Stopped)]
+    public async Task A_Terminal_Host_Rejects_Wake_Resume_And_Snapshot(GameHostState state)
+    {
+        var host = CreateHost(state, Mock.Of<IServerThread>(), (_, _) =>
+            throw new InvalidOperationException("The terminal host scheduled work."));
+
+        var wake = Assert.Throws<InvalidOperationException>(() => { _ = host.Wake(); });
+        var resume = await Assert.ThrowsAsync<InvalidOperationException>(host.Resume);
+        var snapshot = await Assert.ThrowsAsync<InvalidOperationException>(host.PauseAndSnapshot);
+
+        Assert.Contains("no longer belongs", wake.Message);
+        Assert.Contains("no longer belongs", resume.Message);
+        Assert.Contains("not running", snapshot.Message);
+    }
+
+    [Fact]
+    public async Task Waking_On_The_Owning_Thread_Uses_The_Current_Turn()
+    {
+        var threadId = Environment.CurrentManagedThreadId;
+        var thread = Mock.Of<IServerThread>(value => value.ThreadId == threadId);
+        var invoked = false;
+        var host = CreateHost(GameHostState.Running, thread, (_, _) =>
+            throw new InvalidOperationException("Wake attempted to schedule work on its current thread."),
+            _ => invoked = true);
+
+        await host.Wake();
+
+        Assert.True(invoked);
+    }
+
+    private static ManagedGameHost CreateHost(GameHostState state, IServerThread thread,
+        Func<IServerThread, Action, Task> invoke, Action<IGameRunner>? wake = null)
+    {
+        var scope = new Mock<IGameScope>();
+        scope.Setup(value => value.Enter()).Returns(Mock.Of<IDisposable>());
+        var game = new Mock<IManagedGame>();
+        game.SetupGet(value => value.Scope).Returns(scope.Object);
+        game.SetupGet(value => value.Pending).Returns(Array.Empty<ICommand>());
+        var lifecycle = Mock.Of<IGameHostLifecycle>(value => value.State == state);
+        return new ManagedGameHost(game.Object, thread, Mock.Of<IGameRunner>(), new object(),
+            (_, _) => new EmptyCommand(), invoke, (_, _) => new EmptyCommand(),
+            (_, _, _) => Task.CompletedTask, wake ?? (_ => { }), lifecycle);
+    }
+
+    [Fact]
     public async Task A_Game_Cannot_Be_Relocated_Or_Accept_New_Orders_During_Confirmation()
     {
         var gate = new object();

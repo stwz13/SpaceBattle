@@ -49,7 +49,7 @@ public sealed class BattleRulesPlugin(TimeProvider clock) : IVersionedGamePlugin
             {
                 var saved = data.Deserialize<BattleProgress>()!;
                 services.Resolve<RuleDrivenBattleProgress>(Progress.Key).Restore(saved);
-                if (saved is { HasStarted: true, IsFinished: false }) BattleClockModule.Start(services);
+                if (saved.HasStarted && !saved.IsFinished) BattleClockModule.Start(services);
                 ReportCompletion(services, saved);
             });
 

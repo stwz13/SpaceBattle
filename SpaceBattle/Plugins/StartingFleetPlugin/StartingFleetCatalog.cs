@@ -75,15 +75,16 @@ public sealed class StartingFleetCatalog
 
     internal static StartingFleetCatalog Embedded(string json)
     {
-        var catalog = JsonSerializer.Deserialize<Catalog>(json, Json)
-            ?? throw new JsonException("Expected a starting fleet catalog.");
+        var catalog = Deserialize(json);
         return new StartingFleetCatalog(catalog, catalog.Templates.Values.Select(template => template.Kind), []);
     }
 
     internal static StartingFleetCatalog Parse(string json, IEnumerable<string> battleKinds,
         IEnumerable<IStartingFleetValueType> valueTypes) =>
-        new(JsonSerializer.Deserialize<Catalog>(json, Json)
-            ?? throw new JsonException("Expected a starting fleet catalog."), battleKinds, valueTypes);
+        new(Deserialize(json), battleKinds, valueTypes);
+
+    private static Catalog Deserialize(string json) => JsonSerializer.Deserialize<Catalog>(json, Json)
+        ?? throw new JsonException("Expected a starting fleet catalog.");
 
     internal Selection Read(JsonElement value)
     {
