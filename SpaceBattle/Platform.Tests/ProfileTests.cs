@@ -1,5 +1,4 @@
 using Platform.Contracts;
-using Platform.Runtime;
 
 namespace Platform.Tests;
 
@@ -13,6 +12,17 @@ public sealed class ProfileTests
     private sealed record External(string Id, IReadOnlyList<IApplicationModule> Members) : IModuleGroup
     {
         public int SdkVersion => 1;
+    }
+
+    [Fact]
+    public void Direct_group_configuration_visits_each_member_in_order()
+    {
+        var trace = new List<string>();
+        IApplicationModule[] members = [new Module("a", _ => trace.Add("a")), new Module("b", _ => trace.Add("b"))];
+        IApplicationModule external = new External("external", members);
+        external.Configure(null!);
+        new ModuleGroup("local", members).Configure(null!);
+        Assert.Equal(["a", "b", "a", "b"], trace);
     }
 
     [Fact]

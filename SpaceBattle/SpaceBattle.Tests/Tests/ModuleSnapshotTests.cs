@@ -52,6 +52,34 @@ public sealed class ModuleSnapshotTests
     }
 
     [Fact]
+    public async Task Empty_extensions_need_no_module_manifest_or_package_loader()
+    {
+        var store = await Save();
+        var doc = JsonNode.Parse(store.Load("game"))!;
+        doc["extensions"] = new JsonObject();
+        store.Save("game", doc.ToJsonString());
+        await using var target = new RuntimeFixture();
+        using (target.Scope.Enter())
+            RegisterIoCDependencyGamePlugins.RegisterRestore(_ => throw new InvalidOperationException("No packages expected"));
+
+        await target.Runtime.Restore(store).WaitAsync(Limit);
+        Assert.Equal("game", Assert.Single(target.Runtime.Games).Id);
+    }
+
+    [Fact]
+    public async Task Rules_without_a_plugin_selection_are_rejected_before_publication()
+    {
+        var store = await Save();
+        var doc = JsonNode.Parse(store.Load("game"))!;
+        doc["extensions"] = new JsonObject { ["actionRules"] = new JsonObject() };
+        store.Save("game", doc.ToJsonString());
+        await using var target = new RuntimeFixture();
+        var error = await Assert.ThrowsAsync<FormatException>(() => target.Runtime.Restore(store).WaitAsync(Limit));
+        Assert.Contains("rule library", error.Message);
+        Assert.Empty(target.Runtime.Games);
+    }
+
+    [Fact]
     public async Task Retry_and_repeat_restore_upgrade_once()
     {
         var store = await Save();
@@ -91,26 +119,64 @@ public sealed class ModuleSnapshotTests
     [InlineData("unknown")]
     [InlineData("future")]
     [InlineData("format")]
+    [InlineData("missing-format")]
+    [InlineData("wrong-package")]
     [InlineData("absent")]
     [InlineData("metadata")]
     [InlineData("list")]
+    [InlineData("missing-group")]
+    [InlineData("missing-entry")]
+    [InlineData("missing-sections")]
+    [InlineData("missing-version")]
+    [InlineData("missing-required")]
+    [InlineData("null-section")]
+    [InlineData("undeclared-state")]
+    [InlineData("missing-schema")]
+    [InlineData("missing-required-state")]
+    [InlineData("null-name")]
+    [InlineData("duplicate-owner")]
     public async Task Invalid_manifest_is_rejected_before_publication(string field)
     {
         var store = await Save();
         var doc = JsonNode.Parse(store.Load("game"))!;
         var manifest = doc["extensions"]!["moduleVersions"]!;
         var entry = manifest["active"]!["points"]!;
-        switch (field)
+        var sections = entry["sections"]!.AsObject();
+        var score = sections["score"]!.AsObject();
+        var changes = new Dictionary<string, Action>
         {
-            case "missing": doc["extensions"]!.AsObject().Remove("pluginState"); break;
-            case "unknown": entry["sections"]!["absent"] = entry["sections"]!["score"]!.DeepClone(); break;
-            case "future": entry["sections"]!["score"]!["version"] = 2; break;
-            case "metadata": entry["sections"]!["score"]!["version"] = 0; break;
-            case "absent": doc["extensions"]!.AsObject().Remove("moduleVersions"); break;
-            case "format": manifest["format"] = 2; break;
-            case "list": manifest["active"] = new JsonObject(); break;
-            default: entry[field] = 2; break;
-        }
+            ["wrong-package"] = () => doc["extensions"]!["gamePlugins"] = new JsonArray("other"),
+            ["missing-format"] = () => manifest.AsObject().Remove("format"),
+            ["missing"] = () => doc["extensions"]!.AsObject().Remove("pluginState"),
+            ["unknown"] = () => sections["absent"] = score.DeepClone(),
+            ["future"] = () => score["version"] = 2,
+            ["metadata"] = () => score["version"] = 0,
+            ["absent"] = () => doc["extensions"]!.AsObject().Remove("moduleVersions"),
+            ["format"] = () => manifest["format"] = 2,
+            ["list"] = () => manifest["active"] = new JsonObject(),
+            ["missing-group"] = () => manifest.AsObject().Remove("active"),
+            ["missing-entry"] = () => manifest["active"]!["points"] = null,
+            ["missing-sections"] = () => entry.AsObject().Remove("sections"),
+            ["missing-version"] = () => score.Remove("version"),
+            ["missing-required"] = () => score.Remove("required"),
+            ["null-section"] = () => sections["score"] = null,
+            ["undeclared-state"] = () => doc["extensions"]!["pluginState"]!["other"] = 1,
+            ["missing-schema"] = () => sections.Remove("score"),
+            ["missing-required-state"] = () =>
+            {
+                score["required"] = false;
+                doc["extensions"]!["pluginState"]!.AsObject().Remove("score");
+            },
+            ["duplicate-owner"] = () =>
+            {
+                var packages = doc["extensions"]!["gamePlugins"]!.AsArray();
+                packages.Add("points");
+                manifest["active"]!["other"] = new JsonObject();
+            },
+            ["null-name"] = () => doc["extensions"]!["gamePlugins"] = new JsonArray((JsonNode?)null)
+        };
+        var change = changes.GetValueOrDefault(field) ?? (() => entry[field] = 2);
+        change();
         store.Save("game", doc.ToJsonString());
         await using var target = new RuntimeFixture();
         Install(target, new Score(Profile()));
@@ -149,6 +215,9 @@ public sealed class ModuleSnapshotTests
     [Fact]
     public void Invalid_schema_or_result_is_rejected()
     {
+        Assert.Throws<ArgumentNullException>("valid", () => new PluginSectionSchema("score", 1, true, null!));
+        Assert.Throws<ArgumentException>(() => Profile(2, new Step(0)));
+        Assert.Throws<FormatException>(() => Profile(2, new EmptyMigration()).Sections[0].Read(1, new JsonObject()));
         Assert.Throws<ArgumentException>(() => Profile(3, new Step(1)));
         Assert.Throws<ArgumentException>(() => Profile(2, new Step(1), new Step(1)));
         Assert.Throws<ArgumentException>(() => Profile(2, new Step(2)));
@@ -159,5 +228,11 @@ public sealed class ModuleSnapshotTests
         {
             Sections = [new PluginSectionSchema("missing", 1, true, _ => true)]
         })]));
+    }
+
+    private sealed class EmptyMigration : ISectionMigration
+    {
+        public int From => 1;
+        public JsonNode Upgrade(JsonNode source) => null!;
     }
 }

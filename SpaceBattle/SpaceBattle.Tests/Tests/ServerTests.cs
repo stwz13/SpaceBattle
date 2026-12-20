@@ -168,7 +168,7 @@ public class ServerTests
         Assert.Equal([1, 2, 3, 4, 5], steps.ToArray());
     }
 
-    private sealed class Endless(IServerThread thread, Action tick) : Lib.ICommand
+    private sealed class Endless(IServerThread thread, Action tick) : global::Platform.Runtime.ICommand
     {
         public void Execute()
         {
@@ -289,7 +289,7 @@ public class ServerTests
 
     private sealed class FailingHandler : IExceptionHandler
     {
-        public void Handle(Lib.ICommand command, Exception exception) => throw exception;
+        public void Handle(global::Platform.Runtime.ICommand command, Exception exception) => throw exception;
     }
 
     [Fact]
@@ -321,7 +321,7 @@ public class ServerTests
     [Fact]
     public void Arguments_Are_Validated()
     {
-        Lib.ICommand Stop(IServerThread thread) => new SoftStopCommand(thread, _exceptions);
+        global::Platform.Runtime.ICommand Stop(IServerThread thread) => new SoftStopCommand(thread, _exceptions);
 
         Assert.Throws<ArgumentNullException>(() => new Server(null!, NewThread, Stop, Stop, 1));
         Assert.Throws<ArgumentNullException>(() => new Server(_ring, null!, Stop, Stop, 1));

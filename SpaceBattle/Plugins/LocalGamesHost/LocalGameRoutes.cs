@@ -7,6 +7,9 @@ namespace SpaceBattle.Plugins.LocalGames;
 
 internal sealed class LocalGameRoutes(LocalGameAccess access) : IHttpRouteModule
 {
+    internal static bool IsLocal(IPAddress? address) =>
+        address is not null && IPAddress.IsLoopback(address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address);
+
     public void Map(WebApplication app)
     {
         if (!ReferenceEquals(app.Services.GetRequiredService<IPlayerGameAccess>(), access)) return;
@@ -15,8 +18,7 @@ internal sealed class LocalGameRoutes(LocalGameAccess access) : IHttpRouteModule
         {
             var context = invocation.HttpContext;
             context.Response.Headers.CacheControl = "no-store";
-            if (context.Connection.RemoteIpAddress is not { } address ||
-                !IPAddress.IsLoopback(address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address))
+            if (!IsLocal(context.Connection.RemoteIpAddress))
                 return Results.StatusCode(StatusCodes.Status403Forbidden);
             return await next(invocation);
         });

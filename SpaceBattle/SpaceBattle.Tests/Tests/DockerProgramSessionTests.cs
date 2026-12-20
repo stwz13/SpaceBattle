@@ -137,11 +137,10 @@ public sealed class DockerProgramSessionTests
         var docker = new Docker();
         using var sandbox = CreateSandbox(docker, Settings);
         await using var session = sandbox.Open(Launch, "duel", "p1");
-        docker.Handle = (call, _) => call.Stage switch
+        docker.Handle = (call, _) =>
         {
-            "create" => throw new OperationCanceledException(),
-            "rm" => Task.FromResult((1, "")),
-            _ => Task.FromResult(Success(call))
+            if (call.Stage == "create") throw new OperationCanceledException();
+            return Task.FromResult(call.Stage == "rm" ? (1, "") : Success(call));
         };
         await Assert.ThrowsAsync<ProgramSandboxUnavailableException>(() => session.Run("old", Turn, default));
         await Assert.ThrowsAsync<ProgramSandboxUnavailableException>(() => session.Run("new", Turn, default));
@@ -164,10 +163,12 @@ public sealed class DockerProgramSessionTests
         var session = sandbox.Open(Launch, "duel", "p1");
         await session.Run("source", Turn, default);
         var listed = "container-id";
-        docker.Handle = (call, _) => Task.FromResult(call.Stage switch
+        var responses = new Dictionary<string, Func<(int, string)>>
         {
-            "rm" => (1, ""), "container" => (0, listed), _ => Success(call)
-        });
+            ["rm"] = () => (1, ""),
+            ["container"] = () => (0, listed)
+        };
+        docker.Handle = (call, _) => Task.FromResult(responses.GetValueOrDefault(call.Stage)?.Invoke() ?? Success(call));
         await Assert.ThrowsAsync<ProgramSandboxUnavailableException>(() => session.DisposeAsync().AsTask());
         Assert.Throws<ProgramSandboxUnavailableException>(() => sandbox.Open(Launch, "duel", "p1"));
         listed = "";
@@ -254,7 +255,13 @@ public sealed class DockerProgramSessionTests
         await host.StopAsync(default);
     }
 
-    private static (int, string) Success(Call call) => (0, call.Stage switch { "image" => "sha256:test-image", "run" => "null", _ => "" });
+    private static readonly Dictionary<string, string> Output = new()
+    {
+        ["image"] = "sha256:test-image",
+        ["run"] = "null"
+    };
+
+    private static (int, string) Success(Call call) => (0, Output.GetValueOrDefault(call.Stage, ""));
     private sealed record Call(string[] Args, string Input, int Limit)
     {
         public string Stage => Args[0] == "exec" ? Args.Contains("--interactive") ? "run" : "clean" : Args[0];

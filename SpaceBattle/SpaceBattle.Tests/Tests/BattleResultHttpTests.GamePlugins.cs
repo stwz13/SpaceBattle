@@ -165,10 +165,10 @@ public sealed partial class BattleResultHttpTests
         await game.Enqueue(() =>
         {
             var ship = new GameItem(new Dictionary<string, object>());
-            App.Ioc.Resolve<Lib.ICommand>("Plugins.Training.MarkShip", ship).Execute();
+            App.Ioc.Resolve<global::Platform.Runtime.ICommand>("Plugins.Training.MarkShip", ship).Execute();
             Assert.Equal(true, ship.GetProperty("TrainingBeacon"));
             Assert.Equal(true, ship.GetProperty("TrainingBadge"));
-            Assert.Throws<ArgumentException>(() => App.Ioc.Resolve<Lib.ICommand>("Plugins.Training.MarkShip", "not a ship"));
+            Assert.Throws<ArgumentException>(() => App.Ioc.Resolve<global::Platform.Runtime.ICommand>("Plugins.Training.MarkShip", "not a ship"));
         }).WaitAsync(Timeout);
     }
 
@@ -187,7 +187,7 @@ public sealed partial class BattleResultHttpTests
         {
             Assert.Equal(["training-v1", badge], RegisterIoCDependencyGamePlugins.ReadConfiguration().Packages.TakeLast(2));
             var ship = new GameItem(new Dictionary<string, object>());
-            App.Ioc.Resolve<Lib.ICommand>("Plugins.Training.MarkShip", ship).Execute();
+            App.Ioc.Resolve<global::Platform.Runtime.ICommand>("Plugins.Training.MarkShip", ship).Execute();
             Assert.Equal(true, ship.GetProperty("TrainingBadge"));
         }).WaitAsync(Timeout);
     }

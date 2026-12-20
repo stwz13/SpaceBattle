@@ -5,12 +5,87 @@ using App;
 using App.Scopes;
 using Moq;
 using SpaceBattle.Lib;
-using Command = SpaceBattle.Lib.ICommand;
+using Command = Platform.Runtime.ICommand;
 
 namespace SpaceBattle.Tests;
 
 public sealed class SnapshotCompatibilityCoverageTests
 {
+    [Fact]
+    public async Task Required_Snapshot_Section_Cannot_Export_A_Missing_Payload()
+    {
+        await using var fixture = new RuntimeFixture();
+        var host = fixture.Runtime.Start("game");
+        await host.Enqueue(() => new SnapshotSection("probe", 1, true).RegisterSave(() => null!));
+
+        var error = await Assert.ThrowsAsync<FormatException>(() =>
+            host.PauseAndSnapshot().WaitAsync(TimeSpan.FromSeconds(10)));
+
+        Assert.Contains("Missing data", error.Message);
+        Assert.Contains("probe", error.Message);
+    }
+
+    [Fact]
+    public void Rules_Json_Requires_An_Object_And_Internal_Readers_Have_Required_Input()
+    {
+        Assert.Throws<JsonException>(() => GameRulesJson.Read(JsonSerializer.SerializeToElement(Array.Empty<int>())));
+        Assert.Throws<ArgumentNullException>("sections", () =>
+            ExtensionDependencyBranchTests.CreateLib("GameRulesSchemaV1", [null]));
+        Assert.Throws<ArgumentNullException>("restoreSteps", () =>
+            ExtensionDependencyBranchTests.CreateLib("RestoreGameStateCommand", [null]));
+    }
+
+    [Fact]
+    public void Action_Rules_Restore_Rejects_Malformed_Sections_Before_Invoking_The_Install_Callback()
+    {
+        new InitCommand().Execute();
+        using var scope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Create")).Enter();
+        var type = typeof(GameActionRules).Assembly.GetType("SpaceBattle.Lib.GameActionRulesSnapshot")!;
+        var register = type.GetMethod("RegisterRestore", System.Reflection.BindingFlags.Static |
+            System.Reflection.BindingFlags.NonPublic)!;
+        var installed = false;
+        Action<GameActionRules, IReadOnlyList<string>> install = (_, _) => installed = true;
+        register.Invoke(null, [install]);
+
+        const string key = "Serialization.RestoreExtension.actionRules";
+        Assert.Throws<FormatException>(() => Ioc.Resolve<Command>(key, new JsonArray()));
+        var unknown = new JsonObject { ["unexpected"] = true };
+        var error = Assert.Throws<FormatException>(() => Ioc.Resolve<Command>(key, unknown).Execute());
+        Assert.Contains("Unexpected fields", error.Message);
+        Assert.False(installed);
+    }
+
+    [Fact]
+    public void Optional_Snapshot_Properties_Preserve_Existing_Values_And_Ignore_Missing_Values()
+    {
+        var codec = new JsonValueCodec();
+        codec.Register<int>("int", value => JsonValue.Create(value), node => node.GetValue<int>());
+        var optional = ExtensionDependencyBranchTests.CreateLib("OptionalItemSnapshotProperties",
+            [codec, new Dictionary<string, string[]> { ["Ship"] = ["Fuel", "Power", "Unknown"] }]);
+        var apply = optional.GetType().GetMethod("Apply")!
+            .CreateDelegate<Action<IGameItem, JsonObject>>(optional);
+        var item = new GameItem(new Dictionary<string, object> { ["Fuel"] = 5, ["Power"] = 10 });
+        var declared = new JsonObject
+        {
+            ["kind"] = "Ship",
+            ["properties"] = new JsonObject { ["Fuel"] = codec.Encode(7) }
+        };
+        var undeclared = new JsonObject
+        {
+            ["kind"] = "Asteroid",
+            ["properties"] = new JsonObject()
+        };
+
+        apply(item, declared);
+        apply(item, undeclared);
+
+        var properties = declared["properties"]!.AsObject();
+        Assert.Equal(7, codec.Decode(properties["Fuel"]!));
+        Assert.Equal(10, codec.Decode(properties["Power"]!));
+        Assert.False(properties.ContainsKey("Unknown"));
+        Assert.Empty(undeclared["properties"]!.AsObject());
+    }
+
     [Fact]
     public void The_Public_Item_Restore_Contract_Recreates_The_Serialized_Properties()
     {

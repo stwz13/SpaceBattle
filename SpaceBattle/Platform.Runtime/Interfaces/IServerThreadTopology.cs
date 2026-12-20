@@ -1,4 +1,4 @@
-namespace SpaceBattle.Lib;
+namespace Platform.Runtime;
 
 /// <summary>Owns server thread membership and routing. Server serializes calls to this contract.</summary>
 public interface IServerThreadTopology

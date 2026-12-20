@@ -18,7 +18,7 @@ public class ServerThreadTests
         _thread = new ServerThread(_inbox, new BlockingCommandQueue(), new QueueScheduler(), _handler, _exceptions);
     }
 
-    private sealed class Slice(IServerThread thread, ConcurrentQueue<string> log, int total) : Lib.ICommand
+    private sealed class Slice(IServerThread thread, ConcurrentQueue<string> log, int total) : global::Platform.Runtime.ICommand
     {
         private int _done;
 
@@ -37,9 +37,9 @@ public class ServerThreadTests
 
     private DelegateStep Log(string entry) => Step(() => _log.Enqueue(entry));
 
-    private Lib.ICommand HardStop() => new HardStopCommand(_thread, _exceptions);
+    private global::Platform.Runtime.ICommand HardStop() => new HardStopCommand(_thread, _exceptions);
 
-    private Lib.ICommand SoftStop() => new SoftStopCommand(_thread, _exceptions);
+    private global::Platform.Runtime.ICommand SoftStop() => new SoftStopCommand(_thread, _exceptions);
 
     private static Task Finishes(Task task) => task.WaitAsync(Timeout);
 

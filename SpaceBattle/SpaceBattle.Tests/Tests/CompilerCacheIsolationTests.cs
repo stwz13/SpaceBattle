@@ -7,6 +7,14 @@ public class CompilerCacheIsolationTests
 {
     private const string Source = "public sealed class CacheProbe { }";
     [Fact]
+    public void Explicit_references_are_sufficient_without_platform_metadata()
+    {
+        var compiler = new RoslynSourceCompiler(new(), () => null);
+        var assembly = compiler.Compile(Source, [typeof(object).Assembly]);
+        Assert.NotNull(assembly.GetType("CacheProbe"));
+    }
+
+    [Fact]
     public void Independent_Compilers_Do_Not_Share_Assemblies()
     {
         var first = new RoslynSourceCompiler().Compile(Source, []);

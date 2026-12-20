@@ -40,7 +40,7 @@ BattlePresentationPlugin публикует проекции штатного б
 | Команды | `MoveCommand(IMoving)`: `Position += Velocity`; `CheckFuelCommand(IFuelCheckable)`: `Fuel < FuelConsumption` → `InvalidOperationException("Not enough fuel to move.")`; `BurnFuelCommand(IFuelBurnable)`: `Fuel -= FuelConsumption` |
 | Интерфейсы | `IMoving{Position get/set, Velocity get}`, `IFuelCheckable{Fuel, FuelConsumption}`, `IFuelBurnable{Fuel get/set, FuelConsumption}` |
 | Действие | `Config/Movement.config`: Check → Move → Burn (порядок важен) |
-| Вызов | `Ioc.Resolve<Lib.ICommand>("Commands.Action", "Movement", ship)` |
+| Вызов | `Ioc.Resolve<Platform.Runtime.ICommand>("Commands.Action", "Movement", ship)` |
 | Свойства предмета | `Position`, `Velocity` либо (`Speed` + `Direction` при `MovementDependencies.ComputedVelocity`), `Fuel`, `FuelConsumption` |
 | Тесты | `MovementTests`, `MoveCommandTests`, `FuelCommandTests`, `MovementComputedVelocityTests` |
 
@@ -172,7 +172,7 @@ BattlePresentationPlugin публикует проекции штатного б
 
 - `Server` + состояния (`Servers/States/*`) — описаны в [02-architecture.md](02-architecture.md) §9.
 - `IServer = IServerLifecycle + IServerThreads + IServerAvailability`.
-- Регистрация: `RegisterIoCDependencyServer(threadCount)` → `Server.Instance` и команды `Server.Start`, `Server.SoftStop`, `Server.HardStop` (`Resolve<Lib.ICommand>(key).Execute()`). Команды: `StartServerCommand`, `SoftStopServerCommand`, `HardStopServerCommand`.
+- Регистрация: `RegisterIoCDependencyServer(threadCount)` → `Server.Instance` и команды `Server.Start`, `Server.SoftStop`, `Server.HardStop` (`Resolve<Platform.Runtime.ICommand>(key).Execute()`). Команды: `StartServerCommand`, `SoftStopServerCommand`, `HardStopServerCommand`.
 - Потребители проверяют состояние через `IsRunning` / `EnsureRunning()`.
 - Тесты: `ServerTests`, `ServerRegistrationTests`.
 
@@ -273,7 +273,7 @@ BattlePresentationPlugin публикует проекции штатного б
 
 HTTP-обработчики пакета `GameLobbyHost` получают `IGameRuleRooms`. [Регистрация проверок состава и стратегии голосования](architecture/04-rules.md). Через `IGameRulesLobby` участник читает предложение, предлагает другую версию и подтверждает выбранную. Для запуска `AgreedGameStarter` использует отдельный контракт `IConfirmedGameStart`. Его реализация проверяет версию и подтверждения до вызова фабрики и возвращает ту же игру при повторном старте.
 
-Расширение реализует `IRuleCommandFactory<TTarget>.Create(TTarget)` и возвращает `SpaceBattle.Lib.ICommand`. Например, фабрика перемещения принимает `IMoving`. Код регистрации связывает имя шага с фабрикой и адаптером из `IGameItem` в `IMoving`. Для операции над участниками в нескольких ролях входом может служить `ICommandContext`. Фабрика создаёт команду без изменения игрового состояния. Изменения происходят при вызове `Execute()`.
+Расширение реализует `IRuleCommandFactory<TTarget>.Create(TTarget)` и возвращает `Platform.Runtime.ICommand`. Например, фабрика перемещения принимает `IMoving`. Код регистрации связывает имя шага с фабрикой и адаптером из `IGameItem` в `IMoving`. Для операции над участниками в нескольких ролях входом может служить `ICommandContext`. Фабрика создаёт команду без изменения игрового состояния. Изменения происходят при вызове `Execute()`.
 
 `GameActionRules` хранит копию предложенных последовательностей. `GameRulesLobby` учитывает участников, версии и подтверждения. `AgreedGameStarter` запускает согласованную партию через фабрику игры и контракт жизненного цикла. IoC-регистрации связывают шаги с реализациями в скоупе партии.
 
@@ -351,3 +351,11 @@ MovementPlugin и ShootingPlugin используют именованные п�
 При создании сервера заданный расширением `UseTokenValidator` имеет приоритет. Если такого расширения нет, HTTP-хост требует единственную `IPlayerTokenValidatorFactory`. Её метод Create вызывается после применения настроек сервера. Отсутствие фабрики или несколько фабрик останавливают запуск. Прямые вызовы прежних перегрузок ServerComposition.Create вне HTTP сохраняют прежнюю совместимость с JWT.
 
 Для поставки без JWT задайте `-p:JwtAuthentication=false` при публикации HTTP-проекта и выберите профиль без JwtValidation и PlayerTokens. Подключите свой IHttpHostModule с проверкой токена. Пример SessionProbe предназначен только для изолированной проверки одной тестовой партии и не входит в поставку.
+
+## Выбор поведения и проверка ветвей
+
+- В `OrderFailureClassification` сначала срабатывают классификаторы расширений, затем стандартные правила для типов исключений с учётом наследования. Первый непустой результат завершает цепочку. Для неизвестной ошибки остаётся `execution_failed`.
+- `JsonGameInputReader` выбирает преобразователь по `JsonValueKind`. `GameInputFacade` отдельно нормализует версию схемы. Список шагов под именем `schemaVersion` остаётся допустимым действием старого формата.
+- Для нового профиля нагрузки добавьте функцию в `LoadProfiles`, для нового сценария — фабрику в `LoadWorkloads`. Валидация и запуск используют одни и те же имена с учётом регистра. `LoadScenario.Validate` собирает все ошибки полей за один вызов.
+- `DashboardRuntimeState` определяет состояние потока по завершению задачи и признаку остановки. `PlayerTokenEndpoints` выбирает HTTP-ответ по типу результата, а `PeerTransferConnection` создаёт исключение по коду ответа узла.
+- Параметры запуска игры и исполнителя проверяются на границе регистрации IoC. Фабрика исполнителя принимает необязательную функцию допуска. Ожидающая команда начинает исполняться после открытия допуска.

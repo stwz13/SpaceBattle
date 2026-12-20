@@ -22,6 +22,43 @@ public sealed class LocalHostModulesHttpTests
     private const string Create = "/local/games/from-login";
 
     [Theory]
+    [InlineData(null, false)]
+    [InlineData("192.0.2.1", false)]
+    [InlineData("::ffff:192.0.2.1", false)]
+    [InlineData("::ffff:127.0.0.1", true)]
+    [InlineData("::1", true)]
+    public void Local_games_require_a_loopback_peer(string? value, bool allowed) =>
+        Assert.Equal(allowed, LocalGameRoutes.IsLocal(value is null ? null : IPAddress.Parse(value)));
+
+    [Fact]
+    public async Task Game_grants_preserve_the_first_roster_and_configured_games()
+    {
+        var access = new LocalGameAccess(new Dictionary<string, string[]> { ["a"] = ["configured"] }, ["a", "b"]);
+        access.GrantCreatedGame("new", "a", "b");
+        Assert.Throws<InvalidOperationException>(() => access.GrantCreatedGame("new", "c", "d"));
+        Assert.True(await access.Allows("a", "configured", default));
+        Assert.False(await access.Allows("a", "unknown", default));
+        Assert.True(await access.Allows("a", "new", default));
+        Assert.True(await access.Allows("b", "new", default));
+        Assert.False(await access.Allows("c", "new", default));
+    }
+
+    [Fact]
+    public async Task Enabled_host_without_local_players_denies_creation_even_after_valid_login()
+    {
+        var configuration = new ConfigurationManager { ["LocalGames:Enabled"] = "true" };
+        var services = new ServiceCollection();
+        new LocalGamesHostModule().Configure(services, configuration);
+        using var provider = services.BuildServiceProvider();
+        Assert.False(provider.GetRequiredService<LocalGameAccess>().CanCreate("p1"));
+        await using var host = new Factory(enabled: true, configure: collection =>
+            collection.AddShared(new LocalGameAccess(new Dictionary<string, string[]>(), ["p2"])));
+        using var client = host.CreateClient();
+        using var result = await client.PostAsJsonAsync(Create, new { login = "alice", password = Password, opponent = "p2" });
+        Assert.Equal(HttpStatusCode.Forbidden, result.StatusCode);
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task Configured_Host_Modules_Expose_Their_Apis_On_The_Standard_Host(bool replayEnabled)
@@ -54,6 +91,8 @@ public sealed class LocalHostModulesHttpTests
         Assert.Contains("battle-replay-v1", catalog.GetProperty("plugins").EnumerateArray().Select(value => value.GetString()));
         using var unauthenticated = await bob.GetAsync($"/games/{game}/replay");
         Assert.Equal(HttpStatusCode.Unauthorized, unauthenticated.StatusCode);
+        using var unrelated = await alice.GetAsync($"/games/{game}-other/replay");
+        Assert.Equal(HttpStatusCode.Forbidden, unrelated.StatusCode);
         using var beforeStart = await alice.PostAsync($"/games/{game}/abort", null);
         Assert.Equal(HttpStatusCode.NotFound, beforeStart.StatusCode);
 
@@ -138,7 +177,10 @@ public sealed class LocalHostModulesHttpTests
         client.DefaultRequestHeaders.Add("X-SpaceBattle-Lab", "1");
         using var invalid = await client.PostAsJsonAsync(lab, new { durationSeconds = 1 });
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
-        using var started = await client.PostAsJsonAsync(lab, new { workload, profile, queue, durationSeconds = 2, workers = 1, rate = 40 });
+        using var started = await client.PostAsJsonAsync(lab, new
+        {
+            workload, profile, queue, durationSeconds = 2, workers = 1, rate = 40, workMicroseconds = 200
+        });
         Assert.Equal(HttpStatusCode.Accepted, started.StatusCode);
         var path = Assert.IsType<Uri>(started.Headers.Location).ToString();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
@@ -152,12 +194,27 @@ public sealed class LocalHostModulesHttpTests
         while (run.GetProperty("verdict").ValueKind == JsonValueKind.Null);
         Assert.Equal("complete", run.GetProperty("status").GetString());
         Assert.True(run.GetProperty("totals").GetProperty("completed").GetInt32() > 0);
+        Assert.True(run.GetProperty("totals").GetProperty("work").GetProperty("p50").GetDouble() >= .2);
         var history = await client.GetFromJsonAsync<JsonElement>(lab, timeout.Token);
         Assert.Single(history.EnumerateArray());
         using var stopCompleted = await client.PostAsync(path + "/stop", null, timeout.Token);
         Assert.Equal(HttpStatusCode.Conflict, stopCompleted.StatusCode);
         var metrics = await client.GetFromJsonAsync<JsonElement>("/dashboard/api?minutes=1", timeout.Token);
         Assert.True(metrics.TryGetProperty("routes", out _));
+    }
+
+    [Fact]
+    public async Task Remote_peer_is_denied_before_local_game_authentication()
+    {
+        await using var host = new Factory(enabled: true, useKestrel: false);
+        var result = await host.Server.SendAsync(context =>
+        {
+            context.Request.Method = "GET";
+            context.Request.Path = "/local/games";
+            context.Connection.RemoteIpAddress = IPAddress.Parse("192.0.2.10");
+        });
+        Assert.Equal(403, result.Response.StatusCode);
+        Assert.Equal("no-store", result.Response.Headers.CacheControl.ToString());
     }
 
     [Fact]
@@ -212,8 +269,8 @@ public sealed class LocalHostModulesHttpTests
         }
     }
 
-    internal static WebApplicationFactory<Program> DashboardHost(string? key = null) =>
-        new Factory(enabled: true, dashboardAccessKey: key);
+    internal static WebApplicationFactory<Program> DashboardHost(string? key = null, Action<IServiceCollection>? configure = null, bool useKestrel = true) =>
+        new Factory(enabled: true, dashboardAccessKey: key, configure: configure);
 
     private static readonly Dictionary<string, string> BattlePackages = new()
     {
@@ -253,16 +310,19 @@ public sealed class LocalHostModulesHttpTests
     {
         private readonly bool _enabled;
         private readonly string? _dashboardAccessKey;
+        private readonly Action<IServiceCollection>? _configure;
 
-        public Factory(bool enabled, string? dashboardAccessKey = null)
+        public Factory(bool enabled, string? dashboardAccessKey = null, Action<IServiceCollection>? configure = null, bool useKestrel = true)
         {
             _enabled = enabled;
             _dashboardAccessKey = dashboardAccessKey;
-            UseKestrel(0);
+            _configure = configure;
+            if (useKestrel) UseKestrel(0);
         }
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
+            if (_configure is not null) builder.ConfigureServices(_configure);
             if (_enabled)
             {
                 builder.UseSetting("Server:BattleEvents:Metrics", "true");

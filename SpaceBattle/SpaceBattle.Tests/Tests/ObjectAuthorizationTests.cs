@@ -142,9 +142,9 @@ public class ObjectAuthorizationTests
     {
         _grants.Grant("user", "Move", "player1");
         var composed = 0;
-        var action = new Mock<Lib.ICommand>();
+        var action = new Mock<global::Platform.Runtime.ICommand>();
         var factory = new AuthorizedActionFactory(_policy, (_, _) => { composed++; return action.Object; });
-        var queue = new Queue<Lib.ICommand>();
+        var queue = new Queue<global::Platform.Runtime.ICommand>();
         queue.Enqueue(factory.Create("user", "Move", _ship));
         Assert.Equal(0, composed);
         _tree.Move("ship", "player2");
@@ -156,7 +156,7 @@ public class ObjectAuthorizationTests
     [Fact]
     public void Reused_Commands_Recheck_Grants_And_Object_Binding_Each_Time()
     {
-        var action = new Mock<Lib.ICommand>();
+        var action = new Mock<global::Platform.Runtime.ICommand>();
         var command = new AuthorizedActionFactory(_policy, (_, _) => action.Object).Create("user", "Move", _ship);
         _grants.Grant("user", "Move", "player1");
         command.Execute();
@@ -183,20 +183,20 @@ public class ObjectAuthorizationTests
             Ioc.Resolve<App.ICommand>("IoC.Register", "Authorized.Test." + name, (object[] args) =>
             {
                 Assert.Same(_ship, args[0]);
-                var command = new Mock<Lib.ICommand>();
+                var command = new Mock<global::Platform.Runtime.ICommand>();
                 command.Setup(c => c.Execute()).Callback(() => executed.Add(name));
                 return command.Object;
             }).Execute();
         }
-        var guarded = Ioc.Resolve<Lib.ICommand>(AuthorizationDependencies.Command, "user", "AuthorizedMove", _ship);
+        var guarded = Ioc.Resolve<global::Platform.Runtime.ICommand>(AuthorizationDependencies.Command, "user", "AuthorizedMove", _ship);
         Assert.Throws<UnauthorizedAccessException>(guarded.Execute);
         _grants.Grant("user", "AuthorizedMove", "player1");
         guarded.Execute();
         Assert.Equal(new[] { "First", "Second" }, executed);
         Assert.Same(_policy, Ioc.Resolve<IAuthorizationPolicy>(AuthorizationDependencies.Policy));
         Assert.IsType<AuthorizedActionFactory>(Ioc.Resolve<IAuthorizedActionFactory>(AuthorizationDependencies.Factory));
-        Assert.Throws<ArgumentException>(() => Ioc.Resolve<Lib.ICommand>(AuthorizationDependencies.Command, "user", "Move"));
-        Assert.Throws<ArgumentException>(() => Ioc.Resolve<Lib.ICommand>(AuthorizationDependencies.Command, "user", "Move", "ship"));
+        Assert.Throws<ArgumentException>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>(AuthorizationDependencies.Command, "user", "Move"));
+        Assert.Throws<ArgumentException>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>(AuthorizationDependencies.Command, "user", "Move", "ship"));
         Assert.Throws<ArgumentException>(() => Ioc.Resolve<IAuthorizedActionFactory>(AuthorizationDependencies.Factory, 1));
         Assert.Throws<ArgumentException>(() => Ioc.Resolve<IAuthorizationPolicy>(AuthorizationDependencies.Policy, 1));
     }
@@ -211,12 +211,12 @@ public class ObjectAuthorizationTests
         var factory = new AuthorizedActionFactory(policy.Object, (_, _) =>
         {
             compositions++;
-            return Mock.Of<Lib.ICommand>();
+            return Mock.Of<global::Platform.Runtime.ICommand>();
         });
         Assert.Same(failure, Assert.Throws<InvalidOperationException>(factory.Create("user", "Move", _ship).Execute));
         Assert.Equal(0, compositions);
         _grants.Grant("user", "Move", "game");
-        var action = new Mock<Lib.ICommand>();
+        var action = new Mock<global::Platform.Runtime.ICommand>();
         action.Setup(c => c.Execute()).Throws(failure);
         var command = new AuthorizedActionFactory(_policy, (_, _) => action.Object).Create("user", "Move", _ship);
         Assert.Same(failure, Assert.Throws<InvalidOperationException>(command.Execute));
@@ -233,7 +233,7 @@ public class ObjectAuthorizationTests
         Ioc.Resolve<App.ICommand>("IoC.Scope.Current.Set", Ioc.Resolve<object>("IoC.Scope.Create")).Execute();
         new RegisterIoCDependencyAuthorizedActions(childPolicy).Execute();
         Assert.Same(childPolicy, Ioc.Resolve<IAuthorizationPolicy>(AuthorizationDependencies.Policy));
-        var command = Ioc.Resolve<Lib.ICommand>(AuthorizationDependencies.Command, "user", "Move", _ship);
+        var command = Ioc.Resolve<global::Platform.Runtime.ICommand>(AuthorizationDependencies.Command, "user", "Move", _ship);
         Assert.Throws<UnauthorizedAccessException>(command.Execute);
         Assert.True(_policy.IsAllowed("user", "Move", _ship));
     }
@@ -249,6 +249,6 @@ public class ObjectAuthorizationTests
         Assert.ThrowsAny<ArgumentException>(() => _grants.Grant("user", value!, "ship"));
         Assert.ThrowsAny<ArgumentException>(() => _grants.Grant("user", "Move", value!));
         Assert.ThrowsAny<ArgumentException>(() => _policy.IsAllowed(value!, "Move", _ship));
-        Assert.ThrowsAny<ArgumentException>(() => new AuthorizedActionFactory(_policy, (_, _) => Mock.Of<Lib.ICommand>()).Create("user", value!, _ship));
+        Assert.ThrowsAny<ArgumentException>(() => new AuthorizedActionFactory(_policy, (_, _) => Mock.Of<global::Platform.Runtime.ICommand>()).Create("user", value!, _ship));
     }
 }

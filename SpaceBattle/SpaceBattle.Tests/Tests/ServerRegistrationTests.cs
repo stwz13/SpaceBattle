@@ -35,7 +35,7 @@ public class ServerRegistrationTests
 
     private static IServer Server() => Ioc.Resolve<IServer>(ServerDependencies.Instance);
 
-    private static void Run(string key) => Ioc.Resolve<Lib.ICommand>(key).Execute();
+    private static void Run(string key) => Ioc.Resolve<global::Platform.Runtime.ICommand>(key).Execute();
 
     [Fact]
     public async Task Server_Is_One_Shared_Object_With_The_Configured_Number_Of_Threads()
@@ -107,9 +107,9 @@ public class ServerRegistrationTests
         new RegisterIoCDependencyServer(1).Execute();
 
         Assert.Throws<ArgumentException>(() => Ioc.Resolve<IServer>(ServerDependencies.Instance, 1));
-        Assert.Throws<ArgumentException>(() => Ioc.Resolve<Lib.ICommand>(ServerDependencies.Start, 1));
-        Assert.Throws<ArgumentException>(() => Ioc.Resolve<Lib.ICommand>(ServerDependencies.SoftStop, 1));
-        Assert.Throws<ArgumentException>(() => Ioc.Resolve<Lib.ICommand>(ServerDependencies.HardStop, 1));
+        Assert.Throws<ArgumentException>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>(ServerDependencies.Start, 1));
+        Assert.Throws<ArgumentException>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>(ServerDependencies.SoftStop, 1));
+        Assert.Throws<ArgumentException>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>(ServerDependencies.HardStop, 1));
     }
 
     [Fact]

@@ -1,3 +1,6 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.TestHost;
+using SpaceBattle.Http;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
@@ -37,10 +40,16 @@ public sealed class DirectTokenProfileTests
     public async Task Http_Rejects_Ambiguous_Providers_Before_Accepting_Requests()
     {
         var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
-        await using var standard = new ServerHostTests.ConfiguredFactory(path);
-        await using var host = standard.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
-            services.AddSingleton<IPlayerTokenValidatorFactory, JwtValidatorFactory>()));
-        Assert.Throws<InvalidOperationException>(() => host.CreateClient());
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Configuration["Server:Jwt:Secret"] = AuthenticationTests.Secret;
+        builder.Configuration["Server:Snapshots:SnapshotPath"] = path;
+        HostComposition.Configure(builder.Services, builder.Configuration);
+        builder.Services.AddSingleton<IPlayerTokenValidatorFactory, JwtValidatorFactory>();
+        await using var app = builder.Build();
+        Assert.Collection(app.Services.GetServices<IPlayerTokenValidatorFactory>(),
+            first => Assert.IsType<JwtValidatorFactory>(first), second => Assert.IsType<JwtValidatorFactory>(second));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => app.StartAsync());
         Assert.False(File.Exists(path));
     }
 

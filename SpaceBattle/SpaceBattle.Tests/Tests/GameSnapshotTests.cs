@@ -25,6 +25,65 @@ public class GameSnapshotTests
             _echoed.Add(((IMessage)args[0]).Args.GetProperty("text").GetString()!)));
     }
 
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{}")]
+    public void Restore_rejects_fields_without_a_type_before_constructing_the_game(string field)
+    {
+        var payload = JsonSerializer.Serialize(new
+        {
+            gameId = "bad",
+            items = new[] { new { id = "s", kind = "Ship", properties = new { Fuel = JsonNode.Parse(field) } } },
+            commands = Array.Empty<object>()
+        });
+        var error = Assert.Throws<FormatException>(() => Ioc.Resolve<IGame>(SerializationDependencies.Restore, payload));
+        Assert.Contains("Unknown serialized value type", error.Message);
+    }
+
+    [Fact]
+    public void Restore_rejects_extensions_for_a_game_without_a_scope()
+    {
+        Ioc.Resolve<App.ICommand>("IoC.Scope.Current.Set", Ioc.Resolve<object>("IoC.Scope.Create")).Execute();
+        var game = new Mock<IGame>(MockBehavior.Strict);
+        Register(GameDependencies.Create, _ => game.Object);
+        const string payload = """{"gameId":"plain","items":[],"commands":[],"extensions":{}}""";
+        var error = Assert.Throws<FormatException>(() => Ioc.Resolve<IGame>(SerializationDependencies.Restore, payload));
+        Assert.Contains("scope", error.Message);
+        game.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public void A_deployment_without_built_in_items_can_start_with_an_empty_catalog()
+    {
+        new RegisterIoCDependencyItemKindDefinitions(null, new Dictionary<string, string[]>())
+        {
+            BuiltInDirectory = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N"))
+        }.Execute();
+        Assert.Null(Ioc.Resolve<IItemKindDefinitions>(ItemDependencies.KindDefinitions).Find("Ship"));
+    }
+
+    [Fact]
+    public void Built_in_catalog_is_loaded_without_a_custom_directory()
+    {
+        var directory = Directory.CreateTempSubdirectory("battle-kinds-");
+        var file = Path.Combine(directory.FullName, "Scout.json");
+        try
+        {
+            File.WriteAllText(file, """{"Fuel":{"required":true,"snapshot":true}}""");
+            new RegisterIoCDependencyItemKindDefinitions(null, new Dictionary<string, string[]>())
+            {
+                BuiltInDirectory = directory.FullName
+            }.Execute();
+            var kinds = Ioc.Resolve<IItemKindDefinitions>(ItemDependencies.KindDefinitions);
+            Assert.Equal("Fuel", Assert.Single(kinds.Find("Scout")!.SnapshotProperties));
+        }
+        finally
+        {
+            File.Delete(file);
+            directory.Delete();
+        }
+    }
+
     private static void Register(string key, Func<object[], object> strategy) =>
         Ioc.Resolve<App.ICommand>("IoC.Register", key, strategy).Execute();
 
@@ -33,7 +92,7 @@ public class GameSnapshotTests
     private static string Snapshot(IGame game)
     {
         string? json = null;
-        game.Post(Ioc.Resolve<Lib.ICommand>(SerializationDependencies.Snapshot, game, (Action<string>)(text => json = text)));
+        game.Post(Ioc.Resolve<global::Platform.Runtime.ICommand>(SerializationDependencies.Snapshot, game, (Action<string>)(text => json = text)));
         game.Execute();
         return json!;
     }
@@ -118,7 +177,7 @@ public class GameSnapshotTests
         var game = Create("Battle");
         var interpreter = new IoCMessageInterpreter();
         var json = string.Empty;
-        game.Post(Ioc.Resolve<Lib.ICommand>(SerializationDependencies.Snapshot, game, (Action<string>)(text => json = text)));
+        game.Post(Ioc.Resolve<global::Platform.Runtime.ICommand>(SerializationDependencies.Snapshot, game, (Action<string>)(text => json = text)));
         game.Post(new InterpretMessageCommand(interpreter, Echo("Battle", "first")));
         game.Post(new InterpretMessageCommand(interpreter, Echo("Battle", "second")));
         game.Execute();
@@ -136,7 +195,7 @@ public class GameSnapshotTests
     {
         var game = Create("Battle");
         var json = string.Empty;
-        game.Post(Ioc.Resolve<Lib.ICommand>(SerializationDependencies.Snapshot, game, (Action<string>)(text => json = text)));
+        game.Post(Ioc.Resolve<global::Platform.Runtime.ICommand>(SerializationDependencies.Snapshot, game, (Action<string>)(text => json = text)));
         game.Post(new DelegateStep(() => { }));
 
         var error = Assert.Throws<InvalidOperationException>(game.Execute);
@@ -168,7 +227,7 @@ public class GameSnapshotTests
     public void Registrations_Check_Their_Arguments()
     {
         Assert.Throws<ArgumentException>(() => Ioc.Resolve<IValueCodec>(SerializationDependencies.Codec, "x"));
-        Assert.Throws<ArgumentException>(() => Ioc.Resolve<Lib.ICommand>(SerializationDependencies.Snapshot, "x"));
+        Assert.Throws<ArgumentException>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>(SerializationDependencies.Snapshot, "x"));
         Assert.Throws<ArgumentException>(() => Ioc.Resolve<IGame>(SerializationDependencies.Restore));
     }
 
@@ -215,7 +274,7 @@ public class GameSnapshotTests
         Assert.Throws<ArgumentNullException>(() => registry.Register<Guid>("g", _ => JsonValue.Create(1), null!));
     }
 
-    private sealed class Ping : Lib.ICommand
+    private sealed class Ping : global::Platform.Runtime.ICommand
     {
         public static int Executed;
 
@@ -226,11 +285,11 @@ public class GameSnapshotTests
     {
         public string Tag => "ping";
 
-        public bool Handles(Lib.ICommand command) => command is Ping;
+        public bool Handles(global::Platform.Runtime.ICommand command) => command is Ping;
 
-        public JsonObject Write(Lib.ICommand command) => new();
+        public JsonObject Write(global::Platform.Runtime.ICommand command) => new();
 
-        public Lib.ICommand Read(JsonObject node) => new Ping();
+        public global::Platform.Runtime.ICommand Read(JsonObject node) => new Ping();
     }
 
     [Fact]
@@ -240,7 +299,7 @@ public class GameSnapshotTests
         Ping.Executed = 0;
         var game = Create("Battle");
         var json = string.Empty;
-        game.Post(Ioc.Resolve<Lib.ICommand>(SerializationDependencies.Snapshot, game, (Action<string>)(text => json = text)));
+        game.Post(Ioc.Resolve<global::Platform.Runtime.ICommand>(SerializationDependencies.Snapshot, game, (Action<string>)(text => json = text)));
         game.Post(new Ping());
         game.Execute();
         Ping.Executed = 0;
@@ -258,7 +317,7 @@ public class GameSnapshotTests
         var message = new Mock<IMessageCommand>();
         message.SetupGet(command => command.Message).Returns(Echo("Battle", "restored"));
         message.Setup(command => command.Execute()).Callback(() => _echoed.Add("original"));
-        game.Post(Ioc.Resolve<Lib.ICommand>(SerializationDependencies.Snapshot, game,
+        game.Post(Ioc.Resolve<global::Platform.Runtime.ICommand>(SerializationDependencies.Snapshot, game,
             (Action<string>)(snapshot => Ioc.Resolve<IGame>(SerializationDependencies.Restore, snapshot).Execute())));
         game.Post(executed.Object);
         game.Post(message.Object);

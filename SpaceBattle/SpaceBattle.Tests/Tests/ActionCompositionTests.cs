@@ -29,7 +29,7 @@ public class ActionCompositionTests
             var received = new List<object>();
             foreach (var name in new[] { "A", "B" })
             {
-                var command = new Mock<Lib.ICommand>();
+                var command = new Mock<global::Platform.Runtime.ICommand>();
                 command.Setup(c => c.Execute()).Callback(() => log.Add(name));
                 Ioc.Resolve<App.ICommand>("IoC.Register", "Commands." + name, (object[] args) =>
                 {
@@ -38,14 +38,14 @@ public class ActionCompositionTests
                 }).Execute();
             }
 
-            var macro = Ioc.Resolve<Lib.ICommand>("Commands.Action", "First", item);
+            var macro = Ioc.Resolve<global::Platform.Runtime.ICommand>("Commands.Action", "First", item);
             Assert.Empty(log);
             Assert.Equal(2, received.Count);
             Assert.All(received, value => Assert.Same(item, value));
             macro.Execute();
             Assert.Equal(new[] { "B", "A" }, log);
             log.Clear();
-            Ioc.Resolve<Lib.ICommand>("Commands.Action", "Second", item).Execute();
+            Ioc.Resolve<global::Platform.Runtime.ICommand>("Commands.Action", "Second", item).Execute();
             Assert.Equal(new[] { "A", "B" }, log);
         }
         finally { directory.Delete(true); }
@@ -55,14 +55,14 @@ public class ActionCompositionTests
     public void Missing_Command_Fails_During_Composition()
     {
         Ioc.Resolve<App.ICommand>("IoC.Register", "Missing.Config", (object[] args) => new[] { "Commands.DoesNotExist" }).Execute();
-        Assert.ThrowsAny<Exception>(() => Ioc.Resolve<Lib.ICommand>("Commands.Action", "Missing", new Mock<IGameItem>().Object));
+        Assert.ThrowsAny<Exception>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>("Commands.Action", "Missing", new Mock<IGameItem>().Object));
     }
 
     [Fact]
     public void Empty_Config_Returns_An_Executable_Empty_Macro()
     {
         Ioc.Resolve<App.ICommand>("IoC.Register", "Empty.Config", (object[] args) => Array.Empty<string>()).Execute();
-        var command = Ioc.Resolve<Lib.ICommand>("Commands.Action", "Empty", new Mock<IGameItem>().Object);
+        var command = Ioc.Resolve<global::Platform.Runtime.ICommand>("Commands.Action", "Empty", new Mock<IGameItem>().Object);
         Assert.IsType<MacroCommand>(command);
         command.Execute();
     }

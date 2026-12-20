@@ -18,12 +18,13 @@ public class HttpTransferFailureTests
         var remote = new Mock<IRemoteServer>(MockBehavior.Strict);
         await using var factory = new GameApiFactory(source, new Dictionary<string, IRemoteServer> { ["target"] = remote.Object });
         using var client = factory.CreateClient();
-        var token = tokenKind switch
+        var tokens = new Dictionary<string, Func<string?>>
         {
-            "missing" => null,
-            "invalid" => "invalid",
-            _ => AuthenticationTests.Token("p", "other", transfer: true)
+            ["missing"] = () => null,
+            ["invalid"] = () => "invalid",
+            ["other-game"] = () => AuthenticationTests.Token("p", "other", transfer: true)
         };
+        var token = tokens[tokenKind]();
         using var response = await HttpApiTests.Post(client, "{\"destination\":\"target\"}", token, "/games/a/transfer");
         Assert.Equal(expected, response.StatusCode);
         Assert.Equal(GameHostState.Running, host.State);

@@ -5,7 +5,7 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 `GameTicks.Stop` разрешает команду остановки повторяемого тика и приостановки механик конкретной партии. `GamePlugins.GameId` и `GamePlugins.Participants` дают идентификатор и участников партии. [Сборка партии из DLL](19-plugin-composed-battle.md).
 
 Формат: `ключ` (аргументы) → результат. «Кто регистрирует» — класс `RegisterIoCDependency*`, вызывается `.Execute()` в **текущем скоупе**. В новом коде используйте константы из `Dependencies/*Dependencies.cs`, а не строки.
-`Lib.ICommand` = `SpaceBattle.Lib.ICommand`, `App.ICommand` — из `core.dll` ([02-architecture.md](02-architecture.md) §1).
+`Platform.Runtime.ICommand` — доменный интерфейс, `App.ICommand` — из `core.dll` ([02-architecture.md](02-architecture.md) §1).
 
 Префиксы (`DependencyNamespaces`): `Adapters`, `Commands`, `Properties`, `Contexts`, `Factories`, `Storages`, `Games`, `Items`, `Messages`, `Routing`, `Serialization`, `Server`, `ServerThreads`.
 
@@ -51,7 +51,7 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 | `Adapters.ByKind.InstallForGame` | – | `Action`, устанавливающий выбор адаптеров по виду в текущем скоупе игры |
 | `Commands.M(FooCommand)` | `IGameItem` | `FooCommand` вокруг адаптера |
 | `Properties.M(IView).M(IDeclaring).Prop` | `IGameItem` | значение свойства |
-| `Properties.M(IView).M(IDeclaring).Prop.Set` | `IGameItem, object` | `Lib.ICommand` (`SetPropertyCommand`) |
+| `Properties.M(IView).M(IDeclaring).Prop.Set` | `IGameItem, object` | `Platform.Runtime.ICommand` (`SetPropertyCommand`) |
 
 Хелперы: `GeneratedNames.CommandDependency(typeof(X))`, `AdapterDependency(typeof(I))`, `PropertyDependency(view, propertyInfo)`.
 
@@ -59,11 +59,11 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 
 | Ключ | Аргументы | Результат | Кто |
 |---|---|---|---|
-| `Commands.Macro` | `Lib.ICommand...` | `MacroCommand` | `…MacroCommand` |
+| `Commands.Macro` | `Platform.Runtime.ICommand...` | `MacroCommand` | `…MacroCommand` |
 | `Commands.Action` | `string action, IGameItem item` | макро по `<action>.Config` | `…ActionComposition` |
 | `Commands.ContextAction` | `string action, ICommandContext ctx` | макро с контекстом | `…ContextActionComposition` |
 | `<Action>.Config`, `Specs.<Action>` | – | `string[]` шагов | `…ActionConfigurations(dir)` |
-| `Context.Xxx` (любой `depKey`) | `ICommandContext` | `Lib.ICommand` | `…ContextCommand`, `…RefuelContextCommand`, `…DamageContextCommand`, `…CollisionContextCommand` |
+| `Context.Xxx` (любой `depKey`) | `ICommandContext` | `Platform.Runtime.ICommand` | `…ContextCommand`, `…RefuelContextCommand`, `…DamageContextCommand`, `…CollisionContextCommand` |
 
 Файлы действий (`Config/`): `Movement`, `Rotation`, `Shooting`, `Refuel`, `Hit` (последний — в ветке damage).
 
@@ -72,7 +72,7 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 | Ключ | Аргументы | Результат |
 |---|---|---|
 | `Collisions.<путь>` | – | `ICollisionIndex`; файловая регистрация лениво создаёт `CollisionTree`. Путь — к `*.collisions` без расширения, разделители → `.` (например `Collisions.Ship-Ship.0-0`) |
-| `Commands.Collision` | `string treeKey, IGameItem a, IGameItem b, Lib.ICommand onCollision` | `CollisionCommand` |
+| `Commands.Collision` | `string treeKey, IGameItem a, IGameItem b, Platform.Runtime.ICommand onCollision` | `CollisionCommand` |
 | `Plugins.Collisions.PairDetector` | – | `ICollisionPairDetector` для двух объектов и их путей |
 | `Plugins.Collisions.FrameDetector` | – | `IFrameCollisionDetector` для отбора кандидатов и контактов кадра |
 
@@ -86,12 +86,12 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 | `Games.Create` | `string id` | `IManagedGame` (своя игра и скоуп) | `…ManagedGames` (на базе `…Game`) |
 | `Games.Queue` | – | новый `IGameQueue` | `…Game` |
 | `Games.Runner` | `IGame, IServerThread`, для управляемой партии дополнительно `Func<bool>` | `IGameRunner` | `…GameRunner` |
-| `Games.Post` | `IGameRunner, Lib.ICommand` | `PostToGameCommand` | то же |
+| `Games.Post` | `IGameRunner, Platform.Runtime.ICommand` | `PostToGameCommand` | то же |
 | `Games.Registry` | – | `IGameRegistry` | `…Messages` |
 | `Games.Start` | `string gameId` | `IGameHost` | то же |
 | `Games.StartRestored` | `IManagedGame` | управляемый хост восстановленной игры | `…ManagedGames` |
 | `Messages.Parser`, `Messages.Receiver` | – | `IMessageParser`, `IMessageReceiver` | `…Messages` |
-| `Messages.Command.<имя>` | `IMessage` | `Lib.ICommand` | **приложение** (протокол команд); `CreateItem` регистрирует `…GameItems` |
+| `Messages.Command.<имя>` | `IMessage` | `Platform.Runtime.ICommand` | **приложение** (протокол команд); `CreateItem` регистрирует `…GameItems` |
 | `Messages.Interpreter` | – | `IMessageInterpreter` (с учётом декораторов) | `…ManagedGames` |
 | `Messages.Decorate` | `Func<IMessageInterpreter, IMessageInterpreter>` | новый интерпретатор | то же |
 | `Messages.Whitelist` | – | `ICommandWhitelist` | `…CommandWhitelist(names)` |
@@ -100,9 +100,9 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 | `Routing.Thread` | `string gameId` | `IServerThread` | `…Routing`; при ограничении нагрузки заменяется `…BoundedLoadRouting` |
 | `ServerThreads.Create` | – | `IServerThread` (не запущен) | `…ServerThread` или `…PriorityThreads(capacity)` |
 | `ServerThreads.ExceptionHandler` | – | `IExceptionHandler` | `…ServerFoundation` (отложенный), затем `…ThreadErrorHandling` |
-| `Commands.HardStop`, `Commands.SoftStop` | `IServerThread` | `Lib.ICommand` | `…ServerThread` |
+| `Commands.HardStop`, `Commands.SoftStop` | `IServerThread` | `Platform.Runtime.ICommand` | `…ServerThread` |
 | `Server.Instance` | – | `IServer` | `…Server(threadCount)` |
-| `Server.Start`, `Server.SoftStop`, `Server.HardStop` | – | `Lib.ICommand` | то же |
+| `Server.Start`, `Server.SoftStop`, `Server.HardStop` | – | `Platform.Runtime.ICommand` | то же |
 
 ## G. Предметы и снимки
 
@@ -117,7 +117,7 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 | `Serialization.CommandSerializers` | – | список `ICommandSerializer` | то же |
 | `Serialization.BindMessageInterpreter` | – | `Action<IMessageInterpreter>` | внутренняя связь между регистрацией снимков и регистрацией управляемых игр в скоупе сервера |
 | `Serialization.Schema.<kind>` | – | `string[]` свойств вида | `…ItemKind(kind, свойства)` |
-| `Games.Snapshot` | `IGame, Action<string>` | `Lib.ICommand` (результат — в приёмник) | `…GameSnapshot` |
+| `Games.Snapshot` | `IGame, Action<string>` | `Platform.Runtime.ICommand` (результат — в приёмник) | `…GameSnapshot` |
 | `Games.Restore` | `string json` | `IGame` | то же |
 
 ## H. Управляемые игры, перенос, ребаланс

@@ -3,12 +3,10 @@ using System.Text;
 
 namespace SpaceBattle.Http;
 
-internal sealed class ProgramProcess(TimeSpan drainTimeout) : IProgramProcess
+internal sealed class ProgramProcess(TimeSpan drainTimeout, Func<ProcessStartInfo, Process?> launch) : IProgramProcess
 {
-    public async Task<(int ExitCode, string Output)> Run(string executable, IEnumerable<string> arguments, string input,
-        int outputLimit, CancellationToken cancellationToken)
+    internal Process Start(string executable, IEnumerable<string> arguments)
     {
-        cancellationToken.ThrowIfCancellationRequested();
         var start = new ProcessStartInfo(executable)
         {
             UseShellExecute = false,
@@ -19,7 +17,14 @@ internal sealed class ProgramProcess(TimeSpan drainTimeout) : IProgramProcess
             StandardInputEncoding = new UTF8Encoding(false)
         };
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
-        using var process = Process.Start(start) ?? throw new InvalidOperationException("The container client could not start.");
+        return launch(start) ?? throw new InvalidOperationException("The container client could not start.");
+    }
+
+    public async Task<(int ExitCode, string Output)> Run(string executable, IEnumerable<string> arguments, string input,
+        int outputLimit, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var process = Start(executable, arguments);
         var write = Write(process, input, cancellationToken);
         var errors = process.StandardError.BaseStream.CopyToAsync(Stream.Null, cancellationToken);
         try

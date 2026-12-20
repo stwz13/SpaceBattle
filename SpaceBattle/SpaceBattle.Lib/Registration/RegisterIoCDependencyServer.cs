@@ -1,3 +1,4 @@
+using ICommand = Platform.Runtime.ICommand;
 using App;
 
 namespace SpaceBattle.Lib;
@@ -21,9 +22,9 @@ public class RegisterIoCDependencyServer : ICommand
         IServerThread CreateThread() =>
             ScopeExecution.InScope(scope, () => Ioc.Resolve<IServerThread>(ServerThreadDependencies.Create));
         ICommand SoftStop(IServerThread thread) =>
-            ScopeExecution.InScope(scope, () => Ioc.Resolve<Lib.ICommand>(ServerThreadDependencies.SoftStop, thread));
+            ScopeExecution.InScope(scope, () => Ioc.Resolve<global::Platform.Runtime.ICommand>(ServerThreadDependencies.SoftStop, thread));
         ICommand HardStop(IServerThread thread) =>
-            ScopeExecution.InScope(scope, () => Ioc.Resolve<Lib.ICommand>(ServerThreadDependencies.HardStop, thread));
+            ScopeExecution.InScope(scope, () => Ioc.Resolve<global::Platform.Runtime.ICommand>(ServerThreadDependencies.HardStop, thread));
         var topology = TopologyFactory is { } factory ? factory.Create(ring, CreateThread) : new ServerThreadTopology(ring, CreateThread);
         var server = new Server(topology, SoftStop, HardStop, ThreadRemoval ?? new ServerThreadRemovalService(SoftStop), _threadCount);
         Register(ServerDependencies.Instance, args => Checked(args, server));

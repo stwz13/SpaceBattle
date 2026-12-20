@@ -1,4 +1,4 @@
-namespace SpaceBattle.Lib;
+namespace Platform.Runtime;
 
 public sealed class ServerThreadLoop : IServerThreadLoop
 {
@@ -30,18 +30,21 @@ public sealed class ServerThreadLoop : IServerThreadLoop
 
     private void Process()
     {
-        if (_scheduler.HasCommand())
+        if (!_scheduler.HasCommand())
         {
-            RunNew();
-            RunScheduled();
+            WaitForCommand();
+            return;
         }
-        else
-        {
-            ICommand next;
-            try { next = _inbox.Take(); }
-            catch (InvalidOperationException) when (!IsRunning) { return; }
-            if (IsRunning) _executor.Receive(next);
-        }
+        RunNew();
+        RunScheduled();
+    }
+
+    private void WaitForCommand()
+    {
+        ICommand next;
+        try { next = _inbox.Take(); }
+        catch (InvalidOperationException) when (!IsRunning) { return; }
+        if (IsRunning) _executor.Receive(next);
     }
 
     private void Drain()

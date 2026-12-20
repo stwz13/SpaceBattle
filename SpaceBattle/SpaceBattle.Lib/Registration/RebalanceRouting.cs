@@ -10,6 +10,9 @@ internal sealed class RebalanceRouting
         return gameId => (_replacement ?? fallback)(gameId);
     }
 
-    public void Use(Func<string, IServerThread> replacement) =>
-        _replacement = replacement ?? throw new ArgumentNullException(nameof(replacement));
+    public void Use(Func<string, IServerThread> replacement)
+    {
+        ArgumentNullException.ThrowIfNull(replacement);
+        _replacement = replacement;
+    }
 }

@@ -4,15 +4,23 @@
 
 | Часть | Назначение | Примеры |
 | --- | --- | --- |
-| `SpaceBattle.Lib` | Исполнение партий, объектные контракты, правила композиции, права, маршрутизация, сохранение | `Runtime`, `Games`, `Authorization`, `Registration`, `Serialization` |
-| `SpaceBattle.Http` | Сборка приложения, HTTP-маршруты, JWT, адаптеры запуска программ и связи между серверами | `HostComposition`, `PlayerPrograms`, `PeerTransfer` |
+| `Platform.Contracts` | Нейтральный SDK, контракты модулей и прикладных операций | `IApplicationModule`, `IHandler`, `IApplication` |
+| `Platform.Runtime` | Профили, области жизни, очереди, серверные потоки, общий командный контракт и маршрутизация | `ProfileBuilder`, `ProfileScope`, `SerialInstance`, `ICommand`, `Server` |
+| `Platform.Loader` | Поиск точек входа, загрузка и проверка идентичности сборок | `ApplicationModuleDiscovery`, `ApplicationPackage` |
+| `Adapters.Execution`, `Adapters.Http`, `Adapters.Extensions` | Универсальное исполнение прикладных операций с журналом, хранение, транспорт и независимые стратегии | `Instance`, `JournalRecovery`, `HttpBridge`, `ICheckpointCodec` |
+| `UniversalHost`, `RegistryHost` | Консольный хост закреплённых DLL и отдельный реестр удалённого хранения | `InstallationPackages`, `ManagementProfile` |
+| `Applications.Ledger`, `Applications.Tickets` | Независимые прикладные модули для демонстрации платформы | Ledger, Tickets, самостоятельные `INamedOperation` |
+| `Game.Contracts`, `Game.ModuleRuntime`, `SpaceBattle.GameIntegration` | SDK самостоятельных игр и адаптеры подключения игровых DLL через общий модульный профиль | `IGameModule`, `IDataGameModule`, `GamePackageReader`, `IGamePluginSource` |
+| `SpaceBattle.Lib` | Исполнение партий, объектные контракты, игровая композиция, права, сохранение | `Runtime`, `Games`, `Authorization`, `Registration`, `Serialization` |
+| `SpaceBattle.Http` и `SpaceBattle.Http.Contracts` | Сборка приложения, базовые HTTP-маршруты и границы расширений; JWT, программы и связь серверов подключаются модулями | `HostComposition`, `IHttpHostModule`, `IHttpRouteModule` |
 | `SpaceBattle.Tests` | Контрактные и модульные тесты, интеграция через HTTP, восстановление, многопоточность и расширения | Тесты очередей, флотов, снимков, переноса, автоматических боёв |
 | `SpaceBattle/Assemblies` | Подключаемые сборки IoC и областей видимости | `core.dll` и `scopes.dll` |
 | `SpaceBattle/Plugins` и `SpaceBattle/Examples` | Механики и внешние HTTP-модули с отдельной сборкой | Штатный состав боя, метеориты, ремонт, несколько движений за тик |
-| `SpaceBattle.PluginTests` и `SpaceBattle/PluginFixtures` | Проверка загрузки и композиции отдельных DLL | Бой со сменным движением, шахматная проекция |
+| `SpaceBattle.PluginTests` и `SpaceBattle/PluginFixtures` | Проверка загрузки и композиции отдельных DLL | Бой со сменным движением, шахматная проекция, ProfileLampProbe |
+| `Platform.Tests` | Проверки платформы, прикладных операций, журналов, жизненного цикла, переноса | Ledger, Tickets, регистрация стратегий и модулей |
 | Внешний веб-клиент | Использует серверное API для игры, наблюдения и запросов оператора | Вход, лобби, состояние, итог и перенос |
 
-[Решение .NET](../../SpaceBattle/SpaceBattle.slnx) · [Проект библиотеки](../../SpaceBattle/SpaceBattle.Lib/SpaceBattle.Lib.csproj) · [Проект HTTP](../../SpaceBattle/SpaceBattle.Http/SpaceBattle.Http.csproj) · [Решение пакетов](../../SpaceBattle/Plugins/PluginLibraries.slnx)
+[Решение .NET](../../SpaceBattle/SpaceBattle.slnx) · [Проект библиотеки](../../SpaceBattle/SpaceBattle.Lib/SpaceBattle.Lib.csproj) · [Проект HTTP](../../SpaceBattle/SpaceBattle.Http/SpaceBattle.Http.csproj) · [Решение пакетов](../../SpaceBattle/Plugins/PluginLibraries.slnx) · [Подробная карта универсальной платформы](12-platform.md)
 
 ```mermaid
 flowchart LR
@@ -40,15 +48,18 @@ flowchart LR
 
 [Program](../../SpaceBattle/SpaceBattle.Http/Program.cs) · [HostComposition](../../SpaceBattle/SpaceBattle.Http/HostComposition.cs) · [HttpHostModules](../../SpaceBattle/SpaceBattle.Http/Extensions/HttpHostModules.cs) · [ServerHostComposition](../../SpaceBattle/SpaceBattle.Http/ServerHostComposition.cs) · [ServerLifetime](../../SpaceBattle/SpaceBattle.Http/ServerLifetime.cs) · [Конфигурация](../../SpaceBattle/SpaceBattle.Http/appsettings.json)
 
-## Зачем два уровня композиции
+## Три механизма композиции и границы их областей
 
 | Уровень | Что в нём живёт | Кто выбирает реализации |
 | --- | --- | --- |
 | Контейнер ASP.NET Core | HTTP-адаптеры, параметры запуска, шлюзы, журналы, хранилища программ, глобальные каталоги | `HostComposition` и регистрации модулей |
 | `App.Ioc` и области видимости | Стратегии игровых ключей, фабрики действий и адаптеров, хранилища и параметры конкретной партии | Серверные `RegisterIoCDependency…`, создание области игры, установка модулей и правил |
+| `Platform.Runtime.ProfileScope` | Типизированные поставщики Process/Instance/Call в универсальном приложении и отдельный профиль подготовки игровых пакетов | `IApplicationModule`, `ProfileBuilder`, `GamePackageReader`, `UniversalHost` |
 
 Штатный контейнер .NET подбирает зависимости по типам. Проект называет общие регистрации `TryAddShared` и `AddShared`. Они используют singleton-время жизни контейнера. `TryAddShared` сохраняет приоритет сделанной ранее регистрации, а `TryAddEnumerable` позволяет подключать несколько реализаций одного контракта, например модули маршрутов. Игровому IoC нужны ключи и области, потому что одинаковое действие может собираться по-разному в разных партиях. Зависимость, имеющая время жизни хоста, может быть фабрикой отдельных игровых экземпляров. [HostComposition](../../SpaceBattle/SpaceBattle.Http/HostComposition.cs) · [ServerComposition](../../SpaceBattle/SpaceBattle.Lib/Registration/ServerComposition.cs) · [GameScope](../../SpaceBattle/SpaceBattle.Lib/Scopes/GameScope.cs)
 
-В регистрации вроде `IoC.Register` интерфейс `App.ICommand` описывает команду инфраструктуры контейнера. `SpaceBattle.Lib.ICommand` описывает работу игровой библиотеки, которую очередь может выполнить. Регистрационный код связывает эти два уровня. Команды предметной области получают адаптеры и сервисы через конструктор, а пакеты объявляют разрешаемые ключи через `IGamePluginRegistration`. [Регистрация сериализации](../../SpaceBattle/SpaceBattle.Lib/Registration/RegisterIoCDependencyGameSnapshot.cs) · [Контракт пакета](../../SpaceBattle/SpaceBattle.Lib/Interfaces/IGamePluginRegistration.cs)
+Универсальный профиль не пересобирает игровую область App.Ioc. Для игры он обнаруживает и активирует источники деклараций `IGamePluginSource`, затем `GamePluginPackage.Prepare` переводит их в состав пакета. Для Ledger и Tickets профиль разрешает `IApplication` и набор операций, которые исполняет `Instance`. Подробный граф и времена жизни приведены в [главе 12](12-platform.md).
+
+В регистрации вроде `IoC.Register` интерфейс `App.ICommand` описывает команду инфраструктуры контейнера. `Platform.Runtime.ICommand` описывает работу игровой библиотеки, которую очередь может выполнить. Регистрационный код связывает эти два уровня. Команды предметной области получают адаптеры и сервисы через конструктор, а пакеты объявляют разрешаемые ключи через `IGamePluginRegistration`. [Регистрация сериализации](../../SpaceBattle/SpaceBattle.Lib/Registration/RegisterIoCDependencyGameSnapshot.cs) · [Контракт пакета](../../SpaceBattle/SpaceBattle.Lib/Interfaces/IGamePluginRegistration.cs)
 
 Принцип инверсии зависимостей виден по месту потребления. Код браузера знает маршрут и документ, серверная логика переноса знает `IRemoteServer`, а HTTP-реализация этой границы занимается сетью. `SnapshotGameCommand` принимает `ICommandSnapshotWriter`. Конкретный класс выбирается при сборке приложения. Для оценки принципа подстановки проверяйте обещания контракта, включая ошибки, порядок работы и восстановление. [IRemoteServer](../../SpaceBattle/SpaceBattle.Lib/Runtime/GameTransfer.cs) · [SnapshotGameCommand](../../SpaceBattle/SpaceBattle.Lib/Serialization/SnapshotGameCommand.cs)

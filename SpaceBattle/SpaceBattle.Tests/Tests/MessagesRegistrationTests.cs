@@ -60,7 +60,7 @@ public class MessagesRegistrationTests
 
         Receive(Echo("Battle", "hello"));
         Assert.True(SpinWait.SpinUntil(() => !_seen.IsEmpty, Timeout));
-        thread.Add(Ioc.Resolve<Lib.ICommand>(ServerThreadDependencies.SoftStop, thread));
+        thread.Add(Ioc.Resolve<global::Platform.Runtime.ICommand>(ServerThreadDependencies.SoftStop, thread));
 
         await task.WaitAsync(Timeout);
         var (game, threadId, text) = Assert.Single(_seen.ToArray());
@@ -81,7 +81,7 @@ public class MessagesRegistrationTests
         {
             Receive(Echo("Battle", index.ToString()));
         }
-        thread.Add(Ioc.Resolve<Lib.ICommand>(ServerThreadDependencies.SoftStop, thread));
+        thread.Add(Ioc.Resolve<global::Platform.Runtime.ICommand>(ServerThreadDependencies.SoftStop, thread));
 
         await task.WaitAsync(Timeout);
         Assert.Equal(Enumerable.Range(0, 50).Select(index => index.ToString()), _seen.Select(entry => entry.Text));
@@ -107,8 +107,8 @@ public class MessagesRegistrationTests
         Assert.True(SpinWait.SpinUntil(() => _seen.Count == 80, Timeout));
         var routedThreads = games.ToDictionary(game => game,
             game => Ioc.Resolve<IServerThread>(RoutingDependencies.Thread, game).ThreadId);
-        first.Add(Ioc.Resolve<Lib.ICommand>(ServerThreadDependencies.SoftStop, first));
-        second.Add(Ioc.Resolve<Lib.ICommand>(ServerThreadDependencies.SoftStop, second));
+        first.Add(Ioc.Resolve<global::Platform.Runtime.ICommand>(ServerThreadDependencies.SoftStop, first));
+        second.Add(Ioc.Resolve<global::Platform.Runtime.ICommand>(ServerThreadDependencies.SoftStop, second));
 
         await Task.WhenAll(tasks).WaitAsync(Timeout);
         var threadsOfGame = _seen.GroupBy(entry => entry.Game).ToDictionary(group => group.Key,
@@ -127,7 +127,7 @@ public class MessagesRegistrationTests
 
         Receive("""{"gameId":"Battle","command":"IoC.Register"}""");
         Receive(Echo("Battle", "still alive"));
-        thread.Add(Ioc.Resolve<Lib.ICommand>(ServerThreadDependencies.SoftStop, thread));
+        thread.Add(Ioc.Resolve<global::Platform.Runtime.ICommand>(ServerThreadDependencies.SoftStop, thread));
 
         await task.WaitAsync(Timeout);
         Assert.Single(_handler.Handled.ToArray());
@@ -144,7 +144,7 @@ public class MessagesRegistrationTests
         Register("Secret", _ => new DelegateStep(() => reached = true));
 
         Receive("""{"gameId":"Battle","command":"Secret"}""");
-        thread.Add(Ioc.Resolve<Lib.ICommand>(ServerThreadDependencies.SoftStop, thread));
+        thread.Add(Ioc.Resolve<global::Platform.Runtime.ICommand>(ServerThreadDependencies.SoftStop, thread));
 
         await task.WaitAsync(Timeout);
         Assert.False(reached);

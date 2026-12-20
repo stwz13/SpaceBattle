@@ -46,7 +46,7 @@ public class GameTests
         }
     }
 
-    private sealed class Step(List<string> log, string name, Action? action = null) : Lib.ICommand
+    private sealed class Step(List<string> log, string name, Action? action = null) : global::Platform.Runtime.ICommand
     {
         public void Execute()
         {

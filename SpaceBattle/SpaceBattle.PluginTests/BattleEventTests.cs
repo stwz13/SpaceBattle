@@ -7,6 +7,18 @@ namespace SpaceBattle.PluginTests;
 public sealed class BattleEventTests
 {
     [Fact]
+    public async Task Tick_before_the_first_outcome_is_recorded_as_unfinished()
+    {
+        Assert.Throws<ArgumentNullException>(() => new BattleEventsPlugin(null!));
+        await using var stream = new BattleEventStream([], NullLogger<BattleEventStream>.Instance);
+        var cursor = new BattleEventCursor("demo", new EventClock { Tick = 1 }, () => null, stream);
+        cursor.OnCommittedTick();
+        var state = cursor.Save();
+        Assert.Equal(1L, state["tick"]!.GetValue<long>());
+        Assert.False(state["finished"]!.GetValue<bool>());
+    }
+
+    [Fact]
     public async Task Restore_Deduplicates_The_Tick_But_Preserves_The_Final_Event()
     {
         var events = new List<BattleEvent>();

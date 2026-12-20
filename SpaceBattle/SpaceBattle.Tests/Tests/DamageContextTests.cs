@@ -60,8 +60,8 @@ public class DamageContextTests : IDisposable
     private static ICommandContext Context(IGameItem target, IGameItem source) => new CommandContext(
         new Dictionary<string, IGameItem> { ["Target"] = target, ["Source"] = source });
 
-    private static Lib.ICommand Action(string name, ICommandContext context) =>
-        Ioc.Resolve<Lib.ICommand>(CommandContextDependencies.Action, name, context);
+    private static global::Platform.Runtime.ICommand Action(string name, ICommandContext context) =>
+        Ioc.Resolve<global::Platform.Runtime.ICommand>(CommandContextDependencies.Action, name, context);
 
     [Fact]
     public void Hit_Reduces_Health_Of_The_Target_By_The_Damage_Of_The_Source()
@@ -134,8 +134,8 @@ public class DamageContextTests : IDisposable
     [Fact]
     public void Anything_But_A_Context_Is_Rejected()
     {
-        Assert.Throws<ArgumentException>(() => Ioc.Resolve<Lib.ICommand>("Context.ApplyDamage", Ship(0, 0, 1)));
-        Assert.Throws<ArgumentException>(() => Ioc.Resolve<Lib.ICommand>("Context.ApplyDamage"));
+        Assert.Throws<ArgumentException>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>("Context.ApplyDamage", Ship(0, 0, 1)));
+        Assert.Throws<ArgumentException>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>("Context.ApplyDamage"));
     }
 
     [Theory]

@@ -9,14 +9,20 @@ namespace SpaceBattle.Lib;
 
 public class RoslynSourceCompiler : ISourceCompiler
 {
+    private readonly Func<string?> _platformAssemblies;
     private readonly ConcurrentDictionary<string, Assembly> _compiled;
     private readonly ConditionalWeakTable<AssemblyLoadContext, ConcurrentDictionary<string, Assembly>> _pluginAssemblies = new();
 
     public RoslynSourceCompiler() : this(new ConcurrentDictionary<string, Assembly>()) { }
 
     public RoslynSourceCompiler(ConcurrentDictionary<string, Assembly> compiled)
+        : this(compiled, () => (string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")) { }
+
+    public RoslynSourceCompiler(ConcurrentDictionary<string, Assembly> compiled, Func<string?> platformAssemblies)
     {
         ArgumentNullException.ThrowIfNull(compiled);
+        ArgumentNullException.ThrowIfNull(platformAssemblies);
+        _platformAssemblies = platformAssemblies;
         _compiled = compiled;
     }
 
@@ -28,7 +34,7 @@ public class RoslynSourceCompiler : ISourceCompiler
         var cache = context is null ? _compiled : _pluginAssemblies.GetValue(context, _ => new());
         return cache.GetOrAdd(source, s =>
         {
-            var trusted = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "")
+            var trusted = (_platformAssemblies() ?? "")
                 .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
 
             var paths = assemblies.Select(a => a.Location)

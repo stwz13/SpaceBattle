@@ -10,7 +10,14 @@ internal interface IHumanRoundOrders
     Task<ProgramOrder> Read(string player, CancellationToken token);
 }
 
-internal sealed class HumanRoundOrders(IEnumerable<string> humanPlayers) : IHumanRoundOrders
+internal interface IHumanRoundInbox
+{
+    bool IsHuman(string player);
+    Guid? GetOpenRound(string player);
+    bool Submit(string player, Guid roundId, ProgramOrder order);
+}
+
+internal sealed class HumanRoundOrders(IEnumerable<string> humanPlayers) : IHumanRoundOrders, IHumanRoundInbox
 {
     private readonly HashSet<string> _humans = humanPlayers.ToHashSet(StringComparer.Ordinal);
     private readonly object _gate = new();

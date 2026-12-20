@@ -105,13 +105,49 @@ public class GameRulesLobbyTests
             await custom.Execute(() =>
             {
                 var ship = new GameItem(new Dictionary<string, object> { ["Position"] = new Vector(0, 0) });
-                Ioc.Resolve<Lib.ICommand>("Commands.Action", "Movement", ship).Execute();
+                Ioc.Resolve<global::Platform.Runtime.ICommand>("Commands.Action", "Movement", ship).Execute();
                 Assert.Equal(new Vector(4, 2), ship.GetProperty("Position"));
             }).WaitAsync(TimeSpan.FromSeconds(10));
-            await standard.Execute(() => Assert.False(ScopeExecution.TryResolve<Lib.ICommand>(move, out _)))
+            await standard.Execute(() => Assert.False(ScopeExecution.TryResolve<global::Platform.Runtime.ICommand>(move, out _)))
                 .WaitAsync(TimeSpan.FromSeconds(10));
         }
         finally { await app.Stop().WaitAsync(TimeSpan.FromSeconds(10)); }
+    }
+
+    [Fact]
+    public async Task Confirmed_Start_Without_Participant_Provider_Initializes_An_Empty_Roster()
+    {
+        var installation = new Moq.Mock<IGameRuleInstallation>();
+        var library = new GameRuleLibrary(Moq.Mock.Of<IGamePluginCatalog>());
+        AgreedGameStarter starter = null!;
+        var app = JwtServerComposition.Create(new ServerOptions
+        {
+            World = { Games = ["default-game"] },
+            ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings()
+        }, configureCommands: () =>
+        {
+            new RegisterIoCDependencyMacroCommand().Execute();
+            new RegisterIoCDependencyActionComposition().Execute();
+            starter = GameRulesComposition.CreateStarter(installation.Object, library.Prepare);
+        });
+        var lobby = new ConfirmedStart();
+        await app.Start();
+        try
+        {
+            var host = starter.Start(lobby, "player", 1);
+            Assert.Same(host, app.Runtime.Find(lobby.GameId));
+            installation.Verify(service => service.Initialize(lobby.Rules.Parameters,
+                Moq.It.Is<IReadOnlyList<string>>(players => players.Count == 0)), Moq.Times.Once);
+        }
+        finally { await app.Stop().WaitAsync(TimeSpan.FromSeconds(10)); }
+    }
+
+    private sealed class ConfirmedStart : IConfirmedGameStart
+    {
+        public string GameId => "without-roster";
+        public GameActionRules Rules { get; } = new(new Dictionary<string, string[]>());
+        public IManagedGameHost Start(string playerId, long revision, Func<GameActionRules, IManagedGameHost> start)
+            => start(Rules);
     }
 
     private static GameActionRules Movement(params string[] steps) =>

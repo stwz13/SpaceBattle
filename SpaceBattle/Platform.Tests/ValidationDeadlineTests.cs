@@ -6,6 +6,29 @@ namespace Platform.Tests;
 
 public sealed partial class ExecutionTests
 {
+    [Fact]
+    public void Expired_preparation_is_rejected_even_when_the_timer_has_not_fired()
+    {
+        var clock = new ElapsedClock();
+        var limit = TimeSpan.FromMinutes(1);
+
+        Assert.Throws<OperationCanceledException>(() => ExecutionDeadline.Run(limit, clock, token =>
+        {
+            clock.Advance(limit);
+            Assert.False(token.IsCancellationRequested);
+            return "prepared";
+        }));
+    }
+
+    private sealed class ElapsedClock : TimeProvider
+    {
+        private long _timestamp;
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => Interlocked.Read(ref _timestamp);
+        public void Advance(TimeSpan elapsed) => Interlocked.Add(ref _timestamp, elapsed.Ticks);
+    }
+
     [Theory, InlineData(false), InlineData(true)]
     public async Task Expired_validation_cannot_publish_or_deliver(bool disk)
     {

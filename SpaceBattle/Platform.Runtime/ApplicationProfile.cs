@@ -43,6 +43,7 @@ public sealed class ApplicationProfile
         if (parents.Contains(item)) throw new InvalidOperationException($"Dependency cycle {path}.");
         if (parents.Length > 0 && parents[^1].Lifetime < item.Lifetime)
             throw new InvalidOperationException($"Captive dependency {path}.");
+        if (item.Factory is not null) return;
         foreach (var parameter in item.Constructor.GetParameters())
             foreach (var dependency in Dependencies(parameter, path)) Validate(dependency, [.. parents, item]);
     }

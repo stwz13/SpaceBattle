@@ -49,7 +49,8 @@ internal sealed class HttpMeasurements
     public void RegisterRoutes(IEnumerable<Endpoint> endpoints)
     {
         var routes = endpoints.OfType<RouteEndpoint>()
-            .Where(endpoint => endpoint.RoutePattern.RawText is not null)
+            .Where(endpoint => endpoint.RoutePattern.RawText is { } path &&
+                !path.StartsWith("/dashboard/", StringComparison.OrdinalIgnoreCase))
             .SelectMany(endpoint => (endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? [])
                 .Select(method => (Pattern: endpoint.RoutePattern.RawText!, Method: method.ToUpperInvariant())))
             .Distinct().OrderBy(route => route.Pattern, StringComparer.Ordinal)

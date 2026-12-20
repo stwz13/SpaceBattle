@@ -40,15 +40,9 @@ public sealed class ApplicationPackage : IDisposable
         {
             var assembly = context.LoadFromStream(file);
             var name = assembly.GetName();
-            if (name.Name != expected.Id || name.Version?.ToString() != expected.Version)
+            if (name.Name != expected.Id || name.Version!.ToString() != expected.Version)
                 throw new InvalidDataException("Wrong package identity.");
-            var modules = assembly.GetExportedTypes()
-                .Where(type => type.IsClass && !type.IsAbstract && !type.ContainsGenericParameters &&
-                    typeof(IApplicationModule).IsAssignableFrom(type))
-                .OrderBy(type => type.FullName, StringComparer.Ordinal)
-                .Select(type => type.GetConstructor(Type.EmptyTypes) is { } constructor
-                    ? (IApplicationModule)constructor.Invoke(null)
-                    : throw new InvalidDataException($"Missing entry constructor for {type.Name}.")).ToArray();
+            var modules = ApplicationModuleDiscovery.Create(assembly.GetExportedTypes());
             if (modules.Length == 0) throw new InvalidDataException("No application modules.");
             return new ApplicationPackage(context, expected, modules);
         }

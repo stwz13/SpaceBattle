@@ -1,6 +1,5 @@
 using Adapters.Execution;
 using Platform.Contracts;
-using Platform.Runtime;
 
 namespace Platform.Tests;
 

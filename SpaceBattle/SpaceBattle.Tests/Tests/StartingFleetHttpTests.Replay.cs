@@ -48,12 +48,15 @@ public sealed partial class StartingFleetHttpTests
         return path;
     }
 
-    private static string ReplayOrder(int tick) => tick switch
+    private const string ShootOrder = """{"id":"fleet-1-1","action":"Shooting"}""";
+    private static readonly Dictionary<int, string> ReplayOrders = new()
     {
-        1 or 3 => """{"id":"fleet-1-1","action":"Shooting"}""",
-        2 => """{"id":"fleet-1-1","action":"Movement"}""",
-        _ => "null"
+        [1] = ShootOrder,
+        [2] = """{"id":"fleet-1-1","action":"Movement"}""",
+        [3] = ShootOrder
     };
+
+    private static string ReplayOrder(int tick) => ReplayOrders.GetValueOrDefault(tick, "null");
 
     private static async Task<Dictionary<int, string>> Replay(string mode, int boundary, bool changeSecond = false)
     {

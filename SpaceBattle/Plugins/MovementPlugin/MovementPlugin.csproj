@@ -12,4 +12,7 @@
 
     <Reference Include="core"><HintPath>../../Assemblies/core.dll</HintPath></Reference>
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SpaceBattle.Tests" />
+  </ItemGroup>
 </Project>

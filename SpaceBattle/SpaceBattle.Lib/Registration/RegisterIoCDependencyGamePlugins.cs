@@ -1,3 +1,4 @@
+using ICommand = Platform.Runtime.ICommand;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using App;
@@ -36,13 +37,10 @@ public static class RegisterIoCDependencyGamePlugins
         return scope;
     }
 
-    private static GamePluginScope? TryCurrent() =>
-        TransactionScopeBindings.Inherited().Any(bindings => bindings.ContainsKey(Scope)) ? Ioc.Resolve<GamePluginScope>(Scope) : null;
+    internal static GameActionRules? CurrentRules() => Current.Rules;
 
-    internal static GameActionRules? CurrentRules() => TryCurrent()?.Rules;
-
-    internal static void SetConfiguration(GameActionRules rules, IReadOnlyList<string>? participants) =>
-        TryCurrent()?.SetConfiguration(rules, participants);
+    internal static void SetConfiguration(GameActionRules rules, IReadOnlyList<string> participants) =>
+        Current.SetConfiguration(rules, participants);
 
     public static void Activate(GamePluginPackage package)
     {
@@ -108,7 +106,7 @@ public static class RegisterIoCDependencyGamePlugins
         var names = (node is JsonObject document ? document["packages"] : node)?.Deserialize<string[]>();
         if (names is null || names.Any(string.IsNullOrWhiteSpace)
             || names.Distinct(StringComparer.Ordinal).Count() != names.Length
-            || (names.Length == 0 && plan?.AvailableActions is null))
+            || (names.Length == 0 && plan is null))
             throw new FormatException("Invalid game plugin package list.");
         var prepared = Ioc.Resolve<IReadOnlyDictionary<string, GamePluginPackage>>(ModuleSnapshotAdapter.Prepared);
         return names.Select(name => prepared[name]).ToArray();

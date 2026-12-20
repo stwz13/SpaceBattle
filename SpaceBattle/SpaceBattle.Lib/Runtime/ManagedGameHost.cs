@@ -138,7 +138,7 @@ public sealed partial class ManagedGameHost : IManagedGameHost, ITransferGuard
                 _game.Paused = true;
                 using var entered = _game.Scope.Enter();
                 Activation.Suspend();
-                cleanup = (Activation as IGameSuspensionCleanup)?.SuspensionCleanup ?? Task.CompletedTask;
+                if (Activation is IGameSuspensionCleanup pending) cleanup = pending.SuspensionCleanup;
                 _snapshot(_game, text => json = text).Execute();
             });
         }

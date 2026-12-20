@@ -110,12 +110,12 @@ public sealed class GameWorldContractTests
             registration.UseGameWorldFactory(this);
         }
 
-        public IGameWorld Create(string id) => mode switch
+        public IGameWorld Create(string id)
         {
-            "plain" => Track(new PlainWorld(id, new GameItemStorage())),
-            "wrong-id" => new PlainWorld("other", new GameItemStorage()),
-            _ => Track(new GameWorldFactory().Create(id))
-        };
+            if (mode == "wrong-id") return new PlainWorld("other", new GameItemStorage());
+            if (mode == "plain") return Track(new PlainWorld(id, new GameItemStorage()));
+            return Track(new GameWorldFactory().Create(id));
+        }
 
         private T Track<T>(T world) where T : IGameWorld
         {

@@ -15,4 +15,7 @@
     <Using Include="Microsoft.Extensions.Hosting" />
     <Using Include="Microsoft.Extensions.Logging" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SpaceBattle.Tests" />
+  </ItemGroup>
 </Project>

@@ -4,16 +4,18 @@ namespace Platform.Runtime;
 
 internal sealed class ActivationPlan
 {
-    private readonly ConstructorInfo _constructor;
+    private readonly ConstructorInfo? _constructor;
+    private readonly Provider _entry;
     private readonly IServiceActivator _activator;
     private readonly Func<Func<Provider, object>, object?>[] _arguments;
 
     public ActivationPlan(Provider entry, ApplicationProfile profile, IServiceActivator activator)
     {
-        _constructor = entry.Constructor;
+        _entry = entry;
         _activator = activator;
-        _arguments = _constructor.GetParameters().Select(parameter =>
-            Bind(parameter, profile.Dependencies(parameter, entry.Module))).ToArray();
+        _constructor = entry.Factory is null ? entry.Constructor : null;
+        _arguments = _constructor?.GetParameters().Select(parameter =>
+            Bind(parameter, profile.Dependencies(parameter, entry.Module))).ToArray() ?? [];
     }
 
     private static Func<Func<Provider, object>, object?> Bind(ParameterInfo parameter, Provider[] providers)
@@ -31,9 +33,9 @@ internal sealed class ActivationPlan
 
     public object Create(Func<Provider, object> resolve)
     {
-        var value = _activator.Create(_constructor, _arguments.Select(argument => argument(resolve)).ToArray());
-        if (!_constructor.DeclaringType!.IsInstanceOfType(value))
-            throw new InvalidOperationException($"Unexpected service for {_constructor.DeclaringType}.");
+        var value = _entry.Factory is { } factory ? factory() :
+            _activator.Create(_constructor!, _arguments.Select(argument => argument(resolve)).ToArray());
+        if (!_entry.Implementation.IsInstanceOfType(value)) throw new InvalidOperationException($"Unexpected service for {_entry.Implementation}.");
         return value!;
     }
 }

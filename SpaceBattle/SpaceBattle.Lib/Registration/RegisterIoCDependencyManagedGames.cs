@@ -1,3 +1,4 @@
+using ICommand = Platform.Runtime.ICommand;
 using System.Collections.Concurrent;
 using System.Text.Json;
 using App;
@@ -40,7 +41,7 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
                 var host = new ManagedGameHost(game, thread, runner, gate,
                     (owner, message) => new PostToGameCommand(owner, new InterpretMessageCommand(
                         ScopeExecution.InScope(scope, () => Ioc.Resolve<IMessageInterpreter>(MessagePipelineDependencies.Interpreter)), Normalize(message))),
-                    Invoke, (value, sink) => Ioc.Resolve<Lib.ICommand>(SerializationDependencies.Snapshot, value, sink),
+                    Invoke, (value, sink) => Ioc.Resolve<global::Platform.Runtime.ICommand>(SerializationDependencies.Snapshot, value, sink),
                     (owner, targetThread, action) =>
                     {
                         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -102,11 +103,11 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
                 () => ScopeExecution.InScope(scope, () => Ioc.Resolve<IMessageInterpreter>(MessagePipelineDependencies.Interpreter))));
         IoCRegistrar.Register(RuntimeDependencies.Games, _ => runtime);
         IoCRegistrar.Register(GameDependencies.Registry, _ => runtime);
-        IoCRegistrar.Register(GameDependencies.Start, args => args switch
+        IoCRegistrar.Register(GameDependencies.Start, args =>
         {
-            [string id] => runtime.Start(id),
-            [IManagedGame game] => runtime.Start(game),
-            _ => throw new ArgumentException("Expected an id or a managed game.")
+            if (args is [string id]) return runtime.Start(id);
+            return args is [IManagedGame game] ? runtime.Start(game)
+                : throw new ArgumentException("Expected an id or a managed game.");
         });
         IoCRegistrar.Register(RuntimeDependencies.StartRestored, args => args is [IManagedGame game] ? runtime.Start(game)
             : throw new ArgumentException("Expected a restored managed game."));

@@ -6,6 +6,7 @@ internal sealed class ModuleSnapshotAdapter(Func<string, GamePluginPackage> load
 {
     internal const string Key = "moduleVersions";
     internal const string Prepared = "GamePlugins.PreparedPackages";
+    private static readonly string[] ModuleExtensions = [Key, "gamePlugins", "pendingGamePlugins", "pluginState"];
 
     public static JsonNode? Capture(GamePluginPackage[] active, GamePluginPackage[] pending)
     {
@@ -41,10 +42,8 @@ internal sealed class ModuleSnapshotAdapter(Func<string, GamePluginPackage> load
     public void Prepare(JsonObject extensions)
     {
         var packages = new Dictionary<string, GamePluginPackage>(StringComparer.Ordinal);
-        var manifest = extensions[Key] as JsonObject;
-        if (!extensions.ContainsKey(Key) && !extensions.ContainsKey("gamePlugins") &&
-            !extensions.ContainsKey("pendingGamePlugins") && !extensions.ContainsKey("pluginState")) return;
-        if (manifest?["format"]?.GetValue<int>() != 1)
+        if (!ModuleExtensions.Any(extensions.ContainsKey)) return;
+        if (extensions[Key] is not JsonObject manifest || manifest["format"]?.GetValue<int>() != 1)
             throw new FormatException("Invalid module manifest format.");
         var state = extensions["pluginState"]?.AsObject() ?? new JsonObject();
         Check("active", extensions["gamePlugins"], state);
@@ -55,8 +54,7 @@ internal sealed class ModuleSnapshotAdapter(Func<string, GamePluginPackage> load
         void Check(string group, JsonNode? selection, JsonObject? data)
         {
             var names = (selection is JsonObject plan ? plan["packages"] : selection)?.AsArray() ?? [];
-            var saved = manifest?[group] as JsonObject;
-            if (saved?.Count != names.Count)
+            if (manifest[group] is not JsonObject saved || saved.Count != names.Count)
                 throw new FormatException($"Inconsistent {group} module list.");
             var selected = new List<GamePluginPackage>();
             var owners = new HashSet<string>(StringComparer.Ordinal);
@@ -70,8 +68,8 @@ internal sealed class ModuleSnapshotAdapter(Func<string, GamePluginPackage> load
                     packages.Add(name, package);
                 }
                 selected.Add(package);
-                var entry = saved?[name] as JsonObject;
-                if (entry == null) throw new FormatException($"Missing manifest for '{name}'.");
+                if (saved[name] is not JsonObject entry)
+                    throw new FormatException($"Missing manifest for '{name}'.");
                 if (entry["sections"] is JsonObject declarations)
                     foreach (var section in declarations)
                         if (!owners.Add(section.Key))
@@ -98,25 +96,31 @@ internal sealed class ModuleSnapshotAdapter(Func<string, GamePluginPackage> load
             if (value?["required"]?.GetValue<bool>() is not bool required ||
                 value["version"]?.GetValue<int>() is not int version || version < 1)
                 throw new FormatException($"Invalid metadata for '{key}'.");
-            if (profile.Sections.Any(section => section.Name == key))
+            if (profile.Sections.All(section => section.Name != key))
             {
-                if (required && data != null && data[key] == null) throw new FormatException($"Missing section '{key}'.");
+                DiscardUnsupportedSection(package, data, key, required);
                 continue;
             }
-            if (required || package.SnapshotSections.ContainsKey(key))
-                throw new FormatException($"Unsupported section '{key}' for '{package.Name}'.");
-            data?.Remove(key);
+            if (required && data is not null && data[key] is null)
+                throw new FormatException($"Missing section '{key}'.");
         }
         if (data == null) return;
         foreach (var schema in profile.Sections)
         {
             if (data[schema.Name] is { } value)
             {
-                var version = sections[schema.Name]?["version"]?.GetValue<int>() ??
+                var version = sections[schema.Name]?["version"]!.GetValue<int>() ??
                     throw new FormatException($"Missing version for '{schema.Name}'.");
                 data[schema.Name] = schema.Read(version, value);
             }
             else if (schema.Required) throw new FormatException($"Missing section '{schema.Name}'.");
         }
+    }
+
+    private static void DiscardUnsupportedSection(GamePluginPackage package, JsonObject? data, string key, bool required)
+    {
+        if (required || package.SnapshotSections.ContainsKey(key))
+            throw new FormatException($"Unsupported section '{key}' for '{package.Name}'.");
+        data?.Remove(key);
     }
 }

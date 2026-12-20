@@ -95,9 +95,3 @@ public sealed class Resident(Func<Instance> create, TimeProvider clock) : IEndpo
         return instance?.DisposeAsync() ?? ValueTask.CompletedTask;
     }
 }
-
-public sealed partial class Instance
-{
-    internal bool CanEvict() => _store.Transact<bool>(_address, data =>
-        (data?.Preparing == null && data?.Entries.Any(m => m.Result == null) != true, null));
-}

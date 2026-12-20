@@ -1,12 +1,30 @@
-internal sealed class ManagementCommands
+using Adapters.Execution;
+using Platform.Contracts;
+
+public sealed record ManagementContext(Instance Instance, string Subject, ModuleSnapshots Snapshots,
+    ICheckpointCodec Codec, IAccess Access, TextWriter Output);
+
+public interface IManagementCommand
 {
-    private readonly Dictionary<string, Action<string[]>> _commands = new(StringComparer.Ordinal);
+    string Name { get; }
+    void Execute(ManagementContext context, string[] arguments);
+}
 
-    public void Register(string name, Action<string[]> command) => _commands.Add(name, command);
+public sealed class ManagementCommands
+{
+    private readonly IReadOnlyDictionary<string, IManagementCommand> _commands;
 
-    public void Execute(string name, string[] arguments)
+    public ManagementCommands(IManagementCommand[] commands)
     {
-        if (!_commands.TryGetValue(name, out var execute)) throw new ArgumentException("Unknown management operation.");
-        execute(arguments);
+        ArgumentNullException.ThrowIfNull(commands);
+        _commands = commands.ToDictionary(command => command.Name, StringComparer.Ordinal);
+    }
+
+    public void Execute(string name, ManagementContext context, string[] arguments)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(arguments);
+        if (!_commands.TryGetValue(name, out var command)) throw new ArgumentException("Unknown management operation.");
+        command.Execute(context, arguments);
     }
 }

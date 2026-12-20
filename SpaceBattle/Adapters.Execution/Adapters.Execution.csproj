@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Platform.Tests" />
     <ProjectReference Include="../Platform.Contracts/Platform.Contracts.csproj" />
     <ProjectReference Include="../Platform.Runtime/Platform.Runtime.csproj" />
   </ItemGroup>

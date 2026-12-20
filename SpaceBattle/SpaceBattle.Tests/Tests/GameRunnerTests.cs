@@ -19,15 +19,15 @@ public class GameRunnerTests
 
     private sealed class SlicedGame(string id, ConcurrentQueue<string> log, int perExecution) : IGame
     {
-        private readonly Queue<Lib.ICommand> _commands = new();
+        private readonly Queue<global::Platform.Runtime.ICommand> _commands = new();
 
         public string Id { get; } = id;
 
         public bool HasCommands => _commands.Count > 0;
 
-        public IReadOnlyCollection<Lib.ICommand> Pending => _commands.ToArray();
+        public IReadOnlyCollection<global::Platform.Runtime.ICommand> Pending => _commands.ToArray();
 
-        public void Post(Lib.ICommand command) => _commands.Enqueue(command);
+        public void Post(global::Platform.Runtime.ICommand command) => _commands.Enqueue(command);
 
         public void Execute()
         {
@@ -43,7 +43,7 @@ public class GameRunnerTests
 
     private DelegateStep Log(string entry) => new(() => _log.Enqueue(entry));
 
-    private Lib.ICommand SoftStop() => new SoftStopCommand(_thread, new ExceptionFactory());
+    private global::Platform.Runtime.ICommand SoftStop() => new SoftStopCommand(_thread, new ExceptionFactory());
 
     private static Task Finishes(Task task) => task.WaitAsync(Timeout);
 

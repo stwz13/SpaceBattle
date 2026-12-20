@@ -1,7 +1,5 @@
 using Adapters.Execution;
 using Platform.Contracts;
-using Platform.Runtime;
-using SpaceBattle.Lib;
 
 namespace Platform.Tests;
 

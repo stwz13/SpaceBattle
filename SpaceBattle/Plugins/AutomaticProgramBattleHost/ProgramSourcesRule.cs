@@ -40,8 +40,8 @@ internal sealed class ProgramSourcesRule(bool programOnly) : IRosterGameRulePara
         var sources = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var entry in value.EnumerateObject())
         {
-            if (entry.Value.ValueKind != JsonValueKind.String || entry.Value.GetString() is not ("human" or "bot")
-                || !sources.TryAdd(entry.Name, entry.Value.GetString()!))
+            var source = entry.Value.ValueKind == JsonValueKind.String ? entry.Value.GetString() : null;
+            if (source is not ("human" or "bot") || !sources.TryAdd(entry.Name, source))
                 throw new ArgumentException("Each player source must be human or bot.");
         }
         if (sources.Count != 2 || !sources.ContainsValue("bot"))

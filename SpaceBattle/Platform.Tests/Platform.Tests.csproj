@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../UniversalHost/UniversalHost.csproj" />
     <ProjectReference Include="../Applications.Ledger/Applications.Ledger.csproj" />
     <ProjectReference Include="../Applications.Tickets/Applications.Tickets.csproj" />
     <ProjectReference Include="../Adapters.Execution/Adapters.Execution.csproj" />

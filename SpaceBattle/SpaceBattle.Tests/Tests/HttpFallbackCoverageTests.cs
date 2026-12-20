@@ -62,6 +62,23 @@ public sealed class HttpFallbackCoverageTests
     }
 
     [Fact]
+    public void Lobby_creation_requires_membership_and_preserves_the_original_room_on_conflict()
+    {
+        var rooms = new GameRuleRooms(new GameRuleParameterCatalog([]));
+        Assert.Throws<ArgumentNullException>(() => ((IGameStartBinding)rooms).Bind(null!));
+        Assert.Throws<UnauthorizedAccessException>(() => rooms.Create("demo", "other", ["p"]));
+        Assert.Throws<KeyNotFoundException>(() => rooms.Find("demo"));
+        rooms.Create("demo", "p", ["p"]);
+        var original = rooms.Find("demo");
+        Assert.Throws<InvalidOperationException>(() => rooms.Create("demo", "other", ["other"]));
+        Assert.Same(original, rooms.Find("demo"));
+        Assert.Throws<ArgumentNullException>("parameters", () =>
+            new GameRulesLobby("demo", ["p"], (IGameRuleValidation)null!));
+        Assert.Throws<ArgumentNullException>("policy", () =>
+            new GameRulesLobby("demo", ["p"], new GameRuleParameterCatalog([]), null!, []));
+    }
+
+    [Fact]
     public void A_Lobby_Without_A_Starter_Cannot_Begin_A_Game()
     {
         var catalog = new GameRuleParameterCatalog([]);

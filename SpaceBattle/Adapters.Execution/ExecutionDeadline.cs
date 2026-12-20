@@ -1,21 +1,19 @@
-using System.Diagnostics;
-
 namespace Adapters.Execution;
 
 internal static class ExecutionDeadline
 {
-    internal static T Run<T>(TimeSpan limit, Func<CancellationToken, T> prepare)
+    internal static T Run<T>(TimeSpan limit, TimeProvider clock, Func<CancellationToken, T> prepare)
     {
         if (limit == TimeSpan.Zero) throw new OperationCanceledException();
-        var started = Stopwatch.GetTimestamp();
-        var source = new CancellationTokenSource(limit);
+        var started = clock.GetTimestamp();
+        var source = new CancellationTokenSource(limit, clock);
         var token = source.Token;
         var worker = Task.Run(() => prepare(token), token);
         try
         {
             var result = worker.WaitAsync(token).GetAwaiter().GetResult();
             token.ThrowIfCancellationRequested();
-            if (limit != Timeout.InfiniteTimeSpan && Stopwatch.GetElapsedTime(started) >= limit)
+            if (limit != Timeout.InfiniteTimeSpan && clock.GetElapsedTime(started) >= limit)
                 throw new OperationCanceledException();
             return result;
         }

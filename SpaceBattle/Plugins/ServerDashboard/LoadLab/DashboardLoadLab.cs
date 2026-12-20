@@ -4,6 +4,16 @@ namespace SpaceBattle.Dashboard;
 
 internal sealed class DashboardLoadLab(ILogger<DashboardLoadLab> logger) : IHostedService
 {
+    private readonly Func<LoadScenario, LoadMeasurements, ILoadWorker> _create =
+        static (scenario, measurements) => new LoadWorker(scenario, measurements);
+
+    internal DashboardLoadLab(ILogger<DashboardLoadLab> logger, Func<LoadScenario, LoadMeasurements, ILoadWorker> create)
+        : this(logger)
+    {
+        ArgumentNullException.ThrowIfNull(create);
+        _create = create;
+    }
+
     private const int HistoryLimit = 14;
     private static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(50);
     private readonly object _gate = new();
@@ -52,7 +62,7 @@ internal sealed class DashboardLoadLab(ILogger<DashboardLoadLab> logger) : IHost
     {
         var scenario = run.Scenario;
         var measurements = new LoadMeasurements();
-        var workers = new List<LoadWorker>(scenario.Workers);
+        var workers = new List<ILoadWorker>(scenario.Workers);
         var started = Stopwatch.GetTimestamp();
         var last = 0d;
         var failed = false;
@@ -67,7 +77,7 @@ internal sealed class DashboardLoadLab(ILogger<DashboardLoadLab> logger) : IHost
 
         try
         {
-            for (var index = 0; index < scenario.Workers; index++) workers.Add(new LoadWorker(scenario, measurements));
+            for (var index = 0; index < scenario.Workers; index++) workers.Add(_create(scenario, measurements));
             using var timer = new PeriodicTimer(Tick);
             var sent = 0;
             var maxBurstBatch = scenario.Rate / 5;

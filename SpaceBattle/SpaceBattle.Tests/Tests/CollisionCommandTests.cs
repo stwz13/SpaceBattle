@@ -4,7 +4,7 @@ namespace SpaceBattle.Tests;
 
 public class CollisionCommandTests
 {
-    private sealed class CountingCommand : Lib.ICommand
+    private sealed class CountingCommand : global::Platform.Runtime.ICommand
     {
         public int Count { get; private set; }
         public void Execute() => Count++;
@@ -74,7 +74,7 @@ public class CollisionCommandTests
         Assert.Throws<InvalidOperationException>(command.Execute);
     }
 
-    private sealed class FailingCommand : Lib.ICommand
+    private sealed class FailingCommand : global::Platform.Runtime.ICommand
     {
         public void Execute() => throw new InvalidOperationException();
     }

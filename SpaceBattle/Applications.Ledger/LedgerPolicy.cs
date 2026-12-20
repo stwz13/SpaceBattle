@@ -2,6 +2,8 @@ namespace Applications.Ledger;
 
 public sealed class LedgerPolicy : ILedgerPolicy
 {
+    internal static ILedgerPolicy Default { get; } = new LedgerPolicy();
+
     private readonly Dictionary<string, LedgerDuty> _duties = new(StringComparer.Ordinal)
     {
         ["admin"] = LedgerDuty.ManageAccounts,

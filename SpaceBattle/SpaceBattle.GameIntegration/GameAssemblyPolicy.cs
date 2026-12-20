@@ -8,7 +8,9 @@ internal sealed class GameAssemblyPolicy(Func<AssemblyName, Assembly?>? shared)
 {
     private static readonly Dictionary<string, Assembly> Contracts = new[]
     {
-        typeof(SpaceBattle.Contracts.IGameModule).Assembly, typeof(IGamePlugin).Assembly
+        typeof(SpaceBattle.Contracts.IGameModule).Assembly,
+        typeof(IGamePluginSource).Assembly,
+        typeof(IGamePlugin).Assembly
     }.ToDictionary(assembly => assembly.GetName().Name!, StringComparer.Ordinal);
 
     private static readonly HashSet<string> SharedNames = new(StringComparer.Ordinal)

@@ -1,7 +1,7 @@
 using App;
 using App.Scopes;
 using SpaceBattle.Lib;
-using LibCommand = SpaceBattle.Lib.ICommand;
+using LibCommand = Platform.Runtime.ICommand;
 
 namespace SpaceBattle.Tests;
 
@@ -189,6 +189,9 @@ public sealed class WorldCollisionTests
         RegisterPhase();
 
         Assert.Throws<ArgumentException>(() => Ioc.Resolve<LibCommand>(WorldCollisionDependencies.Check));
+        Assert.Throws<ArgumentException>(() => Ioc.Resolve<LibCommand>(WorldCollisionDependencies.Check, new object()));
+        Assert.Throws<ArgumentException>(() => Ioc.Resolve<LibCommand>(WorldCollisionDependencies.CheckFrame));
+        Assert.Throws<ArgumentException>(() => Ioc.Resolve<LibCommand>(WorldCollisionDependencies.CheckFrame, new object()));
         Assert.Throws<ArgumentException>(() =>
             Ioc.Resolve<WorldMovementSegments>(WorldCollisionDependencies.MovementSegments, "unexpected"));
     }
@@ -252,13 +255,13 @@ public sealed class WorldCollisionTests
             var index = Ioc.Resolve<ICollisionIndex>(TreeKey);
             Func<IGameItem, bool> targets = item => item.GetProperty("Role") is "target" or "both";
             Func<IGameItem, bool> sources = item => item.GetProperty("Role") is "source" or "both";
-            Func<IGameItem, IGameItem, Func<Vector>, Lib.ICommand> hit = (target, source, offset) =>
+            Func<IGameItem, IGameItem, Func<Vector>, global::Platform.Runtime.ICommand> hit = (target, source, offset) =>
                 new CollisionCommand(index, offset, new CallbackCommand(() =>
-                    Ioc.Resolve<Lib.ICommand>(CommandContextDependencies.Action, "Hit", new CommandContext(
+                    Ioc.Resolve<global::Platform.Runtime.ICommand>(CommandContextDependencies.Action, "Hit", new CommandContext(
                         new Dictionary<string, IGameItem> { ["Target"] = target, ["Source"] = source })).Execute()));
             var padding = typeof(CollisionTree).GetProperty("SweepPadding",
                 System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-            return Assert.IsAssignableFrom<Lib.ICommand>(ExtensionDependencyBranchTests.CreateLib(typeof(CollisionTree).Assembly,
+            return Assert.IsAssignableFrom<global::Platform.Runtime.ICommand>(ExtensionDependencyBranchTests.CreateLib(typeof(CollisionTree).Assembly,
                 "CheckWorldCollisionsCommand", [frame, targets, sources, hit, index is CollisionTree ? padding!.GetValue(index) : null]));
         }]).Execute();
 

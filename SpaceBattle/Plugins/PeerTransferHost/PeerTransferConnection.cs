@@ -8,6 +8,16 @@ internal sealed class PeerTransferConnection(IHttpClientFactory clients, Uri ori
 {
     public const string ClientName = "PeerTransfer";
 
+    private static readonly IReadOnlyDictionary<HttpStatusCode, Func<Exception>> Failures =
+        new Dictionary<HttpStatusCode, Func<Exception>>
+        {
+            [HttpStatusCode.Unauthorized] = Refused,
+            [HttpStatusCode.Forbidden] = Refused,
+            [HttpStatusCode.ServiceUnavailable] = static () => new ServerOverloadedException("The transfer peer is busy."),
+            [HttpStatusCode.Conflict] = static () => new TransferConflictException(),
+            [HttpStatusCode.NotFound] = static () => new KeyNotFoundException("The transfer peer could not find the game.")
+        };
+
     public async Task<HttpStatusCode> Send(HttpMethod method, string route, HttpContent? content = null)
     {
         using var client = clients.CreateClient(ClientName);
@@ -27,13 +37,8 @@ internal sealed class PeerTransferConnection(IHttpClientFactory clients, Uri ori
     public static void Require(HttpStatusCode actual, HttpStatusCode expected)
     {
         if (actual == expected) return;
-        throw actual switch
-        {
-            HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => new UnauthorizedAccessException("The transfer peer refused the request."),
-            HttpStatusCode.ServiceUnavailable => new ServerOverloadedException("The transfer peer is busy."),
-            HttpStatusCode.Conflict => new TransferConflictException(),
-            HttpStatusCode.NotFound => new KeyNotFoundException("The transfer peer could not find the game."),
-            _ => new IOException($"The transfer peer returned HTTP {(int)actual}."),
-        };
+        throw Failures.GetValueOrDefault(actual)?.Invoke() ?? new IOException($"The transfer peer returned HTTP {(int)actual}.");
     }
+
+    private static UnauthorizedAccessException Refused() => new("The transfer peer refused the request.");
 }
