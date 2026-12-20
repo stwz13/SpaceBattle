@@ -42,16 +42,17 @@ internal sealed class OperationExecutor
             if (!replay) _journalAccess.Demand(entry.Subject, Permission.Execute);
             if (operation.Query || !operation.Allows(state, entry.Subject, input)) throw new Rejection(Failure.Forbidden);
             if (request.Expected is long expected && expected != journal.Version) throw new Rejection(Failure.Conflict);
-            using var timeout = new CancellationTokenSource(_executionTimeout);
-            if (_executionTimeout == TimeSpan.Zero) timeout.Cancel();
             var version = checked(journal.Version + 1);
-            var context = Context(entry.Subject, request, timeout.Token);
-            var work = Task.Run(() => operation.Apply(state, context, input, version), timeout.Token);
-            var value = Wire.Write(work.WaitAsync(timeout.Token).GetAwaiter().GetResult());
-            timeout.Token.ThrowIfCancellationRequested();
-            journal.State = _journalAccess.States.Encode(state);
+            var candidate = ExecutionDeadline.Run(_executionTimeout, TimeProvider.System, token =>
+            {
+                var context = Context(entry.Subject, request, token);
+                var value = Wire.Write(operation.Apply(state, context, input, version));
+                token.ThrowIfCancellationRequested();
+                return (State: _journalAccess.States.Encode(state), Value: value);
+            });
+            journal.State = candidate.State;
             journal.Version = version;
-            return new(request.Id, version, value);
+            return new(request.Id, version, candidate.Value);
         }
         catch (Exception error)
         {

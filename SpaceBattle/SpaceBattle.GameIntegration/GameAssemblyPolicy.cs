@@ -6,15 +6,22 @@ namespace SpaceBattle.Modules;
 
 internal sealed class GameAssemblyPolicy(Func<AssemblyName, Assembly?>? shared)
 {
+    private static readonly Dictionary<string, Assembly> Contracts = new[]
+    {
+        typeof(SpaceBattle.Contracts.IGameModule).Assembly,
+        typeof(IGamePluginSource).Assembly,
+        typeof(IGamePlugin).Assembly
+    }.ToDictionary(assembly => assembly.GetName().Name!, StringComparer.Ordinal);
+
+    private static readonly HashSet<string> SharedNames = new(StringComparer.Ordinal)
+    {
+        "core", "scopes", "Platform.Runtime"
+    };
+
     public Assembly? Resolve(AssemblyName name)
     {
-        var contracts = typeof(SpaceBattle.Contracts.IGameModule).Assembly;
-        if (name.Name == contracts.GetName().Name) return contracts;
-        var integration = typeof(IGamePluginSource).Assembly;
-        if (name.Name == integration.GetName().Name) return integration;
-        var plugin = typeof(IGamePlugin).Assembly;
-        if (name.Name == plugin.GetName().Name) return plugin;
-        if (name.Name is "core" or "scopes" or "Platform.Runtime" ||
+        if (name.Name is { } id && Contracts.TryGetValue(id, out var contract)) return contract;
+        if (SharedNames.Contains(name.Name!) ||
             name.Name?.EndsWith(".GameValues", StringComparison.Ordinal) == true)
             return AssemblyLoadContext.Default.LoadFromAssemblyName(name);
         return shared?.Invoke(name);

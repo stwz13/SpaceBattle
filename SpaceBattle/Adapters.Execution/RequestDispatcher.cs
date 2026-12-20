@@ -11,11 +11,12 @@ internal sealed class RequestDispatcher : IEndpoint, IAsyncDisposable
     private readonly ExecutionObserver _observer;
     private readonly int _capacity;
     private readonly IArgumentDecoder _arguments;
+    private readonly ReceiptQueries _queries;
     private readonly SerialInstance<Func<Reply>, Reply> _queue;
     private int _pending;
 
     public RequestDispatcher(ProfileScope root, JournalAccess journalAccess, OperationExecutor executor,
-        JournalRecovery recovery, ExecutionObserver observer, int capacity, IArgumentDecoder arguments)
+        JournalRecovery recovery, ExecutionObserver observer, int capacity, IArgumentDecoder arguments, ReceiptQueries queries)
     {
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(journalAccess);
@@ -29,6 +30,8 @@ internal sealed class RequestDispatcher : IEndpoint, IAsyncDisposable
         _capacity = capacity;
         ArgumentNullException.ThrowIfNull(arguments);
         _arguments = arguments;
+        ArgumentNullException.ThrowIfNull(queries);
+        _queries = queries;
         _queue = new(root, journalAccess.Address.Application, journalAccess.Address.Instance, new QueueScheduler(), capacity);
     }
 
@@ -72,7 +75,11 @@ internal sealed class RequestDispatcher : IEndpoint, IAsyncDisposable
 
     private Reply Process(string subject, Request request)
     {
-        if (request.Name == "GetOperation") return Retry(() => Find(subject, request.Id));
+        if (_queries.Find(request.Name) is { } query)
+        {
+            var receipt = Retry(() => Find(subject, request.Id));
+            return receipt.Error == null && !receipt.Pending ? receipt with { Value = query.Project(receipt.Value) } : receipt;
+        }
         var operation = _executor.Resolve(request);
         var input = _arguments.Decode(request.Arguments, operation.Input);
         if (input is null || !operation.Input.IsInstanceOfType(input)) throw new Rejection(Failure.InvalidInput);

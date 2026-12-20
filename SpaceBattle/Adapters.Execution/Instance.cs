@@ -6,8 +6,12 @@ public sealed class ExecutionModule : IApplicationModule
 {
     public string Id => "execution";
     public int SdkVersion => 1;
-    public void Configure(IModuleRegistration registration) =>
+    public void Configure(IModuleRegistration registration)
+    {
         registration.Provide<IHandler<Func<Reply>, Reply>, Dispatch>(Lifetime.Call);
+        registration.Provide<IReceiptQuery, GetOperation>(Lifetime.Process, multiple: true);
+        registration.Provide<ReceiptQueries, ReceiptQueries>(Lifetime.Process);
+    }
     public sealed class Dispatch : IHandler<Func<Reply>, Reply>
     {
         public ValueTask<Outcome<Reply>> Execute(CallContext context, Func<Reply> command)
@@ -31,12 +35,14 @@ public sealed class Instance : IEndpoint, IAsyncDisposable
         ArgumentNullException.ThrowIfNull(store);
         if (durable && !store.Durable) throw new InvalidOperationException("Durable journal required.");
         var journal = new JournalAccess(root.Get<IApplication>(), address, package, owner, store, access);
+        var queries = root.Get<ReceiptQueries>();
+        queries.CheckNames(journal.Application.Operations);
         var observer = new ExecutionObserver(metrics);
         var executor = new OperationExecutor(journal, timeout ?? TimeSpan.FromSeconds(30));
         _recovery = new JournalRecovery(journal, executor, observer);
         _lifecycle = new InstanceLifecycle(journal, _recovery, observer);
         _dispatcher = new RequestDispatcher(root, journal, executor, _recovery, observer, capacity,
-            root.GetOptional<IArgumentDecoder>() ?? new JsonArgumentDecoder());
+            root.GetOptional<IArgumentDecoder>() ?? new JsonArgumentDecoder(), queries);
     }
 
     public Task<Reply> Invoke(string subject, Request request, CancellationToken cancellation = default) =>

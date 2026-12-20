@@ -35,8 +35,10 @@ public sealed class Book
     public bool CanRead(string id, string user) => Accounts.TryGetValue(id, out var account) && account.Owner == user;
 }
 
-public sealed class Ledger(INamedOperation[] operations) : ISectionedApplication
+public sealed class Ledger(INamedOperation[] operations, ILedgerPolicy? policy = null) : ISectionedApplication
 {
+    private readonly ILedgerPolicy _policy = policy ?? LedgerPolicy.Default;
+
     public IReadOnlyList<StateSection> Sections { get; } = [
         new("ledger", "accounts", 1, true, typeof(Dictionary<string, AccountInfo>),
             state => ((Book)state).Accounts, (state, data) =>
@@ -57,7 +59,7 @@ public sealed class Ledger(INamedOperation[] operations) : ISectionedApplication
     public void Validate(object state)
     {
         var book = (Book)state;
-        Require(book.Accounts.All(a => Valid(a.Key) && Valid(a.Value.Owner) && Currency(a.Value.Currency)));
+        Require(book.Accounts.All(a => Valid(a.Key) && Valid(a.Value.Owner) && _policy.Supports(a.Value.Currency)));
         var replay = new Book { Accounts = book.Accounts.ToDictionary(p => p.Key, p => p.Value with { Closed = false }) };
         long previous = 0;
         var ids = new HashSet<Guid>();
