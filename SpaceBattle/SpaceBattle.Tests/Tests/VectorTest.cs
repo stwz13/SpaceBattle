@@ -30,6 +30,20 @@ public class VectorTest
     }
 
     [Fact]
+    public void Changing_The_Read_Coordinates_Leaves_The_Saved_Position_Intact()
+    {
+        var position = new Vector(1, 2);
+        var item = new GameItem(new Dictionary<string, object> { ["Position"] = position });
+        var hash = position.GetHashCode();
+
+        var coordinates = ((Vector)item.GetProperty("Position")).Coordinates;
+        coordinates[0] = 99;
+
+        Assert.Equal(new[] { 1, 2 }, ((Vector)item.GetProperty("Position")).Coordinates);
+        Assert.Equal(hash, position.GetHashCode());
+    }
+
+    [Fact]
     public void TestCreateVector_Positive()
     {
         var coords = new int[] { 1, 2, 3 };

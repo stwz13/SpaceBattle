@@ -2,12 +2,14 @@ namespace SpaceBattle.Lib;
 
 public class Vector
 {
-    public int[] Coordinates { get; }
+    private readonly int[] _coordinates;
+
+    public int[] Coordinates => _coordinates.ToArray();
 
     public Vector(params int[] coordinates)
     {
-        Coordinates = coordinates.ToArray();
-        Dim = Coordinates.Length;
+        _coordinates = coordinates.ToArray();
+        Dim = _coordinates.Length;
     }
 
     public int Dim { get; }
@@ -18,13 +20,13 @@ public class Vector
         {
             throw new ArgumentException("Vectors must have the same dimensions");
         }
-        return new Vector(v1.Coordinates.Zip(v2.Coordinates, (a, b) => checked(a + b)).ToArray());
+        return new Vector(v1._coordinates.Zip(v2._coordinates, (a, b) => checked(a + b)).ToArray());
     }
 
     public override bool Equals(object? obj)
     {
         if (obj is not Vector other) return false;
-        return Coordinates.SequenceEqual(other.Coordinates);
+        return _coordinates.SequenceEqual(other._coordinates);
     }
 
     public static bool operator ==(Vector? v1, Vector? v2) => Equals(v1, v2);
@@ -35,7 +37,7 @@ public class Vector
     {
         HashCode hash = default;
 
-        foreach (var coordinate in Coordinates)
+        foreach (var coordinate in _coordinates)
         {
             hash.Add(coordinate);
         }
