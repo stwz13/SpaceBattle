@@ -39,6 +39,21 @@ public class RefuelCommandTests
     }
 
     [Fact]
+    public void A_Failed_Compensation_Reports_Both_Errors()
+    {
+        var target = Target(1);
+        var source = Source(9, 4);
+        var debitError = new InvalidOperationException("Reserve write refused.");
+        var rollbackError = new InvalidOperationException("Balance restoration refused.");
+        source.SetupSet(value => value.FuelReserve = 5).Throws(debitError);
+        target.SetupSet(value => value.Fuel = 1).Throws(rollbackError);
+
+        var error = Assert.Throws<TransactionRollbackException>(() => new RefuelCommand(target.Object, source.Object).Execute());
+
+        Assert.Equal(new[] { debitError, rollbackError }, error.InnerExceptions);
+    }
+
+    [Fact]
     public void Amount_And_Reserve_Are_Read_When_The_Command_Is_Executed()
     {
         var target = Target(0);
