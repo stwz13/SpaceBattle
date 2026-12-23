@@ -9,7 +9,7 @@ public sealed class ProjectileInsertionEffect : ITransactionCommandEffect
 
     public ICommand Decorate(object[] args, ICommand command, ITransactionUndo undo)
     {
-        var storage = Ioc.Resolve<IShooting>(GeneratedNames.AdapterDependency(typeof(IShooting)), args).Storage;
+        var storage = Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage, args);
         return storage is IInsertionJournal journal && journal.RecordsInsertionsFor(undo)
             ? command : new ProjectileInsertionCompensation(command, undo, storage);
     }

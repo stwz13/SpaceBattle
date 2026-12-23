@@ -8,6 +8,5 @@ public interface IShooting
     int ProjectileDamage { get; }
     int Ammo { get; set; }
     IProjectileFactory ProjectileFactory { get; }
-    IGameItemStorage Storage { get; }
-    IExceptionFactory ExceptionFactory { get; }
+    IGameItemInsertion Storage { get; }
 }
