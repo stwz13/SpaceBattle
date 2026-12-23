@@ -56,8 +56,14 @@ public sealed class ManagementProfileTests
             Assert.Throws<ArgumentException>(() => Run("missing"));
             Assert.Throws<Rejection>(() => Run("resume", request.Id.ToString()));
             var canceled = Guid.NewGuid().ToString();
+            var before = File.ReadAllBytes(snapshot);
             Run("prepare", canceled, "b");
+            Assert.Equal(Failure.Conflict, Assert.Throws<Rejection>(() => Run("save", snapshot)).Reason);
+            Assert.Equal(before, File.ReadAllBytes(snapshot));
+            Assert.False(File.Exists(snapshot + ".previous"));
             Run("cancel", canceled);
+            Run("save", snapshot);
+            Run("restore", snapshot);
             output.GetStringBuilder().Clear();
             var transfer = Guid.NewGuid().ToString();
             Run("prepare", transfer, "b");
@@ -66,6 +72,9 @@ public sealed class ManagementProfileTests
             dispatch.Execute("take", context with { Instance = target }, [receipt]);
             dispatch.Execute("resume-transfer", context with { Instance = target }, [transfer]);
             Assert.Equal(1, target.Export("operator").Version);
+            var successor = context with { Instance = target };
+            dispatch.Execute("save", successor, [snapshot]);
+            dispatch.Execute("restore", successor, [snapshot]);
         }
         finally { Directory.Delete(dir, true); }
     }

@@ -39,6 +39,7 @@ public static class Checkpoints
     internal static void SaveBytes(string path, ICheckpointCodec codec, byte[] packed, Func<byte[], Journal> read, bool createOnly = false)
     {
         CheckSize(packed.Length, Limit);
+        path = SnapshotDestination.Check(path);
         using var guard = FileStore.Acquire(path + ".lock");
         if (createOnly && File.Exists(path)) throw new IOException("Destination exists.");
         var encoded = codec.Encode(packed);

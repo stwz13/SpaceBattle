@@ -4,6 +4,11 @@ namespace Adapters.Execution;
 
 internal static class JournalInvariants
 {
+    internal static void RequireStableOwner(Journal snapshot)
+    {
+        if (snapshot.Preparing != null) throw new Rejection(Failure.Conflict);
+    }
+
     internal static void ValidateCommand(Message entry, Func<Request, IOperation> resolve)
     {
         var request = entry.Request;
