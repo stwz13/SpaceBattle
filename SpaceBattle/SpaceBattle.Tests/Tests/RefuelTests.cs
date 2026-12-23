@@ -1,5 +1,6 @@
 using App;
 using App.Scopes;
+using Moq;
 using SpaceBattle.Lib;
 
 namespace SpaceBattle.Tests;
@@ -57,6 +58,24 @@ public class RefuelTests
         Assert.Equal(5, ship.GetProperty("Fuel"));
         Assert.Equal(5, tanker.GetProperty("FuelReserve"));
         Assert.Equal(4, tanker.GetProperty("RefuelAmount"));
+    }
+
+    [Fact]
+    public void Rejected_Debit_Restores_Both_Balances_Outside_A_Transaction()
+    {
+        var ship = Ship(1);
+        var tanker = new Mock<IGameItem>(MockBehavior.Strict);
+        var failure = new InvalidOperationException("Reserve write refused.");
+        tanker.Setup(item => item.GetProperty("FuelReserve")).Returns(9);
+        tanker.Setup(item => item.GetProperty("RefuelAmount")).Returns(4);
+        tanker.Setup(item => item.SetProperty("FuelReserve", 5))
+            .Callback(() => Assert.Equal(5, ship.GetProperty("Fuel")))
+            .Throws(failure);
+
+        Assert.Same(failure, Assert.Throws<InvalidOperationException>(() => Refuel(Context(ship, tanker.Object)).Execute()));
+        Assert.Equal(1, ship.GetProperty("Fuel"));
+        Assert.Equal(9, tanker.Object.GetProperty("FuelReserve"));
+        tanker.Verify(item => item.SetProperty("FuelReserve", 5), Times.Once);
     }
 
     [Fact]
