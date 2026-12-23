@@ -86,6 +86,33 @@ public sealed class AdditiveTransactionTests
     }
 
     [Fact]
+    public async Task A_Later_Failure_Restores_The_Position_Written_By_Movement()
+    {
+        await using var fixture = new RuntimeFixture(1);
+        Configure(fixture);
+        await fixture.Runtime.Start("match").Execute(() =>
+        {
+            var start = new Vector(1, 2);
+            var ship = new GameItem(new Dictionary<string, object>
+            {
+                ["Position"] = start, ["Velocity"] = new Vector(3, -1)
+            });
+            var failure = new InvalidOperationException("The step after movement failed.");
+            RuntimeFixture.Register(Failure, _ => new CallbackCommand(() =>
+            {
+                Assert.Equal(new Vector(4, 1), ship.GetProperty("Position"));
+                throw failure;
+            }));
+            RegisterRules(("Atomic", [Key<MoveCommand>(), Failure]));
+            EnableTransactions();
+
+            Assert.Same(failure, Assert.Throws<InvalidOperationException>(() => Action("Atomic", ship).Execute()));
+            Assert.Same(start, ship.GetProperty("Position"));
+            Assert.Equal(new[] { 1, 2 }, start.Coordinates);
+        }).WaitAsync(Timeout);
+    }
+
+    [Fact]
     public async Task A_Later_Step_Restores_The_Existing_Ship_And_Removes_Only_Its_New_Projectile()
     {
         await using var fixture = new RuntimeFixture(1);

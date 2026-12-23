@@ -118,21 +118,21 @@ public class ShootingTests
     }
 
     [Fact]
-    public void Position_Coordinates_Are_Copied_Independently_For_Each_Projectile()
+    public void Each_Projectile_Uses_The_Shooter_Position_At_The_Time_Of_The_Shot()
     {
         var ship = Ship();
         var action = Shooting(ship);
         action.Execute();
         var first = Assert.Single(_storage.GetSnapshot());
-        var position = Assert.IsType<Vector>(ship.GetProperty("Position"));
-        position.Coordinates[0] = 99;
+        var position = new Vector(99, 5);
+        ship.SetProperty("Position", position);
         action.Execute();
         var second = Assert.Single(_storage.GetSnapshot(), item => !ReferenceEquals(item, first));
 
         Assert.Equal(new Vector(12, 5), first.GetProperty("Position"));
         Assert.Equal(new Vector(99, 5), second.GetProperty("Position"));
         Assert.IsType<Vector>(second.GetProperty("Position")).Coordinates[1] = 88;
-        Assert.Equal(new Vector(99, 5), position);
+        Assert.Equal(new Vector(99, 5), ship.GetProperty("Position"));
     }
 
     [Theory]
