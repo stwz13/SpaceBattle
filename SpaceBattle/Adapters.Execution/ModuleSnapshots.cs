@@ -27,6 +27,7 @@ public sealed class ModuleSnapshots
     public void Save(string path, Journal journal, ICheckpointCodec codec, bool createOnly = false)
     {
         var copy = Wire.Read<Journal>(Wire.Write(journal));
+        JournalInvariants.RequireStableOwner(copy);
         var state = Wire.Read(copy.State, _application.StateType);
         _application.Validate(state);
         var parts = _catalog.Count == 0 ? new[] { new Part(copy.Package, "state", 1, true, copy.State) }

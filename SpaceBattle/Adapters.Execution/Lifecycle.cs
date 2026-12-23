@@ -37,7 +37,7 @@ internal sealed class InstanceLifecycle
     {
         _journalAccess.Check(snapshot);
         _recovery.Verify(snapshot);
-        if (snapshot.Preparing != null) throw new Rejection(Failure.Conflict);
+        JournalInvariants.RequireStableOwner(snapshot);
     }
 
     public void Restore(string subject, Journal snapshot)
