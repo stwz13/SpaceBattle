@@ -13,7 +13,6 @@ public class ShootingTests
     {
         new InitCommand().Execute();
         SetScope(Ioc.Resolve<object>("IoC.Scope.Create"));
-        new RegisterIoCDependencyExceptionFactory().Execute();
         new RegisterIoCDependencyGameItemFactory().Execute();
         new RegisterIoCDependencyComputedVelocity().Execute();
         new RegisterIoCDependencyProjectileFactory().Execute();
@@ -90,6 +89,31 @@ public class ShootingTests
         Assert.Equal(new Vector(12, 5), ship.GetProperty("Position"));
         Assert.Throws<KeyNotFoundException>(() => ship.GetProperty("ProjectileFactory"));
         Assert.Throws<KeyNotFoundException>(() => ship.GetProperty("Storage"));
+    }
+
+    [Fact]
+    public void Shot_Uses_An_Insertion_Only_Dependency()
+    {
+        var position = new Vector(2, 3);
+        var direction = new Angle(0);
+        var projectile = Mock.Of<IGameItem>(value => value.GetProperty("Id") == (object)"shot");
+        var factory = new Mock<IProjectileFactory>(MockBehavior.Strict);
+        factory.Setup(value => value.Create(position, direction, 5, 3)).Returns(projectile);
+        var insertion = new Mock<IGameItemInsertion>(MockBehavior.Strict);
+        insertion.Setup(value => value.Add("shot", projectile));
+        var shooter = new Mock<IShooting>(MockBehavior.Strict);
+        shooter.SetupProperty(value => value.Ammo, 2);
+        shooter.SetupGet(value => value.Position).Returns(position);
+        shooter.SetupGet(value => value.Direction).Returns(direction);
+        shooter.SetupGet(value => value.ProjectileSpeed).Returns(5);
+        shooter.SetupGet(value => value.ProjectileDamage).Returns(3);
+        shooter.SetupGet(value => value.ProjectileFactory).Returns(factory.Object);
+        shooter.SetupGet(value => value.Storage).Returns(insertion.Object);
+
+        new ShootCommand(shooter.Object).Execute();
+
+        insertion.Verify(value => value.Add("shot", projectile), Times.Once);
+        Assert.Equal(1, shooter.Object.Ammo);
     }
 
     [Fact]

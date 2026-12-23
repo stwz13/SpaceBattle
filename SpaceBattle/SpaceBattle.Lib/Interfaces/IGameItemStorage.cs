@@ -1,8 +1,7 @@
 namespace SpaceBattle.Lib;
 
-public interface IGameItemStorage
+public interface IGameItemStorage : IGameItemInsertion
 {
-    void Add(string id, IGameItem item);
     IGameItem Get(string id);
     bool Remove(string id);
     IReadOnlyCollection<IGameItem> GetSnapshot();
