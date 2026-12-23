@@ -14,6 +14,38 @@ public sealed class InstallationTests
     private static string PathFor(Assembly assembly) => Path.Combine(Path.GetDirectoryName(assembly.Location)!, "installation.json");
 
     [Fact]
+    public async Task Separate_policy_package_supplies_the_contract_of_the_pinned_application()
+    {
+        var app = typeof(Applications.Ledger.Ledger).Assembly;
+        var extension = typeof(LedgerPolicyProbe.BranchPolicy).Assembly;
+        var profile = new Installation(Pin(app), "tenant", "instance", new Owner("a", 1), Packages: [Pin(extension)]);
+        using var packages = InstallationPackages.Open(PathFor(app), profile);
+        var builder = new ProfileBuilder().Add(new ExecutionModule());
+        foreach (var module in packages.Modules) builder.Add(module);
+        await using var root = await builder.Build().StartAsync();
+        await using var api = new Instance(root, new Address("ledger", "tenant", "instance"),
+            profile.Fingerprint(), profile.Owner, new MemoryStore(), new LocalAccess(), false);
+        static Platform.Contracts.Request Open(string currency) =>
+            new(Guid.NewGuid(), "OpenAccount", Wire.Write(new Applications.Ledger.Open("A", currency, "alice")));
+        Assert.Equal(Platform.Contracts.Failure.Forbidden, (await api.Invoke("admin", Open("RUB"))).Error);
+        Assert.Null((await api.Invoke("manager", Open("GBP"))).Error);
+        api.ValidateSnapshot("operator", api.Export("operator"));
+    }
+
+    [Fact]
+    public void Extension_referencing_a_different_application_version_is_rejected()
+    {
+        var app = typeof(Applications.Ledger.Ledger).Assembly;
+        var resolver = new ApplicationReference(app);
+        Assert.Same(app, resolver.Resolve(app.GetName()));
+        Assert.Null(resolver.Resolve(typeof(Tickets).Assembly.GetName()));
+        var reference = app.GetName();
+        reference.Version = new Version(77, 0, 0, 0);
+        Assert.Throws<InvalidDataException>(() => resolver.Resolve(reference));
+        Assert.Throws<ArgumentNullException>(() => new ApplicationReference(null!));
+    }
+
+    [Fact]
     public void Profile_loads_all_ordered_packages_and_preserves_legacy_fingerprint()
     {
         var app = typeof(Tickets).Assembly;

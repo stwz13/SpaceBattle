@@ -21,4 +21,7 @@
     <ProjectReference Include="../Platform.Runtime/Platform.Runtime.csproj" />
     <ProjectReference Include="../Platform.Loader/Platform.Loader.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../PluginFixtures/LedgerPolicyProbe/LedgerPolicyProbe.csproj" />
+  </ItemGroup>
 </Project>

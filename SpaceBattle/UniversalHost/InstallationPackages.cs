@@ -21,9 +21,12 @@ public sealed class InstallationPackages : IDisposable
         var result = new InstallationPackages();
         try
         {
-            foreach (var identity in identities)
-                result._packages.Add(ApplicationPackage.Open(Path.Combine(directory, identity.Id + ".dll"), identity));
-            var applicationModules = result._packages[0].Modules;
+            string PathFor(PackageIdentity identity) => Path.Combine(directory, identity.Id + ".dll");
+            var application = ApplicationPackage.Open(PathFor(profile.Application), profile.Application);
+            result._packages.Add(application);
+            foreach (var identity in identities.Skip(1))
+                result._packages.Add(application.OpenExtension(PathFor(identity), identity));
+            var applicationModules = application.Modules;
             result.ApplicationId = (profile.ApplicationModule is null
                 ? applicationModules.Single()
                 : applicationModules.Single(module => module.Id == profile.ApplicationModule)).Id;
