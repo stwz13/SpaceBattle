@@ -42,6 +42,7 @@ public sealed class StartingFleetCatalogTests
     }
 
     [Theory]
+    [InlineData("underflow")]
     [InlineData("overlap")]
     [InlineData("empty-size")]
     [InlineData("missing-spawn")]
@@ -66,6 +67,12 @@ public sealed class StartingFleetCatalogTests
             var fighter = templates["fighter"]!.AsObject();
             var changes = new Dictionary<string, Action>
             {
+                ["underflow"] = () =>
+                {
+                    catalog["maxSize"] = 2;
+                    catalog["spawns"]![0]!["y"] = int.MinValue;
+                    catalog["spawns"]![0]!["step"] = -1;
+                },
                 ["overlap"] = () => catalog["spawns"]![1]!["x"] = catalog["spawns"]![0]!["x"]!.DeepClone(),
                 ["empty-size"] = () => catalog["maxSize"] = 0,
                 ["missing-spawn"] = () => catalog["spawns"]![1] = null,

@@ -131,6 +131,9 @@ public sealed class DashboardMeasurementTests
     }
 
     [Theory]
+    [InlineData("Running", "Stopping")]
+    [InlineData("Stopping", "Stopping")]
+    [InlineData("Stopped", "Stopped")]
     [InlineData("Created", "Created")]
     [InlineData("Faulted", "Stopped")]
     public void Inactive_Server_Publishes_Its_Workers_State(string worker, string expected) =>

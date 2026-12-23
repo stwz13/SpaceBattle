@@ -112,6 +112,9 @@ jobs:
             coverage/merged/Cobertura.xml
             SpaceBattle/SpaceBattle.PluginTests/Fixtures/Counter-25ddda0.json
 
+      - name: Require full branch coverage using exact counts
+        run: python scripts/check_branch_coverage.py coverage/merged/Cobertura.xml
+
       - name: Code Coverage Summary
         uses: irongut/CodeCoverageSummary@v1.3.0
         with:
