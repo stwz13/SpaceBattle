@@ -8,12 +8,13 @@ public sealed class PeerTransferHostModule : IHttpServerLifecycleModule
 {
     public void Configure(IServiceCollection services, IConfiguration configuration)
     {
+        services.TryAddShared<ITransferTransportPolicy, SecureTransferTransport>();
         services.AddOptions<PeerTransferOptions>().Bind(configuration.GetSection("ServerTransfer"))
             .Validate(options => options.SharedKey.Length == 0 ? options.Peers.Count == 0
                 : options.SharedKey.Length >= 32 && options.SharedKey.All(c => char.IsAsciiLetterOrDigit(c) || "-._~+/=".Contains(c)),
                 "ServerTransfer:SharedKey must contain at least 32 bearer-token characters when enabled.")
-            .Validate(options => options.Peers.Values.All(PeerTransferOptions.IsPeerAddress),
-                "Transfer peers require an HTTPS origin or a loopback HTTP origin.")
+            .Validate<ITransferTransportPolicy>((options, policy) => options.Peers.Values.All(value => PeerTransferOptions.IsPeerAddress(value, policy)),
+                "Invalid transfer origin or transport denied.")
             .Validate(options => options.RequestTimeout > TimeSpan.Zero && options.RetryDelay > TimeSpan.Zero
                 && options.PreparedLifetime > options.RequestTimeout, "Invalid server transfer timeouts.")
             .ValidateOnStart();
