@@ -7,6 +7,9 @@ internal sealed class PluginBindingsStep(IGamePluginServices services,
 {
     public void Apply(IReadOnlyList<GamePluginPackage> packages)
     {
+        var providers = packages.SelectMany(package => package.Services)
+            .ToLookup(pair => pair.Value.ProvidedType, pair => pair.Key);
+        IoCRegistrar.Register(PluginContributions.ProviderKeys, args => providers[(Type)args[0]]);
         foreach (var (key, factory) in packages.SelectMany(package => package.Commands))
             IoCRegistrar.Register(key, args => factory(services, args));
         foreach (var (key, factory) in packages.SelectMany(package => package.Services))
