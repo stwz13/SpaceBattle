@@ -22,7 +22,8 @@ public sealed class OperationVersionTests
             Assert.Equal("2", result.Value);
             Assert.Equal(Failure.UnknownCommand, (await first.Invoke("alice", reserve with { Name = "GetOperation" })).Error);
             Assert.Equal(result, await first.Invoke("alice", reserve));
-            Assert.Equal(Failure.UnknownCommand, (await first.Invoke("alice", reserve with { Schema = 3 })).Error);
+            Assert.Equal(Failure.UnknownCommand, (await first.Invoke("alice", reserve with { Schema = 4 })).Error);
+            Assert.Equal(Failure.Conflict, (await first.Invoke("alice", reserve with { Id = Guid.NewGuid(), Schema = 3 })).Error);
             var original = reserve with { Schema = 1, Arguments = Wire.Write(new Slot("B", new DateOnly(2030, 5, 7))) };
             Assert.Equal(Failure.Conflict, (await first.Invoke("alice", original)).Error);
             Assert.Null((await first.Invoke("alice", original with { Id = Guid.NewGuid() })).Error);
@@ -32,7 +33,7 @@ public sealed class OperationVersionTests
         var list = await second.Invoke("alice", new Request(Guid.NewGuid(), "MyBookings", "{}"));
         Assert.Equal(2, Wire.Read<Slot[]>(list.Value!).Length);
         var app = root.Get<IApplication>();
-        var version = Assert.Single(root.GetAll<OperationVersion>());
+        var version = root.GetAll<OperationVersion>().Single(item => item.Schema == 2);
         Assert.Throws<InvalidOperationException>(() => new OperationCatalog(app, [version with { Schema = 1 }]));
         Assert.Throws<InvalidOperationException>(() => new OperationCatalog(app, [version with { Name = "missing" }]));
         Assert.Throws<ArgumentException>(() => new OperationCatalog(app, [version, version]));

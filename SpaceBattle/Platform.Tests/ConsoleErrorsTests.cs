@@ -5,6 +5,22 @@ namespace Platform.Tests;
 
 public sealed class ConsoleErrorsTests
 {
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(126, 1)]
+    [InlineData(17, 17)]
+    public async Task Profile_can_classify_private_errors_without_overriding_host_codes(int code, int expected)
+    {
+        using var errors = new StringWriter();
+        IErrorMapper<ConsoleFailure>[] handlers =
+            [new ErrorMapping<Exception, ConsoleFailure>(_ => new(code, "mapped"))];
+        Task<int> Run(Exception ex) => ConsoleErrors.RunAsync(() =>
+            ConsoleErrors.WithMappings(handlers, () => Task.FromException(ex)), errors);
+        Assert.Equal(expected, await Run(new InvalidOperationException("private")));
+        Assert.Equal(3, await Run(new Rejection(Failure.Forbidden)));
+        Assert.DoesNotContain("private", errors.ToString());
+    }
+
     [Fact]
     public async Task Console_reports_stable_errors_without_stack_traces()
     {

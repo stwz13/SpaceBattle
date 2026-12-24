@@ -10,10 +10,19 @@ internal sealed class OperationExecutor
 
     private readonly OperationCatalog _operations;
 
-    public OperationExecutor(JournalAccess journalAccess, TimeSpan executionTimeout, OperationCatalog operations)
+    public OperationExecutor(JournalAccess journalAccess, TimeSpan executionTimeout, OperationCatalog operations,
+        IEnumerable<IErrorMapper<Failure>> extensions)
     {
         ArgumentNullException.ThrowIfNull(journalAccess);
         _operations = operations;
+        _errors = new ErrorChain<Failure>([
+            new ErrorMapping<Rejection, Failure>(failure => failure.Reason),
+            new ErrorMapping<JsonException, Failure>(_ => Failure.InvalidInput),
+            new ErrorMapping<ArgumentException, Failure>(_ => Failure.InvalidInput),
+            new ErrorMapping<OverflowException, Failure>(_ => Failure.InvalidInput),
+            new ErrorMapping<OperationCanceledException, Failure>(_ => Failure.Canceled),
+            .. extensions
+        ]);
         _journalAccess = journalAccess;
         _executionTimeout = executionTimeout;
     }
@@ -21,13 +30,8 @@ internal sealed class OperationExecutor
     public CallContext Context(string subject, Request request, CancellationToken token = default) =>
         new(_journalAccess.Address.Application, _journalAccess.Address.Instance, request.Id, subject, request.Schema, request.Expected, token);
     public IOperation Resolve(Request request) => _operations.Resolve(request);
-    public static Failure Error(Exception error) => error switch
-    {
-        Rejection refusal => refusal.Reason,
-        JsonException or ArgumentException or OverflowException => Failure.InvalidInput,
-        OperationCanceledException => Failure.Canceled,
-        _ => Failure.Internal
-    };
+    private readonly IErrorMapper<Failure> _errors;
+    public Failure Error(Exception error) => _errors.Map(error) ?? Failure.Internal;
 
     public Reply Apply(Journal journal, Message entry, bool replay)
     {
