@@ -25,6 +25,7 @@ public sealed class PeerTransferHostModule : IHttpServerLifecycleModule
         services.TryAddEnumerable(SharedServices.Describe<IServerExtension, TransferAdmissionExtension>());
         services.TryAddShared<GameTransferRoutes>();
         services.TryAddShared<IGameLocation>(provider => provider.GetRequiredService<GameTransferRoutes>());
+        services.TryAddEnumerable(SharedServices.Describe<ITransferRouteMatcher, BattleTransferRoutes>());
         services.TryAddEnumerable(SharedServices.Describe<IHttpRouteModule, TransferredGameProxy>());
         services.TryAddShared(provider =>
         {
