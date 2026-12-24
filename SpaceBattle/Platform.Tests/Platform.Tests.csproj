@@ -17,6 +17,7 @@
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
     <Using Include="Xunit" />
+    <ProjectReference Include="../PluginFixtures/HostedProbe/HostedProbe.csproj" />
     <ProjectReference Include="../PluginFixtures/EchoModule/EchoModule.csproj" />
     <ProjectReference Include="../Platform.Runtime/Platform.Runtime.csproj" />
     <ProjectReference Include="../Platform.Loader/Platform.Loader.csproj" />

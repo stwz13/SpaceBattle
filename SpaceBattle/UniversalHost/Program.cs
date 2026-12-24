@@ -2,6 +2,12 @@ using Adapters.Execution;
 using Platform.Contracts;
 using Platform.Runtime;
 
+if (args is ["--serve", var serverProfile, ..])
+{
+    await HostedProfile.RunAsync(serverProfile, args[2..]);
+    return;
+}
+
 if (args.Length < 3) throw new ArgumentException("Supply profile, data directory and trusted local subject.");
 var path = Path.GetFullPath(args[0]);
 var profile = Wire.Read<Installation>(File.ReadAllText(path));
