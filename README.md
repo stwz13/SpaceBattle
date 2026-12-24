@@ -1,5 +1,7 @@
 # SpaceBattle
 
+[UniversalHost demo](docs/demo.md) - `python scripts/demo.py`
+
 [Локальная дуэль, запись боя и дашборд](docs/20-local-game-host.md)
 
 ## Документация
