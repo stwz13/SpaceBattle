@@ -73,6 +73,9 @@ def send(config, subject, request):
 for project in ['Platform.Contracts', 'Platform.Runtime', 'Platform.Loader', 'Adapters.Execution']:
     shutil.copytree(root / project, work / project, ignore=shutil.ignore_patterns('obj', 'bin'))
 publish('UniversalHost')
+invalid = subprocess.run(['dotnet', str(host / 'UniversalHost.dll')], capture_output=True, text=True, timeout=30)
+assert invalid.returncode == 2 and not invalid.stdout and invalid.stderr.startswith('Invalid arguments:'), invalid
+assert len(invalid.stderr.splitlines()) == 1
 before = inventory()
 packages.mkdir()
 publish('Applications.Ledger')

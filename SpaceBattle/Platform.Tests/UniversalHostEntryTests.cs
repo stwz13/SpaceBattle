@@ -28,7 +28,7 @@ public sealed class UniversalHostEntryTests : IDisposable
 
     private static async Task<string> Run(string input, params string[] args)
     {
-        var entry = typeof(Installation).Assembly.EntryPoint!.CreateDelegate<Action<string[]>>();
+        Func<string[], Task> entry = HostCommand.ExecuteAsync;
         var previousIn = Console.In;
         var previousOut = Console.Out;
         using var reader = new StringReader(input);
