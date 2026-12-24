@@ -1,0 +1,14 @@
+{
+  "battle-v1": "BattleRulesPlugin",
+  "battle-presentation-v1": "BattlePresentationPlugin",
+  "movement-v1": "MovementPlugin",
+  "single-step-v1": "SingleStepPathsPlugin",
+  "rotation-v1": "RotationPlugin",
+  "shooting-v1": "ShootingPlugin",
+  "refuel-v1": "RefuelPlugin",
+  "damage-v1": "DamagePlugin",
+  "collisions-v1": "CollisionPlugin",
+  "battle-limits-v1": "BattleLimitsPlugin",
+  "starting-fleet-v1": "StartingFleetPlugin",
+  "meteors-v1": "MeteorsPlugin"
+}

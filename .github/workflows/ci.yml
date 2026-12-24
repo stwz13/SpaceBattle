@@ -51,6 +51,10 @@ jobs:
         run: |
           python SpaceBattle/Platform.Tests/check_install.py installation.json
           python SpaceBattle/Platform.Tests/check_crash.py installation.json
+      - name: Run SpaceBattle through UniversalHost
+        run: |
+          python scripts/publish_spacebattle.py "$RUNNER_TEMP/universal-battle"
+          python SpaceBattle/SpaceBattle.PluginTests/check_universal_battle.py "$RUNNER_TEMP/universal-battle"
       - name: Audit assembly boundaries
         run: python SpaceBattle/SpaceBattle.PluginTests/check_boundaries.py boundaries.json
       - name: Build isolated core and external game

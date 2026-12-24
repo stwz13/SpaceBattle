@@ -48,6 +48,26 @@ public sealed class UniversalHostEntryTests : IDisposable
     }
 
     [Fact]
+    public async Task Serve_activates_the_selected_module_and_releases_its_process_scope()
+    {
+        var assembly = typeof(HostedProbe.Probe).Assembly;
+        var pin = new PackageIdentity(assembly.GetName().Name!, assembly.GetName().Version!.ToString(),
+            Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(assembly.Location))));
+        var profile = new Installation(pin, "tenant", "instance", new Owner("a", 1));
+        File.WriteAllText(_profile, Wire.Write(profile));
+        var output = await Run("", "--serve", _profile, "--urls", "loopback");
+        Assert.Equal(new[] { "--urls|loopback", "released" }, output.Split(Environment.NewLine,
+            StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    [Fact]
+    public async Task Serve_without_a_server_provider_or_profile_is_rejected()
+    {
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Run("", "--serve", _profile));
+        await Assert.ThrowsAsync<ArgumentException>(() => Run("", "--serve"));
+    }
+
+    [Fact]
     public async Task Missing_subject_rejects_the_command_before_opening_a_store()
     {
         var error = await Assert.ThrowsAsync<ArgumentException>(() => Run("", _profile, "."));
