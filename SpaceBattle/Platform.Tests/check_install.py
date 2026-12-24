@@ -143,6 +143,16 @@ send(tickets, 'bob', command('Close', Id='A'))
 assert json.loads(send(tickets, 'bob', command('List'))['Value'])[0]['Closed']
 loaded = run(tickets, 'operator', 'assemblies')
 assert not any(item.startswith(('SpaceBattle.', 'Game.', 'Microsoft.AspNetCore.', 'Microsoft.IdentityModel.')) for item in loaded)
+publish('Applications.Booking')
+booking = profile('booking', install('Applications.Booking'), 'a', 1)
+slot = dict(Room='A', Day='2030-05-07')
+reservation = command('Reserve', **slot)
+assert send(booking, 'alice', reservation)['Version'] == 1
+assert send(booking, 'alice', reservation)['Version'] == 1
+assert run(booking, 'bob', request=command('Cancel', **slot))['Error'] is not None
+assert json.loads(send(booking, 'alice', command('MyBookings'))['Value']) == [slot]
+send(booking, 'alice', command('Cancel', **slot))
+assert json.loads(send(booking, 'alice', command('MyBookings'))['Value']) == []
 assert before == inventory()
 Path(sys.argv[1]).write_text(json.dumps(dict(before=before, after=inventory(), assemblies=loaded,
     restored_sha256=digest(copy), original_sha256=digest(Path(snapshot)),

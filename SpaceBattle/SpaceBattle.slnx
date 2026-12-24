@@ -2,6 +2,7 @@
   <Project Path="RegistryHost/RegistryHost.csproj" />
   <Project Path="Applications.SpaceBattle/Applications.SpaceBattle.csproj" />
   <Project Path="Applications.Ledger/Applications.Ledger.csproj" />
+  <Project Path="Applications.Booking/Applications.Booking.csproj" />
   <Project Path="Applications.Tickets/Applications.Tickets.csproj" />
   <Project Path="Adapters.Execution/Adapters.Execution.csproj" />
   <Project Path="UniversalHost/UniversalHost.csproj" />
