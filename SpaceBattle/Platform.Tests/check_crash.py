@@ -17,6 +17,7 @@ work = Path(report['directory'])
 config = work / 'host/modules/source.json'
 registry = Path(__file__).resolve().parents[1] / 'RegistryHost'
 subprocess.run(['dotnet', 'publish', str(registry), '-c', 'Release', '-m:1', '-p:NuGetAudit=false',
+                '-p:IsTransformWebConfigDisabled=true',
                 '-o', str(work / 'registry')], check=True)
 with socket.socket() as sock:
     sock.bind(('127.0.0.1', 0))

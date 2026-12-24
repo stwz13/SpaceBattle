@@ -47,14 +47,10 @@ jobs:
           cd "$RUNNER_TEMP/platform"
           test -z "$(find . -name 'SpaceBattle*.dll' -o -name 'Game.*.dll' -o -name 'EchoModule.dll')"
           dotnet PlatformProbe.dll "$dll" EchoModule 1.0.0.0 "$(sha256sum "$dll" | cut -d' ' -f1)"
-      - name: Check standalone deployment and process handoff
+      - name: Run standalone applications, recovery and SpaceBattle through UniversalHost
         run: |
-          python SpaceBattle/Platform.Tests/check_install.py installation.json
-          python SpaceBattle/Platform.Tests/check_crash.py installation.json
-      - name: Run SpaceBattle through UniversalHost
-        run: |
-          python scripts/publish_spacebattle.py "$RUNNER_TEMP/universal-battle"
-          python SpaceBattle/SpaceBattle.PluginTests/check_universal_battle.py "$RUNNER_TEMP/universal-battle"
+          python scripts/demo.py --output "$RUNNER_TEMP/platform-demo"
+          cp "$RUNNER_TEMP/platform-demo/installation.json" installation.json
       - name: Audit assembly boundaries
         run: python SpaceBattle/SpaceBattle.PluginTests/check_boundaries.py boundaries.json
       - name: Build isolated core and external game
