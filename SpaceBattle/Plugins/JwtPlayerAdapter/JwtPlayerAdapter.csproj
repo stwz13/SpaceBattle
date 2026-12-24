@@ -6,6 +6,7 @@
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="../../SpaceBattle.Lib/SpaceBattle.Lib.csproj" />
+        <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
         <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.23.0" />
     </ItemGroup>
 </Project>
