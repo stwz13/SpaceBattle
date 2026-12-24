@@ -7,6 +7,9 @@ internal sealed class PluginKindsStep(GamePluginPackage[] active) : IGamePluginB
     public void Apply(IReadOnlyList<GamePluginPackage> packages)
     {
         var kinds = packages.SelectMany(package => package.ItemKinds).ToDictionary(kind => kind.Name, StringComparer.Ordinal);
+        var roles = kinds.Values.SelectMany(kind => kind.Roles.Select(role => (role, kind.Name)))
+            .ToLookup(entry => entry.role, entry => entry.Name, StringComparer.Ordinal);
+        IoCRegistrar.Register(GamePluginDependencies.KindsByRole, args => roles[(string)args[0]]);
         var inherited = TransactionScopeBindings.Inherited().SelectMany(bindings => bindings.Keys).ToHashSet(StringComparer.Ordinal);
         var properties = packages.SelectMany(package => package.ItemProperties)
             .ToLookup(entry => entry.Kind, entry => entry.Property, StringComparer.Ordinal);
