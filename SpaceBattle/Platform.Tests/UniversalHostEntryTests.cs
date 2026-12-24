@@ -48,6 +48,49 @@ public sealed class UniversalHostEntryTests : IDisposable
     }
 
     [Fact]
+    public async Task Independent_packages_use_the_same_pinned_interface()
+    {
+        static PackageIdentity Pin(Type type)
+        {
+            var name = type.Assembly.GetName();
+            return new(name.Name!, name.Version!.ToString(),
+                Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(type.Assembly.Location))));
+        }
+        var contract = Pin(typeof(Greeting.Contracts.IGreeting));
+        var profile = new Installation(Pin(typeof(GreetingConsumer.Consumer)), "t", "one", new Owner("a", 1),
+            Packages: [Pin(typeof(GreetingProvider.Provider))]) { Contracts = [contract] };
+        File.WriteAllText(_profile, Wire.Write(profile));
+        Assert.Equal("Hello", (await Run("", "--serve", _profile)).Trim());
+        Assert.NotEqual((profile with { Contracts = [] }).Fingerprint(), profile.Fingerprint());
+
+        void Reject(params PackageIdentity[] pins) => Assert.Throws<InvalidDataException>(() =>
+            InstallationPackages.Open(_profile, profile with { Contracts = pins }));
+        Reject(contract, contract);
+        Reject([null!]);
+        Reject(contract with { Id = "" });
+        Reject(contract with { Id = "../renamed" });
+        Reject(contract with { Sha256 = "bad" });
+        Reject(contract with { Version = "2.0.0.0" });
+        Reject(contract with { Id = "Greeting.Provider" }, contract with { Id = "greeting.provider" });
+        Reject(Pin(typeof(IApplicationModule)));
+
+        using var combined = InstallationPackages.Open(_profile, profile with {
+            Application = Pin(typeof(Applications.Ledger.Ledger)),
+            Packages = [Pin(typeof(LedgerPolicyProbe.BranchPolicy))]
+        });
+        Assert.Equal("ledger", combined.ApplicationId);
+        using var catalog = new ContractCatalog();
+        catalog.Add(typeof(Greeting.Contracts.IGreeting).Assembly.Location, contract);
+        using var wrong = new ContractCatalog();
+        Assert.Throws<InvalidDataException>(() => wrong.Add(typeof(Greeting.Contracts.IGreeting).Assembly.Location,
+            contract with { Id = "Renamed" }));
+        var name = typeof(Greeting.Contracts.IGreeting).Assembly.GetName();
+        Assert.NotSame(typeof(Greeting.Contracts.IGreeting).Assembly, catalog.Resolve(name));
+        name.Version = new Version(99, 0);
+        Assert.Throws<InvalidDataException>(() => catalog.Resolve(name));
+    }
+
+    [Fact]
     public async Task Serve_activates_the_selected_module_and_releases_its_process_scope()
     {
         var assembly = typeof(HostedProbe.Probe).Assembly;

@@ -3,6 +3,7 @@ using Platform.Loader;
 
 public sealed class InstallationPackages : IDisposable
 {
+    private readonly ContractCatalog _contracts = new();
     private readonly List<ApplicationPackage> _packages = [];
     public IEnumerable<IApplicationModule> Modules => _packages.SelectMany(package => package.Modules);
     public string ApplicationId { get; private set; } = null!;
@@ -13,7 +14,8 @@ public sealed class InstallationPackages : IDisposable
     {
         ArgumentNullException.ThrowIfNull(profile);
         var directory = Path.GetDirectoryName(Path.GetFullPath(profilePath))!;
-        var identities = profile.Identities.ToArray();
+        var contracts = profile.Contracts ?? [];
+        var identities = profile.Identities.Concat(contracts).ToArray();
         if (identities.Any(identity => identity is null || string.IsNullOrWhiteSpace(identity.Id) ||
             Path.GetFileName(identity.Id) != identity.Id) ||
             identities.Select(identity => identity.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count() != identities.Length)
@@ -22,10 +24,13 @@ public sealed class InstallationPackages : IDisposable
         try
         {
             string PathFor(PackageIdentity identity) => Path.Combine(directory, identity.Id + ".dll");
-            var application = ApplicationPackage.Open(PathFor(profile.Application), profile.Application);
+            foreach (var contract in contracts) result._contracts.Add(PathFor(contract), contract);
+            var application = ApplicationPackage.OpenWithContracts(PathFor(profile.Application), profile.Application, result._contracts);
             result._packages.Add(application);
-            foreach (var identity in identities.Skip(1))
-                result._packages.Add(application.OpenExtension(PathFor(identity), identity));
+            foreach (var identity in profile.Identities.Skip(1))
+                result._packages.Add(contracts.Length == 0
+                    ? application.OpenExtension(PathFor(identity), identity)
+                    : application.OpenExtension(PathFor(identity), identity, result._contracts));
             var applicationModules = application.Modules;
             result.ApplicationId = (profile.ApplicationModule is null
                 ? applicationModules.Single()
@@ -42,5 +47,6 @@ public sealed class InstallationPackages : IDisposable
     public void Dispose()
     {
         foreach (var package in _packages.AsEnumerable().Reverse()) package.Dispose();
+        _contracts.Dispose();
     }
 }

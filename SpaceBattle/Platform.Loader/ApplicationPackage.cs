@@ -38,6 +38,15 @@ public sealed class ApplicationPackage : IDisposable
         return Open(path, expected, new ApplicationReference(_entry).Resolve);
     }
 
+    public static ApplicationPackage OpenWithContracts(string path, PackageIdentity expected, IContractResolver contracts)
+        => Open(path, expected, contracts.Resolve);
+
+    public ApplicationPackage OpenExtension(string path, PackageIdentity expected, IContractResolver contracts)
+    {
+        var application = new ApplicationReference(_entry);
+        return Open(path, expected, name => application.Resolve(name) ?? contracts.Resolve(name));
+    }
+
     private static ApplicationPackage Open(string path, PackageIdentity expected, Func<AssemblyName, Assembly?>? shared)
     {
         var absolute = Path.GetFullPath(path);
