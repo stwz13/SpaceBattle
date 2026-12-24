@@ -44,7 +44,9 @@ internal sealed class RequestDispatcher : IEndpoint, IAsyncDisposable
         {
             if (request.Arguments is null || request.Arguments.Length > 65536 || string.IsNullOrWhiteSpace(request.Name))
                 throw new Rejection(Failure.InvalidInput);
-            var result = await _queue.Execute(_executor.Context(subject, request, cancellation), () =>
+            // The queued delegate has its own stable contract, independent of the operation payload.
+            if (request.Schema < 1) throw new Rejection(Failure.InvalidInput);
+            var result = await _queue.Execute(_executor.Context(subject, request with { Schema = 1 }, cancellation), () =>
             {
                 _observer.Measure("queue.ms", Stopwatch.GetElapsedTime(start).TotalMilliseconds);
                 var execution = Stopwatch.GetTimestamp();
@@ -77,6 +79,7 @@ internal sealed class RequestDispatcher : IEndpoint, IAsyncDisposable
     {
         if (_queries.Find(request.Name) is { } query)
         {
+            if (request.Schema != 1) throw new Rejection(Failure.UnknownCommand);
             var receipt = Retry(() => Find(subject, request.Id));
             return receipt.Error == null && !receipt.Pending ? receipt with { Value = query.Project(receipt.Value) } : receipt;
         }
