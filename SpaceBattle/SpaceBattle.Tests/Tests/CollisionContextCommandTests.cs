@@ -65,6 +65,30 @@ public class CollisionContextCommandTests : IDisposable
     }
 
     [Theory]
+    [InlineData(-1, int.MinValue, int.MaxValue)]
+    [InlineData(1, int.MaxValue, int.MinValue)]
+    public void Only_The_Nearby_Pair_Matches_The_Table(int nearby, int distantFirst, int distantSecond)
+    {
+        File.WriteAllLines(Path.Combine(_tables.FullName, "Ship-Torpedo.collisions"), [$"{nearby} 0 {nearby} 0"]);
+
+        Collision(Context(Item(0, 0, 0, 0), Item(nearby, 0, nearby, 0))).Execute();
+        Assert.Equal(1, _consequence.Count);
+
+        Collision(Context(Item(distantFirst, 0, 0, 0), Item(distantSecond, 0, nearby, 0))).Execute();
+        Collision(Context(Item(0, 0, distantFirst, 0), Item(nearby, 0, distantSecond, 0))).Execute();
+
+        Assert.Equal(1, _consequence.Count);
+    }
+
+    [Fact]
+    public void Explicit_Vector_Conversion_Throws_When_Offset_Is_Unrepresentable()
+    {
+        var origin = Item(int.MinValue, 0, 0, 0);
+        Assert.Equal(new Vector(1, 0, 0, 0), CollisionOffset.Between(origin, Item(int.MinValue + 1, 0, 0, 0)));
+        Assert.Throws<OverflowException>(() => CollisionOffset.Between(origin, Item(int.MaxValue, 0, 0, 0)));
+    }
+
+    [Theory]
     [InlineData(16, 3, -1, 0)]
     [InlineData(15, 4, -1, 0)]
     [InlineData(15, 3, 0, 0)]
