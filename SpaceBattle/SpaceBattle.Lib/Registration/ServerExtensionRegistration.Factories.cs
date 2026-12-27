@@ -2,6 +2,7 @@ namespace SpaceBattle.Lib;
 
 public sealed partial class ServerExtensionRegistration
 {
+    internal IWorkerHost? Workers { get; set; }
     internal IGameWorldFactory? Worlds { get; private set; }
     internal IGameItemFactory? GameItems { get; private set; }
     internal Func<IReadOnlyList<ICommandSerializer>, ICommandSnapshotCodec>? CommandSnapshotCodecFactory { get; private set; }

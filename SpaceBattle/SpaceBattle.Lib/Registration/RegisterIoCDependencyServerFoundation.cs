@@ -27,9 +27,15 @@ public sealed class RegisterIoCDependencyServerFoundation(ThreadOptions threads,
                 Scheduler = Extensions?.ThreadSchedulers,
                 LoopFactory = Extensions?.ThreadLoops
             }.Execute();
-        new RegisterIoCDependencyRouting(placement.RingReplicas).Execute();
         new RegisterIoCDependencyGameRunner { Factory = Extensions?.GameRunners ?? new GameRunnerFactory() }.Execute();
         new RegisterIoCDependencyMessages().Execute();
+        if (Extensions?.Workers is { } workers)
+        {
+            RegisterIoCDependencyRouting.Bind(workers.Routes);
+            RegisterIoCDependencyServer.Bind(workers.Attach(handler));
+            return;
+        }
+        new RegisterIoCDependencyRouting(placement.RingReplicas).Execute();
         new RegisterIoCDependencyServer(threads.ThreadCount)
         {
             TopologyFactory = Extensions?.ThreadTopology,

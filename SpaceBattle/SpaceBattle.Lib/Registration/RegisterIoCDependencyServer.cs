@@ -27,6 +27,11 @@ public class RegisterIoCDependencyServer : ICommand
             ScopeExecution.InScope(scope, () => Ioc.Resolve<global::Platform.Runtime.ICommand>(ServerThreadDependencies.HardStop, thread));
         var topology = TopologyFactory is { } factory ? factory.Create(ring, CreateThread) : new ServerThreadTopology(ring, CreateThread);
         var server = new Server(topology, SoftStop, HardStop, ThreadRemoval ?? new ServerThreadRemovalService(SoftStop), _threadCount);
+        Bind(server);
+    }
+
+    internal static void Bind(IServer server)
+    {
         Register(ServerDependencies.Instance, args => Checked(args, server));
         Register(ServerDependencies.Start, args => Checked(args, new StartServerCommand(server)));
         Register(ServerDependencies.SoftStop, args => Checked(args, new SoftStopServerCommand(server)));
