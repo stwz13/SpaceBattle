@@ -22,7 +22,8 @@ public sealed class BattlePresentationPlugin : IGamePlugin
         {
             if (ReadOutcome(services)?.IsFinished == true)
                 throw new InvalidOperationException("The battle has already finished.");
-            var ships = new ProgramShipProjection(services.Resolve<IBattleShipClassifier>(BattleServices.Ships.Key));
+            var ships = new ProgramShipProjection(services.Resolve<IBattleShipClassifier>(BattleServices.Ships.Key),
+                services.ResolveAll<IProgramShipField>());
             return BattlePresentation.ProgramTurn(player, ships, Storage(services),
                 services.Resolve<IAuthorizationPolicy>(AuthorizationDependencies.Policy));
         };
