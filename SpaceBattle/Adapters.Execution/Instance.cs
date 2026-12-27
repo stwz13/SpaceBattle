@@ -38,7 +38,8 @@ public sealed class Instance : IEndpoint, IAsyncDisposable
         var queries = root.Get<ReceiptQueries>();
         queries.CheckNames(journal.Application.Operations);
         var observer = new ExecutionObserver(metrics);
-        var executor = new OperationExecutor(journal, timeout ?? TimeSpan.FromSeconds(30));
+        var executor = new OperationExecutor(journal, timeout ?? TimeSpan.FromSeconds(30),
+            new OperationCatalog(journal.Application, root.GetAll<OperationVersion>()));
         _recovery = new JournalRecovery(journal, executor, observer);
         _lifecycle = new InstanceLifecycle(journal, _recovery, observer);
         _dispatcher = new RequestDispatcher(root, journal, executor, _recovery, observer, capacity,

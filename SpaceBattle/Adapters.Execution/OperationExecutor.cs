@@ -8,21 +8,19 @@ internal sealed class OperationExecutor
     private readonly JournalAccess _journalAccess;
     private readonly TimeSpan _executionTimeout;
 
-    public OperationExecutor(JournalAccess journalAccess, TimeSpan executionTimeout)
+    private readonly OperationCatalog _operations;
+
+    public OperationExecutor(JournalAccess journalAccess, TimeSpan executionTimeout, OperationCatalog operations)
     {
         ArgumentNullException.ThrowIfNull(journalAccess);
+        _operations = operations;
         _journalAccess = journalAccess;
         _executionTimeout = executionTimeout;
     }
 
     public CallContext Context(string subject, Request request, CancellationToken token = default) =>
         new(_journalAccess.Address.Application, _journalAccess.Address.Instance, request.Id, subject, request.Schema, request.Expected, token);
-    public IOperation Resolve(Request request)
-    {
-        if (request.Schema != 1 || !_journalAccess.Application.Operations.TryGetValue(request.Name, out var operation))
-            throw new Rejection(Failure.UnknownCommand);
-        return operation;
-    }
+    public IOperation Resolve(Request request) => _operations.Resolve(request);
     public static Failure Error(Exception error) => error switch
     {
         Rejection refusal => refusal.Reason,
