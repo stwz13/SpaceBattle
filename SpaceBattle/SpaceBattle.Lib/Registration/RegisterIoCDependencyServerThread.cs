@@ -39,19 +39,10 @@ public class RegisterIoCDependencyServerThread : ICommand
             return new ServerThread(inbox, new BlockingCommandQueue(), scheduler,
                 Ioc.Resolve<IExceptionFactory>(ExceptionDependencies.Factory), processing);
         });
-        Register(ServerThreadDependencies.HardStop, args =>
-            new HardStopCommand(ServerThreadOf(args), Ioc.Resolve<IExceptionFactory>(ExceptionDependencies.Factory)));
-        Register(ServerThreadDependencies.SoftStop, args =>
-            new SoftStopCommand(ServerThreadOf(args), Ioc.Resolve<IExceptionFactory>(ExceptionDependencies.Factory)));
-    }
-
-    private static IServerThread ServerThreadOf(object[] args)
-    {
-        if (args.Length != 1 || args[0] is not IServerThread thread)
-        {
-            throw new ArgumentException("A stop command requires the server thread it stops.");
-        }
-        return thread;
+        new RegisterIoCDependencyThreadStop(ServerThreadDependencies.HardStop,
+            (thread, errors) => new HardStopCommand(thread, errors)).Execute();
+        new RegisterIoCDependencyThreadStop(ServerThreadDependencies.SoftStop,
+            (thread, errors) => new SoftStopCommand(thread, errors)).Execute();
     }
 
     private static void Register(string key, Func<object[], object> strategy) =>
