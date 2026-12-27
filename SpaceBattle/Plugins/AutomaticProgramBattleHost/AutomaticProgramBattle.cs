@@ -3,7 +3,8 @@ namespace SpaceBattle.Plugins;
 
 internal sealed class AutomaticProgramBattle(string gameId, IReadOnlyList<string> participants,
     IPlayerProgramStore store, IProgramOrderFlow programs,
-    Action<string, Exception> report, IBattleRoundControl rounds, IHumanRoundOrders humanOrders, IOrderSourceFactory sources) : IGameMechanicLifecycle
+    Action<string, Exception> report, IBattleRoundControl rounds, IHumanRoundOrders humanOrders, IOrderSourceFactory sources,
+    IReadOnlyDictionary<string, IOrderSource>? external = null) : IGameMechanicLifecycle
 {
     private readonly PlayerIdentity[] _players = (participants ?? throw new ArgumentNullException(nameof(participants)))
         .Select(player => new PlayerIdentity(player, gameId, false)).ToArray();
@@ -11,7 +12,7 @@ internal sealed class AutomaticProgramBattle(string gameId, IReadOnlyList<string
     private readonly IProgramOrderFlow _programs = programs ?? throw new ArgumentNullException(nameof(programs));
     private readonly Action<string, Exception> _report = report ?? throw new ArgumentNullException(nameof(report));
     private readonly IBattleRoundControl _rounds = rounds ?? throw new ArgumentNullException(nameof(rounds));
-    private readonly RoundOrderSources _sources = new(humanOrders, sources.Create(gameId, programs));
+    private readonly RoundOrderSources _sources = new(humanOrders, sources.Create(gameId, programs), external);
     private CancellationTokenSource? _active;
     private Task<ProgramOrder?[]>? _round;
 
@@ -69,7 +70,7 @@ internal sealed class AutomaticProgramBattle(string gameId, IReadOnlyList<string
         foreach (var (player, program) in saved) _store.Save(player, program);
     }
 
-    private IEnumerable<PlayerIdentity> Bots => _players.Where(player => !humanOrders.IsHuman(player.PlayerId));
+    private IEnumerable<PlayerIdentity> Bots => _players.Where(player => _sources.RequiresUpload(player.PlayerId));
 
     private async Task<ProgramOrder?> ReadOrder(PlayerIdentity player, CancellationToken token)
     {

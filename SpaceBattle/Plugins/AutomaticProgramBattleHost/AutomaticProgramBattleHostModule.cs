@@ -14,10 +14,14 @@ public sealed class AutomaticProgramBattleHostModule : IHttpHostModule
         services.TryAddShared<AutomaticProgramBattlePresence>();
         services.TryAddShared<IProgramOrderSessionFactory, ProgramOrderSessionFactory>();
         services.TryAddShared<IOrderSourceFactory, ProgramOrderSourceFactory>();
-        services.AddShared<IGameRuleParameter>(new ProgramSourcesRule(configuration.GetValue<bool>("PlayerPrograms:Automatic:Only")));
+        services.TryAddShared<IAutomaticRosterPolicy, DuelRosterPolicy>();
+        services.AddShared(provider => new ProgramSourcesRule(configuration.GetValue<bool>("PlayerPrograms:Automatic:Only"),
+            provider.GetRequiredService<IAutomaticRosterPolicy>(), provider.GetServices<IRegisteredOrderSource>()));
+        services.AddShared<IGameRuleParameter>(provider => provider.GetRequiredService<ProgramSourcesRule>());
         services.AddShared<IHttpMessageAdmission, RoundHttpAdmission>();
         services.AddShared<IGameRuleParameter>(provider =>
-            new AutomaticProgramBattleRule(provider.GetRequiredService<IPlayerProgramStore>()));
+            new AutomaticProgramBattleRule(provider.GetRequiredService<IPlayerProgramStore>(),
+                provider.GetRequiredService<IAutomaticRosterPolicy>()));
         services.AddShared(provider => GamePluginPackage.Prepare(AutomaticProgramBattleMechanic.Package,
         [
             new AutomaticProgramBattleMechanic(store => provider.GetRequiredService<IProgramOrderSessionFactory>().Open(store),
@@ -25,7 +29,8 @@ public sealed class AutomaticProgramBattleHostModule : IHttpHostModule
                 (message, error) => provider.GetRequiredService<ILogger<AutomaticProgramBattleHostModule>>()
                     .LogWarning(error, "{ProgramBattleMessage}", message),
                 provider.GetRequiredService<AutomaticProgramBattlePresence>().MarkActivated,
-                provider.GetRequiredService<IOrderSourceFactory>(), provider.GetRequiredService<IProgramOrderMapper>())
+                provider.GetRequiredService<IOrderSourceFactory>(), provider.GetRequiredService<IProgramOrderMapper>(),
+                provider.GetRequiredService<ProgramSourcesRule>())
         ]));
         services.TryAddEnumerable(SharedServices.Describe<IHttpRouteModule, AutomaticProgramBattleHttpModule>());
     }

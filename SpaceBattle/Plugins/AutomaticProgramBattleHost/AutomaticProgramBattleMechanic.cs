@@ -5,8 +5,9 @@ namespace SpaceBattle.Plugins;
 
 internal sealed class AutomaticProgramBattleMechanic(Func<IPlayerProgramStore, IProgramOrderSession> bind,
     TimeProvider clock, TimeSpan interval, Action<string, Exception> report, Action onActivated, IOrderSourceFactory sources,
-    IProgramOrderMapper mapper) : IGamePlugin
+    IProgramOrderMapper mapper, ProgramSourcesRule? assignments = null) : IGamePlugin
 {
+    private readonly ProgramSourcesRule _assignments = assignments ?? new ProgramSourcesRule(false);
     internal const string Package = "automatic-program-battle-v1";
     internal static readonly GamePluginService<AutomaticProgramBattle> Battle =
         GamePluginService<AutomaticProgramBattle>.Declare("Plugins.AutomaticPrograms.Battle");
@@ -33,12 +34,13 @@ internal sealed class AutomaticProgramBattleMechanic(Func<IPlayerProgramStore, I
             var gameId = services.Resolve<string>(GamePluginDependencies.GameId);
             var players = services.Resolve<IReadOnlyList<string>>(GamePluginDependencies.Participants);
             var store = new MemoryPlayerProgramStore();
+            var external = _assignments.External(RegisterIoCDependencyGamePlugins.ReadConfiguration().Rules);
             var sessions = bind(store);
             var dispatcher = new RoundProgramOrderDispatcher(services.Resolve<IMessageInterpreter>(MessagePipelineDependencies.Interpreter), mapper);
             var battle = new AutomaticProgramBattle(gameId, players, store,
                 new SessionAutomaticProgramOrders(sessions, dispatcher, report), report,
                 services.Resolve<IBattleRoundControl>(BattleRoundDependencies.Control.Key),
-                services.Resolve<IHumanRoundOrders>(HumanOrders.Key), sources);
+                services.Resolve<IHumanRoundOrders>(HumanOrders.Key), sources, external);
             return new SessionAutomaticProgramBattle(battle, sessions, gameId, clock, interval, report);
         });
         registration.RegisterLifecycle(services =>

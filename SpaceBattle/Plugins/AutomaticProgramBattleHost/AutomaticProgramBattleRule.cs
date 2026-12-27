@@ -7,6 +7,11 @@ namespace SpaceBattle.Plugins;
 internal sealed class AutomaticProgramBattleRule(IPlayerProgramStore uploads)
     : IRosterGameRuleParameter, IStartingGameRuleParameter
 {
+    private readonly IAutomaticRosterPolicy _roster = new DuelRosterPolicy();
+
+    public AutomaticProgramBattleRule(IPlayerProgramStore uploads, IAutomaticRosterPolicy roster) : this(uploads) =>
+        _roster = roster;
+
     internal const string Parameter = "Programs.Automatic";
     private readonly IPlayerProgramStore _uploads = uploads ?? throw new ArgumentNullException(nameof(uploads));
 
@@ -20,7 +25,7 @@ internal sealed class AutomaticProgramBattleRule(IPlayerProgramStore uploads)
 
     public void ValidateRoster(JsonElement value, IReadOnlyList<string> participants)
     {
-        if (participants.Count != 2) throw new ArgumentException("An automatic battle requires two players.");
+        _roster.Validate(participants);
     }
 
     public void Install(JsonElement value)
@@ -35,8 +40,8 @@ internal sealed class AutomaticProgramBattleRule(IPlayerProgramStore uploads)
 
     public void Initialize(JsonElement value, IReadOnlyList<string> participants)
     {
-        var humans = ProgramSourcesRule.Humans(RegisterIoCDependencyGamePlugins.ReadConfiguration().Rules);
-        var programs = participants.Where(player => !humans.Contains(player, StringComparer.Ordinal))
+        var rules = RegisterIoCDependencyGamePlugins.ReadConfiguration().Rules;
+        var programs = ProgramSourcesRule.Uploads(rules, participants)
             .ToDictionary(player => player, player => _uploads.Find(player), StringComparer.Ordinal);
         var missing = programs.Where(pair => pair.Value is null).Select(pair => pair.Key).ToArray();
         if (missing.Length > 0) throw new InvalidOperationException($"Загрузите программы игроков: {string.Join(", ", missing)}.");
