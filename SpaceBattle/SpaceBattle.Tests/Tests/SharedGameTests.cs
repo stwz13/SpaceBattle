@@ -1,0 +1,69 @@
+using SpaceBattle.Lib;
+using Moq;
+
+namespace SpaceBattle.Tests;
+
+public sealed class SharedGameTests
+{
+    [Fact]
+    public void Extension_requires_a_worker_host() =>
+        Assert.Throws<ArgumentNullException>(() => new SharedWorkerExtension(null!));
+
+    [Fact]
+    public async Task Shared_services_use_the_server_registrations_before_start()
+    {
+        await using var workers = new WorkerHost(1, 8, 8);
+        var bridge = new SharedWorkerExtension(workers);
+        var app = ServerComposition.Create(new ServerOptions(), null, null, null, [bridge],
+            GameInputFacade.Default, null, _ => Mock.Of<IPlayerTokenValidator>());
+        Assert.Same(workers.Routes.Find("game"), Assert.Single(app.Runtime.Server.Threads).Thread);
+        Assert.NotNull(bridge.Registry);
+        Assert.Equal(1, bridge.Lifecycle.CurrentCount);
+        Assert.False(app.Runtime.Server.IsRunning);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Checkpoint_resumes_a_paused_owner_even_after_snapshot_failure(bool fail)
+    {
+        using var gate = new SemaphoreSlim(1, 1);
+        var game = new Mock<IManagedGameHost>();
+        var state = GameHostState.Running;
+        game.SetupGet(g => g.State).Returns(() => state);
+        game.Setup(g => g.PauseAndSnapshot()).Returns(() =>
+        {
+            Assert.Equal(0, gate.CurrentCount);
+            state = GameHostState.Moving;
+            return fail ? Task.FromException<string>(new IOException()) : Task.FromResult("state");
+        });
+        game.Setup(g => g.Resume()).Returns(() => { state = GameHostState.Running; return Task.CompletedTask; });
+        var games = new Mock<IManagedGameRegistry>();
+        games.Setup(g => g.FindManaged("demo")).Returns(game.Object);
+        var capture = new LiveGameCheckpoint(games.Object, gate);
+        if (fail) await Assert.ThrowsAsync<IOException>(() => capture.Capture("demo"));
+        else Assert.Equal("state", await capture.Capture("demo"));
+        Assert.Equal(GameHostState.Running, state);
+        Assert.Equal(1, gate.CurrentCount);
+        game.Verify(g => g.Resume(), Times.Once);
+    }
+
+    [Fact]
+    public async Task Already_moving_or_unpaused_games_do_not_receive_a_foreign_resume()
+    {
+        using var gate = new SemaphoreSlim(1, 1);
+        var game = new Mock<IManagedGameHost>();
+        var games = new Mock<IManagedGameRegistry>();
+        games.Setup(g => g.FindManaged("demo")).Returns(game.Object);
+        var capture = new LiveGameCheckpoint(games.Object, gate);
+        game.SetupGet(g => g.State).Returns(GameHostState.Moving);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => capture.Capture("demo"));
+        game.SetupGet(g => g.State).Returns(GameHostState.Running);
+        game.Setup(g => g.PauseAndSnapshot()).Throws(new IOException());
+        await Assert.ThrowsAsync<IOException>(() => capture.Capture("demo"));
+        game.Verify(g => g.Resume(), Times.Never);
+        Assert.Equal(1, gate.CurrentCount);
+        Assert.Throws<ArgumentNullException>(() => new LiveGameCheckpoint(null!, gate));
+        Assert.Throws<ArgumentNullException>(() => new LiveGameCheckpoint(games.Object, null!));
+    }
+}
