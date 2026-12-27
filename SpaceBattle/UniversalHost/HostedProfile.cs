@@ -11,6 +11,10 @@ internal static class HostedProfile
         var builder = new ProfileBuilder();
         foreach (var module in packages.Modules) builder.Add(module);
         await using var root = await builder.Build().StartAsync();
-        root.Get<IHostedApplication>().Run(arguments);
+        await ConsoleErrors.WithMappings(root.GetAll<IErrorMapper<ConsoleFailure>>(), () =>
+        {
+            root.Get<IHostedApplication>().Run(arguments);
+            return Task.CompletedTask;
+        });
     }
 }

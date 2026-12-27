@@ -19,7 +19,12 @@ public static class HostCommand
         var builder = new ProfileBuilder().Add(new JournalStoresModule()).Add(new ExecutionModule()).Add(ManagementProfile.Create());
         foreach (var module in packages.Modules) builder.Add(module);
         await using var root = await builder.Build().StartAsync();
-        var address = new Address(packages.ApplicationId, profile.Tenant, profile.Instance);
+        await ConsoleErrors.WithMappings(root.GetAll<IErrorMapper<ConsoleFailure>>(),
+            () => Run(root, new Address(packages.ApplicationId, profile.Tenant, profile.Instance), profile, args));
+    }
+
+    private static async Task Run(ProfileScope root, Address address, Installation profile, string[] args)
+    {
         var store = root.Get<JournalStores>().Open(args[1]);
         var subject = args[2];
         var snapshots = new ModuleSnapshots(root.Get<IApplication>());

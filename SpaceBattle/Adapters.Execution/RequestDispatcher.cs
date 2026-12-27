@@ -61,7 +61,7 @@ internal sealed class RequestDispatcher : IEndpoint, IAsyncDisposable
         catch (Exception error)
         {
             _observer.Measure("rejected", 1);
-            return new(request.Id, 0, Error: OperationExecutor.Error(error));
+            return new(request.Id, 0, Error: _executor.Error(error));
         }
         finally { Interlocked.Decrement(ref _pending); }
     }
