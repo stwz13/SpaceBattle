@@ -21,8 +21,9 @@ public sealed class BattleRulesPlugin(TimeProvider clock) : IVersionedGamePlugin
 
     public void Configure(IGamePluginRegistration registration)
     {
-        registration.RegisterItemKind(new GamePluginItemKind("Ship", ["Owner"], serverManaged: false));
-        registration.RegisterService(BattleServices.Ships, _ => new BattleShipKindClassifier(["Ship", "Tanker"]));
+        registration.RegisterItemKind(new GamePluginItemKind("Ship", ["Owner"], serverManaged: false) { Roles = ["Battle.Ship"] });
+        registration.RegisterService(BattleServices.Ships, services => new BattleShipKindClassifier(
+            services.Resolve<IEnumerable<string>>(GamePluginDependencies.KindsByRole, "Battle.Ship")));
         registration.RegisterService(Progress, CreateProgress);
         registration.RegisterInitialization(services => services.Resolve<RuleDrivenBattleProgress>(Progress.Key));
         registration.RegisterService(BattleServices.CurrentProgress, services => () => services.Resolve<RuleDrivenBattleProgress>(Progress.Key).Current);

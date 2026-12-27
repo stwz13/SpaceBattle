@@ -7,7 +7,7 @@ public sealed class RefuelPlugin : IGamePlugin
     public void Configure(IGamePluginRegistration registration)
     {
         registration.RegisterItemKind(new GamePluginItemKind("Tanker",
-            ["Owner", "FuelReserve", "RefuelAmount"], serverManaged: false));
+            ["Owner", "FuelReserve", "RefuelAmount"], serverManaged: false) { Roles = ["Battle.Ship"] });
         registration.RegisterItemProperties("Ship", "Fuel?");
         registration.RegisterGeneratedAdapters([typeof(IRefuelTarget), typeof(IRefuelSource)], []);
         const string key = "Context.Refuel";
