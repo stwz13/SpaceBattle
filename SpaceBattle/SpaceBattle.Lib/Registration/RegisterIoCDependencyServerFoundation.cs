@@ -29,13 +29,13 @@ public sealed class RegisterIoCDependencyServerFoundation(ThreadOptions threads,
             }.Execute();
         new RegisterIoCDependencyGameRunner { Factory = Extensions?.GameRunners ?? new GameRunnerFactory() }.Execute();
         new RegisterIoCDependencyMessages().Execute();
+        new RegisterIoCDependencyRouting(placement.RingReplicas).Execute();
         if (Extensions?.Workers is { } workers)
         {
-            RegisterIoCDependencyRouting.Bind(workers.Routes);
-            RegisterIoCDependencyServer.Bind(workers.Attach(handler));
+            var routes = App.Ioc.Resolve<IConsistentHashRing<IServerThread>>(RoutingDependencies.Ring);
+            RegisterIoCDependencyServer.Bind(workers.Attach(handler, routes));
             return;
         }
-        new RegisterIoCDependencyRouting(placement.RingReplicas).Execute();
         new RegisterIoCDependencyServer(threads.ThreadCount)
         {
             TopologyFactory = Extensions?.ThreadTopology,

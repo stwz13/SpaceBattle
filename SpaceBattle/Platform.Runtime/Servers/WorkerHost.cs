@@ -2,36 +2,45 @@ using Platform.Contracts;
 
 namespace Platform.Runtime;
 
-public sealed class WorkerHost : IWorkerHost, IAsyncDisposable, IExceptionHandler
+public sealed class WorkerHost : IWorkerHost, IAsyncDisposable, ICommandReceiver
 {
     private readonly IServer _server;
-    private IExceptionHandler? _errors;
+    private readonly int _capacity;
     public IWorkPool Workers { get; }
-    public IConsistentHashRing<IServerThread> Routes { get; }
 
     public WorkerHost(int threads, int capacity, int replicas)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(capacity, 1);
-        Routes = new ConsistentHashRing<IServerThread>(new FnvHashFunction(), replicas);
-        _server = new Server(Routes, () => new ServerThread(new BlockingCommandQueue(capacity),
-            new BlockingCommandQueue(), new QueueScheduler(), this, new ExceptionFactory()),
-            worker => new StopWorker(worker.SoftStop), worker => new StopWorker(worker.HardStop), threads);
-        Workers = new ServerWorkPool(Routes, _server);
+        _capacity = capacity;
+        var routes = new ConsistentHashRing<IServerThread>(new FnvHashFunction(), replicas);
+        _server = CreateServer(routes, CreateWorker, threads);
+        Workers = new ServerWorkPool(routes, _server);
         _server.Start();
     }
 
-    public IServer Attach(IExceptionHandler errors)
+    public IServer Attach(IExceptionHandler errors, IConsistentHashRing<IServerThread> routes)
     {
         ArgumentNullException.ThrowIfNull(errors);
         _server.EnsureRunning();
-        if (Interlocked.CompareExchange(ref _errors, errors, null) is not null)
-            throw new InvalidOperationException("A transport is already attached.");
-        return new ServerLease(_server);
+        var pool = _server.Threads;
+        var index = 0;
+        return CreateServer(routes, () => new SessionThread(pool[index++ % pool.Count].Thread, _capacity, errors),
+            pool.Count);
     }
 
-    void IExceptionHandler.Handle(ICommand command, Exception exception) =>
-        (Volatile.Read(ref _errors) ?? throw new InvalidOperationException("Unhandled worker failure.", exception))
-            .Handle(command, exception);
+    private static IServer CreateServer(IConsistentHashRing<IServerThread> routes,
+        Func<IServerThread> create, int count) => new Server(routes, create,
+            thread => new StopWorker(thread.SoftStop), thread => new StopWorker(thread.HardStop), count);
+
+    private IServerThread CreateWorker()
+    {
+        var inbox = new BlockingCommandQueue(_capacity);
+        var scheduler = new QueueScheduler();
+        return new ServerThread(inbox, new BlockingCommandQueue(), scheduler, new ExceptionFactory(),
+            new ServerThreadLoop(inbox, scheduler, this));
+    }
+
+    void ICommandReceiver.Receive(ICommand command) => command.Execute();
 
     public ValueTask DisposeAsync() => new(_server.SoftStop());
 }
