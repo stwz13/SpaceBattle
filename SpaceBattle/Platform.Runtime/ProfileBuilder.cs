@@ -19,6 +19,7 @@ public sealed class ProfileBuilder
     public ApplicationProfile Build(IServiceActivator activator)
     {
         ArgumentNullException.ThrowIfNull(activator);
+        var compatibility = new ModuleCompatibility(_modules.OfType<IModuleSdkAdapter>());
         var ids = new HashSet<string>(StringComparer.Ordinal);
         var providers = new List<Provider>();
         var path = new Stack<string>();
@@ -29,7 +30,7 @@ public sealed class ProfileBuilder
             var trace = string.Join(" -> ", path.Reverse().Append(module.Id));
             if (path.Contains(module.Id)) throw new InvalidOperationException($"Module cycle {trace}.");
             if (!ids.Add(module.Id)) throw new InvalidOperationException($"Duplicate module {trace}.");
-            if (module.SdkVersion != 1) throw new InvalidOperationException($"Incompatible SDK in {trace}.");
+            module = compatibility.Resolve(module, trace);
             if (module is IModuleGroup group)
             {
                 path.Push(module.Id);
