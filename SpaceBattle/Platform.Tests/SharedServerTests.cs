@@ -6,8 +6,8 @@ namespace Platform.Tests;
 public sealed class SharedServerTests : IExceptionHandler, ICommand
 {
     private Exception? _error;
-    public void Handle(ICommand command, Exception exception) => _error = exception;
-    public void Execute() { }
+    void IExceptionHandler.Handle(ICommand command, Exception exception) => _error = exception;
+    void ICommand.Execute() { }
 
     [Fact]
     public async Task Empty_host_owns_and_releases_its_workers_without_application_packages()
