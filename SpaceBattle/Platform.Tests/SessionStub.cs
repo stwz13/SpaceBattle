@@ -4,7 +4,8 @@ namespace Platform.Tests;
 
 internal sealed class SessionStub : IServerSession, IInstanceMaintenance, IApplicationInstance, IApplicationModule
 {
-    public CancellationToken Stopping => default;
+    public CancellationToken Stopping { get; init; }
+    public string[] Arguments { get; private set; } = [];
     public string Id => "session";
     public int SdkVersion => 1;
     public bool Disposed { get; private set; }
@@ -12,7 +13,11 @@ internal sealed class SessionStub : IServerSession, IInstanceMaintenance, IAppli
     {
         registration.ProvideFactory<IApplicationInstance, SessionStub>(() => this, Lifetime.Process);
     }
-    public Task<IServerSession> StartAsync(IWorkerHost host, string[] arguments) => Task.FromResult<IServerSession>(this);
+    public Task<IServerSession> StartAsync(IWorkerHost host, string[] arguments)
+    {
+        Arguments = arguments;
+        return Task.FromResult<IServerSession>(this);
+    }
     public string? Saved { get; private set; }
     public string? Selected { get; private set; }
     public IInstanceMaintenance ForInstance(string id) { Selected = id; return this; }

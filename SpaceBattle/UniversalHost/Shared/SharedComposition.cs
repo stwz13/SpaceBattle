@@ -6,25 +6,36 @@ public sealed class SharedComposition(ResourceGroup lifetime, string data, strin
 {
     public InstanceRegistry Registry { get; } = new();
 
-    public async Task<(IServerSession Session, SharedConsole Console)> Start(IEnumerable<IApplicationModule> modules, string[] arguments)
+    public async Task<(IServerSession Session, SharedConsole Console)> Start(IEnumerable<IApplicationModule>? modules, string[] arguments)
     {
-        var scope = await Activate(new ProfileBuilder().Add(new SharedCommandsModule()), modules);
+        var scope = await Activate(new ProfileBuilder().Add(new SharedCommandsModule()), modules ?? []);
         var commands = scope.GetAll<ISharedCommand>();
-        IServerSession session = scope.GetOptional<IApplicationInstance>() is { } app
-            ? lifetime.Own(await app.StartAsync(workers, arguments))
-            : new ConsoleSession();
+        IServerSession session = modules is null
+            ? new ConsoleSession()
+            : lifetime.Own(await scope.Get<IApplicationInstance>().StartAsync(workers, arguments));
         var access = new InstanceAccess(session, Registry, subject, scope.GetOptional<IAccess>() ?? new LocalAccess());
         return (session, new SharedConsole(commands, access));
     }
 
-    public async Task AttachAll(IServerSession session,
+    public async Task Connect(SharedConsole console, IReadOnlyDictionary<string, TransportProfile> profiles,
+        Func<string, IEnumerable<IApplicationModule>> load)
+    {
+        foreach (var (name, profile) in profiles)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(name);
+            var (session, endpoint) = await Start(load(profile.Profile), profile.Arguments);
+            console.Map(name, endpoint, session.Stopping);
+        }
+    }
+
+    public async Task AttachAll(
         IEnumerable<(string Alias, string Application, Installation Settings, IEnumerable<IApplicationModule> Modules)> profiles)
     {
         foreach (var (alias, application, settings, modules) in profiles)
-            await Attach(session, alias, application, settings, modules);
+            await Attach(alias, application, settings, modules);
     }
 
-    private async Task Attach(IServerSession session, string alias, string application, Installation settings,
+    private async Task Attach(string alias, string application, Installation settings,
         IEnumerable<IApplicationModule> modules)
     {
         var address = new Address(application, settings.Tenant, settings.Instance);
@@ -39,7 +50,7 @@ public sealed class SharedComposition(ResourceGroup lifetime, string data, strin
         var context = new ManagementContext(instance, subject, snapshots, scope.GetOptional<ICheckpointCodec>() ??
             new JsonCheckpoint(), access, Console.Out);
         Registry.Add(alias, address, new JournalMaintenance(context),
-            request => instance.Invoke(subject, request, session.Stopping));
+            request => instance.Invoke(subject, request, default));
         instance.Recover();
     }
 

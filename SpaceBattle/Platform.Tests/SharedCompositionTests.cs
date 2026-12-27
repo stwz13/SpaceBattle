@@ -26,9 +26,9 @@ public sealed class SharedCompositionTests : IDisposable
         await using var resources = new ResourceGroup();
         var composition = new SharedComposition(resources, _data, "operator", resources.Own(new WorkerHost(1, 8, 8)));
         var stub = new SessionStub();
-        var (session, console) = await composition.Start([stub, new SharedCommandProbe()], []);
+        var (_, console) = await composition.Start([stub, new SharedCommandProbe()], []);
         Assert.Equal(Wire.Write("one"), await console.Execute(Wire.Write(new SharedRequest("one", "identify"))));
-        await composition.AttachAll(session, [
+        await composition.AttachAll([
             ("first", "stub", Settings, [new SharedModuleStub()]),
             ("second", "stub", Settings with { Instance = "two" }, [new SharedModuleStub()])
         ]);
@@ -58,8 +58,8 @@ public sealed class SharedCompositionTests : IDisposable
         {
             await using var owned = resources;
             var host = new SharedComposition(owned, _data, "test", owned.Own(new WorkerHost(1, 8, 8)));
-            var (session, _) = await host.Start([stub], []);
-            await host.AttachAll(session, [
+            await host.Start([stub], []);
+            await host.AttachAll([
                 ("first", "stub", Settings, [new SlowValidation()]),
                 ("duplicate", "stub", Settings, [new SlowValidation()])
             ]);
@@ -74,6 +74,56 @@ public sealed class SharedCompositionTests : IDisposable
         var file = Path.Combine(_data, "manifest.json");
         File.WriteAllText(file, Wire.Write(new SharedProfile([], "missing.json")));
         await Assert.ThrowsAsync<FileNotFoundException>(() => HostCommand.ExecuteAsync(["--shared", file, _data, "operator"]));
+    }
+
+    [Fact]
+    public async Task Named_transports_route_the_same_id_to_separate_sessions()
+    {
+        await using var resources = new ResourceGroup();
+        var host = new SharedComposition(resources, _data, "operator", resources.Own(new WorkerHost(1, 8, 8)));
+        var (_, console) = await host.Start(null, []);
+        using var stop = new CancellationTokenSource();
+        var left = new SessionStub { Stopping = stop.Token };
+        var right = new SessionStub();
+        var profile = new SharedProfile([]);
+        Assert.Equal(stop.Token, profile.ShutdownToken(stop.Token));
+        profile.Transports.Add("first", new("left", ["port1"]));
+        profile.Transports.Add("second", new("right", ["port2"]));
+        var modules = new Dictionary<string, SessionStub> { ["left"] = left, ["right"] = right };
+        await host.Connect(console, profile.Transports, key => [modules[key]]);
+        Assert.Equal("port1", Assert.Single(left.Arguments));
+        Assert.Equal("port2", Assert.Single(right.Arguments));
+        var request = new SharedRequest("demo", "save", Path: "file", Transport: "first");
+        await console.Execute(Wire.Write(request));
+        Assert.Equal("file", left.Saved);
+        Assert.Null(right.Saved);
+        stop.Cancel();
+        Assert.False(profile.ShutdownToken(stop.Token).IsCancellationRequested);
+        await Assert.ThrowsAsync<OperationCanceledException>(() => console.Execute(Wire.Write(request)));
+        await console.Execute(Wire.Write(request with { Transport = "second" }));
+        Assert.Equal("file", right.Saved);
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            console.Execute(Wire.Write(request with { Transport = "missing" })));
+    }
+
+    [Fact]
+    public async Task Invalid_transport_rolls_back_earlier_sessions()
+    {
+        var stub = new SessionStub();
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        {
+            await using var resources = new ResourceGroup();
+            var host = new SharedComposition(resources, _data, "operator", resources.Own(new WorkerHost(1, 8, 8)));
+            var (_, console) = await host.Start(null, []);
+            var profiles = new Dictionary<string, TransportProfile>
+            {
+                ["ok"] = new("working", []),
+                ["invalid"] = new("empty", [])
+            };
+            var packages = new Dictionary<string, IApplicationModule[]> { ["working"] = [stub], ["empty"] = [] };
+            await host.Connect(console, profiles, path => packages[path]);
+        });
+        Assert.True(stub.Disposed);
     }
 
     public void Dispose() => Directory.Delete(_data, true);
