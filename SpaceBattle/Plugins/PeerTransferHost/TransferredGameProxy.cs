@@ -2,8 +2,12 @@ using System.Net.Http.Headers;
 
 namespace SpaceBattle.Http;
 
-internal sealed class TransferredGameProxy(IGameLocation locations, IHttpClientFactory clients) : IHttpRouteModule
+internal sealed class TransferredGameProxy(IGameLocation locations, IHttpClientFactory clients,
+    IEnumerable<ITransferRouteMatcher> matchers) : IHttpRouteModule
 {
+    public TransferredGameProxy(IGameLocation locations, IHttpClientFactory clients)
+        : this(locations, clients, [new BattleTransferRoutes()]) { }
+
     private const string Hops = "X-Game-Transfer-Hops";
 
     public void Map(WebApplication app) => app.Use(async (context, next) =>
@@ -12,9 +16,9 @@ internal sealed class TransferredGameProxy(IGameLocation locations, IHttpClientF
         var parts = request.Path.Value?.Split('/');
         string? id = null;
         if (HttpMethods.IsGet(request.Method) &&
-            parts is (["", "games", _, "state" or "result" or "round" or "replay"] or
-                      ["", "games", _, "orders", _]))
-            id = parts[2];
+            parts is ["", "games", var gameId, .. var resource] &&
+            matchers.Any(matcher => matcher.Matches(resource)))
+            id = gameId;
         if (locations.HasRecoveredRoutes && HttpMethods.IsPost(request.Method) &&
             string.Equals(request.Path.Value?.TrimEnd('/'), "/messages", StringComparison.OrdinalIgnoreCase))
         {
