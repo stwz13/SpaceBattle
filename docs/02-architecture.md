@@ -157,6 +157,36 @@ Commands.SpaceBattle_Lib_BurnFuelCommand
 
 Обе команды выполняются только самим потоком, иначе `InvalidOperationException`.
 
+### Как добавить режим остановки потока
+
+Команда `StopThreadCommand` проверяет принадлежность текущего потока перед вызовом `IThreadStopStrategy.Apply`. Адаптер `IThreadStopControl` предоставляет стратегии три операции. `StopImmediately()` завершает цикл, `Drain()` закрывает приём и даёт очереди и планировщику закончить работу, `UpdateBehaviour(action)` заменяет следующий и последующие шаги. В последнем случае стратегия отвечает за достижение остановки. Делегат шага выполняется вне обработчика исключений команд. Обрабатывайте его ошибки внутри делегата.
+
+Например, при аварийном состоянии можно отказаться от доработки очереди. Состояние читается на потоке в момент исполнения команды.
+
+```csharp
+public sealed class ConditionalStop(Func<bool> emergency) : IThreadStopStrategy
+{
+    public void Apply(IThreadStopControl control)
+    {
+        if (emergency()) control.StopImmediately();
+        else control.Drain();
+    }
+}
+```
+
+Регистрация в собственном модуле выполняется в том же IoC-скоупе, где разрешается команда. Здесь `emergency` имеет тип `Func<bool>`, а `thread` — целевой `IServerThread`.
+
+```csharp
+const string key = "MyModule.ConditionalStop";
+new RegisterIoCDependencyThreadStop(key, () => new ConditionalStop(emergency)).Execute();
+var command = App.Ioc.Resolve<Platform.Runtime.ICommand>(key, thread);
+thread.Interrupt(command);
+```
+
+Фабрика вызывается при каждом разрешении. Для обычного порядка используйте `thread.Add(command)`. Приоритет доставки и режим завершения независимы. Прямой вызов `command.Execute()` из другого потока вызовет `InvalidOperationException` до запуска стратегии. Исключение из `Apply` попадёт в штатный обработчик вместе с командой. Изменения, которые стратегия успела сделать до исключения, автоматически не откатываются.
+
+Штатные ключи `Commands.HardStop` и `Commands.SoftStop` сохранены. Пример отдельной стратегии с заменой следующего шага есть в `ThreadStopStrategyTests`. Расширение относится к отдельному потоку. Координацией завершения всего сервера по-прежнему управляет его жизненный цикл.
+
 ## 8. Маршрутизация
 
 `ConsistentHashRing<TNode>` — кольцо с виртуальными узлами. Ключ — `gameId`, узел — `IServerThread`. Позиции узла считаются как `hash("{id}#{replica}")`. Хэш по умолчанию — `FnvHashFunction` (есть и `Sha256HashFunction`). Пустое кольцо → `InvalidOperationException("The ring has no nodes.")`.
