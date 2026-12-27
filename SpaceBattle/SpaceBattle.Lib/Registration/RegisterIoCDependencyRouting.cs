@@ -25,7 +25,7 @@ public class RegisterIoCDependencyRouting : ICommand
         Bind(new ConsistentHashRing<IServerThread>(_hash, _replicas));
     }
 
-    internal static void Bind(IConsistentHashRing<IServerThread> ring)
+    private static void Bind(IConsistentHashRing<IServerThread> ring)
     {
         Register(RoutingDependencies.Ring, _ => ring);
         Register(RoutingDependencies.Thread, args =>

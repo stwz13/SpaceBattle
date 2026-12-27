@@ -16,10 +16,14 @@ public sealed class SharedGameTests
         var bridge = new SharedWorkerExtension(workers);
         var app = ServerComposition.Create(new ServerOptions(), null, null, null, [bridge],
             GameInputFacade.Default, null, _ => Mock.Of<IPlayerTokenValidator>());
-        Assert.Same(workers.Routes.Find("game"), Assert.Single(app.Runtime.Server.Threads).Thread);
+        Assert.Empty(app.Runtime.Server.Threads);
         Assert.NotNull(bridge.Registry);
         Assert.Equal(1, bridge.Lifecycle.CurrentCount);
         Assert.False(app.Runtime.Server.IsRunning);
+        app.Runtime.Server.Start();
+        var id = await workers.Workers.Run("key", () => Environment.CurrentManagedThreadId, default);
+        Assert.Equal(id, Assert.Single(app.Runtime.Server.Threads).Thread.ThreadId);
+        await app.Runtime.Server.SoftStop().WaitAsync(TimeSpan.FromSeconds(5));
     }
 
     [Theory]
