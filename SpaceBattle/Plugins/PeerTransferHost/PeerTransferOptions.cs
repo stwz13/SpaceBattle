@@ -9,8 +9,8 @@ internal sealed class PeerTransferOptions
     public TimeSpan RetryDelay { get; set; } = TimeSpan.FromSeconds(1);
     public TimeSpan PreparedLifetime { get; set; } = TimeSpan.FromSeconds(60);
 
-    public static bool IsPeerAddress(string value) => Uri.TryCreate(value, UriKind.Absolute, out var uri)
-        && (uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback))
+    public static bool IsPeerAddress(string value, ITransferTransportPolicy policy) => Uri.TryCreate(value, UriKind.Absolute, out var uri)
+        && policy.AllowsDestination(uri)
         && string.IsNullOrEmpty(uri.UserInfo) && uri.AbsolutePath == "/"
         && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment);
 }

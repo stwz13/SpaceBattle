@@ -35,7 +35,8 @@ internal sealed class PeerTransferEndpoints : IHttpRouteModule
     {
         var context = invocation.HttpContext;
         var key = context.RequestServices.GetRequiredService<IPeerTransferKey>();
-        if ((!context.Request.IsHttps && !IPAddress.IsLoopback(context.Connection.RemoteIpAddress ?? IPAddress.None))
+        var policy = context.RequestServices.GetRequiredService<ITransferTransportPolicy>();
+        if (!policy.AllowsIncoming(context.Request.IsHttps, context.Connection.RemoteIpAddress)
             || !key.Accepts(context.Request.Headers.Authorization.ToString())) return Results.Unauthorized();
         try { return await next(invocation); }
         catch (ServerOverloadedException) { return Results.StatusCode(StatusCodes.Status503ServiceUnavailable); }
