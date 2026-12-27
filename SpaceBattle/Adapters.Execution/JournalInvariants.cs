@@ -9,7 +9,7 @@ internal static class JournalInvariants
         if (snapshot.Preparing != null) throw new Rejection(Failure.Conflict);
     }
 
-    internal static void ValidateCommand(Message entry, Func<Request, IOperation> resolve)
+    internal static void ValidateCommand(Message entry, Func<Request, IOperation> resolve, IStoredArgumentCodec arguments)
     {
         var request = entry.Request;
         if (request.Id == Guid.Empty || request.Expected < 0 || string.IsNullOrWhiteSpace(entry.Subject) ||
@@ -20,7 +20,7 @@ internal static class JournalInvariants
         {
             var operation = resolve(request);
             if (operation.Query) throw new InvalidDataException("Queries cannot be journaled.");
-            _ = Wire.Read(request.Arguments, operation.Input);
+            _ = arguments.Decode(request.Arguments, operation.Input);
         }
         catch (Exception ex) when (ex is Rejection or System.Text.Json.JsonException or ArgumentException)
         {

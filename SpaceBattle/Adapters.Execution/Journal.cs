@@ -66,6 +66,8 @@ public sealed class MemoryStore : IJournalStore
 
 public sealed class FileStore(string directory) : IJournalStore
 {
+    private readonly ICheckpointCodec _codec = new JsonCheckpoint();
+    public FileStore(string directory, IJournalCodec codec) : this(directory) => _codec = codec;
     private readonly string _root = Directory.CreateDirectory(directory).FullName;
     public bool Durable => true;
     public T Transact<T>(Address address, Func<Journal?, (T Result, Journal? Save)> action)
@@ -73,12 +75,18 @@ public sealed class FileStore(string directory) : IJournalStore
         var path = Path.Combine(_root, Wire.Hash(address));
         using var guard = Acquire(path + ".lock");
         Journal? current = null;
-        try { current = Checkpoints.Unpack(File.ReadAllBytes(path)); }
+        try { current = Checkpoints.Unpack(_codec.Decode(File.ReadAllBytes(path))); }
         catch (FileNotFoundException) when (guard.Length == 0) { }
         var change = action(current);
         if (change.Save != null)
         {
-            Publish(path, Checkpoints.Pack(change.Save), bytes => Checkpoints.Unpack(bytes));
+            var canonical = Checkpoints.Pack(change.Save);
+            Publish(path, _codec.Encode(canonical.ToArray()), bytes =>
+            {
+                var decoded = _codec.Decode(bytes);
+                if (!canonical.SequenceEqual(decoded)) throw new InvalidDataException("Journal codec lost data.");
+                Checkpoints.Unpack(decoded);
+            });
             if (guard.Length == 0)
             {
                 guard.WriteByte(1);

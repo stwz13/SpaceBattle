@@ -11,8 +11,13 @@ public sealed class ModuleSnapshots
     private readonly IApplication _application;
     private readonly Dictionary<string, StateSection> _catalog = new(StringComparer.Ordinal);
 
-    public ModuleSnapshots(IApplication application)
+    private readonly IStateCodec _codec;
+
+    public ModuleSnapshots(IApplication application) : this(application, new CanonicalPayload()) { }
+
+    public ModuleSnapshots(IApplication application, IStateCodec? codec)
     {
+        _codec = codec ?? new CanonicalPayload();
         _application = application;
         if (application is not ISectionedApplication module) return;
         foreach (var section in module.Sections)
@@ -28,11 +33,11 @@ public sealed class ModuleSnapshots
     {
         var copy = Wire.Read<Journal>(Wire.Write(journal));
         JournalInvariants.RequireStableOwner(copy);
-        var state = Wire.Read(copy.State, _application.StateType);
+        var state = _codec.Decode(copy.State, _application.StateType);
         _application.Validate(state);
         var parts = _catalog.Count == 0 ? new[] { new Part(copy.Package, "state", 1, true, copy.State) }
             : _catalog.Values.Select(section => new Part(section.Module, section.Name, section.Schema,
-            section.Required, Wire.Write(section.Capture(state)))).ToArray();
+            section.Required, _codec.Encode(section.Capture(state)))).ToArray();
         copy.State = string.Empty;
         var image = new Image(2, copy.Entries.Count, copy, parts);
         var data = JsonSerializer.SerializeToUtf8Bytes(new Document(image, Wire.Hash(image)));
@@ -61,7 +66,7 @@ public sealed class ModuleSnapshots
     {
         if (image.Sections is not [{ Name: "state", Schema: 1, Required: true } part] || part.Module != image.Journal.Package)
             throw new InvalidDataException();
-        _application.Validate(Wire.Read(part.Data, _application.StateType));
+        _application.Validate(_codec.Decode(part.Data, _application.StateType));
         return part.Data;
     }
 
@@ -81,9 +86,9 @@ public sealed class ModuleSnapshots
             if (part is null) throw new InvalidDataException($"Missing section {section.Name}.");
             if (part.Module != section.Module || part.Schema != section.Schema || part.Required != section.Required)
                 throw new InvalidDataException($"Incompatible section {part.Name}.");
-            section.Restore(state, Wire.Read(part.Data, section.DataType));
+            section.Restore(state, _codec.Decode(part.Data, section.DataType));
         }
         _application.Validate(state);
-        return Wire.Write(state);
+        return _codec.Encode(state);
     }
 }

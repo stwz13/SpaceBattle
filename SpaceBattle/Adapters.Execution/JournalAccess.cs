@@ -6,7 +6,8 @@ internal sealed class JournalAccess
 {
     private readonly IAccess _access;
 
-    public JournalAccess(IApplication application, Address address, string package, Owner owner, IJournalStore store, IAccess access)
+    public JournalAccess(IApplication application, Address address, string package, Owner owner, IJournalStore store, IAccess access,
+        IStateCodec states, IStoredArgumentCodec arguments)
     {
         ArgumentNullException.ThrowIfNull(application);
         ArgumentNullException.ThrowIfNull(address);
@@ -18,7 +19,8 @@ internal sealed class JournalAccess
         ArgumentException.ThrowIfNullOrWhiteSpace(package);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(owner.Generation);
         Application = application;
-        States = new ValidatedState(application);
+        States = new ValidatedState(application, states);
+        Arguments = arguments;
         Address = address;
         Package = package;
         Owner = owner;
@@ -27,6 +29,7 @@ internal sealed class JournalAccess
     }
 
     public IApplication Application { get; }
+    public IStoredArgumentCodec Arguments { get; }
     public ValidatedState States { get; }
     public Address Address { get; }
     public string Package { get; }

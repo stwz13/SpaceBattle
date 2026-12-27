@@ -34,7 +34,9 @@ public sealed class Instance : IEndpoint, IAsyncDisposable
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(store);
         if (durable && !store.Durable) throw new InvalidOperationException("Durable journal required.");
-        var journal = new JournalAccess(root.Get<IApplication>(), address, package, owner, store, access);
+        var journal = new JournalAccess(root.Get<IApplication>(), address, package, owner, store, access,
+            root.GetOptional<IStateCodec>() ?? new CanonicalPayload(),
+            root.GetOptional<IStoredArgumentCodec>() ?? new CanonicalPayload());
         var queries = root.Get<ReceiptQueries>();
         queries.CheckNames(journal.Application.Operations);
         var observer = new ExecutionObserver(metrics);

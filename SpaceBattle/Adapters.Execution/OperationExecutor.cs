@@ -39,8 +39,8 @@ internal sealed class OperationExecutor
         try
         {
             var operation = Resolve(request);
-            var input = Wire.Read(request.Arguments, operation.Input);
-            var state = Wire.Read(journal.State, _journalAccess.Application.StateType);
+            var input = _journalAccess.Arguments.Decode(request.Arguments, operation.Input);
+            var state = _journalAccess.States.Decode(journal.State);
             if (!replay) _journalAccess.Demand(entry.Subject, Permission.Execute);
             if (operation.Query || !operation.Allows(state, entry.Subject, input)) throw new Rejection(Failure.Forbidden);
             if (request.Expected is long expected && expected != journal.Version) throw new Rejection(Failure.Conflict);

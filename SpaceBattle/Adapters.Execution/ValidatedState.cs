@@ -2,12 +2,14 @@ using Platform.Contracts;
 
 namespace Adapters.Execution;
 
-internal sealed class ValidatedState(IApplication application)
+internal sealed class ValidatedState(IApplication application, IStateCodec codec)
 {
+    public object Decode(string data) => codec.Decode(data, application.StateType);
+
     public string Encode(object candidate)
     {
-        var encoded = Wire.Write(candidate);
-        application.Validate(Wire.Read(encoded, application.StateType));
+        var encoded = codec.Encode(candidate);
+        application.Validate(Decode(encoded));
         return encoded;
     }
 }

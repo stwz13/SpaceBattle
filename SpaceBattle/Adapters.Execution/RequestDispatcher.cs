@@ -94,7 +94,7 @@ internal sealed class RequestDispatcher : IEndpoint, IAsyncDisposable
                 return ((current.State, current.Version), null);
             }));
             _journalAccess.Demand(subject, Permission.View);
-            var state = Wire.Read(view.State, _journalAccess.Application.StateType);
+            var state = _journalAccess.States.Decode(view.State);
             if (!operation.Allows(state, subject, input)) throw new Rejection(Failure.Forbidden);
             var value = operation.Apply(state, _executor.Context(subject, request), input, view.Version);
             return new(request.Id, view.Version, Wire.Write(value));
@@ -104,13 +104,13 @@ internal sealed class RequestDispatcher : IEndpoint, IAsyncDisposable
 
     private Reply Submit(string subject, Request request, IOperation operation, object input)
     {
-        var normalized = request with { Arguments = Wire.Write(input) };
+        var normalized = request with { Arguments = _journalAccess.Arguments.Encode(input) };
         var hash = Wire.Hash(normalized);
         var receipt = _journalAccess.Store.Transact<Reply?>(_journalAccess.Address, existing =>
         {
             var journal = _journalAccess.Current(existing);
             _journalAccess.Demand(subject, Permission.Execute);
-            var state = Wire.Read(journal.State, _journalAccess.Application.StateType);
+            var state = _journalAccess.States.Decode(journal.State);
             var prior = journal.Entries.Find(m => m.Request.Id == request.Id);
             if (prior != null)
             {

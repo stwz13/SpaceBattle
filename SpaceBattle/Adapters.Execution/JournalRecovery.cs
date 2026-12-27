@@ -58,7 +58,7 @@ internal sealed class JournalRecovery
         foreach (var item in journal.Entries.Skip(skip))
         {
             if (!ids.Add(item.Request.Id) || item.Fingerprint != Wire.Hash(item.Request)) throw new InvalidDataException();
-            JournalInvariants.ValidateCommand(item, _executor.Resolve);
+            JournalInvariants.ValidateCommand(item, _executor.Resolve, _journalAccess.Arguments);
             if (item.Result == null) { pending = true; continue; }
             if (pending || item.Result.Id != item.Request.Id || item.Result.Pending) throw new InvalidDataException();
             if (item.Result.Error == null && _executor.Apply(replay, item, true) != item.Result) throw new InvalidDataException();
@@ -67,6 +67,6 @@ internal sealed class JournalRecovery
         }
         history.Complete();
         if (journal.Version != replay.Version || journal.State != replay.State) throw new InvalidDataException();
-        _journalAccess.Application.Validate(Wire.Read(journal.State, _journalAccess.Application.StateType));
+        _journalAccess.Application.Validate(_journalAccess.States.Decode(journal.State));
     }
 }
