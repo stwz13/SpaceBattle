@@ -9,6 +9,11 @@ public sealed class ExecutionModule : IApplicationModule
     public void Configure(IModuleRegistration registration)
     {
         registration.Provide<IHandler<Func<Reply>, Reply>, Dispatch>(Lifetime.Call);
+        RegisterQueries(registration);
+    }
+
+    internal static void RegisterQueries(IModuleRegistration registration)
+    {
         registration.Provide<IReceiptQuery, GetOperation>(Lifetime.Process, multiple: true);
         registration.Provide<ReceiptQueries, ReceiptQueries>(Lifetime.Process);
     }

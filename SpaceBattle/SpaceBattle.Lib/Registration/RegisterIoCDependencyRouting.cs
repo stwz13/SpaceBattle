@@ -22,7 +22,11 @@ public class RegisterIoCDependencyRouting : ICommand
 
     public void Execute()
     {
-        var ring = new ConsistentHashRing<IServerThread>(_hash, _replicas);
+        Bind(new ConsistentHashRing<IServerThread>(_hash, _replicas));
+    }
+
+    internal static void Bind(IConsistentHashRing<IServerThread> ring)
+    {
         Register(RoutingDependencies.Ring, _ => ring);
         Register(RoutingDependencies.Thread, args =>
         {

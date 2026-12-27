@@ -6,6 +6,11 @@ public static class HostCommand
 {
     public static async Task ExecuteAsync(string[] args)
     {
+        if (args is ["--shared", var manifest, var data, var subject, ..])
+        {
+            await SharedHost.RunAsync(manifest, data, subject, args[4..]);
+            return;
+        }
         if (args is ["--serve", var serverProfile, ..])
         {
             await HostedProfile.RunAsync(serverProfile, args[2..]);
