@@ -27,7 +27,8 @@ public static class HostCommand
     {
         var store = root.Get<JournalStores>().Open(args[1]);
         var subject = args[2];
-        var snapshots = new ModuleSnapshots(root.Get<IApplication>());
+        var application = root.Get<IApplication>();
+        var snapshots = new ModuleSnapshots(application, root.GetOptional<IStateCodec>());
         var access = root.GetOptional<IAccess>() ?? new LocalAccess();
         var codec = root.GetOptional<ICheckpointCodec>() ?? new JsonCheckpoint();
         await using var instance = new Instance(root, address, profile.Fingerprint(),
