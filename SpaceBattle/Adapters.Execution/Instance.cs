@@ -46,7 +46,8 @@ public sealed class Instance : IEndpoint, IAsyncDisposable
         queries.CheckNames(journal.Application.Operations);
         var observer = new ExecutionObserver(metrics);
         var executor = new OperationExecutor(journal, timeout ?? TimeSpan.FromSeconds(30),
-            new OperationCatalog(journal.Application, root.GetAll<OperationVersion>()), root.GetAll<IErrorMapper<Failure>>());
+            new OperationCatalog(journal.Application, root.GetAll<OperationVersion>()), root.GetAll<IErrorMapper<Failure>>(),
+            root.GetOptional<IOperationDeadline>() ?? new ExecutionDeadline());
         _recovery = new JournalRecovery(journal, executor, observer);
         _lifecycle = new InstanceLifecycle(journal, _recovery, observer);
         _dispatcher = new RequestDispatcher(root, journal, executor, _recovery, observer, capacity,

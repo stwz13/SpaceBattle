@@ -11,6 +11,7 @@ public sealed class SharedExecutionModule(IWorkPool workers, string key) : IAppl
     {
         registration.ProvideFactory<IHandler<Func<Reply>, Reply>, SharedDispatch>(
             () => new SharedDispatch(workers, key), Lifetime.Call);
+        registration.Provide<IOperationDeadline, WorkerDeadline>(Lifetime.Process);
         ExecutionModule.RegisterQueries(registration);
     }
 }

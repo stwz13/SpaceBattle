@@ -7,14 +7,16 @@ internal sealed class OperationExecutor
 {
     private readonly JournalAccess _journalAccess;
     private readonly TimeSpan _executionTimeout;
+    private readonly IOperationDeadline _deadline;
 
     private readonly OperationCatalog _operations;
 
     public OperationExecutor(JournalAccess journalAccess, TimeSpan executionTimeout, OperationCatalog operations,
-        IEnumerable<IErrorMapper<Failure>> extensions)
+        IEnumerable<IErrorMapper<Failure>> extensions, IOperationDeadline deadline)
     {
         ArgumentNullException.ThrowIfNull(journalAccess);
         _operations = operations;
+        _deadline = deadline;
         _errors = new ErrorChain<Failure>([
             new ErrorMapping<Rejection, Failure>(failure => failure.Reason),
             new ErrorMapping<JsonException, Failure>(_ => Failure.InvalidInput),
@@ -45,7 +47,7 @@ internal sealed class OperationExecutor
             if (operation.Query || !operation.Allows(state, entry.Subject, input)) throw new Rejection(Failure.Forbidden);
             if (request.Expected is long expected && expected != journal.Version) throw new Rejection(Failure.Conflict);
             var version = checked(journal.Version + 1);
-            var candidate = ExecutionDeadline.Run(_executionTimeout, TimeProvider.System, token =>
+            var candidate = _deadline.Run(_executionTimeout, TimeProvider.System, token =>
             {
                 var context = Context(entry.Subject, request, token);
                 var value = Wire.Write(operation.Apply(state, context, input, version));
