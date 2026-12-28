@@ -1,6 +1,6 @@
-namespace Platform.Runtime;
+namespace SpaceBattle.Lib;
 
-/// <summary>Topology operations for the owner of a server. Applications only supply placement leases.</summary>
+/// <summary>Test driver for isolated topology operations with one placement lease.</summary>
 public sealed class WorkerAdministration(IServer server, Func<IPlacementLease> acquire)
 {
     private readonly IServer _server = server ?? throw new ArgumentNullException(nameof(server));
