@@ -7,7 +7,6 @@ public sealed class SharedWorkerExtension(IWorkerHost host) : IBattleBinding
     private readonly IWorkerHost _host = host ?? throw new ArgumentNullException(nameof(host));
     public WorkerSettings Settings => _host.Settings;
     public IManagedGameRegistry Registry { get; private set; } = null!;
-    public IGameInputFacade Input { get; private set; } = null!;
     public SemaphoreSlim Lifecycle { get; private set; } = null!;
 
     public void Bind(IExceptionHandler errors)
@@ -22,7 +21,6 @@ public sealed class SharedWorkerExtension(IWorkerHost host) : IBattleBinding
     {
         registration.AfterCommands(_ =>
         {
-            Input = Ioc.Resolve<IGameInputFacade>(GameInputDependencies.Facade);
             Registry = Ioc.Resolve<IManagedGameRegistry>(RuntimeServiceDependencies.Registry);
             Lifecycle = Ioc.Resolve<SemaphoreSlim>(RuntimeServiceDependencies.Lifecycle);
             var execution = Ioc.Resolve<IApplicationBinding>(ServerDependencies.Instance);

@@ -4,6 +4,38 @@ namespace Platform.Tests;
 
 public sealed class InstanceHandoffTests
 {
+    [Fact]
+    public async Task Only_an_explicit_peer_response_settles_a_transfer()
+    {
+        var confirm = new CommitConfirmation(3, TimeSpan.Zero, () => new UncertainCommitException("unknown"));
+        var replies = new Queue<bool?>([null, false]);
+        Assert.False(await confirm.Resolve(() => Task.FromResult(replies.Dequeue())));
+        Assert.True(await confirm.Resolve(() => Task.FromResult<bool?>(true)));
+        var failed = 0;
+        await Assert.ThrowsAsync<UncertainCommitException>(() => confirm.Resolve(() =>
+        {
+            failed++;
+            throw new IOException();
+        }));
+        Assert.Equal(3, failed);
+    }
+
+    [Fact]
+    public async Task A_request_id_reuses_the_same_result_but_never_a_different_address()
+    {
+        var calls = 0;
+        var move = new TransferRequests((_, _) => ++calls == 1 ? Task.FromException(new IOException()) : Task.CompletedTask);
+        var id = Guid.NewGuid();
+        await Assert.ThrowsAsync<ArgumentException>(() => move.Execute("a", Guid.Empty, "b"));
+        await Assert.ThrowsAsync<IOException>(() => move.Execute("a", id, "b"));
+        var receipt = await move.Execute("a", id, "b");
+        Assert.True(receipt.Committed);
+        Assert.Same(receipt, await move.Execute("a", id, "b"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => move.Execute("other", id, "b"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => move.Execute("a", id, "other"));
+        Assert.Equal(2, calls);
+    }
+
     private sealed class Arrival : IPreparedTransfer
     {
         public bool IsCommitted { get; set; }

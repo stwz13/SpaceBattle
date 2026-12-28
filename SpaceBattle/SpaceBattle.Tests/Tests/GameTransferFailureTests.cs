@@ -5,6 +5,27 @@ namespace SpaceBattle.Tests;
 
 public class GameTransferFailureTests
 {
+    [Fact]
+    public async Task Activation_rechecks_ownership_and_contention_after_network_delay()
+    {
+        await using var target = new RuntimeFixture();
+        GameTransferTests.Configure(target);
+        var arrival = await target.Runtime.Receive(EmptyGame);
+        var gate = target.Resolve<SemaphoreSlim>(RuntimeServiceDependencies.Lifecycle);
+        await gate.WaitAsync();
+        try
+        {
+            Assert.Throws<ServerOverloadedException>(() => arrival.Commit([]));
+            await Assert.ThrowsAsync<ServerOverloadedException>(() => target.Runtime.Receive(EmptyGame));
+            await Assert.ThrowsAsync<ServerOverloadedException>(() => target.Runtime.Transfer("game", Mock.Of<IRemoteServer>()));
+        }
+        finally { gate.Release(); }
+        var existing = target.Runtime.Start("game");
+        Assert.Throws<TransferConflictException>(() => arrival.Commit([]));
+        arrival.Abort();
+        Assert.Same(existing, target.Runtime.Find("game"));
+    }
+
     private const string EmptyGame = "{\"gameId\":\"game\",\"items\":[],\"commands\":[]}";
 
     [Fact]
@@ -140,6 +161,7 @@ public class GameTransferFailureTests
         var aborted = await target.Runtime.Receive(EmptyGame);
         Assert.Throws<KeyNotFoundException>(() => target.Runtime.Find("game"));
         await Assert.ThrowsAsync<ServerOverloadedException>(() => target.Runtime.Receive(EmptyGame));
+        Assert.Equal("independent", target.Runtime.Start("independent").Id);
         aborted.Abort();
         aborted.Abort();
         Assert.Throws<InvalidOperationException>(() => aborted.Commit([]));

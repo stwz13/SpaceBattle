@@ -26,7 +26,7 @@ public sealed class SpaceBattleApplication(IBattleTransport[] transports, IBattl
             foreach (var transport in battle.Connect(app).Concat(_transports))
                 resources.Own(await transport.OpenAsync(access, arguments));
             return new BattleSession(resources, stopping.Token,
-                new BattleMaintenance(checkpoint, bridge.Input, app, battle.Transfer,
+                new BattleMaintenance(checkpoint, battle.Input, app, app.Runtime, battle.Transfer,
                     scope ?? new CheckpointScope("spacebattle", "local", 1)).ForInstance);
         }
         catch

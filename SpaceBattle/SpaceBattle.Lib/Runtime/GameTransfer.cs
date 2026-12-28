@@ -8,7 +8,7 @@ public interface IRemoteServer
 }
 
 /// <summary>Receive prepares an inactive game. Commit atomically publishes it; Abort discards it.</summary>
-public interface IGameArrival : Platform.Contracts.IPreparedTransfer
+public interface IGameArrival : IPreparedTransfer
 {
     void Commit(IReadOnlyCollection<IMessage> buffered);
 }

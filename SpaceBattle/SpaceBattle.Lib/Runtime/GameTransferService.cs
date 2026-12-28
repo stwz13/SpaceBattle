@@ -13,8 +13,9 @@ public sealed class GameTransferService(IServerAvailability server, IManagedGame
     private readonly Func<string, IManagedGame> _restore = restore ?? throw new ArgumentNullException(nameof(restore));
     private readonly Func<IManagedGame, ICommandTarget?, IManagedGameHost> _hostFactory =
         hostFactory ?? throw new ArgumentNullException(nameof(hostFactory));
-    private readonly Func<Action<IReadOnlyCollection<IMessage>>, Action, IGameArrival> _arrivalFactory =
-        ArrivalFactory ?? throw new ArgumentNullException(nameof(ArrivalFactory));
+    private readonly RecoveryReservations<IMessage, IGameArrival> _arrivals = new(
+        ArrivalFactory ?? throw new ArgumentNullException(nameof(ArrivalFactory)), Busy);
+    private static ServerOverloadedException Busy() => new("The target is busy.");
     private readonly Func<IRemoteServer> _self = Self ?? throw new ArgumentNullException(nameof(Self));
 
     private readonly GameHandoff _handoff = new(registry, lifecycle, TransferBuffer, TransferBufferLimit);
@@ -35,21 +36,30 @@ public sealed class GameTransferService(IServerAvailability server, IManagedGame
     public async Task<IGameArrival> Receive(string snapshot)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(snapshot);
-        if (!await _lifecycle.WaitAsync(0).ConfigureAwait(false)) throw new ServerOverloadedException("The target is busy.");
+        if (!await _lifecycle.WaitAsync(0).ConfigureAwait(false)) throw Busy();
         try
         {
             _server.EnsureRunning();
             var game = _restore(snapshot);
             if (_registry.Contains(game.Id)) throw new TransferConflictException();
             game.Paused = true;
-            var host = _hostFactory(game, null);
-            return _arrivalFactory(messages =>
-            {
-                _registry.RegisterAfterActivation(game.Id, host, () => host.ActivateAsync(messages))
-                    .GetAwaiter().GetResult();
-                _lifecycle.Release();
-            }, () => _lifecycle.Release());
+            return _arrivals.Prepare(game.Id, messages => Activate(game, messages));
         }
-        catch { _lifecycle.Release(); throw; }
+        finally { _lifecycle.Release(); }
+    }
+
+    private void Activate(IManagedGame game, IReadOnlyCollection<IMessage> messages)
+    {
+        if (!_lifecycle.Wait(0)) throw Busy();
+        try
+        {
+            _server.EnsureRunning();
+            // Topology and admission may have changed while the sender waited.
+            if (_registry.Contains(game.Id)) throw new TransferConflictException();
+            var host = _hostFactory(game, null);
+            _registry.RegisterAfterActivation(game.Id, host, () => host.ActivateAsync(messages))
+                .GetAwaiter().GetResult();
+        }
+        finally { _lifecycle.Release(); }
     }
 }

@@ -6,25 +6,23 @@ using SpaceBattle.Lib;
 namespace Applications.SpaceBattle;
 
 internal sealed class BattleMaintenance(LiveGameCheckpoint checkpoint, IGameInputFacade input,
-    IBattleApplication app, Func<string, string, Task> transfer, CheckpointScope scope)
+    IGameIdAdmission admission, IRemoteServer runtime, Func<string, string, Task> transfer, CheckpointScope scope)
 {
+    private readonly TransferRequests _requests = new(transfer);
+
     public IInstanceMaintenance ForInstance(string id) =>
         new InstanceMaintenance(
             async () => Encoding.UTF8.GetBytes(await checkpoint.Capture(id)),
             new InstanceCheckpoint(scope.Application, scope.Tenant, id, scope.Generation),
             bytes => Restore(id, Encoding.UTF8.GetString(bytes)),
-            async (request, destination) =>
-            {
-                await transfer(id, destination);
-                return new TransferReceipt(request, destination, true);
-            });
+            (request, destination) => _requests.Execute(id, request, destination));
 
     private async Task Restore(string id, string snapshot)
     {
         if (input.ReadSnapshot(snapshot).GameId != id) throw new InvalidDataException("Wrong game in checkpoint.");
-        if (app is IGameIdAdmission admission && admission.Denial(id) is { } reason)
+        if (admission.Denial(id) is { } reason)
             throw new InvalidOperationException(reason);
-        var prepared = await app.Runtime.Receive(snapshot);
+        var prepared = await runtime.Receive(snapshot);
         try { prepared.Commit([]); }
         catch
         {

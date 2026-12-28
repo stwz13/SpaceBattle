@@ -1,4 +1,4 @@
-namespace Platform.Contracts;
+namespace Platform.Runtime;
 
 /// <summary>Abort may only discard an inactive preparation. Repeating it after commit is harmless.</summary>
 public interface IPreparedTransfer
