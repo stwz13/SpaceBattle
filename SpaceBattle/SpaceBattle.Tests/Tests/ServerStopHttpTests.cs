@@ -22,9 +22,9 @@ public sealed class ServerStopHttpTests
         var lifetime = Moq.Mock.Of<IHostApplicationLifetime>();
         Assert.Throws<ArgumentNullException>("configuration", () => new ServerStopAccess(null!));
         Assert.Throws<ArgumentNullException>("server", () => new ServerStopLifecycle(null!));
-        Assert.Throws<ArgumentNullException>("access", () => new ServerStopEndpoints(null!, shutdown, lifetime));
-        Assert.Throws<ArgumentNullException>("shutdown", () => new ServerStopEndpoints(access, null!, lifetime));
-        Assert.Throws<ArgumentNullException>("lifetime", () => new ServerStopEndpoints(access, shutdown, null!));
+        Assert.Throws<ArgumentNullException>("access", () => new ServerStopEndpoints(null!, shutdown, lifetime, null!));
+        Assert.Throws<ArgumentNullException>("shutdown", () => new ServerStopEndpoints(access, null!, lifetime, null!));
+        Assert.Throws<ArgumentNullException>("lifetime", () => new ServerStopEndpoints(access, shutdown, null!, null!));
     }
 
     [Fact]
