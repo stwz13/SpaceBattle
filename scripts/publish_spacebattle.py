@@ -67,4 +67,9 @@ profile = dict(Application=install(module), Packages=[install(transport)],
                Tenant="local", Instance="spacebattle", Owner=dict(Node="local", Generation=1),
                Workers=dict(Threads=2, Capacity=1024, Replicas=64))
 (modules / "server.json").write_text(json.dumps(profile, indent=2), encoding="utf-8")
+shutil.copy2(root / "SpaceBattle.Lib" / output / "SpaceBattle.Lib.deps.json", target)
+local = dict(profile, Packages=[])
+(modules / "local.json").write_text(json.dumps(local, indent=2), encoding="utf-8")
+shared = dict(Applications={}, Hosted="local.json", **profile["Workers"])
+(modules / "shared.json").write_text(json.dumps(shared, indent=2), encoding="utf-8")
 print("Published", target)
