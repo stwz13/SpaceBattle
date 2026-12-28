@@ -10,6 +10,7 @@ public sealed class ServerStopHostingStartup : IHttpHostModule
         services.TryAddShared(provider => new ServerStopLifecycle(
             () => provider.GetRequiredService<IServerApplication>().Runtime.Server));
         services.AddHostedService(provider => provider.GetRequiredService<ServerStopLifecycle>());
+        services.TryAddShared(provider => new BattleShutdown(provider.GetRequiredService<IHostApplicationLifetime>().StopApplication));
         services.TryAddShared<ServerStopAccess>();
         services.TryAddEnumerable(SharedServices.Describe<IHttpRouteModule, ServerStopEndpoints>());
     }

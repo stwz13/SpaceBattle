@@ -1,0 +1,83 @@
+using Applications.SpaceBattle;
+using SpaceBattle.Lib;
+using SpaceBattle.Http;
+
+namespace SpaceBattle.Tests;
+
+public sealed class BattleLifetimeTests
+{
+    [Fact]
+    public async Task Local_profile_runs_checkpoint_without_network()
+    {
+        await using var workers = new WorkerHost(1, 8, 8);
+        await using var profile = await new ProfileBuilder().Add(new SpaceBattleModule()).Build().StartAsync();
+        await using var session = await profile.Get<IApplicationInstance>()
+            .StartAsync(new WorkerAccess(workers), ["demo"]);
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        try
+        {
+            await session.ForInstance("demo").SaveAsync(path).WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Contains("demo", await File.ReadAllTextAsync(path));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public async Task Endpoints_share_access_and_only_explicit_shutdown_signals_host()
+    {
+        await using var workers = new WorkerHost(1, 8, 8);
+        var first = new Probe();
+        var second = new Probe();
+        var server = new SpaceBattleServer([first, second]);
+        await using var session = await server.StartAsync(workers, ["demo"]);
+        Assert.Same(first.Access, second.Access);
+        await first.DisposeAsync();
+        Assert.False(session.Stopping.IsCancellationRequested);
+        Assert.NotNull(second.Access.Receiver(new PlayerIdentity("pilot", "demo", false)));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => second.Access.Tokens.Validate("bad"));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => second.Access.Transfer("demo", "missing"));
+        second.Access.RequestStop();
+        Assert.True(session.Stopping.IsCancellationRequested);
+        await session.DisposeAsync();
+        Assert.True(second.Closed);
+        Assert.Equal(2, workers.AddWorker());
+        Assert.Throws<ArgumentNullException>(() => new SpaceBattleServer(null!));
+    }
+
+    [Fact]
+    public async Task Failed_open_releases_earlier_endpoints_and_pool_remains_usable()
+    {
+        await using var workers = new WorkerHost(1, 8, 8);
+        var first = new Probe();
+        var server = new SpaceBattleServer([first, new Probe(true)]);
+        await Assert.ThrowsAsync<IOException>(() => server.StartAsync(workers, ["demo"]));
+        Assert.True(first.Closed);
+        await workers.Rebalance().WaitAsync(TimeSpan.FromSeconds(5));
+        await using var retry = await new SpaceBattleServer([]).StartAsync(workers, ["demo"]);
+    }
+
+    [Fact]
+    public async Task Http_opens_after_application_start()
+    {
+        await using var workers = new WorkerHost(1, 8, 8);
+        var server = new SpaceBattleServer([], new HttpBattleTransport());
+        await using var session = await server.StartAsync(workers, ["--urls=http://127.0.0.1:0", "--Server:Jwt:Secret=" + AuthenticationTests.Secret]);
+        Assert.False(session.Stopping.IsCancellationRequested);
+    }
+
+    private sealed class Probe(bool fail = false) : IBattleTransport, IAsyncDisposable
+    {
+        public BattleAccess Access { get; private set; } = null!;
+        public bool Closed { get; private set; }
+        public Task<IAsyncDisposable> OpenAsync(BattleAccess access, string[] arguments)
+        {
+            Access = access;
+            return fail ? throw new IOException() : Task.FromResult<IAsyncDisposable>(this);
+        }
+        public ValueTask DisposeAsync()
+        {
+            Closed = true;
+            return ValueTask.CompletedTask;
+        }
+    }
+}
