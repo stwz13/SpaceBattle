@@ -34,6 +34,12 @@ public sealed class WorkerHost : IWorkerHost, IWorkerCapacity, IAsyncDisposable,
     }
 
     public int AddWorker() => _placement.Grow(_server);
+    public async Task<int> RemoveWorker(string id)
+    {
+        await _server.RemoveThread(id, _ => _placement.Rebalance()).ConfigureAwait(false);
+        return _server.ThreadCount;
+    }
+
     public Task Rebalance() => _placement.Rebalance();
 
     public IApplicationBinding Attach(IExceptionHandler errors)

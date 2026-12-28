@@ -5,4 +5,5 @@ public interface IWorkerCapacity
 {
     int AddWorker();
     Task Rebalance();
+    Task<int> RemoveWorker(string id);
 }
