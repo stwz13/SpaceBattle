@@ -16,7 +16,7 @@ python SpaceBattle/SpaceBattle.PluginTests/check_universal_battle.py ../universa
 ```powershell
 Set-Location ../universal-battle
 $env:Server__Jwt__Secret = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
-dotnet exec --runtimeconfig SpaceBattle.Http.runtimeconfig.json UniversalHost.dll --serve modules/server.json --urls http://127.0.0.1:5080
+dotnet exec --runtimeconfig SpaceBattle.Http.runtimeconfig.json --additional-deps SpaceBattle.Http.deps.json UniversalHost.dll --serve modules/server.json --urls http://127.0.0.1:5080
 ```
 
 Секрет из примера подходит для одного локального запуска. Настройте у издателя токенов тот же ключ. При смене ключа ранее выпущенные JWT перестанут проходить проверку. Проверить доступность можно запросом GET /rule-library. Для остановки нажмите Ctrl+C.

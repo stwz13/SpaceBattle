@@ -49,7 +49,7 @@ python scripts/publish_spacebattle.py ./shared-build
 if ($LASTEXITCODE) { throw 'Publish failed' }
 Set-Location ./shared-build
 '{"Hosted":"modules/server.json","Applications":{}}' | Set-Content ./shared.json -Encoding utf8
-dotnet exec --runtimeconfig SpaceBattle.Http.runtimeconfig.json UniversalHost.dll --shared shared.json ./data operator --urls http://127.0.0.1:5080
+dotnet exec --runtimeconfig SpaceBattle.Http.runtimeconfig.json --additional-deps SpaceBattle.Http.deps.json UniversalHost.dll --shared shared.json ./data operator --urls http://127.0.0.1:5080
 ~~~
 
 Пустой Applications оставляет только SpaceBattle. Чтобы подключить существующие прикладные DLL, укажите пары «псевдоним → путь к профилю Installation» в Applications до запуска. Можно использовать разные профили одной DLL с разными Instance. Пример структуры для двух уже подготовленных профилей приведён ниже. Сами пакеты и профили по этим примерным путям в публикацию не входят.
