@@ -26,8 +26,9 @@ public sealed class WorkerHost : IWorkerHost, IWorkerCapacity, IAsyncDisposable,
         var topology = factories.ThreadTopology is { } topologyFactory
             ? topologyFactory.Create(_routes, CreateWorker)
             : new ServerThreadTopology(_routes, CreateWorker);
-        static ICommand Stop(IServerThread worker) => new StopWorker(worker.SoftStop);
-        _server = new Server(topology, Stop, worker => new StopWorker(worker.HardStop),
+        var errors = new ExceptionFactory();
+        ICommand Stop(IServerThread worker) => new SoftStopCommand(worker, errors);
+        _server = new Server(topology, Stop, worker => new HardStopCommand(worker, errors),
             factories.ThreadRemoval ?? new ServerThreadRemovalService(Stop), threads);
         Workers = new ServerWorkPool(_routes, _server);
         _server.Start();
