@@ -9,7 +9,7 @@ public class RegisterIoCDependencyMessages : ICommand
     {
         var registry = new GameRegistry();
         var parser = new JsonMessageParser();
-        var interpreter = new IoCMessageInterpreter();
+        var interpreter = new IoCMessageInterpreter(ScopedCommandFactory.Message);
         var receiver = new MessageReceiver(parser, registry);
         Register(GameDependencies.Registry, args => Checked(args, 0, "The game registry takes no arguments.", registry));
         Register(MessageDependencies.Parser, args => Checked(args, 0, "The message parser takes no arguments.", parser));

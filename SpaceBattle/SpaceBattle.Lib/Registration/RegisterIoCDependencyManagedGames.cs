@@ -20,7 +20,7 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
         RegisterIoCDependencyGamePlugins.RegisterStateRestore();
         var rebalanceRouting = new RebalanceRouting();
         IoCRegistrar.Register(RuntimeServiceDependencies.RebalanceRoute, _ => rebalanceRouting);
-        IMessageInterpreter interpreter = new IoCMessageInterpreter();
+        IMessageInterpreter interpreter = new IoCMessageInterpreter(ScopedCommandFactory.Message);
         IoCRegistrar.Register(RuntimeServiceDependencies.ActivateGame, _ => ActivationFactory);
         IoCRegistrar.Register(MessagePipelineDependencies.Interpreter, _ => interpreter);
         IoCRegistrar.Register(MessagePipelineDependencies.Decorate, args => args is [Func<IMessageInterpreter, IMessageInterpreter> decorate]

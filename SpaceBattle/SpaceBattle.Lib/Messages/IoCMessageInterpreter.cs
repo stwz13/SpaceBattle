@@ -1,13 +1,20 @@
-using ICommand = Platform.Runtime.ICommand;
-using App;
-
 namespace SpaceBattle.Lib;
 
 public class IoCMessageInterpreter : IMessageInterpreter
 {
+    private readonly Func<IMessage, ICommand> _command;
+
+    public IoCMessageInterpreter() : this(ScopedCommandFactory.Message) { }
+
+    public IoCMessageInterpreter(Func<IMessage, ICommand> command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        _command = command;
+    }
+
     public ICommand Interpret(IMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);
-        return Ioc.Resolve<ICommand>(MessageDependencies.CommandKey(message.Command), message);
+        return _command(message);
     }
 }
