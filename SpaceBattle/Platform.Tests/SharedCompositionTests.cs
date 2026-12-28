@@ -204,17 +204,65 @@ public sealed class SharedCompositionTests : IDisposable
         await host.Attach("native", "app", Settings, [new NativeModule()]);
     }
 
-    private sealed class NativeModule : IAddressedModule, IApplicationInstance
+    [Fact]
+    public async Task Incompatible_provider_is_rejected_before_start_and_publication()
+    {
+        await using var resources = new ResourceGroup();
+        var host = new SharedComposition(resources, _data, "operator", resources.Own(new WorkerHost(1, 8, 8)));
+        var invalid = new SessionStub();
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            host.Attach("bad", "bad", Settings, [invalid]));
+        Assert.Contains(nameof(StartRequestSession), error.Message);
+        Assert.Throws<KeyNotFoundException>(() => host.Registry.Control("bad"));
+        Assert.True(invalid.Disposed);
+        Assert.Throws<ArgumentNullException>(() => new ProfileBuilder().WhenProvided<IApplication>(null!));
+    }
+
+    [Fact]
+    public async Task Separate_session_is_owned_and_released_before_its_provider()
+    {
+        await using var resources = new ResourceGroup();
+        var host = new SharedComposition(resources, _data, "operator", resources.Own(new WorkerHost(1, 8, 8)));
+        var releases = new List<string>();
+        var (session, _) = await host.Start([new SeparateProvider(releases)], []);
+        await session.DisposeAsync();
+        await resources.DisposeAsync();
+        Assert.Equal(["session", "provider"], releases);
+    }
+
+    private sealed class SeparateProvider(List<string> releases) : IApplicationModule, IApplicationInstance, IDisposable
+    {
+        public string Id => "separate";
+        public int SdkVersion => 1;
+        public void Configure(IModuleRegistration registration) =>
+            registration.ProvideFactory<IApplicationInstance, SeparateProvider>(() => this, Lifetime.Process);
+        public Task<IServerSession> StartAsync(IWorkerHost host, string[] arguments) =>
+            Task.FromResult<IServerSession>(new SeparateSession(releases));
+        public void Dispose() => releases.Add("provider");
+    }
+
+    private sealed class SeparateSession(List<string> releases) : IServerSession
+    {
+        public CancellationToken Stopping => default;
+        public IInstanceMaintenance ForInstance(string id) => throw new NotSupportedException();
+        public ValueTask DisposeAsync()
+        {
+            releases.Add("session");
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class NativeModule : IApplicationModule
     {
         public string Id => "native";
         public int SdkVersion => 1;
         public NativeSession Session { get; } = new();
         public void Configure(IModuleRegistration registration) =>
-            registration.ProvideFactory<IApplicationInstance, NativeModule>(() => this, Lifetime.Process);
-        public Task<IServerSession> StartAsync(IWorkerHost host, string[] arguments)
+            registration.ProvideFactory<StartRequestSession, StartRequestSession>(() => Open, Lifetime.Process);
+        private Task<IRequestSession> Open(ProfileScope scope, IWorkerHost host, string[] arguments)
         {
             Assert.False(host is IWorkerCapacity);
-            return Task.FromResult<IServerSession>(Session);
+            return Task.FromResult<IRequestSession>(Session);
         }
     }
 
