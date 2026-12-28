@@ -9,10 +9,11 @@ public static class SharedHost
         var profile = Wire.Read<SharedProfile>(File.ReadAllText(path));
         await using var lifetime = new ResourceGroup();
         var workers = lifetime.Own(new WorkerSettings(profile.Threads, profile.Capacity, profile.Replicas, profile.PriorityQueues).Create());
-        var host = new SharedComposition(lifetime, data, subject, new WorkerAccess(workers));
+        var host = new SharedComposition(lifetime, data, subject, new WorkerAccess(workers),
+            new TransportBindings(profile, file => Load(file).Packages.Modules));
         var (session, console) = await host.Start(profile.Hosted is { } hosted ? Hosted(hosted) : null,
             arguments, new WorkerControlModule(workers));
-        await host.Connect(console, profile.Transports, Hosted);
+        await host.StartNamed(console, profile.HostedInstances, Hosted);
         await host.AttachAll(profile.Applications.Select(entry =>
         {
             var (settings, packages) = Load(entry.Value);
