@@ -40,6 +40,15 @@ def validate(graph):
             visit(name, [])
 
 
+def validate_source(project, source):
+    if project in {"SpaceBattle.Lib", "Applications.SpaceBattle", "SpaceBattle.Http"}:
+        if re.search(r"\bnew\s+(?:[\w.]+[.])?(?:WorkerHost(?:Builder)?|ServerThread(?:Topology)?|Thread|Server)\s*\(", source):
+            raise ValueError(f"Independent worker construction in {project}")
+    if project in {"Platform.Contracts", "Platform.Runtime", "Platform.Loader", "UniversalHost"}:
+        if re.search(r"\bSpaceBattle\.|Messages\.Command\.|Server:Jwt:", source):
+            raise ValueError(f"Game dependency in {project}")
+
+
 def inventory(root):
     graph, packages, sites = {}, {}, []
     for project in sorted(root.rglob("*.csproj")):
@@ -60,13 +69,23 @@ def inventory(root):
     for file in sorted(root.rglob("*.cs")):
         if {"obj", "bin"}.intersection(file.parts):
             continue
-        for number, line in enumerate(file.read_text(encoding="utf-8-sig").splitlines(), 1):
+        source = file.read_text(encoding="utf-8-sig")
+        validate_source(file.relative_to(root).parts[0], source)
+        for number, line in enumerate(source.splitlines(), 1):
             if re.search(r"Io[Cc]\w*\.|\.RegisterService|\.RequireDependency|Assembly\.Load|GetExportedTypes|static readonly", line):
                 sites.append([file.relative_to(root).as_posix(), number, line.strip()])
     return dict(graph=graph, restored=packages, sites=sites)
 
 
 if __name__ == "__main__":
+    for project, source in (("Applications.SpaceBattle", "new Platform.Runtime.WorkerHost(1, 1, 1)"),
+                            ("Platform.Runtime", 'config["Server:Jwt:Secret"]')):
+        try:
+            validate_source(project, source)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"forbidden source accepted in {project}")
     report = inventory(ROOT)
     validate(report["graph"])
     for name in ("SpaceBattle.Lib", "Applications.SpaceBattle"):

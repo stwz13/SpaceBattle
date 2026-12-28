@@ -104,6 +104,31 @@ public sealed class UniversalHostEntryTests : IDisposable
     }
 
     [Fact]
+    public async Task Shared_profile_loads_addressed_package_and_dispatches_without_a_journal()
+    {
+        var assembly = typeof(HostedProbe.Probe).Assembly;
+        var pin = new PackageIdentity(assembly.GetName().Name!, assembly.GetName().Version!.ToString(),
+            Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(assembly.Location))));
+        File.WriteAllText(_profile, Wire.Write(new Installation(pin, "tenant", "instance", new Owner("a", 1))));
+        var manifest = _profile + ".shared";
+        try
+        {
+            File.WriteAllText(manifest, Wire.Write(new SharedProfile(new() { ["probe"] = Path.GetFileName(_profile) })));
+            var request = new Request(Guid.NewGuid(), "ping", "payload");
+            var input = string.Join(Environment.NewLine,
+                Wire.Write(new SharedRequest("probe", "invoke", request)),
+                Wire.Write(new SharedRequest("probe", "save", Path: "unused")),
+                Wire.Write(new SharedRequest("probe", "transfer", Destination: "unused", Id: Guid.NewGuid())));
+            var output = await Run(input,
+                "--shared", manifest, ".", "operator");
+            Assert.Contains(Wire.Write(new Reply(request.Id, 1, "payload")), output);
+            Assert.Equal(2, output.Split(nameof(NotSupportedException)).Length - 1);
+            Assert.Contains("released", output);
+        }
+        finally { File.Delete(manifest); }
+    }
+
+    [Fact]
     public async Task Serve_without_a_server_provider_or_profile_is_rejected()
     {
         await Assert.ThrowsAsync<InvalidOperationException>(() => Run("", "--serve", _profile));
