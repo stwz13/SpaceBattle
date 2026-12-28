@@ -9,6 +9,7 @@ public sealed class SharedCommandsModule : IApplicationModule
     {
         registration.Provide<ISharedCommand, InvokeInstance>(Lifetime.Process, multiple: true);
         registration.Provide<ISharedCommand, SaveInstance>(Lifetime.Process, multiple: true);
+        registration.Provide<ISharedCommand, RestoreInstance>(Lifetime.Process, multiple: true);
         registration.Provide<ISharedCommand, TransferInstance>(Lifetime.Process, multiple: true);
     }
 }

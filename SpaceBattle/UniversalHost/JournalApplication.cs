@@ -16,7 +16,7 @@ internal sealed class JournalApplication(Address address, Installation settings,
             foreach (var module in modules) builder.Add(module);
             var scope = resources.Own(await builder.Build().StartAsync());
             var context = Open(scope, resources);
-            var session = new JournalSession(address.Instance, new JournalMaintenance(context), resources,
+            var session = new JournalSession(address.Instance, JournalMaintenance.Create(context), resources,
                 request => context.Instance.Invoke(subject, request, default));
             await ConsoleErrors.WithMappings(scope.GetAll<IErrorMapper<ConsoleFailure>>(), async () =>
             {

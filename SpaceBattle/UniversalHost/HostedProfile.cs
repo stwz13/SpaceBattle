@@ -12,7 +12,7 @@ internal static class HostedProfile
         await using var resources = new ResourceGroup();
         var workers = resources.Own(profile.Workers.Create());
         var builder = new ProfileBuilder();
-        foreach (var module in packages.Modules) builder.Add(module);
+        foreach (var module in packages.HostedModules(profile)) builder.Add(module);
         var root = resources.Own(await builder.Build().StartAsync());
         await ConsoleErrors.WithMappings(root.GetAll<IErrorMapper<ConsoleFailure>>(), async () =>
         {

@@ -1,15 +1,18 @@
 using Adapters.Execution;
 using Platform.Contracts;
+using Platform.Runtime;
 
-public sealed class JournalMaintenance(ManagementContext context) : IInstanceMaintenance
+internal static class JournalMaintenance
 {
-    public Task SaveAsync(string path)
-    {
-        context.Snapshots.Save(path, context.Instance.Export(context.Subject), context.Codec, createOnly: true);
-        return Task.CompletedTask;
-    }
-
-    public Task<TransferReceipt> TransferAsync(Guid request, string destination) =>
-        Task.FromResult(new TransferReceipt(request, destination, false,
-            Wire.Write(context.Instance.Prepare(context.Subject, request, destination))));
+    public static IInstanceMaintenance Create(ManagementContext context) =>
+        new InstanceMaintenance(
+            () => Task.FromResult(context.Snapshots.Capture(context.Instance.Export(context.Subject))),
+            context.Codec,
+            bytes =>
+            {
+                context.Instance.Restore(context.Subject, context.Snapshots.Decode(bytes));
+                return Task.CompletedTask;
+            },
+            (request, destination) => Task.FromResult(new TransferReceipt(request, destination, false,
+                Wire.Write(context.Instance.Prepare(context.Subject, request, destination)))));
 }

@@ -52,30 +52,21 @@ internal sealed class HttpGameArrival(IPeerTransferConnection connection, string
         }
     }
 
-    private async Task<bool> Confirm(PeerMessage[] messages)
-    {
-        const int attempts = 3;
-        for (var attempt = 1; attempt <= attempts; attempt++)
+    private Task<bool> Confirm(PeerMessage[] messages) =>
+        new CommitConfirmation(3, retryDelay, () => new TransferOutcomeUnknownException()).Resolve(async () =>
         {
-            try
+            var status = await connection.Send(HttpMethod.Put, route + PeerTransferRoutes.Commit,
+                JsonContent.Create(messages)).ConfigureAwait(false);
+            if (status == HttpStatusCode.NoContent) return true;
+            if (status == HttpStatusCode.Gone) return false;
+            if ((int)status is >= 400 and < 500)
             {
-                var status = await connection.Send(HttpMethod.Put, route + PeerTransferRoutes.Commit,
-                    JsonContent.Create(messages)).ConfigureAwait(false);
-                if (status == HttpStatusCode.NoContent) return true;
-                if (status == HttpStatusCode.Gone) return false;
-                if ((int)status is >= 400 and < 500)
-                {
-                    var outcome = await connection.Send(HttpMethod.Put, route + PeerTransferRoutes.Abort).ConfigureAwait(false);
-                    if (outcome == HttpStatusCode.NoContent) return true;
-                    if (outcome == HttpStatusCode.Gone) return false;
-                }
+                var outcome = await connection.Send(HttpMethod.Put, route + PeerTransferRoutes.Abort).ConfigureAwait(false);
+                if (outcome == HttpStatusCode.NoContent) return true;
+                if (outcome == HttpStatusCode.Gone) return false;
             }
-            catch (IOException) { }
-            // A missing acknowledgement cannot prove the game was not activated.
-            if (attempt < attempts) await Task.Delay(retryDelay).ConfigureAwait(false);
-        }
-        throw new TransferOutcomeUnknownException();
-    }
+            return null;
+        });
 
     private async Task AbortPeer()
     {

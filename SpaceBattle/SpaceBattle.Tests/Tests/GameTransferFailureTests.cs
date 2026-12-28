@@ -5,6 +5,45 @@ namespace SpaceBattle.Tests;
 
 public class GameTransferFailureTests
 {
+    [Fact]
+    public async Task Activation_rechecks_ownership_and_contention_after_network_delay()
+    {
+        await using var target = new RuntimeFixture();
+        GameTransferTests.Configure(target);
+        var arrival = await target.Runtime.Receive(EmptyGame);
+        var gate = target.Resolve<SemaphoreSlim>(RuntimeServiceDependencies.Lifecycle);
+        await gate.WaitAsync();
+        try
+        {
+            Assert.Throws<ServerOverloadedException>(() => arrival.Commit([]));
+            await Assert.ThrowsAsync<ServerOverloadedException>(() => target.Runtime.Receive(EmptyGame));
+            await Assert.ThrowsAsync<ServerOverloadedException>(() => target.Runtime.Transfer("game", Mock.Of<IRemoteServer>()));
+        }
+        finally { gate.Release(); }
+        var existing = target.Runtime.Start("game");
+        Assert.Throws<TransferConflictException>(() => arrival.Commit([]));
+        arrival.Abort();
+        Assert.Same(existing, target.Runtime.Find("game"));
+    }
+
+    [Fact]
+    public async Task Busy_lifecycle_rejects_start_without_publishing_or_releasing_another_operations_gate()
+    {
+        await using var target = new RuntimeFixture();
+        var gate = target.Resolve<SemaphoreSlim>(RuntimeServiceDependencies.Lifecycle);
+        Assert.True(await gate.WaitAsync(TimeSpan.FromSeconds(5)));
+        try
+        {
+            Assert.Throws<ServerOverloadedException>(() => target.Runtime.Start("busy"));
+            Assert.Empty(target.Runtime.Games);
+            Assert.Equal(0, gate.CurrentCount);
+        }
+        finally { gate.Release(); }
+
+        Assert.Equal("busy", target.Runtime.Start("busy").Id);
+        Assert.Single(target.Runtime.Games);
+    }
+
     private const string EmptyGame = "{\"gameId\":\"game\",\"items\":[],\"commands\":[]}";
 
     [Fact]
@@ -22,9 +61,11 @@ public class GameTransferFailureTests
             host.Send(RuntimeFixture.Message("game", 2));
             Assert.Throws<ServerOverloadedException>(() => host.Send(RuntimeFixture.Message("game", 3)));
             await Assert.ThrowsAsync<InvalidOperationException>(() => host.Enqueue(() => { }));
-            Assert.Throws<ServerOverloadedException>(() => source.Runtime.Start("other"));
-            await Assert.ThrowsAsync<ServerOverloadedException>(() => source.Runtime.Transfer("game", remote));
-            await Assert.ThrowsAsync<ServerOverloadedException>(() => source.Runtime.Receive(EmptyGame));
+            // Network latency fences this instance, not the whole worker pool.
+            var other = source.Runtime.Start("other");
+            await other.Enqueue(() => { }).WaitAsync(TimeSpan.FromSeconds(5));
+            await Assert.ThrowsAsync<TransferConflictException>(() => source.Runtime.Transfer("game", remote));
+            await Assert.ThrowsAsync<TransferConflictException>(() => source.Runtime.Receive(EmptyGame));
         }
         finally { remote.Release.TrySetResult(); }
         await Assert.ThrowsAsync<IOException>(() => transferring);
@@ -138,6 +179,7 @@ public class GameTransferFailureTests
         var aborted = await target.Runtime.Receive(EmptyGame);
         Assert.Throws<KeyNotFoundException>(() => target.Runtime.Find("game"));
         await Assert.ThrowsAsync<ServerOverloadedException>(() => target.Runtime.Receive(EmptyGame));
+        Assert.Equal("independent", target.Runtime.Start("independent").Id);
         aborted.Abort();
         aborted.Abort();
         Assert.Throws<InvalidOperationException>(() => aborted.Commit([]));

@@ -1,22 +1,33 @@
+using System.Text;
 using Platform.Contracts;
+using Platform.Runtime;
 using SpaceBattle.Lib;
 
 namespace Applications.SpaceBattle;
 
-internal sealed class BattleMaintenance(string id, Func<string, Task<string>> capture,
-    Func<string, string, Task> transfer) : IInstanceMaintenance
+internal sealed class BattleMaintenance(LiveGameCheckpoint checkpoint, IGameInputFacade input,
+    IGameIdAdmission admission, IRemoteServer runtime, Func<string, string, Task> transfer, CheckpointScope scope)
 {
-    public async Task SaveAsync(string path)
-    {
-        var snapshot = await capture(id);
-        await using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        await using var writer = new StreamWriter(file);
-        await writer.WriteAsync(snapshot);
-    }
+    private readonly TransferRequests _requests = new(transfer);
 
-    public async Task<TransferReceipt> TransferAsync(Guid request, string destination)
+    public IInstanceMaintenance ForInstance(string id) =>
+        new InstanceMaintenance(
+            async () => Encoding.UTF8.GetBytes(await checkpoint.Capture(id)),
+            new InstanceCheckpoint(scope.Application, scope.Tenant, id, scope.Generation),
+            bytes => Restore(id, Encoding.UTF8.GetString(bytes)),
+            (request, destination) => _requests.Execute(id, request, destination));
+
+    private async Task Restore(string id, string snapshot)
     {
-        await transfer(id, destination);
-        return new TransferReceipt(request, destination, true);
+        if (input.ReadSnapshot(snapshot).GameId != id) throw new InvalidDataException("Wrong game in checkpoint.");
+        if (admission.Denial(id) is { } reason)
+            throw new InvalidOperationException(reason);
+        var prepared = await runtime.Receive(snapshot);
+        try { prepared.Commit([]); }
+        catch
+        {
+            prepared.Abort();
+            throw;
+        }
     }
 }

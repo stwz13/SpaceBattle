@@ -18,8 +18,23 @@ public sealed class BattleLifetimeTests
         {
             await session.ForInstance("demo").SaveAsync(path).WaitAsync(TimeSpan.FromSeconds(5));
             Assert.Contains("demo", await File.ReadAllTextAsync(path));
+            await using var other = new WorkerHost(2, 8, 8);
+            await using var restored = await new SpaceBattleApplication([]).StartAsync(other, []);
+            var target = restored.ForInstance("demo");
+            var recovery = Assert.IsAssignableFrom<Platform.Contracts.IInstanceRecovery>(target);
+            await recovery.RestoreAsync(path).WaitAsync(TimeSpan.FromSeconds(5));
+            await Assert.ThrowsAsync<TransferConflictException>(() => recovery.RestoreAsync(path));
+            await Assert.ThrowsAsync<InvalidDataException>(() =>
+                ((Platform.Contracts.IInstanceRecovery)restored.ForInstance("another")).RestoreAsync(path));
+            var mismatched = new InstanceCheckpoint("spacebattle", "local", "demo").Encode(
+                System.Text.Encoding.UTF8.GetBytes("""{"gameId":"other","items":[],"commands":[]}"""));
+            await File.WriteAllBytesAsync(path, mismatched);
+            await Assert.ThrowsAsync<InvalidDataException>(() => recovery.RestoreAsync(path));
+            var copy = path + ".copy";
+            try { await target.SaveAsync(copy); }
+            finally { File.Delete(copy); File.Delete(copy + ".lock"); }
         }
-        finally { File.Delete(path); }
+        finally { File.Delete(path); File.Delete(path + ".lock"); }
     }
 
     [Fact]
@@ -65,6 +80,32 @@ public sealed class BattleLifetimeTests
         Assert.False(session.Stopping.IsCancellationRequested);
         await Assert.ThrowsAsync<KeyNotFoundException>(() =>
             session.ForInstance("demo").TransferAsync(Guid.NewGuid(), "missing"));
+    }
+
+    [Fact]
+    public async Task A_transferred_id_cannot_be_restored_under_its_previous_owner()
+    {
+        await using var workers = new WorkerHost(1, 8, 8);
+        var policy = new Admission();
+        await using var session = await new SpaceBattleApplication([], policy).StartAsync(workers, []);
+        var recovery = (Platform.Contracts.IInstanceRecovery)session.ForInstance("reserved");
+        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        try
+        {
+            var codec = new InstanceCheckpoint("spacebattle", "local", "reserved");
+            await File.WriteAllBytesAsync(path, codec.Encode("""{"gameId":"reserved","items":[],"commands":[]}"""u8.ToArray()));
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => recovery.RestoreAsync(path));
+            Assert.Equal("owned elsewhere", error.Message);
+        }
+        finally { File.Delete(path); }
+    }
+
+    private sealed class Admission : IBattleProfile, IBattleExtension, IGameIdAdmission
+    {
+        public string? Denial(string gameId) => "owned elsewhere";
+        public void Configure(BattleExtensionRegistration registration) => registration.AddAdmission(this);
+        public BattleSetup Prepare(IBattleBinding binding, string[] arguments, ResourceGroup resources) =>
+            new(new BattleOptions(), [binding, this], GameInputFacade.Default, _ => Moq.Mock.Of<IPlayerTokenValidator>());
     }
 
     private sealed class Probe(bool fail = false) : IBattleTransport, IAsyncDisposable

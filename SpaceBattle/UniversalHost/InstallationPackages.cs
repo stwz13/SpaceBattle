@@ -6,6 +6,9 @@ public sealed class InstallationPackages : IDisposable, IContractResolver
     private readonly ContractCatalog _contracts = new();
     private readonly List<ApplicationPackage> _packages = [];
     public IEnumerable<IApplicationModule> Modules => _packages.SelectMany(package => package.Modules);
+    public IEnumerable<IApplicationModule> HostedModules(Installation settings) =>
+        Modules.Append(new CheckpointScopeModule(new Platform.Runtime.CheckpointScope(
+            ApplicationId, settings.Tenant, settings.Owner.Generation)));
     public string ApplicationId { get; private set; } = null!;
 
     private static readonly ApplicationReference Runtime = new(typeof(Platform.Runtime.IApplicationInstance).Assembly);

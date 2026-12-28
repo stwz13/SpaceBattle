@@ -31,6 +31,15 @@ public sealed class ModuleSnapshots
 
     public void Save(string path, Journal journal, ICheckpointCodec codec, bool createOnly = false)
     {
+        var data = Capture(journal);
+        Platform.Runtime.CheckpointFiles.SaveBytes(path, codec, data, bytes =>
+        {
+            if (!data.AsSpan().SequenceEqual(bytes)) throw new InvalidDataException("Lossy checkpoint codec.");
+        }, createOnly);
+    }
+
+    public byte[] Capture(Journal journal)
+    {
         var copy = Wire.Read<Journal>(Wire.Write(journal));
         JournalInvariants.RequireStableOwner(copy);
         var state = _codec.Decode(copy.State, _application.StateType);
@@ -41,17 +50,13 @@ public sealed class ModuleSnapshots
         copy.State = string.Empty;
         var image = new Image(2, copy.Entries.Count, copy, parts);
         var data = JsonSerializer.SerializeToUtf8Bytes(new Document(image, Wire.Hash(image)));
-        Checkpoints.SaveBytes(path, codec, data, bytes =>
-        {
-            var restored = Decode(bytes);
-            if (restored.State != journal.State) throw new InvalidDataException("Incomplete snapshot.");
-            return restored;
-        }, createOnly);
+        if (Decode(data).State != journal.State) throw new InvalidDataException("Incomplete snapshot.");
+        return data;
     }
 
-    public Journal Read(string path, ICheckpointCodec codec) => Decode(Checkpoints.LoadBytes(path, codec));
+    public Journal Read(string path, ICheckpointCodec codec) => Decode(Platform.Runtime.CheckpointFiles.LoadBytes(path, codec));
 
-    private Journal Decode(byte[] bytes)
+    public Journal Decode(byte[] bytes)
     {
         var document = Wire.Read<Document>(System.Text.Encoding.UTF8.GetString(bytes));
         var image = document.Image;
