@@ -177,11 +177,16 @@ var profile = new ServerOptionsBuilder()
         Secret = Environment.GetEnvironmentVariable("Server__Jwt__Secret")
     }.AsSettings(o.ModuleSettings))
     .Build();
-var app = JwtServerComposition.Create(
+await using var workers = new WorkerHostBuilder(profile.Threads.ThreadCount, profile.Queues.InboxCapacity,
+    profile.Placement.RingReplicas).Build();
+var bridge = new SharedWorkerExtension(new WorkerAccess(workers));
+var app = ServerComposition.Create(bridge,
     profile,
     snapshots: new MemorySnapshotStore(new ConcurrentDictionary<string, string>()),
     configureCommands: () => Ioc.Resolve<App.ICommand>("IoC.Register",
-        MessageDependencies.CommandKey("Echo"), (Func<object[], object>)(args => new MyEchoCommand((IMessage)args[0]))).Execute());
+        MessageDependencies.CommandKey("Echo"), (Func<object[], object>)(args => new MyEchoCommand((IMessage)args[0]))).Execute(),
+    log: null, modules: [bridge], input: GameInputFacade.Default, snapshotWriter: null,
+    defaultValidator: settings => JwtServerComposition.CreateValidator(new JwtValidatorFactory(), settings));
 await app.Start();
 // ... работа ...
 await app.Stop();

@@ -329,14 +329,14 @@ thread.Interrupt(command);
 
 ## 14. Запуск серверного приложения
 
-`ServerComposition.Create(options, snapshots?, configureCommands?, log?)` — единственная точка сборки сервера:
+`ServerComposition.Create(execution, options, snapshots, configureCommands, log, modules, input, snapshotWriter, defaultValidator)` — точка подключения игры к исполнителю:
 1. проверяет `ThreadCount`, `InboxCapacity`, `RingReplicas`, `QuantumMilliseconds`;
-2. создаёт скоуп и регистрирует: `ServerFoundation` (фабрики, игра, поток, маршрутизация, сообщения, сервер), `ServerRuntime` (снимки, предметы, виды предметов, управляемые игры, перенос, ребаланс, ограничение нагрузки, удаление потока), `ServerSecurity` (JWT, белый список, правила доступа);
+2. создаёт скоуп и регистрирует: `ServerFoundation` (фабрики, игра, привязка к исполнителю, маршрутизация и сообщения), `ServerRuntime` (снимки, предметы, виды предметов, управляемые игры, перенос и данные размещения), `ServerSecurity` (JWT, белый список, правила доступа);
 3. вызывает `configureCommands` — здесь приложение регистрирует свои `Messages.Command.<имя>`;
 4. регистрирует `ServerPolicies` (права игроков, политика ошибок, обработка ошибок потока);
 5. возвращает `ServerApplication`.
 
-`ServerApplication.Start()`: запускает сервер → при `RestoreOnStart` восстанавливает игры из снимка → запускает игры из `Games`. При ошибке мягко останавливает сервер.
+`ServerApplication.Start()`: активирует сессию → при `RestoreOnStart` восстанавливает игры из снимка → запускает игры из `Games`. При ошибке мягко останавливает сессию.
 `ServerApplication.Stop()` (однократно): при `SnapshotOnStop` — снимок всех игр и остановка, иначе `SoftStop`.
 
 В `SpaceBattle.Http` класс `Program` собирает HTTP-хост и подключает зарегистрированные модули маршрутов. `HostComposition` читает секцию `Server` из `appsettings.json` и делегирует регистрацию базовым компонентам. `ServerHostComposition` создаёт сервер со всеми зарегистрированными расширениями и подключает его жизненный цикл к хосту. [Подключение модулей](11-extension-points.md#добавление-серверного-модуля)
