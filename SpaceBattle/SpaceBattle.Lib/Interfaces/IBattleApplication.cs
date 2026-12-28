@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public interface IServerApplication
+public interface IBattleApplication
 {
     IGameRuntime Runtime { get; }
     IPlayerTokenValidator Tokens { get; }

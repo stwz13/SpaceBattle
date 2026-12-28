@@ -11,9 +11,9 @@ public interface IGameLifecycle
     IManagedGameHost Start(string id);
     IManagedGameHost Start(IManagedGame game);
 }
-public interface IServerSnapshots
+public interface IBattleSnapshots
 {
     Task<IReadOnlyDictionary<string, string>> SnapshotAndStop(ISnapshotStore store);
     Task Restore(ISnapshotStore store);
 }
-public partial interface IGameRuntime : IGameCatalog, IGameLifecycle, IServerSnapshots { }
+public partial interface IGameRuntime : IGameCatalog, IGameLifecycle, IBattleSnapshots { }

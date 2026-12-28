@@ -1,22 +1,22 @@
 namespace SpaceBattle.Lib;
 
-public sealed class ServerOptionsBuilder
+public sealed class BattleOptionsBuilder
 {
-    private readonly ServerOptions _seed;
-    private readonly List<Action<ServerOptions>> _steps = [];
+    private readonly BattleOptions _seed;
+    private readonly List<Action<BattleOptions>> _steps = [];
 
-    public ServerOptionsBuilder() : this(new ServerOptions()) { }
+    public BattleOptionsBuilder() : this(new BattleOptions()) { }
 
-    public ServerOptionsBuilder(ServerOptions seed) =>
+    public BattleOptionsBuilder(BattleOptions seed) =>
         _seed = Copy(seed ?? throw new ArgumentNullException(nameof(seed)));
 
-    public ServerOptionsBuilder Configure(Action<ServerOptions> step)
+    public BattleOptionsBuilder Configure(Action<BattleOptions> step)
     {
         _steps.Add(step ?? throw new ArgumentNullException(nameof(step)));
         return this;
     }
 
-    public ServerOptions Build()
+    public BattleOptions Build()
     {
         var options = Copy(_seed);
         foreach (var step in _steps) step(options);
@@ -26,7 +26,7 @@ public sealed class ServerOptionsBuilder
         return Copy(options);
     }
 
-    private static ServerOptions Copy(ServerOptions source) => new()
+    private static BattleOptions Copy(BattleOptions source) => new()
     {
         Transfers = source.Transfers with { },
         Placement = source.Placement with { },

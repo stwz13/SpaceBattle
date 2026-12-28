@@ -27,7 +27,13 @@ flowchart LR
     Player["Браузер игрока"] --> Proxy["Node.js шлюз"]
     Operator["Панель оператора"] --> Proxy
     Proxy --> Host["ASP.NET Core"]
-    Host --> Game["Игровая партия"]
+    UniversalHost --> Pool["WorkerHost"]
+    UniversalHost --> App["SpaceBattleApplication"]
+    App --> Session["GameSession"]
+    App --> Host
+    Host --> Session
+    Session --> Game["Игровая партия"]
+    Game -->|WorkerAccess| Pool
     Game --> Bot["Среда исполнения программы"]
     Bot --> Game
     Game --> Store["Снимки и архив"]
@@ -40,10 +46,10 @@ flowchart LR
 
 ## Что происходит при старте
 
-1. `Program.Main` создаёт `WebApplicationBuilder`. `HttpHostModules.Configure` загружает DLL из `Server:HostPlugins` и вызывает `Configure` у экспортируемых `IHttpHostModule`. Примеры — автоматические бои и архив результатов. После этого `HostComposition.Configure` устанавливает базовые зависимости HTTP-хоста.
+1. `UniversalHost` читает профиль, создаёт `WorkerHost` и передаёт `WorkerAccess` приложению. При выборе HTTP `HttpBattleTransport` создаёт `WebApplicationBuilder`. `HttpHostModules.Configure` загружает DLL из `Server:HostPlugins` и вызывает `Configure` у экспортируемых `IHttpHostModule`. Примеры — автоматические бои и архив результатов. После этого `HostComposition.Configure` устанавливает базовые зависимости HTTP-хоста.
 2. Сборка хоста регистрирует базовые сервисы, фабрики и адаптеры. Модули самого HTTP-приложения могут передать регистрации через `IHostingStartup`. Пример — квитанции. Маршруты переноса подключает пакет `PeerTransferHost` через `IHttpHostModule`. Пакеты механик доступны через каталог и подключаются по правилам конкретной партии.
-3. `Program` подключает штатные маршруты. Затем он собирает `IHttpRouteModule` и вызывает `Map` каждого модуля. Новый модуль может объявить свой маршрут отдельным классом и зарегистрировать его в собственной точке запуска.
-4. Жизненный цикл .NET запускает `ServerLifetime`. Он передаёт управление экземпляру `IServerApplication`. Библиотека собирает внутренний сервер, запускает работников и создаёт или восстанавливает партии по конфигурации.
+3. `HttpApplication.Build` подключает штатные маршруты. Затем он собирает `IHttpRouteModule` и вызывает `Map` каждого модуля. Новый модуль может объявить свой маршрут отдельным классом и зарегистрировать его в собственной точке запуска.
+4. `SpaceBattleApplication` запускает одну сессию через `IBattleApplication.Start`. Она создаёт или восстанавливает партии на общем пуле. Затем открываются слушатели. В профиле без транспорта можно выполнять операции обслуживания партий. `ServerLifetime` остаётся для автономного HTTP-стенда.
 5. При штатном завершении хост останавливает сервер. Настройка `SnapshotOnStop` включает запись полного снимка. `RestoreOnStart` задаёт чтение при следующем запуске. Для интерфейса наблюдения и итогов порядок завершения партии описан отдельно.
 
 [HttpApplication](../../SpaceBattle/SpaceBattle.Http/HttpApplication.cs) · [HostComposition](../../SpaceBattle/SpaceBattle.Http/HostComposition.cs) · [HttpHostModules](../../SpaceBattle/SpaceBattle.Http/Extensions/HttpHostModules.cs) · [ServerHostComposition](../../SpaceBattle/SpaceBattle.Http/ServerHostComposition.cs) · [ServerLifetime](../../SpaceBattle/SpaceBattle.Http/ServerLifetime.cs) · [Конфигурация](../../SpaceBattle/SpaceBattle.Http/appsettings.json)
@@ -56,7 +62,7 @@ flowchart LR
 | `App.Ioc` и области видимости | Стратегии игровых ключей, фабрики действий и адаптеров, хранилища и параметры конкретной партии | Серверные `RegisterIoCDependency…`, создание области игры, установка модулей и правил |
 | `Platform.Runtime.ProfileScope` | Типизированные поставщики Process/Instance/Call в универсальном приложении и отдельный профиль подготовки игровых пакетов | `IApplicationModule`, `ProfileBuilder`, `GamePackageReader`, `UniversalHost` |
 
-Штатный контейнер .NET подбирает зависимости по типам. Проект называет общие регистрации `TryAddShared` и `AddShared`. Они используют singleton-время жизни контейнера. `TryAddShared` сохраняет приоритет сделанной ранее регистрации, а `TryAddEnumerable` позволяет подключать несколько реализаций одного контракта, например модули маршрутов. Игровому IoC нужны ключи и области, потому что одинаковое действие может собираться по-разному в разных партиях. Зависимость, имеющая время жизни хоста, может быть фабрикой отдельных игровых экземпляров. [HostComposition](../../SpaceBattle/SpaceBattle.Http/HostComposition.cs) · [ServerComposition](../../SpaceBattle/SpaceBattle.Lib/Registration/ServerComposition.cs) · [GameScope](../../SpaceBattle/SpaceBattle.Lib/Scopes/GameScope.cs)
+Штатный контейнер .NET подбирает зависимости по типам. Проект называет общие регистрации `TryAddShared` и `AddShared`. Они используют singleton-время жизни контейнера. `TryAddShared` сохраняет приоритет сделанной ранее регистрации, а `TryAddEnumerable` позволяет подключать несколько реализаций одного контракта, например модули маршрутов. Игровому IoC нужны ключи и области, потому что одинаковое действие может собираться по-разному в разных партиях. Зависимость, имеющая время жизни хоста, может быть фабрикой отдельных игровых экземпляров. [HostComposition](../../SpaceBattle/SpaceBattle.Http/HostComposition.cs) · [BattleComposition](../../SpaceBattle/SpaceBattle.Lib/Registration/BattleComposition.cs) · [GameScope](../../SpaceBattle/SpaceBattle.Lib/Scopes/GameScope.cs)
 
 Универсальный профиль не пересобирает игровую область App.Ioc. Для игры он обнаруживает и активирует источники деклараций `IGamePluginSource`, затем `GamePluginPackage.Prepare` переводит их в состав пакета. Для Ledger и Tickets профиль разрешает `IApplication` и набор операций, которые исполняет `Instance`. Подробный граф и времена жизни приведены в [главе 12](12-platform.md).
 

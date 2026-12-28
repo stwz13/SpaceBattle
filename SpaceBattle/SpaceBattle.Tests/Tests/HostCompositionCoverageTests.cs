@@ -18,7 +18,7 @@ public class HostCompositionCoverageTests
         services.AddLogging();
         HostComposition.Configure(services, new ConfigurationBuilder().Build());
         using var provider = services.BuildServiceProvider();
-        var error = Assert.Throws<InvalidOperationException>(() => provider.GetRequiredService<ServerApplication>());
+        var error = Assert.Throws<InvalidOperationException>(() => provider.GetRequiredService<BattleApplication>());
         Assert.Contains(nameof(IExecutionRegistration), error.Message);
     }
 
@@ -31,10 +31,10 @@ public class HostCompositionCoverageTests
         HttpFixture.Configure(services);
         HostComposition.Configure(services, new ConfigurationBuilder().Build());
         await using var provider = services.BuildServiceProvider();
-        var options = provider.GetRequiredService<ServerOptions>();
+        var options = provider.GetRequiredService<BattleOptions>();
         Assert.Equal(2, provider.GetRequiredService<WorkerSettings>().Threads);
         Assert.Empty(JwtOptions.Read(options).Secret);
-        Assert.Throws<ArgumentException>(() => provider.GetRequiredService<ServerApplication>());
+        Assert.Throws<ArgumentException>(() => provider.GetRequiredService<BattleApplication>());
     }
 
     [Fact]
@@ -50,7 +50,7 @@ public class HostCompositionCoverageTests
                 services.AddShared<IReadOnlyDictionary<string, IRemoteServer>>(
                     new Dictionary<string, IRemoteServer> { ["target"] = target.Runtime })));
             using var client = factory.CreateClient();
-            var application = factory.Services.GetRequiredService<ServerApplication>();
+            var application = factory.Services.GetRequiredService<BattleApplication>();
             var host = Assert.IsType<ManagedGameHost>(application.Runtime.Find("demo"));
             var token = AuthenticationTests.Token("p", "demo", transfer: true);
             using var unknown = await HttpApiTests.Post(client, "{\"destination\":\"unknown\"}", token, "/games/demo/transfer");
@@ -67,7 +67,7 @@ public class HostCompositionCoverageTests
     [Fact]
     public async Task Fifo_Composition_Stops_Without_Snapshot_And_Stop_Before_Start_Is_Harmless()
     {
-        var options = new ServerOptions
+        var options = new BattleOptions
         {
             ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
             World = { Games = ["a"] }

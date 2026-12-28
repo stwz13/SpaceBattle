@@ -9,7 +9,7 @@ public sealed partial class ExtensibleServerHostTests
     [InlineData(true)]
     public async Task Initial_And_Added_Threads_Use_Registered_Inbox_And_Scheduler_Factories(bool priorityQueues)
     {
-        var options = new ServerOptions
+        var options = new BattleOptions
         {
             ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
             World = { Games = ["demo"] }

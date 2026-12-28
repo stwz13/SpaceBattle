@@ -4,10 +4,10 @@ using SpaceBattle.Lib;
 
 namespace Applications.SpaceBattle;
 
-public sealed class SpaceBattleServer(IBattleTransport[] transports, IBattleComposition? composition = null,
+public sealed class SpaceBattleApplication(IBattleTransport[] transports, IBattleProfile? composition = null,
     CheckpointScope? scope = null) : IApplicationInstance
 {
-    private readonly IBattleComposition _composition = composition ?? new LocalBattleComposition();
+    private readonly IBattleProfile _composition = composition ?? new LocalBattleComposition();
     private readonly IBattleTransport[] _transports = transports ?? throw new ArgumentNullException(nameof(transports));
 
     public async Task<IServerSession> StartAsync(IWorkerHost host, string[] arguments)
@@ -17,13 +17,13 @@ public sealed class SpaceBattleServer(IBattleTransport[] transports, IBattleComp
         try
         {
             var stopping = resources.Own(new CancellationTokenSource());
-            var battle = _composition.Prepare(bridge, arguments, resources, stopping.Cancel);
-            var app = battle.Application;
+            var battle = _composition.Prepare(bridge, arguments, resources);
+            var app = battle.Create(bridge);
             await app.Start();
             resources.Own(new RunningBattle(app));
             var checkpoint = new LiveGameCheckpoint(bridge.Registry, bridge.Lifecycle);
             var access = new BattleAccess(app.Tokens, app.Receiver, battle.Transfer, stopping.Cancel);
-            foreach (var transport in battle.Transports.Concat(_transports))
+            foreach (var transport in battle.Connect(app).Concat(_transports))
                 resources.Own(await transport.OpenAsync(access, arguments));
             return new BattleSession(resources, stopping.Token,
                 new BattleMaintenance(checkpoint, bridge.Input, app, battle.Transfer,
@@ -36,7 +36,7 @@ public sealed class SpaceBattleServer(IBattleTransport[] transports, IBattleComp
         }
     }
 
-    private sealed class RunningBattle(IServerApplication application) : IAsyncDisposable
+    private sealed class RunningBattle(IBattleApplication application) : IAsyncDisposable
     {
         public ValueTask DisposeAsync() => new(application.Stop());
     }

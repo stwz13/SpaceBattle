@@ -50,7 +50,7 @@ public sealed class PlayerTokenHttpTests
         Assert.Equal(3600, credentials.ExpiresIn);
         var token = new JsonWebToken(credentials.AccessToken);
         Assert.Equal(TimeSpan.FromHours(1), token.ValidTo - token.IssuedAt);
-        var validator = host.Services.GetRequiredService<IServerApplication>().Tokens;
+        var validator = host.Services.GetRequiredService<IBattleApplication>().Tokens;
         Assert.Equal(new PlayerIdentity("p1", Game, false), await validator.Validate(credentials.AccessToken));
     }
 
@@ -60,7 +60,7 @@ public sealed class PlayerTokenHttpTests
         await using var host = new Factory();
         using var first = host.CreateClient();
         using var second = host.CreateClient();
-        var application = host.Services.GetRequiredService<IServerApplication>();
+        var application = host.Services.GetRequiredService<IBattleApplication>();
         Assert.DoesNotContain(application.Runtime.Games, game => game.Id == Game);
 
         var firstToken = await SignIn(first, new
@@ -158,7 +158,7 @@ public sealed class PlayerTokenHttpTests
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
 
         var token = await SignIn(client, new { login = "external", password = FirstPassword, game = Game });
-        var application = host.Services.GetRequiredService<IServerApplication>();
+        var application = host.Services.GetRequiredService<IBattleApplication>();
         Assert.Equal(new PlayerIdentity("p2", Game, false), await application.Tokens.Validate(token));
     }
 

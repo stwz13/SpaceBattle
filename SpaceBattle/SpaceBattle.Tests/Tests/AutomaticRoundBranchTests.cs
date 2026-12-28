@@ -28,7 +28,7 @@ public sealed class AutomaticRoundBranchTests
     public async Task Round_admission_defers_unhandled_games_and_checks_the_inbox_before_parsing()
     {
         await using var fixture = new RuntimeFixture();
-        var server = Mock.Of<IServerApplication>(s => s.Runtime == fixture.Runtime);
+        var server = Mock.Of<IBattleApplication>(s => s.Runtime == fixture.Runtime);
         var admission = new RoundHttpAdmission(server, Mock.Of<IProgramOrderReader>(), new PlayerProgramLimits(100, 100, 5));
         var player = new PlayerIdentity("bot", "test", false);
         Assert.Null(admission.Receive(player, "invalid"));
@@ -102,7 +102,7 @@ public sealed class AutomaticRoundBranchTests
         tokens.Setup(t => t.Validate("session")).ReturnsAsync(new PlayerIdentity("p", game, false));
         var services = new ServiceCollection();
         services.AddShared(new HttpGameServices(tokens.Object, _ => throw new InvalidOperationException(), (_, _) => Task.CompletedTask));
-        services.AddShared(Mock.Of<IServerApplication>(s => s.Runtime == runtime.Object));
+        services.AddShared(Mock.Of<IBattleApplication>(s => s.Runtime == runtime.Object));
         using var provider = services.BuildServiceProvider();
         var context = new DefaultHttpContext { RequestServices = provider };
         context.Request.Method = "POST";

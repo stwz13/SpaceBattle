@@ -15,7 +15,7 @@ public sealed partial class BattleArchiveHttpTests
         public string? ArchivePath { get; init; }
         public string[] StartupGames { get; init; } = [];
         public IBattleResultStore? ResultStore { get; init; }
-        public IServerApplication Application => Services.GetRequiredService<IServerApplication>();
+        public IBattleApplication Application => Services.GetRequiredService<IBattleApplication>();
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -30,7 +30,7 @@ public sealed partial class BattleArchiveHttpTests
                 if (ArchivePath is not null)
                     services.AddShared<IBattleResultStore>(new SnapshotBattleResultStore(new FileSnapshotStore(ArchivePath, new object())));
                 new BattlePresentationHostModule().Configure(services, context.Configuration);
-                services.AddShared(new ServerOptions
+                services.AddShared(new BattleOptions
                 {
                     ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
                     World = { Games = StartupGames },

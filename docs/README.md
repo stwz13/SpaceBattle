@@ -2,6 +2,10 @@
 
 Начните с [руководства по актуальной архитектуре](architecture/README.md). Оно описывает игровое ядро, нейтральный Runtime, модульную композицию и два сценария исполнения после архитектурного стека PR #202–209.
 
+### Изменения после #242
+
+[Запуск и миграция](architecture/21-host-migration.md) · [Сессия](architecture/15-battle-session.md) · [Адресуемые модули](architecture/16-addressed-modules.md) · [Размер пула](architecture/17-worker-removal.md) · [Остановка](architecture/18-stop-migration.md) · [IoC](architecture/19-scoped-commands.md) · [Изоляция](architecture/20-isolation.md)
+
 ### Основные документы для разработчиков
 
 | Задача | Документ |
@@ -117,3 +121,5 @@ InterpretMessageCommand → [проверка прав игрока] → [пол
 [Подключаемые пакеты HTTP-сервера](20-host-packages.md)
 
 - [Исполнение команд, установка и восстановление U06–U14](universal-execution.md)
+
+[Миграция игровых контрактов после #249](architecture/22-application-contracts.md)

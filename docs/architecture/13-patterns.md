@@ -12,7 +12,7 @@
 | Adapter | `GameModuleAdapter`, `GameApplicationModule`, `GameModuleSource`, сгенерированные адаптеры игровых объектов | Согласовать разные контракты и представления |
 | Strategy | `IHashFunction`, `IErrorPolicy`, `IAccess`, `ICheckpointCodec`, `IArgumentDecoder` | Независимая замена алгоритма или политики |
 | State | `IServerState`, `CreatedServerState`, `RunningServerState`, `ClosedServerState` | Разрешённые действия зависят от текущего состояния сервера |
-| Builder | `ProfileBuilder`, `ServerOptionsBuilder` | Поэтапно составить и проверить конфигурацию |
+| Builder | `ProfileBuilder`, `BattleOptionsBuilder` | Поэтапно составить и проверить конфигурацию |
 | Facade | `Instance`, `GameInputFacade`, `GameRuntime` | Предоставить клиенту устойчивую границу сложной подсистемы |
 | Decorator | `DecorateReceiver`, `DecorateRecovery`, `ErrorPolicyCommand`, `AuthorizedActionCommand` | Добавить проверку или обработку ошибки вокруг исполнения |
 | Bridge | `IGameInputFormatReader`, `IArgumentDecoder`, `ICheckpointCodec` | Отделить работу предметного API от представления входа и снимка |
@@ -67,7 +67,7 @@ classDiagram
 
 В универсальном профиле `Provide<T,TImplementation>` связывает контракты и классы, а `ConstructorActivator` создаёт объект по проверенному плану. `ProvideFactory` предназначен для фабрик без зависимостей профиля. Область жизни явно управляет созданным экземпляром.
 
-[Registration.cs](../../SpaceBattle/Platform.Runtime/Registration.cs) · [ActivationPlan.cs](../../SpaceBattle/Platform.Runtime/ActivationPlan.cs) · [ServerComposition.cs](../../SpaceBattle/SpaceBattle.Lib/Registration/ServerComposition.cs).
+[Registration.cs](../../SpaceBattle/Platform.Runtime/Registration.cs) · [ActivationPlan.cs](../../SpaceBattle/Platform.Runtime/ActivationPlan.cs) · [BattleComposition.cs](../../SpaceBattle/SpaceBattle.Lib/Registration/BattleComposition.cs).
 
 **Что проверять:** фабрика создаёт объект с правильными инвариантами в правильной области жизни. Два экземпляра игры имеют раздельное изменяемое состояние. Ошибка активации освобождает уже созданные ресурсы. Подстановку реализации можно провести через регистрацию, сохранив прежние контракты потребителя.
 
@@ -152,7 +152,7 @@ await using var root = await profile.StartAsync();
 
 [ProfileBuilder.cs](../../SpaceBattle/Platform.Runtime/ProfileBuilder.cs) · [ModuleGroup.cs](../../SpaceBattle/Platform.Runtime/ModuleGroup.cs) · [ManagementProfile.cs](../../SpaceBattle/UniversalHost/ManagementProfile.cs).
 
-В игровой стороне `ServerOptionsBuilder` строит и сверяет настройки сервера перед созданием runtime. Согласованная конфигурация пакетов игры строится отдельным планом через `GameRulePlan` и валидируется перед публикацией.
+В игровой стороне `BattleOptionsBuilder` строит и сверяет настройки сервера перед созданием runtime. Согласованная конфигурация пакетов игры строится отдельным планом через `GameRulePlan` и валидируется перед публикацией.
 
 [GameRulePlan.cs](../../SpaceBattle/SpaceBattle.Lib/Rules/GameRulePlan.cs) · [GamePluginCompatibility.cs](../../SpaceBattle/SpaceBattle.Lib/Registration/GamePluginCompatibility.cs).
 
@@ -178,7 +178,7 @@ flowchart LR
 
 [GameRuntime.cs](../../SpaceBattle/SpaceBattle.Lib/Runtime/GameRuntime.cs) · [GameSnapshotService.cs](../../SpaceBattle/SpaceBattle.Lib/Runtime/GameSnapshotService.cs).
 
-Классическая композиция декораторов видна в [ServerExtensionRegistration](../../SpaceBattle/SpaceBattle.Lib/Registration/ServerExtensionRegistration.cs). Методы `DecorateReceiver` и `DecorateRecovery` принимают действующую реализацию интерфейса и возвращают новую. Базовый обработчик собирается последовательно с зарегистрированными обёртками. Пакет квитанций использует этот механизм через [RegisterIoCDependencyOrderReceipts](../../SpaceBattle/SpaceBattle.Lib/Registration/RegisterIoCDependencyOrderReceipts.cs).
+Классическая композиция декораторов видна в [BattleExtensionRegistration](../../SpaceBattle/SpaceBattle.Lib/Registration/BattleExtensionRegistration.cs). Методы `DecorateReceiver` и `DecorateRecovery` принимают действующую реализацию интерфейса и возвращают новую. Базовый обработчик собирается последовательно с зарегистрированными обёртками. Пакет квитанций использует этот механизм через [RegisterIoCDependencyOrderReceipts](../../SpaceBattle/SpaceBattle.Lib/Registration/RegisterIoCDependencyOrderReceipts.cs).
 
 Исполнение оборачивается дополнительными гарантиями. [ErrorPolicyCommand](../../SpaceBattle/SpaceBattle.Lib/Runtime/ErrorPolicyCommand.cs) сохраняет контракт `ICommand` и передаёт действие в `IErrorRecovery`. [AuthorizedActionCommand](../../SpaceBattle/SpaceBattle.Lib/Commands/AuthorizedActionCommand.cs) совмещает исполнение действия с проверкой доступа. Транзакционные обёртки и регистрации компенсации обеспечивают восстановление изменённых свойств при отказах там, где включён этот режим.
 

@@ -25,7 +25,7 @@ public sealed class GameLobbyHostModule : IHttpHostModule
         services.TryAddShared<IGameRuleRooms>(provider => provider.GetRequiredService<GameRuleRooms>());
         services.TryAddEnumerable(SharedServices.Describe<IHttpRouteModule, LobbyRoutes>());
         services.AddShared<IGameStartBinding>(provider => provider.GetRequiredService<GameRuleRooms>());
-        services.TryAddShared(provider => new LiveRuleChanges(provider.GetRequiredService<IServerApplication>().Runtime,
+        services.TryAddShared(provider => new LiveRuleChanges(provider.GetRequiredService<IBattleApplication>().Runtime,
             provider.GetRequiredService<GameRuleLibrary>().Prepare, provider.GetRequiredService<IGameRuleValidation>(),
             RegisterIoCDependencyGamePlugins.ReadConfiguration, RegisterIoCDependencyGamePlugins.Apply,
             provider.GetRequiredService<IRuleConfirmationPolicy>()));

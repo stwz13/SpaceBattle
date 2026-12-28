@@ -97,8 +97,8 @@ public sealed partial class StartingFleetHttpTests
             await active.Game.Execute(() => frames.Add(tick, ReadReplayFrame(tick))).WaitAsync(token);
             if (tick != boundary) continue;
 
-            var runtime = source.ServerApplication.Runtime;
-            var destination = target.ServerApplication.Runtime;
+            var runtime = source.BattleApplication.Runtime;
+            var destination = target.BattleApplication.Runtime;
             if (mode == "transfer")
                 await runtime.Transfer(GameId, destination).WaitAsync(token);
             else

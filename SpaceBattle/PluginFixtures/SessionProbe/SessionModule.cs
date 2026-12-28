@@ -12,6 +12,6 @@ public sealed class SessionModule : IHttpHostModule
         var game = configuration["Probe:Game"];
         ArgumentException.ThrowIfNullOrWhiteSpace(token);
         ArgumentException.ThrowIfNullOrWhiteSpace(game);
-        services.AddShared<IServerExtension>(new ProbeSession(token, game));
+        services.AddShared<IBattleExtension>(new ProbeSession(token, game));
     }
 }

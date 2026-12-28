@@ -11,7 +11,7 @@ public sealed class ExtensionDependencyBranchTests
     [Fact]
     public void Extension_Registrations_Reject_Missing_Policies_And_Callbacks()
     {
-        var extensions = new ServerExtensionRegistration();
+        var extensions = new BattleExtensionRegistration();
         Assert.Throws<ArgumentNullException>("configure", () => extensions.AddOptions(null!));
         Assert.Throws<ArgumentNullException>("policy", () => extensions.AddAdmission(null!));
         Assert.Throws<ArgumentNullException>("configure", () => extensions.AfterCommands(null!));

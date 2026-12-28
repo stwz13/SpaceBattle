@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public sealed class GameSession(IGameRuntime runtime, ISnapshotStore store, ServerOptions options) : IGameSession
+public sealed class GameSession(IGameRuntime runtime, ISnapshotStore store, BattleOptions options) : IGameSession
 {
     private readonly SnapshotOptions _snapshots = (options ?? throw new ArgumentNullException(nameof(options))).Snapshots;
     private readonly string[] _games = options.World.Games;

@@ -11,7 +11,7 @@ public static class GameRuleAdapterServices
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(registration);
         services.AddShared(registration);
-        services.TryAddEnumerable(SharedServices.Describe<IServerExtension, GameRuleAdapterModule>());
+        services.TryAddEnumerable(SharedServices.Describe<IBattleExtension, GameRuleAdapterModule>());
         services.Replace(SharedServices.Describe(provider =>
         {
             var configuration = provider.GetRequiredService<IConfiguration>();

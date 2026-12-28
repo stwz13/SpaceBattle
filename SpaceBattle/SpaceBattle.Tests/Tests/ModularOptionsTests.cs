@@ -28,7 +28,7 @@ public sealed class ModularOptionsTests
         var options = Resolve(config);
         config["Server:Probe:Limit"] = "99";
         Assert.Equal(7, options.ModuleSettings!.Read<LimitOptions>("Probe")!.Limit);
-        Assert.Null(typeof(ServerOptions).GetProperty("Threads"));
+        Assert.Null(typeof(BattleOptions).GetProperty("Threads"));
         Assert.Equal(5, options.Transfers.BufferCapacity);
         Assert.Equal(0, options.Scheduling.QuantumMilliseconds);
         Assert.Equal("checkpoint", options.Snapshots.SnapshotPath);
@@ -51,7 +51,7 @@ public sealed class ModularOptionsTests
     [Fact]
     public void Changes_by_an_extension_do_not_mutate_callers_collections()
     {
-        var options = new ServerOptions
+        var options = new BattleOptions
         {
             World =
             {
@@ -74,26 +74,26 @@ public sealed class ModularOptionsTests
         Assert.Equal("old", options.World.OptionalItemProperties["probe"][0]);
     }
 
-    private static ServerOptions Resolve(IConfiguration config, IServerOptionsContributor? module = null)
+    private static BattleOptions Resolve(IConfiguration config, IBattleOptionsContributor? module = null)
     {
         var services = new ServiceCollection();
         if (module != null) services.AddSingleton(module);
         HostComposition.Configure(services, config);
         using var provider = services.BuildServiceProvider();
-        return provider.GetRequiredService<ServerOptions>();
+        return provider.GetRequiredService<BattleOptions>();
     }
 
     public sealed class LimitOptions { public int Limit { get; set; } }
 
-    private sealed class LimitModule : IServerOptionsContributor
+    private sealed class LimitModule : IBattleOptionsContributor
     {
-        public void Configure(ServerOptions profile, IServerModuleSettings settings) =>
+        public void Configure(BattleOptions profile, IBattleModuleSettings settings) =>
             ArgumentOutOfRangeException.ThrowIfLessThan(settings.Read<LimitOptions>("Probe")!.Limit, 1);
     }
 
-    private sealed class Mutation : IServerExtension
+    private sealed class Mutation : IBattleExtension
     {
-        public void Configure(ServerExtensionRegistration registration) => registration.AddOptions(options =>
+        public void Configure(BattleExtensionRegistration registration) => registration.AddOptions(options =>
         {
             options.World.Games[0] = "changed";
             options.Authorization.Players["TEST"].Items[0] = "changed";

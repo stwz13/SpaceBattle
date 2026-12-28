@@ -8,10 +8,7 @@ public interface IBattleTransport
     Task<IAsyncDisposable> OpenAsync(BattleAccess access, string[] arguments);
 }
 
-public interface IBattleComposition
+public interface IBattleProfile
 {
-    PreparedBattle Prepare(IBattleBinding binding, string[] arguments, ResourceGroup resources, Action requestStop);
+    BattleSetup Prepare(IBattleBinding binding, string[] arguments, ResourceGroup resources);
 }
-
-public sealed record PreparedBattle(IServerApplication Application, Func<string, string, Task> Transfer,
-    IEnumerable<IBattleTransport> Transports);

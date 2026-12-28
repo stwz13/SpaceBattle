@@ -20,9 +20,9 @@ internal static class PlayerProgramComposition
         });
         services.TryAddShared<IPlayerProgramStore, MemoryPlayerProgramStore>();
         services.TryAddShared<IProgramTurnReader>(provider => ProgramGameComposition.Reader(
-            provider.GetRequiredService<IServerApplication>().Runtime.Find));
+            provider.GetRequiredService<IBattleApplication>().Runtime.Find));
         services.TryAddShared<IProgramOrderSender>(provider =>
-            new ProgramOrderSender(provider.GetRequiredService<IServerApplication>().Receiver,
+            new ProgramOrderSender(provider.GetRequiredService<IBattleApplication>().Receiver,
                 provider.GetRequiredService<IProgramOrderMapper>()));
         services.TryAddShared(provider => new PlayerProgramGame(provider.GetRequiredService<IProgramTurnReader>(),
             provider.GetRequiredService<IProgramOrderSender>()));

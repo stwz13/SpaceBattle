@@ -22,9 +22,9 @@ internal sealed class LocalGameRoutes(LocalGameAccess access) : IHttpRouteModule
                 return Results.StatusCode(StatusCodes.Status403Forbidden);
             return await next(invocation);
         });
-        routes.MapGet("", (HttpContext context, IServerApplication server) =>
+        routes.MapGet("", (HttpContext context, IBattleApplication server) =>
             WithCreator(context, server.Tokens, _ => Results.NoContent()));
-        routes.MapPost("", (NewGame request, HttpContext context, IServerApplication server,
+        routes.MapPost("", (NewGame request, HttpContext context, IBattleApplication server,
             IGameRuleRooms rooms, IPlayerTokenIssuer tokens) =>
             WithCreator(context, server.Tokens, creator => Create(request.Opponent, creator, rooms, tokens)));
         routes.MapGet("/from-login", () => Results.NoContent());

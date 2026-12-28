@@ -6,7 +6,7 @@ using SpaceBattle.Lib;
 namespace Applications.SpaceBattle;
 
 internal sealed class BattleMaintenance(LiveGameCheckpoint checkpoint, IGameInputFacade input,
-    IServerApplication app, Func<string, string, Task> transfer, CheckpointScope scope)
+    IBattleApplication app, Func<string, string, Task> transfer, CheckpointScope scope)
 {
     public IInstanceMaintenance ForInstance(string id) =>
         new InstanceMaintenance(

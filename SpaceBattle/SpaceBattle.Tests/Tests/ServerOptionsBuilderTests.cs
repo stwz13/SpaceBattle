@@ -7,9 +7,9 @@ public sealed class ServerOptionsBuilderTests
     [Fact]
     public void Builds_are_isolated_from_seed_draft_and_each_other()
     {
-        var seed = new ServerOptions { World = { Games = ["demo"] } };
-        ServerOptions? draft = null;
-        var builder = new ServerOptionsBuilder(seed)
+        var seed = new BattleOptions { World = { Games = ["demo"] } };
+        BattleOptions? draft = null;
+        var builder = new BattleOptionsBuilder(seed)
             .Configure(profile => draft = profile)
             .Configure(profile => profile.Transfers.BufferCapacity++);
         seed.World.Games[0] = "changed";
@@ -24,7 +24,7 @@ public sealed class ServerOptionsBuilderTests
     public void Failed_step_does_not_pollute_next_build()
     {
         var fail = true;
-        var builder = new ServerOptionsBuilder().Configure(profile =>
+        var builder = new BattleOptionsBuilder().Configure(profile =>
         {
             if (fail) profile.Transfers.BufferCapacity = 0;
         });
@@ -32,7 +32,7 @@ public sealed class ServerOptionsBuilderTests
         fail = false;
         Assert.True(builder.Build().Transfers.BufferCapacity > 0);
         Assert.Throws<ArgumentNullException>(() => builder.Configure(null!));
-        Assert.Throws<ArgumentNullException>(() => new ServerOptionsBuilder(null!));
+        Assert.Throws<ArgumentNullException>(() => new BattleOptionsBuilder(null!));
     }
 
     [Fact]
@@ -43,7 +43,7 @@ public sealed class ServerOptionsBuilderTests
         Assert.Equal("value", settings.Read<string>("PROBE"));
         Assert.Null(settings.Read<string>("Jwt"));
         Assert.Equal("sample", settings.Read<JwtOptions>("jwt")!.Secret);
-        Assert.DoesNotContain(typeof(ServerOptions).GetProperties(),
+        Assert.DoesNotContain(typeof(BattleOptions).GetProperties(),
             property => property.Name.StartsWith("Jwt", StringComparison.Ordinal));
     }
 }

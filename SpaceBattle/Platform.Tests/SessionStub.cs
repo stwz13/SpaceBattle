@@ -8,7 +8,8 @@ internal sealed class SessionStub : IServerSession, IInstanceMaintenance, IAppli
     public string[] Arguments { get; private set; } = [];
     public string Id => "session";
     public int SdkVersion => 1;
-    public bool Disposed { get; private set; }
+    public int Releases { get; private set; }
+    public bool Disposed => Releases != 0;
     public void Configure(IModuleRegistration registration)
     {
         registration.ProvideFactory<IApplicationInstance, SessionStub>(() => this, Lifetime.Process);
@@ -23,5 +24,5 @@ internal sealed class SessionStub : IServerSession, IInstanceMaintenance, IAppli
     public IInstanceMaintenance ForInstance(string id) { Selected = id; return this; }
     public Task SaveAsync(string path) { Saved = path; return Task.CompletedTask; }
     public Task<TransferReceipt> TransferAsync(Guid request, string destination) => Task.FromResult(new TransferReceipt(request, destination, true));
-    public ValueTask DisposeAsync() { Disposed = true; return ValueTask.CompletedTask; }
+    public ValueTask DisposeAsync() { Releases++; return ValueTask.CompletedTask; }
 }

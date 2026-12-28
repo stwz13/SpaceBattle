@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public sealed class ServerOptions
+public sealed class BattleOptions
 {
     public GameTransferOptions Transfers { get; init; } = new();
     public SchedulerOptions Scheduling { get; init; } = new();
@@ -8,5 +8,5 @@ public sealed class ServerOptions
     public AuthorizationOptions Authorization { get; init; } = new();
     public SnapshotOptions Snapshots { get; init; } = new();
     public WorldOptions World { get; init; } = new();
-    public IServerModuleSettings? ModuleSettings { get; set; }
+    public IBattleModuleSettings? ModuleSettings { get; set; }
 }

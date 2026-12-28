@@ -19,7 +19,7 @@ public sealed class BattleLifetimeTests
             await session.ForInstance("demo").SaveAsync(path).WaitAsync(TimeSpan.FromSeconds(5));
             Assert.Contains("demo", await File.ReadAllTextAsync(path));
             await using var other = new WorkerHost(2, 8, 8);
-            await using var restored = await new SpaceBattleServer([]).StartAsync(other, []);
+            await using var restored = await new SpaceBattleApplication([]).StartAsync(other, []);
             var target = restored.ForInstance("demo");
             var recovery = Assert.IsAssignableFrom<Platform.Contracts.IInstanceRecovery>(target);
             await recovery.RestoreAsync(path).WaitAsync(TimeSpan.FromSeconds(5));
@@ -43,7 +43,7 @@ public sealed class BattleLifetimeTests
         await using var workers = new WorkerHost(1, 8, 8);
         var first = new Probe();
         var second = new Probe();
-        var server = new SpaceBattleServer([first, second]);
+        var server = new SpaceBattleApplication([first, second]);
         await using var session = await server.StartAsync(workers, ["demo"]);
         Assert.Same(first.Access, second.Access);
         await first.DisposeAsync();
@@ -56,7 +56,7 @@ public sealed class BattleLifetimeTests
         await session.DisposeAsync();
         Assert.True(second.Closed);
         Assert.Equal(2, workers.AddWorker());
-        Assert.Throws<ArgumentNullException>(() => new SpaceBattleServer(null!));
+        Assert.Throws<ArgumentNullException>(() => new SpaceBattleApplication(null!));
     }
 
     [Fact]
@@ -64,20 +64,22 @@ public sealed class BattleLifetimeTests
     {
         await using var workers = new WorkerHost(1, 8, 8);
         var first = new Probe();
-        var server = new SpaceBattleServer([first, new Probe(true)]);
+        var server = new SpaceBattleApplication([first, new Probe(true)]);
         await Assert.ThrowsAsync<IOException>(() => server.StartAsync(workers, ["demo"]));
         Assert.True(first.Closed);
         await workers.Rebalance().WaitAsync(TimeSpan.FromSeconds(5));
-        await using var retry = await new SpaceBattleServer([]).StartAsync(workers, ["demo"]);
+        await using var retry = await new SpaceBattleApplication([]).StartAsync(workers, ["demo"]);
     }
 
     [Fact]
     public async Task Http_opens_after_application_start()
     {
         await using var workers = new WorkerHost(1, 8, 8);
-        var server = new SpaceBattleServer([], new HttpBattleTransport());
+        var server = new SpaceBattleApplication([], new HttpBattleProfile());
         await using var session = await server.StartAsync(workers, ["--urls=http://127.0.0.1:0", "--Server:Jwt:Secret=" + AuthenticationTests.Secret]);
         Assert.False(session.Stopping.IsCancellationRequested);
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            session.ForInstance("demo").TransferAsync(Guid.NewGuid(), "missing"));
     }
 
     private sealed class Probe(bool fail = false) : IBattleTransport, IAsyncDisposable

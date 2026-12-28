@@ -67,10 +67,10 @@
 
 | Режим | Что происходит после начала остановки |
 | --- | --- |
-| `soft` | Используется штатный жизненный цикл `ServerLifetime`. Если включён `SnapshotOnStop`, партии приостанавливаются и сохраняются перед мягкой остановкой |
-| `hard` | `StoppingAsync` запускает `IServer.HardStop` раньше штатного `ServerLifetime.StopAsync`. Приложение видит остановленный движок, запись нового снимка этим запросом пропускается |
+| `soft` | После ответа авторизованному оператору приложение закрывает слушатели и вызывает `IBattleApplication.Stop`. Если включён `SnapshotOnStop`, партии приостанавливаются и сохраняются перед мягкой остановкой |
+| `hard` | `StoppingAsync` запускает `HardStop` игровой сессии при закрытии HTTP до штатной остановки сессии. Приложение видит остановленный движок, запись нового снимка этим запросом пропускается |
 
-`202` означает приём запроса управления. Контроль фактического завершения делается по состоянию процесса. [ServerStopEndpoints](../../SpaceBattle/Plugins/ServerStopHost/ServerStopEndpoints.cs) · [ServerStopLifecycle](../../SpaceBattle/Plugins/ServerStopHost/ServerStopLifecycle.cs) · [ServerApplication](../../SpaceBattle/SpaceBattle.Lib/Runtime/ServerApplication.cs) · [Тесты остановки](../../SpaceBattle/SpaceBattle.Tests/Tests/ServerStopHttpTests.cs)
+`202` означает приём запроса управления. Контроль фактического завершения делается по состоянию процесса. [ServerStopEndpoints](../../SpaceBattle/Plugins/ServerStopHost/ServerStopEndpoints.cs) · [ServerStopLifecycle](../../SpaceBattle/Plugins/ServerStopHost/ServerStopLifecycle.cs) · [BattleApplication](../../SpaceBattle/SpaceBattle.Lib/Runtime/BattleApplication.cs) · [Тесты остановки](../../SpaceBattle/SpaceBattle.Tests/Tests/ServerStopHttpTests.cs)
 
 ## Просмотр предложения до подтверждения
 

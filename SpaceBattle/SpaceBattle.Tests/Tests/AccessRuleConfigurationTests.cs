@@ -76,7 +76,7 @@ public class AccessRuleConfigurationTests
     public async Task Server_Options_Resolve_Configured_Rule_Names_In_Order()
     {
         var order = new List<int>();
-        var options = new ServerOptions
+        var options = new BattleOptions
         {
             ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
             World = { Games = ["a"] },

@@ -27,10 +27,10 @@ public sealed partial class StartingFleetHttpTests
         await Respond(first, $"{revision}/start", HttpStatusCode.NoContent);
         await source.Game.Enqueue(CheckFleet).WaitAsync(Timeout);
         var store = new MemorySnapshotStore(new());
-        await source.ServerApplication.Runtime.SnapshotAndStop(store).WaitAsync(Timeout);
+        await source.BattleApplication.Runtime.SnapshotAndStop(store).WaitAsync(Timeout);
         await using var destination = new Factory(spareGame: "restored");
         using var ready = Player(destination, "p1");
-        await destination.ServerApplication.Runtime.Restore(store).WaitAsync(Timeout);
+        await destination.BattleApplication.Runtime.Restore(store).WaitAsync(Timeout);
         await destination.Game.Enqueue(CheckFleet).WaitAsync(Timeout);
 
         static void CheckFleet()

@@ -23,7 +23,7 @@ public partial class PeerTransferHttpTests
             [HttpStatusCode.BadGateway] = new IOException("forwarding failed")
         };
         runtime.Setup(value => value.Send(It.IsAny<IMessage>())).Throws(failures[expected]);
-        var server = Mock.Of<IServerApplication>(value => value.Runtime == runtime.Object);
+        var server = Mock.Of<IBattleApplication>(value => value.Runtime == runtime.Object);
         await using var target = new Host("other", configure: services => services.AddShared(server));
         using var client = PeerClient(target);
 
@@ -43,7 +43,7 @@ public partial class PeerTransferHttpTests
     public async Task Invalid_Preparations_Are_Rejected_Without_Invoking_The_Runtime(string snapshot, bool emptySession)
     {
         var runtime = new Mock<IGameRuntime>(MockBehavior.Strict);
-        var server = Mock.Of<IServerApplication>(value => value.Runtime == runtime.Object);
+        var server = Mock.Of<IBattleApplication>(value => value.Runtime == runtime.Object);
         await using var target = new Host("other", configure: services => services.AddShared(server));
         using var client = PeerClient(target);
         var id = emptySession ? Guid.Empty : Guid.NewGuid();
@@ -70,7 +70,7 @@ public partial class PeerTransferHttpTests
             bothEntered.SetResult();
             return secondArrival.Task;
         });
-        var server = Mock.Of<IServerApplication>(value => value.Runtime == runtime.Object);
+        var server = Mock.Of<IBattleApplication>(value => value.Runtime == runtime.Object);
         await using var target = new Host("other", configure: services => services.AddShared(server));
         using var client = PeerClient(target);
         const string snapshot = """{"gameId":"demo","items":[],"commands":[]}""";
@@ -112,7 +112,7 @@ public partial class PeerTransferHttpTests
             .Throws(new InvalidOperationException("destination failed during activation"));
         var runtime = new Mock<IGameRuntime>();
         runtime.Setup(value => value.Receive(It.IsAny<string>())).ReturnsAsync(arrival.Object);
-        var server = new Mock<IServerApplication>();
+        var server = new Mock<IBattleApplication>();
         server.SetupGet(value => value.Runtime).Returns(runtime.Object);
 
         await using var target = new Host("other", configure: services => services.AddShared(server.Object));

@@ -103,11 +103,32 @@ public sealed class SharedCompositionTests : IDisposable
         Assert.Null(right.Saved);
         stop.Cancel();
         Assert.False(profile.ShutdownToken(stop.Token).IsCancellationRequested);
+        Assert.True(left.Disposed);
+        Assert.False(right.Disposed);
         await Assert.ThrowsAsync<OperationCanceledException>(() => console.Execute(Wire.Write(request)));
         await console.Execute(Wire.Write(request with { Transport = "second" }));
         Assert.Equal("file", right.Saved);
         await Assert.ThrowsAsync<KeyNotFoundException>(() =>
             console.Execute(Wire.Write(request with { Transport = "missing" })));
+    }
+
+    [Fact]
+    public async Task Stopping_primary_releases_it_once_while_an_addressed_neighbour_keeps_running()
+    {
+        await using var resources = new ResourceGroup();
+        var host = new SharedComposition(resources, _data, "operator", resources.Own(new WorkerHost(1, 8, 8)));
+        using var signal = new CancellationTokenSource();
+        var primary = new SessionStub { Stopping = signal.Token };
+        var (session, _) = await host.Start([primary], []);
+        await host.Attach("other", "stub", Settings, [new SharedModuleStub()]);
+        signal.Cancel();
+        await session.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(1, primary.Releases);
+        Assert.Throws<OperationCanceledException>(() => session.ForInstance("closed"));
+        var result = await host.Registry.Invoke("other", new Request(Guid.NewGuid(), "step", "1"));
+        Assert.Null(result.Error);
+        await resources.DisposeAsync();
+        Assert.Equal(1, primary.Releases);
     }
 
     [Fact]
@@ -168,6 +189,21 @@ public sealed class SharedCompositionTests : IDisposable
         Assert.Same(retry.ForInstance("one"), host.Registry.Control("one"));
     }
 
+    [Fact]
+    public async Task Addressed_shutdown_unpublishes_the_instance_before_host_exit()
+    {
+        await using var resources = new ResourceGroup();
+        using var stop = new CancellationTokenSource();
+        var host = new SharedComposition(resources, _data, "operator", resources.Own(new WorkerHost(1, 8, 8)));
+        var native = new NativeModule();
+        native.Session.Stopping = stop.Token;
+        await host.Attach("native", "app", Settings, [native]);
+        stop.Cancel();
+        Assert.Throws<KeyNotFoundException>(() => host.Registry.Control("native"));
+        Assert.True(native.Session.Closed);
+        await host.Attach("native", "app", Settings, [new NativeModule()]);
+    }
+
     private sealed class NativeModule : IAddressedModule, IApplicationInstance
     {
         public string Id => "native";
@@ -186,7 +222,7 @@ public sealed class SharedCompositionTests : IDisposable
     {
         private readonly SessionStub _control = new();
         public bool Closed { get; private set; }
-        public CancellationToken Stopping => default;
+        public CancellationToken Stopping { get; set; }
         public IInstanceMaintenance ForInstance(string id) => _control;
         public Task<Reply> Invoke(Request request) => Task.FromResult(new Reply(request.Id, 1));
         public ValueTask DisposeAsync()

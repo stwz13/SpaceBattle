@@ -42,7 +42,7 @@ public sealed partial class StartingFleetHttpTests
         var revision = await Propose(first, Proposal);
         await Respond(first, $"{revision}/confirm", HttpStatusCode.NoContent);
         await Respond(first, $"{revision}/start", HttpStatusCode.Conflict);
-        Assert.DoesNotContain(source.ServerApplication.Runtime.Games, game => game.Id == GameId);
+        Assert.DoesNotContain(source.BattleApplication.Runtime.Games, game => game.Id == GameId);
 
         await Respond(second, $"{revision}/confirm", HttpStatusCode.NoContent);
         await Task.WhenAll(Respond(first, $"{revision}/start", HttpStatusCode.NoContent),
@@ -89,10 +89,10 @@ public sealed partial class StartingFleetHttpTests
         }).WaitAsync(Timeout);
 
         var snapshots = new MemorySnapshotStore(new());
-        await source.ServerApplication.Runtime.SnapshotAndStop(snapshots).WaitAsync(Timeout);
+        await source.BattleApplication.Runtime.SnapshotAndStop(snapshots).WaitAsync(Timeout);
         await using var destination = new Factory(spareGame: "restore-host");
         using var recovered = Player(destination, "p1");
-        await destination.ServerApplication.Runtime.Restore(snapshots).WaitAsync(Timeout);
+        await destination.BattleApplication.Runtime.Restore(snapshots).WaitAsync(Timeout);
         await TryCreateItem(recovered);
         await destination.Game.Enqueue(() =>
         {
@@ -158,7 +158,7 @@ public sealed partial class StartingFleetHttpTests
                 Assert.Equal("Probe", probe.GetProperty("Kind"));
                 Assert.Equal(80, probe.GetProperty("FuelReserve"));
             }).WaitAsync(Timeout);
-            await factory.ServerApplication.Runtime.SnapshotAndStop(new MemorySnapshotStore(new())).WaitAsync(Timeout);
+            await factory.BattleApplication.Runtime.SnapshotAndStop(new MemorySnapshotStore(new())).WaitAsync(Timeout);
         }
         finally { File.Delete(path); }
     }
@@ -210,8 +210,8 @@ public sealed partial class StartingFleetHttpTests
     private sealed class Factory(IStartingFleetPlanner? planner = null, string spareGame = "source-host", bool probeKind = false,
         Action<IWebHostBuilder>? configure = null) : WebApplicationFactory<HttpFixture>
     {
-        public IServerApplication ServerApplication => Services.GetRequiredService<IServerApplication>();
-        public IManagedGameHost Game => Assert.IsAssignableFrom<IManagedGameHost>(ServerApplication.Runtime.Find(GameId));
+        public IBattleApplication BattleApplication => Services.GetRequiredService<IBattleApplication>();
+        public IManagedGameHost Game => Assert.IsAssignableFrom<IManagedGameHost>(BattleApplication.Runtime.Find(GameId));
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {

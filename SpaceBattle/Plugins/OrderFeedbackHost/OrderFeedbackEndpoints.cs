@@ -7,7 +7,7 @@ internal sealed class OrderFeedbackEndpoints : IHttpRouteModule
     public void Map(WebApplication app)
     {
         app.MapGet("/games/{id}/orders/{orderId:guid}", async (HttpContext context, string id, Guid orderId,
-            IServerApplication server, OrderFeedbackAccess feedback) =>
+            IBattleApplication server, OrderFeedbackAccess feedback) =>
         {
             var player = await PlayerRequestAuthentication.Authenticate(context, server.Tokens);
             if (player is null) return Results.Unauthorized();

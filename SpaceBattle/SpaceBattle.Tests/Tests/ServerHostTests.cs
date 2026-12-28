@@ -19,7 +19,7 @@ public class ServerHostTests
             await using (var factory = new ConfiguredFactory(path))
             {
                 using var client = factory.CreateClient();
-                var application = factory.Services.GetRequiredService<ServerApplication>();
+                var application = factory.Services.GetRequiredService<BattleApplication>();
                 Assert.Equal(3, application.Runtime.Server.ThreadCount);
                 using var response = await HttpApiTests.Post(client,
                     """{"gameId":"demo","command":"CreateItem","args":{"kind":"Ship","id":"s","properties":{"Fuel":{"type":"int","value":5},"Owner":{"type":"string","value":"p"}}}}""",
@@ -32,7 +32,7 @@ public class ServerHostTests
             await using (var restored = new ConfiguredFactory(path))
             {
                 using var client = restored.CreateClient();
-                await ((ManagedGameHost)restored.Services.GetRequiredService<ServerApplication>().Runtime.Find("demo")).Enqueue(() =>
+                await ((ManagedGameHost)restored.Services.GetRequiredService<BattleApplication>().Runtime.Find("demo")).Enqueue(() =>
                     Assert.Equal("p", Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage.Get("s").GetProperty("Owner")));
             }
         }

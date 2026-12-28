@@ -42,9 +42,9 @@ public sealed class RuntimeDependencyContractsTests
         Assert.Throws<ArgumentNullException>(() => new WorkerAdministration(null!, () => Mock.Of<IPlacementLease>()));
         Assert.Throws<ArgumentNullException>(() => new WorkerAdministration(server, null!));
         ExtensionDependencyBranchTests.VerifyGuards(nameof(GameRuntime),
-            [server, catalog, Mock.Of<IGameLifecycle>(), Mock.Of<IServerSnapshots>()], "server", "registry", "games", "snapshots");
+            [server, catalog, Mock.Of<IGameLifecycle>(), Mock.Of<IBattleSnapshots>()], "server", "registry", "games", "snapshots");
         ExtensionDependencyBranchTests.VerifyGuards(nameof(GameRuntime),
-            [server, catalog, Mock.Of<IGameLifecycle>(), Mock.Of<IServerSnapshots>(),
+            [server, catalog, Mock.Of<IGameLifecycle>(), Mock.Of<IBattleSnapshots>(),
                 Mock.Of<IGameTransferService>()], "transfers");
     }
 
@@ -67,8 +67,8 @@ public sealed class RuntimeDependencyContractsTests
         ExtensionDependencyBranchTests.VerifyGuards(nameof(GameHostTransferService),
             [lifecycle, new object(), pause, resume], "lifecycle", "gate", "pause", "resume");
         ExtensionDependencyBranchTests.VerifyGuards(nameof(GameSession),
-            [Mock.Of<IGameRuntime>(), Mock.Of<ISnapshotStore>(), new ServerOptions()], "runtime", "store", "options");
-        ExtensionDependencyBranchTests.VerifyGuards(nameof(ServerApplication),
+            [Mock.Of<IGameRuntime>(), Mock.Of<ISnapshotStore>(), new BattleOptions()], "runtime", "store", "options");
+        ExtensionDependencyBranchTests.VerifyGuards(nameof(BattleApplication),
             [Mock.Of<IGameSession>(), Mock.Of<IPlayerTokenValidator>(),
                 (Func<PlayerIdentity, IMessageReceiver>)(_ => Mock.Of<IMessageReceiver>())],
             "session", "tokens", "receiver");
@@ -82,7 +82,7 @@ public sealed class RuntimeDependencyContractsTests
         new InitCommand().Execute();
         using var scope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Create")).Enter();
 
-        var profile = new ServerOptions();
+        var profile = new BattleOptions();
         new RegisterIoCDependencyServerFoundation(profile.Scheduling, new TopologyFixture(new WorkerSettings(PriorityQueues: priority))).Execute();
         new RegisterIoCDependencyServerRuntime(profile.World, profile.Transfers, profile.Placement).Execute();
         new RegisterIoCDependencyServerSecurity(profile.Authorization) { Validator = Mock.Of<IPlayerTokenValidator>() }.Execute();

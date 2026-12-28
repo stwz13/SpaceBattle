@@ -12,7 +12,7 @@ internal sealed class OperatorTransferEndpoints(IOperatorTransferAccess access) 
     {
         var routes = app.MapGroup("/operations/transfers");
         routes.AddEndpointFilter(Authorize);
-        routes.MapGet("", (IServerApplication server, ITransferTargetCatalog catalog) =>
+        routes.MapGet("", (IBattleApplication server, ITransferTargetCatalog catalog) =>
         {
             var targets = catalog.List();
             return Results.Ok(new
@@ -33,7 +33,7 @@ internal sealed class OperatorTransferEndpoints(IOperatorTransferAccess access) 
             ? ValueTask.FromResult<object?>(denial) : next(request);
     }
 
-    private static Task<IResult> Transfer(HttpContext context, IServerApplication server,
+    private static Task<IResult> Transfer(HttpContext context, IBattleApplication server,
         IReadOnlyDictionary<string, IRemoteServer> peers, HttpGameServices services) =>
         GameRequestDispatch.Run(context, async () =>
         {

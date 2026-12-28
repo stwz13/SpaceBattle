@@ -6,10 +6,10 @@ public sealed class JwtOptions
     public string? Audience { get; init; }
     public string? Secret { get; init; }
 
-    public IServerModuleSettings AsSettings(IServerModuleSettings? fallback = null) =>
+    public IBattleModuleSettings AsSettings(IBattleModuleSettings? fallback = null) =>
         new ModuleSettings<JwtOptions>("Jwt", this, fallback);
 
-    public static (string Issuer, string Audience, string Secret) Read(ServerOptions options)
+    public static (string Issuer, string Audience, string Secret) Read(BattleOptions options)
     {
         var source = options.ModuleSettings;
         var jwt = source?.Read<JwtOptions>("Jwt");

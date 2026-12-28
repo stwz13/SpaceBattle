@@ -14,7 +14,7 @@ public sealed class DashboardRuntimeStateTests
         await using var host = LocalHostModulesHttpTests.DashboardHost();
         using var client = host.CreateClient();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-        var server = host.Services.GetRequiredService<IServerApplication>().Runtime.Server;
+        var server = host.Services.GetRequiredService<IBattleApplication>().Runtime.Server;
         var member = server.Targets.First();
         Assert.Equal("Created", DashboardRuntimeState.Worker(member.Thread, null));
 

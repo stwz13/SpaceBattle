@@ -26,7 +26,7 @@ public sealed partial class BattleResultHttpTests
         await Start(a, b, new { plugins = new[] { "second", "first", "order" } });
         await Ship(a, "s1", "p1", 0);
         await Ship(b, "s2", "p2", 3);
-        var game = Assert.IsAssignableFrom<IManagedGameHost>(host.Services.GetRequiredService<IServerApplication>().Runtime.Find(GameId));
+        var game = Assert.IsAssignableFrom<IManagedGameHost>(host.Services.GetRequiredService<IBattleApplication>().Runtime.Find(GameId));
         await game.Enqueue(() =>
         {
             Tick();

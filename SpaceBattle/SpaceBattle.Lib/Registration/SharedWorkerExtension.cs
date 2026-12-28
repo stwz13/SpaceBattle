@@ -18,7 +18,7 @@ public sealed class SharedWorkerExtension(IWorkerHost host) : IBattleBinding
         IoCRegistrar.Register(RoutingDependencies.Thread, args => execution.Find((string)args[0]));
     }
 
-    public void Configure(ServerExtensionRegistration registration)
+    public void Configure(BattleExtensionRegistration registration)
     {
         registration.AfterCommands(_ =>
         {

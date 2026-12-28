@@ -112,7 +112,7 @@ public sealed partial class StartingFleetHttpTests
         using var response = await first.PutAsync(Rules, invalid);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.DoesNotContain(factory.ServerApplication.Runtime.Games, game => game.Id == GameId);
+        Assert.DoesNotContain(factory.BattleApplication.Runtime.Games, game => game.Id == GameId);
     }
 
     [Fact]
@@ -190,7 +190,7 @@ public sealed partial class StartingFleetHttpTests
         var explanation = await notReady.Content.ReadAsStringAsync();
         Assert.True(notReady.StatusCode == HttpStatusCode.Conflict, explanation);
         Assert.Contains("p2", explanation, StringComparison.Ordinal);
-        Assert.DoesNotContain(factory.ServerApplication.Runtime.Games, game => game.Id == GameId);
+        Assert.DoesNotContain(factory.BattleApplication.Runtime.Games, game => game.Id == GameId);
 
         await UploadProgram(second, "two");
         await Respond(first, $"{revision}/start", HttpStatusCode.NoContent);
@@ -230,7 +230,7 @@ public sealed partial class StartingFleetHttpTests
         Assert.Equal(JsonValueKind.Null, blank.GetProperty("language").ValueKind);
         var sourceHost = source.Game;
 
-        await source.ServerApplication.Runtime.Transfer(GameId, target.ServerApplication.Runtime).WaitAsync(Timeout);
+        await source.BattleApplication.Runtime.Transfer(GameId, target.BattleApplication.Runtime).WaitAsync(Timeout);
         await targetExecution.BothCalled.Task.WaitAsync(Timeout);
 
         Assert.Equal(GameHostState.Moved, sourceHost.State);

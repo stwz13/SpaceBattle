@@ -17,9 +17,9 @@ public sealed class HostModuleCompositionTests
     [Fact]
     public async Task A_Registered_Module_Adds_A_Route_And_Game_Scope_Dependency()
     {
-        var serverModule = new Mock<IServerExtension>(MockBehavior.Strict);
-        serverModule.Setup(module => module.Configure(It.IsAny<ServerExtensionRegistration>()))
-            .Callback<ServerExtensionRegistration>(registration =>
+        var serverModule = new Mock<IBattleExtension>(MockBehavior.Strict);
+        serverModule.Setup(module => module.Configure(It.IsAny<BattleExtensionRegistration>()))
+            .Callback<BattleExtensionRegistration>(registration =>
             {
                 registration.AddOptions(options => options.World.Games = [GameId]);
                 registration.AfterCommands(_ => Ioc.Resolve<App.ICommand>("IoC.Register", ValueKey,
@@ -42,13 +42,13 @@ public sealed class HostModuleCompositionTests
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
 
             Assert.Equal("module-loaded", await client.GetStringAsync(Endpoint, timeout.Token));
-            serverModule.Verify(module => module.Configure(It.IsAny<ServerExtensionRegistration>()), Times.Once());
+            serverModule.Verify(module => module.Configure(It.IsAny<BattleExtensionRegistration>()), Times.Once());
             routes.Verify(module => module.Map(It.IsAny<WebApplication>()), Times.Once());
         }
         finally { File.Delete(snapshots); }
     }
 
-    private static async Task<string> ReadModuleValue(IServerApplication server, CancellationToken cancellationToken)
+    private static async Task<string> ReadModuleValue(IBattleApplication server, CancellationToken cancellationToken)
     {
         var game = (IManagedGameHost)server.Runtime.Find(GameId);
         var value = string.Empty;

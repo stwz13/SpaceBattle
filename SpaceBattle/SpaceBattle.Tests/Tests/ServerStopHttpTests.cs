@@ -51,7 +51,7 @@ public sealed class ServerStopHttpTests
     {
         await using var app = new StopHost();
         using var client = CreateClient(app, Token);
-        var application = app.Services.GetRequiredService<IServerApplication>();
+        var application = app.Services.GetRequiredService<IBattleApplication>();
         var lifetime = app.Services.GetRequiredService<IHostApplicationLifetime>();
         var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var registration = lifetime.ApplicationStopped.Register(() => stopped.TrySetResult());
@@ -103,7 +103,7 @@ public sealed class ServerStopHttpTests
 
         Assert.Equal(status, soft.StatusCode);
         Assert.Equal(status, hard.StatusCode);
-        Assert.True(app.Services.GetRequiredService<IServerApplication>().Runtime.Server.IsRunning);
+        Assert.True(app.Services.GetRequiredService<IBattleApplication>().Runtime.Server.IsRunning);
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public sealed class ServerStopHttpTests
         });
 
         Assert.Equal(StatusCodes.Status403Forbidden, response.Response.StatusCode);
-        Assert.True(app.Services.GetRequiredService<IServerApplication>().Runtime.Server.IsRunning);
+        Assert.True(app.Services.GetRequiredService<IBattleApplication>().Runtime.Server.IsRunning);
     }
 
     [Theory]
@@ -136,7 +136,7 @@ public sealed class ServerStopHttpTests
         using var response = await client.SendAsync(request);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.True(app.Services.GetRequiredService<IServerApplication>().Runtime.Server.IsRunning);
+        Assert.True(app.Services.GetRequiredService<IBattleApplication>().Runtime.Server.IsRunning);
     }
 
     private static HttpClient CreateClient(StopHost app, string? token)
@@ -164,7 +164,7 @@ public sealed class ServerStopHttpTests
             builder.ConfigureServices(services =>
             {
                 services.AddShared(new WorkerSettings(Threads: 1));
-                services.AddShared(new ServerOptions
+                services.AddShared(new BattleOptions
                 {
                     World = { Games = ["demo"] },
                     Snapshots = { SnapshotOnStop = true },

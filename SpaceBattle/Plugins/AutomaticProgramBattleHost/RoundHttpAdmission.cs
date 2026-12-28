@@ -4,7 +4,7 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Plugins;
 
-internal sealed class RoundHttpAdmission(IServerApplication server, IProgramOrderReader orders, IPlayerProgramLimits limits)
+internal sealed class RoundHttpAdmission(IBattleApplication server, IProgramOrderReader orders, IPlayerProgramLimits limits)
     : IHttpMessageAdmission
 {
     private readonly IMessageParser _messages = new JsonMessageParser();

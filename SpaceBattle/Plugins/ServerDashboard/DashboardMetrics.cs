@@ -16,7 +16,7 @@ internal sealed record DashboardSnapshot(string Epoch, int StepSeconds, int Inbo
     string QueueMode, int LogicalProcessors, long StartedAt, string[] Routes, double[] BucketLimitsMs,
     DashboardRuntime? Runtime, DashboardPoint[] Points);
 
-internal sealed class DashboardMetrics(ServerOptions options, Platform.Runtime.WorkerSettings workers)
+internal sealed class DashboardMetrics(BattleOptions options, Platform.Runtime.WorkerSettings workers)
 {
     public const int StepSeconds = 2;
     private const int RetainedPoints = 3600 / StepSeconds;

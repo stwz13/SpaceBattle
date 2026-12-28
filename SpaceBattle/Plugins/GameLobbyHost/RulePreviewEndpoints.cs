@@ -6,7 +6,7 @@ internal sealed class RulePreviewEndpoints : IHttpRouteModule
 {
     public void Map(WebApplication app) =>
         app.MapGet("/games/{id}/rules/{revision:long}/preview",
-            (HttpContext context, string id, long revision, IServerApplication server,
+            (HttpContext context, string id, long revision, IBattleApplication server,
                 IGameRuleRooms rooms, IGameRulePreviewReader reader) =>
                 GameRuleEndpoints.Handle(context, id, server, player =>
                 {

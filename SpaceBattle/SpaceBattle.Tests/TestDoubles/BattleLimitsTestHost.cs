@@ -9,7 +9,7 @@ namespace SpaceBattle.Tests;
 
 internal sealed class BattleLimitsTestHost(TimeProvider clock) : WebApplicationFactory<HttpFixture>
 {
-    public IGameRuntime Runtime => Services.GetRequiredService<IServerApplication>().Runtime;
+    public IGameRuntime Runtime => Services.GetRequiredService<IBattleApplication>().Runtime;
     public IManagedGameHost Game(string id) => Assert.IsAssignableFrom<IManagedGameHost>(Runtime.Find(id));
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.WithBattlePackages().WithControlledRounds(clock).ConfigureServices((context, services) =>
