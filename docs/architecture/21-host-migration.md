@@ -35,7 +35,7 @@ dotnet exec --runtimeconfig SpaceBattle.Http.runtimeconfig.json --additional-dep
 
 ## Совместимость
 
-Пересоберите пакеты с изменёнными контрактами и заново сформируйте профили с контрольными суммами. См. [IBattleTransport и IBattleComposition](15-battle-session.md), [StartRequestSession и IRequestSession](16-addressed-modules.md), [IWorkerCapacity](17-worker-removal.md), [типы остановки](18-stop-migration.md). Правила [игровых областей](19-scoped-commands.md) и [изоляции](20-isolation.md) действуют для всех профилей.
+Пересоберите пакеты с изменёнными контрактами и заново сформируйте профили с контрольными суммами. См. [IBattleTransport и IBattleProfile](15-battle-session.md), [StartRequestSession и IRequestSession](16-addressed-modules.md), [IWorkerCapacity](17-worker-removal.md), [типы остановки](18-stop-migration.md). Правила [игровых областей](19-scoped-commands.md) и [изоляции](20-isolation.md) действуют для всех профилей.
 
 ## Проверка границ
 

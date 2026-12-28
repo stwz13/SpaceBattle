@@ -13,7 +13,7 @@ Set-Location ./shared-host
 dotnet UniversalHost.dll --shared shared.json ./data operator
 ~~~
 
-Threads задаёт число потоков, Capacity ограничивает очередь каждого потока, Replicas задаёт число виртуальных узлов на поток. По умолчанию используется BlockingCommandQueue. Для приоритетных очередей задайте PriorityQueues равным true.
+Threads задаёт число потоков, Capacity ограничивает очередь каждой привязки на потоке, Replicas задаёт число виртуальных узлов на поток. По умолчанию используется BlockingCommandQueue. Для приоритетных очередей задайте PriorityQueues равным true.
 
 ## Путь запроса
 
@@ -68,14 +68,14 @@ dotnet exec --runtimeconfig SpaceBattle.Http.runtimeconfig.json --additional-dep
 
 ## Несколько транспортов
 
-В Transports укажите имя, путь к профилю и аргументы сессии внутри хоста. Например, в каталоге публикации можно использовать один пакет для двух HTTP-сессий. Каждой нужен свободный порт и отдельные пути файловых хранилищ. Для независимых окружений задайте также разные ключи, адреса узлов и параметры остальных подключённых модулей.
+В HostedInstances укажите имя, путь к профилю и аргументы сессии внутри хоста. Например, в каталоге публикации можно использовать один пакет для двух HTTP-сессий. Каждой нужен свободный порт и отдельные пути файловых хранилищ. Для независимых окружений задайте также разные ключи, адреса узлов и параметры остальных подключённых модулей.
 
 ~~~json
 {
   "Threads": 2,
   "Capacity": 1024,
   "Applications": {},
-  "Transports": {
+  "HostedInstances": {
     "east": {
       "Profile": "modules/server.json",
       "Arguments": ["--urls", "http://127.0.0.1:5080", "--Server:Snapshots:SnapshotPath", "./data/east.json"]
@@ -96,7 +96,7 @@ dotnet exec --runtimeconfig SpaceBattle.Http.runtimeconfig.json --additional-dep
 
 Имя Transport выбирает сессию, её набор команд и проверку доступа. Внутри сессии Target указывает экземпляр. Для именованного транспорта флаг Hosted не нужен. Пустое имя оставляет маршрут по умолчанию. Остановленная сессия отклоняет запросы. Запрос с неизвестным именем завершается ошибкой без перенаправления. В общем режиме завершение отдельной сессии не закрывает остальные. Чтобы завершить хост, закройте стандартный ввод.
 
-Для подключения другого транспорта реализуйте IApplicationInstance и верните IServerSession. Зарегистрируйте поставщика в IApplicationModule. Хост создаёт отдельную область сервисов для каждого профиля. При ошибке активации освобождаются все уже открытые сессии. Код пакетов выполняется в одном процессе. Статические поля и переменные окружения общие, поэтому храните состояние в области сессии.
+Для подключения транспорта к работающей сессии зарегистрируйте ISessionTransport<SessionAccess> и добавьте его профиль в Transports. [Пример и миграция](architecture/23-transports.md). Хост создаёт отдельную область сервисов для каждого профиля. При ошибке активации освобождаются все уже открытые сессии. Код пакетов выполняется в одном процессе. Статические поля и переменные окружения общие, поэтому храните состояние в области сессии.
 
 ## Управление
 
@@ -134,7 +134,7 @@ dotnet exec --runtimeconfig SpaceBattle.Http.runtimeconfig.json --additional-dep
 
 ## Точки расширения
 
-- IApplicationInstance открывает IServerSession. SpaceBattleServer использует этот контракт и для --serve, и для --shared. В общем режиме SharedWorkerExtension подключает приложение через IWorkerHost.Attach с его обработчиком ошибок.
+- IApplicationInstance открывает IServerSession. SpaceBattleApplication использует этот контракт и для --serve, и для --shared. В общем режиме SharedWorkerExtension подключает приложение через IWorkerHost.Attach с его обработчиком ошибок.
 - IWorkPool отделяет SharedDispatch от выбора потока. ServerWorkPool использует существующий IConsistentHashRing. WorkerCall передаёт результат или исключение вызывающей стороне.
 - SharedComposition собирает профили через ProfileBuilder. InstanceRegistry отклоняет повтор адреса или псевдонима. ResourceGroup владеет открытыми ресурсами.
 - IInstanceMaintenance объединяет управление снимками и переносом. BattleMaintenance и JournalMaintenance сохраняют свои форматы. AuthorizedMaintenance проверяет полномочия при обращении к игровому серверу.
@@ -142,7 +142,7 @@ dotnet exec --runtimeconfig SpaceBattle.Http.runtimeconfig.json --additional-dep
 
 ## Как подключить модуль
 
-1. Реализуйте IApplicationModule.Configure и зарегистрируйте IApplicationInstance в IoC профиля. Для приложения с журналом достаточно зарегистрировать IApplication и именованные операции. JournalApplication адаптирует их к тому же контракту запуска.
+1. Реализуйте IApplicationModule.Configure и зарегистрируйте IApplicationInstance в IoC профиля. Для приложения с журналом достаточно зарегистрировать IApplication и именованные операции. Для адресуемого пакета без журнала зарегистрируйте StartRequestSession. Сборка профиля с моделью IApplication автоматически подключает JournalModule.
 2. В StartAsync примите IWorkerHost и верните IServerSession. Передавайте команды через назначенную сервером цель. Приложение владеет состоянием и обработкой собственных ошибок. Выбор рабочего потока и остановка пула остаются за хостом.
 3. Для одного приложения используйте --serve с секцией Workers. Для нескольких приложений используйте --shared с параметрами пула в корне профиля.
 4. При завершении подайте сигнал Stopping и освободите ресурсы сессии. При переходе со старого Run перенесите запуск в StartAsync и пересоберите пакет.
@@ -170,7 +170,7 @@ dotnet exec --runtimeconfig SpaceBattle.Http.runtimeconfig.json --additional-dep
 
 Сервер получает разрешение на изменение размещения у активных сессий. При незавершённом подтверждении межсерверного переноса игра блокирует операцию. Разрешения освобождаются в обратном порядке. При успешном запуске перебалансировки каждая игра, у которой меняется назначение, переезжает через снимок. При ошибке переноса отдельная партия отменяет свой переход. Уже состоявшиеся перемещения других партий сохраняются.
 
-Обе команды доступны только в локальной консоли оператора. В HTTP API и дочерних транспортах этих команд нет. В --serve консоль управления не открывается.
+Для удаления работника используйте `{"Target":"Thread-1","Operation":"remove-worker"}`. Все три команды доступны только в локальной консоли оператора. В HTTP API и дочерних транспортах этих команд нет. В --serve консоль управления не открывается.
 
 ## Кто владеет ресурсами
 
@@ -181,18 +181,18 @@ UniversalHost → WorkerHostBuilder → WorkerHost → Server → ServerThread
                                      ↓
                          IApplicationInstance
                                      ↓
-                            SpaceBattleServer
+                            SpaceBattleApplication
                              ├─ SharedWorkerExtension → IApplicationBinding
-                             └─ IBattleTransport → HttpBattleTransport
+                             └─ IBattleProfile → BattleSetup → IBattleTransport
 ~~~
 
 WorkerFactories задаёт заменяемые фабрики потоков, очередей и планировщиков. Приложение получает IWorkerHost через WorkerAccess. Управление пулом остаётся у хоста. При мягкой остановке сессия принимает продолжение уже начатой работы, пока есть незавершённые команды. При жёсткой остановке новые продолжения отклоняются и остальные приложения продолжают работать.
 
-Внешним интеграциям нужно передать IExecutionRegistration первым аргументом ServerComposition.Create. У HTTP-адаптера нет резервного конструктора сервера. Для замены транспорта зарегистрируйте реализацию IBattleTransport в модуле приложения. Открытый канал возвращает IBattleEndpoint для завершения и переноса. Пользовательские реализации IApplicationBinding должны поддержать RegisterPlacement. Собственные фабрики потоков настраиваются через WorkerHostBuilder.Factories вместо ServerExtensionRegistration.
+Внешним интеграциям нужно передать IExecutionRegistration первым аргументом BattleComposition.Create. У HTTP-адаптера нет резервного конструктора сервера. Для замены транспорта зарегистрируйте реализацию IBattleTransport в модуле приложения. OpenAsync принимает BattleAccess и возвращает IAsyncDisposable для закрытия слушателя. Пользовательские реализации IApplicationBinding должны поддержать RegisterPlacement. Собственные фабрики потоков настраиваются через WorkerHostBuilder.Factories вместо BattleExtensionRegistration.
 
 ## Граница сервера и игры
 
-[Инструкция запуска](universal-spacebattle.md) описывает публикацию в новый каталог. Единственная точка входа для SpaceBattle — UniversalHost. В профиле modules/server.json поле Application указывает на Applications.SpaceBattle, а Packages подключает Transports.SpaceBattleHttp. Модуль транспорта регистрирует IBattleTransport. Библиотека SpaceBattle.Http предоставляет маршруты и управление HTTP. При замене пакетов обновите их версии и контрольные суммы в профиле.
+[Инструкция запуска](universal-spacebattle.md) описывает публикацию в новый каталог. Единственная точка входа для SpaceBattle — UniversalHost. В профиле modules/server.json поле Application указывает на Applications.SpaceBattle, а Packages подключает Transports.SpaceBattleHttp. Модуль HTTP регистрирует IBattleProfile, который подключает адаптер к игровой сессии. Библиотека SpaceBattle.Http предоставляет маршруты и управление HTTP. При замене пакетов обновите их версии и контрольные суммы в профиле.
 
 В режиме --serve профиль публикации задаёт следующий пул.
 
@@ -202,4 +202,4 @@ WorkerFactories задаёт заменяемые фабрики потоков,
 
 При переходе со старой конфигурации перенесите Server.Threads.ThreadCount в Workers.Threads, Server.Queues.InboxCapacity в Workers.Capacity, Server.Placement.RingReplicas в Workers.Replicas и Server.Queues.PriorityQueues в Workers.PriorityQueues. Чтобы сохранить прежний приоритетный режим, задайте true явно. Если буфер переноса тоже должен иметь прежний размер, задайте его отдельно в appsettings.json через Server.Transfers.BufferCapacity.
 
-WorkerHost использует WorkerPlacement для добавления потоков и перераспределения работы. WorkerAdministration существует только в тестах низкоуровневой топологии. Игра предоставляет аренду размещения через GamePlacement для согласования переноса. IBattleBinding передаёт транспорту настройки пула и регистрацию исполнения. ServerApplication делегирует запуск и остановку игровой сессии, восстановление и сохранение снимков реализации IGameSession. GameRuntime обслуживает партии без команд управления потоками.
+WorkerHost использует WorkerPlacement для добавления потоков и перераспределения работы. WorkerAdministration существует только в тестах низкоуровневой топологии. Игра предоставляет аренду размещения через GamePlacement для согласования переноса. IBattleBinding передаёт профилю настройки пула и регистрацию исполнения. BattleApplication делегирует запуск и остановку игровой сессии, восстановление и сохранение снимков реализации IGameSession. GameRuntime обслуживает партии без команд управления потоками.

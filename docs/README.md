@@ -125,3 +125,5 @@ InterpretMessageCommand → [проверка прав игрока] → [пол
 [Миграция игровых контрактов после #249](architecture/22-application-contracts.md)
 
 [Подключение транспортов в общем профиле](architecture/23-transports.md)
+
+[Проверка границ, схема запуска и ограничения](architecture/24-boundary-review.md)

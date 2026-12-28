@@ -35,7 +35,7 @@ dotnet exec --runtimeconfig SpaceBattle.Http.runtimeconfig.json --additional-dep
 
 HostedProfile открывает профиль, создаёт сервер по секции Workers и собирает модули через ProfileBuilder. Модуль регистрирует IApplicationInstance с Lifetime.Process. Хост передаёт в StartAsync сервер и аргументы, ожидает сигнал Stopping и освобождает сессию, область процесса, сервер и пакеты в обратном порядке.
 
-SpaceBattleServer адаптирует штатную точку входа SpaceBattle.Http. Сервер работает в процессе UniversalHost и сохраняет свой жизненный цикл, игровой IoC, правила, снимки и HTTP API. Журнал отдельных команд IApplication в этом режиме не ведётся. Tenant, Instance и Owner из общего формата установки не задают права игроков или владельца партии. Ledger и Tickets поставляются только как тестовые проекты в PluginFixtures.
+SpaceBattleApplication создаёт игру через BattleSetup и запускает сессию в UniversalHost. Профиль HTTP подключает маршруты только после запуска игры. Профиль local.json работает без HTTP. Журнал отдельных команд IApplication в этом режиме не ведётся. Tenant, Instance и Owner из общего формата установки не задают права игроков или владельца партии. Ledger и Tickets поставляются только как тестовые проекты в PluginFixtures.
 
 Используйте доверенный каталог публикации. modules/server.json фиксирует имя, версию и SHA-256 адаптера. Эта проверка не охватывает все DLL сервера и настройки. После изменения сборки повторите публикацию в новый каталог.
 
