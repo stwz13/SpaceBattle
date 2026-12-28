@@ -3,11 +3,11 @@ namespace SpaceBattle.Lib;
 public class GameRunner : IGameRunner
 {
     private readonly IGame _game;
-    private readonly IServerThread _thread;
+    private readonly ICommandTarget _thread;
     private readonly Func<bool>? _canRun;
     private bool _scheduled;
 
-    public GameRunner(IGame game, IServerThread thread, Func<bool>? canRun = null)
+    public GameRunner(IGame game, ICommandTarget thread, Func<bool>? canRun = null)
     {
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(thread);

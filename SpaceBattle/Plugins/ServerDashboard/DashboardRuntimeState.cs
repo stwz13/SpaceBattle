@@ -11,7 +11,7 @@ internal static class DashboardRuntimeState
         [TaskStatus.Canceled] = "Stopped"
     };
 
-    public static string Worker(IServerThread thread, Task? completion)
+    public static string Worker(ICommandTarget thread, Task? completion)
     {
         if (completion is null) return "Created";
         return CompletedWorkers.GetValueOrDefault(completion.Status) ?? (thread.IsStopping ? "Stopping" : "Running");

@@ -3,10 +3,10 @@ namespace SpaceBattle.Lib;
 public class GameHost : IGameHost
 {
     private readonly IGameRunner _runner;
-    private readonly IServerThread _thread;
+    private readonly ICommandTarget _thread;
     private readonly IMessageInterpreter _interpreter;
 
-    public GameHost(IGameRunner runner, IServerThread thread, IMessageInterpreter interpreter)
+    public GameHost(IGameRunner runner, ICommandTarget thread, IMessageInterpreter interpreter)
     {
         ArgumentNullException.ThrowIfNull(runner);
         ArgumentNullException.ThrowIfNull(thread);

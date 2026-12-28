@@ -1,13 +1,13 @@
 namespace SpaceBattle.Lib;
 
-public sealed partial class GameRuntime(IServer server, IManagedGameRegistry registry,
+public sealed partial class GameRuntime(IExecutionRuntime server, IManagedGameRegistry registry,
     IGameLifecycle games, IServerSnapshots snapshots) : IGameRuntime
 {
     private readonly IManagedGameRegistry _registry = registry ?? throw new ArgumentNullException(nameof(registry));
     private readonly IGameLifecycle _games = games ?? throw new ArgumentNullException(nameof(games));
     private readonly IServerSnapshots _snapshots = snapshots ?? throw new ArgumentNullException(nameof(snapshots));
 
-    public GameRuntime(IServer server, IManagedGameRegistry registry, IGameLifecycle games, IServerSnapshots snapshots,
+    public GameRuntime(IExecutionRuntime server, IManagedGameRegistry registry, IGameLifecycle games, IServerSnapshots snapshots,
         IGameTransferService transfers, IGameRebalanceService rebalancing, IThreadRemoval threadRemoval)
         : this(server, registry, games, snapshots)
     {
@@ -16,7 +16,7 @@ public sealed partial class GameRuntime(IServer server, IManagedGameRegistry reg
         ThreadRemoval = threadRemoval ?? throw new ArgumentNullException(nameof(threadRemoval));
     }
 
-    public IServer Server { get; } = server ?? throw new ArgumentNullException(nameof(server));
+    public IExecutionRuntime Server { get; } = server ?? throw new ArgumentNullException(nameof(server));
     public IReadOnlyCollection<IManagedGameHost> Games => _registry.Games;
     public IGameHost Find(string id) => _registry.Find(id);
     public void Add(string id, IGameHost host) => _registry.Add(id, host);

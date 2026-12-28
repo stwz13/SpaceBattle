@@ -30,7 +30,7 @@ public class RegisterIoCDependencyServer : ICommand
         Bind(server);
     }
 
-    internal static void Bind(IServer server)
+    internal static void Bind(IExecutionLifetime server)
     {
         Register(ServerDependencies.Instance, args => Checked(args, server));
         Register(ServerDependencies.Start, args => Checked(args, new StartServerCommand(server)));

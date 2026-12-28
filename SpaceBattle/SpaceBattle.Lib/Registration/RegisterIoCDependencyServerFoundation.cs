@@ -13,6 +13,16 @@ public sealed class RegisterIoCDependencyServerFoundation(ThreadOptions threads,
         new RegisterIoCDependencyGame { CreateQueue = Extensions?.GameQueues ?? (() => new GameQueue()) }.Execute();
         var handler = new DeferredExceptionHandler();
         IoCRegistrar.Register(ServerThreadDependencies.ExceptionHandler, _ => handler);
+        new RegisterIoCDependencyGameRunner { Factory = Extensions?.GameRunners ?? new GameRunnerFactory() }.Execute();
+        new RegisterIoCDependencyMessages().Execute();
+        if (Extensions?.Workers is { } workers)
+        {
+            var execution = workers.Attach(handler);
+            RegisterIoCDependencyServer.Bind(execution);
+            IoCRegistrar.Register(RoutingDependencies.Ring, _ => execution);
+            IoCRegistrar.Register(RoutingDependencies.Thread, args => execution.Find((string)args[0]));
+            return;
+        }
         if (queues.PriorityQueues)
             new RegisterIoCDependencyPriorityThreads(queues.InboxCapacity)
             {
@@ -27,15 +37,7 @@ public sealed class RegisterIoCDependencyServerFoundation(ThreadOptions threads,
                 Scheduler = Extensions?.ThreadSchedulers,
                 LoopFactory = Extensions?.ThreadLoops
             }.Execute();
-        new RegisterIoCDependencyGameRunner { Factory = Extensions?.GameRunners ?? new GameRunnerFactory() }.Execute();
-        new RegisterIoCDependencyMessages().Execute();
         new RegisterIoCDependencyRouting(placement.RingReplicas).Execute();
-        if (Extensions?.Workers is { } workers)
-        {
-            var routes = App.Ioc.Resolve<IConsistentHashRing<IServerThread>>(RoutingDependencies.Ring);
-            RegisterIoCDependencyServer.Bind(workers.Attach(handler, routes));
-            return;
-        }
         new RegisterIoCDependencyServer(threads.ThreadCount)
         {
             TopologyFactory = Extensions?.ThreadTopology,

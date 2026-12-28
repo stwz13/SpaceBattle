@@ -8,7 +8,7 @@ public sealed class RegisterIoCDependencyThreadRemoval : ICommand
     {
         var runtime = Ioc.Resolve<GameRuntime>(RuntimeDependencies.Games);
         var rebalancing = runtime.Rebalancing ?? throw new InvalidOperationException("Register rebalancing before thread removal.");
-        runtime.ThreadRemoval = new ThreadRemovalService(runtime.Server, rebalancing,
+        runtime.ThreadRemoval = new ThreadRemovalService(Ioc.Resolve<IServerThreadRemoval>(ServerDependencies.Instance), rebalancing,
             Ioc.Resolve<SemaphoreSlim>(RuntimeServiceDependencies.Lifecycle));
         IoCRegistrar.Register(RuntimeDependencies.RemoveThread, args => args is [string id]
             ? runtime.RemoveThread(id) : throw new ArgumentException("Expected a thread id."));

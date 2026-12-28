@@ -2,9 +2,9 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Http;
 
-internal sealed class ServerStopLifecycle(Func<IServer> server) : IHostedLifecycleService
+internal sealed class ServerStopLifecycle(Func<IExecutionLifetime> server) : IHostedLifecycleService
 {
-    private readonly Func<IServer> _server = server ?? throw new ArgumentNullException(nameof(server));
+    private readonly Func<IExecutionLifetime> _server = server ?? throw new ArgumentNullException(nameof(server));
     private readonly object _gate = new();
     private ServerStopMode? _mode;
     private Task? _hardStop;

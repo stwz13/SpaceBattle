@@ -3,12 +3,12 @@ namespace SpaceBattle.Lib;
 public sealed class BoundedLoadRouter<TNode> : IRouter<TNode>
     where TNode : class
 {
-    private readonly IConsistentHashRing<TNode> _ring;
+    private readonly IRouteLookup<TNode> _ring;
     private readonly ILoadMeter<TNode> _meter;
     private readonly double _tolerance;
     private readonly int _probes;
 
-    public BoundedLoadRouter(IConsistentHashRing<TNode> ring, ILoadMeter<TNode> meter, double tolerance, int probes)
+    public BoundedLoadRouter(IRouteLookup<TNode> ring, ILoadMeter<TNode> meter, double tolerance, int probes)
     {
         ArgumentNullException.ThrowIfNull(ring);
         ArgumentNullException.ThrowIfNull(meter);

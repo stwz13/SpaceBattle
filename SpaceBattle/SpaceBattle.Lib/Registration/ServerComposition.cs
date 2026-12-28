@@ -42,6 +42,7 @@ public static class ServerComposition
             new RegisterIoCDependencyServerFoundation(options.Threads, options.Queues, options.Placement, options.Scheduling) { Extensions = extensions }.Execute();
             new RegisterIoCDependencyServerRuntime(options.World, options.Queues, options.Placement, admission)
             {
+                OwnsTopology = extensions.Workers is null,
                 Input = input,
                 SnapshotWriter = snapshotWriter,
                 CommandSnapshotCodecFactory = extensions.CommandSnapshotCodecFactory

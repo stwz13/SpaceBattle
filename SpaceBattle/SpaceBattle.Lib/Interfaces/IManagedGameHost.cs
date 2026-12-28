@@ -3,7 +3,7 @@ namespace SpaceBattle.Lib;
 public partial interface IManagedGameHost : IGameHost
 {
     string Id { get; }
-    IServerThread Thread { get; }
+    ICommandTarget Thread { get; }
     GameHostState State { get; }
     IManagedGame Game { get; }
     IGameRunner Runner { get; }

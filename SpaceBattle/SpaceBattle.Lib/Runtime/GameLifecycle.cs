@@ -1,14 +1,14 @@
 namespace SpaceBattle.Lib;
 
 public sealed class GameLifecycle(IServerAvailability server, IManagedGameRegistry games, SemaphoreSlim lifecycle,
-    Func<string, IManagedGame> create, Func<IManagedGame, IServerThread?, IManagedGameHost> hostFactory)
+    Func<string, IManagedGame> create, Func<IManagedGame, ICommandTarget?, IManagedGameHost> hostFactory)
     : IGameLifecycle, IGameStarter
 {
     private readonly IServerAvailability _server = server ?? throw new ArgumentNullException(nameof(server));
     private readonly IManagedGameRegistry _games = games ?? throw new ArgumentNullException(nameof(games));
     private readonly SemaphoreSlim _lifecycle = lifecycle ?? throw new ArgumentNullException(nameof(lifecycle));
     private readonly Func<string, IManagedGame> _create = create ?? throw new ArgumentNullException(nameof(create));
-    private readonly Func<IManagedGame, IServerThread?, IManagedGameHost> _hostFactory =
+    private readonly Func<IManagedGame, ICommandTarget?, IManagedGameHost> _hostFactory =
         hostFactory ?? throw new ArgumentNullException(nameof(hostFactory));
 
     public IManagedGameHost Start(string id) => Start(_create(id));

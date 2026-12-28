@@ -2,6 +2,7 @@ namespace SpaceBattle.Lib;
 
 public sealed class RegisterIoCDependencyServerRuntime(WorldOptions world, QueueOptions queues, PlacementOptions placement) : ICommand
 {
+    internal bool OwnsTopology { get; init; } = true;
     internal IGameInputFacade Input { get; init; } = GameInputFacade.Default;
     internal IGameSnapshotFormatWriter? SnapshotWriter { get; init; }
     internal Func<IReadOnlyList<ICommandSerializer>, ICommandSnapshotCodec>? CommandSnapshotCodecFactory { get; init; }
@@ -24,8 +25,9 @@ public sealed class RegisterIoCDependencyServerRuntime(WorldOptions world, Queue
         new RegisterIoCDependencyItemKindDefinitions(world.ItemKindDefinitionsPath, world.ItemKinds).Execute();
         new RegisterIoCDependencyManagedGames { Admission = _admission }.Execute();
         new RegisterIoCDependencyGameTransfer(queues.InboxCapacity).Execute();
-        new RegisterIoCDependencyRebalancing().Execute();
         if (placement.LoadTolerance is { } tolerance) new RegisterIoCDependencyBoundedLoadRouting(tolerance, placement.LoadProbes).Execute();
+        if (!OwnsTopology) return;
+        new RegisterIoCDependencyRebalancing().Execute();
         new RegisterIoCDependencyThreadRemoval().Execute();
     }
 }

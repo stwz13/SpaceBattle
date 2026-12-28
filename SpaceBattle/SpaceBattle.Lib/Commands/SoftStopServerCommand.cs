@@ -2,9 +2,9 @@ namespace SpaceBattle.Lib;
 
 public class SoftStopServerCommand : ICommand
 {
-    private readonly IServer _server;
+    private readonly IExecutionLifetime _server;
 
-    public SoftStopServerCommand(IServer server)
+    public SoftStopServerCommand(IExecutionLifetime server)
     {
         ArgumentNullException.ThrowIfNull(server);
         _server = server;
