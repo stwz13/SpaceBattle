@@ -1,12 +1,17 @@
 using Platform.Contracts;
 using Platform.Loader;
 
-public sealed class InstallationPackages : IDisposable
+public sealed class InstallationPackages : IDisposable, IContractResolver
 {
     private readonly ContractCatalog _contracts = new();
     private readonly List<ApplicationPackage> _packages = [];
     public IEnumerable<IApplicationModule> Modules => _packages.SelectMany(package => package.Modules);
     public string ApplicationId { get; private set; } = null!;
+
+    private static readonly ApplicationReference Runtime = new(typeof(Platform.Runtime.IApplicationInstance).Assembly);
+
+    System.Reflection.Assembly? IContractResolver.Resolve(System.Reflection.AssemblyName name) =>
+        Runtime.Resolve(name) ?? _contracts.Resolve(name);
 
     private InstallationPackages() { }
 
@@ -25,12 +30,10 @@ public sealed class InstallationPackages : IDisposable
         {
             string PathFor(PackageIdentity identity) => Path.Combine(directory, identity.Id + ".dll");
             foreach (var contract in contracts) result._contracts.Add(PathFor(contract), contract);
-            var application = ApplicationPackage.OpenWithContracts(PathFor(profile.Application), profile.Application, result._contracts);
+            var application = ApplicationPackage.OpenWithContracts(PathFor(profile.Application), profile.Application, result);
             result._packages.Add(application);
             foreach (var identity in profile.Identities.Skip(1))
-                result._packages.Add(contracts.Length == 0
-                    ? application.OpenExtension(PathFor(identity), identity)
-                    : application.OpenExtension(PathFor(identity), identity, result._contracts));
+                result._packages.Add(application.OpenExtension(PathFor(identity), identity, result));
             var applicationModules = application.Modules;
             result.ApplicationId = (profile.ApplicationModule is null
                 ? applicationModules.Single()

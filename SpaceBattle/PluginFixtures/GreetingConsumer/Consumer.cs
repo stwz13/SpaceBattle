@@ -1,3 +1,4 @@
+using Platform.Runtime;
 using Greeting.Contracts;
 using Platform.Contracts;
 
@@ -8,5 +9,5 @@ public sealed class Consumer : IApplicationModule
     public string Id => "greeting-consumer";
     public int SdkVersion => 1;
     public void Configure(IModuleRegistration registration) =>
-        registration.Provide<IHostedApplication, Display>(Lifetime.Process);
+        registration.Provide<IApplicationInstance, Display>(Lifetime.Process);
 }

@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Platform.Contracts/Platform.Contracts.csproj" />
+    <ProjectReference Include="../../Platform.Runtime/Platform.Runtime.csproj" />
     <ProjectReference Include="../Greeting.Contracts/Greeting.Contracts.csproj" />
   </ItemGroup>
 </Project>

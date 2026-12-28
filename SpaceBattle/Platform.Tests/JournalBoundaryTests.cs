@@ -23,8 +23,8 @@ public sealed partial class ExecutionTests
     [Fact]
     public void Application_catalogs_require_a_collection_of_operations()
     {
-        Assert.Throws<ArgumentNullException>("operations", () => new Applications.Ledger.Ledger(null!));
-        Assert.Throws<ArgumentNullException>("operations", () => new Applications.Tickets.Tickets(null!));
+        Assert.Throws<ArgumentNullException>("operations", () => new LedgerFixture.Ledger(null!));
+        Assert.Throws<ArgumentNullException>("operations", () => new TicketsFixture.Tickets(null!));
     }
 
     [Fact]
@@ -126,7 +126,7 @@ public sealed partial class ExecutionTests
             Assert.Equal(Failure.InvalidInput, (await api.Invoke("alice", request)).Error);
         Assert.Equal(Failure.UnknownCommand, (await api.Invoke("alice", pay with { Schema = 2 })).Error);
         Assert.Equal(Failure.InvalidInput, (await api.Invoke(" ", pay)).Error);
-        Assert.Equal(Failure.Forbidden, (await api.Invoke("bob", Cmd("GetBalance", new Applications.Ledger.Account("A")))).Error);
+        Assert.Equal(Failure.Forbidden, (await api.Invoke("bob", Cmd("GetBalance", new LedgerFixture.Account("A")))).Error);
         Assert.Equal(Failure.Forbidden, (await api.Invoke("alice", new Request(pay.Id, "GetOperation", "{}"))).Error);
         Assert.Equal(before, Wire.Hash(api.Export("operator")));
     }
@@ -167,7 +167,7 @@ public sealed partial class ExecutionTests
         var store = new MemoryStore();
         await using var api = Start(store);
         await Seed(api);
-        var query = Cmd("GetBalance", new Applications.Ledger.Account("A"));
+        var query = Cmd("GetBalance", new LedgerFixture.Account("A"));
         store.Transact<bool>(Key, journal =>
         {
             journal!.Entries.Add(new Message("alice", query, Wire.Hash(query)));

@@ -1,4 +1,4 @@
-using Applications.Ledger;
+using LedgerFixture;
 using Platform.Contracts;
 
 namespace LedgerPolicyProbe;

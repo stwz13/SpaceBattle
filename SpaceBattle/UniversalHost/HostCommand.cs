@@ -21,33 +21,17 @@ public static class HostCommand
         var path = Path.GetFullPath(args[0]);
         var profile = Wire.Read<Installation>(File.ReadAllText(path));
         using var packages = InstallationPackages.Open(path, profile);
-        var builder = new ProfileBuilder().Add(new JournalStoresModule()).Add(new ExecutionModule()).Add(ManagementProfile.Create());
-        foreach (var module in packages.Modules) builder.Add(module);
-        await using var root = await builder.Build().StartAsync();
-        await ConsoleErrors.WithMappings(root.GetAll<IErrorMapper<ConsoleFailure>>(),
-            () => Run(root, new Address(packages.ApplicationId, profile.Tenant, profile.Instance), profile, args));
+        await using var workers = profile.Workers.Create();
+        var address = new Address(packages.ApplicationId, profile.Tenant, profile.Instance);
+        IApplicationInstance app = new JournalApplication(address, profile, packages.Modules, args[1], args[2], (context, _) => ReadCommands(context));
+        await using var session = await app.StartAsync(workers, args[3..]);
     }
 
-    private static async Task Run(ProfileScope root, Address address, Installation profile, string[] args)
+    private static async Task ReadCommands(ManagementContext context)
     {
-        var store = root.Get<JournalStores>().Open(args[1]);
-        var subject = args[2];
-        var application = root.Get<IApplication>();
-        var snapshots = new ModuleSnapshots(application, root.GetOptional<IStateCodec>());
-        var access = root.GetOptional<IAccess>() ?? new LocalAccess();
-        var codec = root.GetOptional<ICheckpointCodec>() ?? new JsonCheckpoint();
-        await using var instance = new Instance(root, address, profile.Fingerprint(),
-            profile.Owner, store, access, metrics: root.GetOptional<IMeasurements>());
-        if (args.Length > 3)
-        {
-            root.Get<ManagementCommands>().Execute(args[3],
-                new ManagementContext(instance, subject, snapshots, codec, access, Console.Out), args[4..]);
-            return;
-        }
-        instance.Recover();
         while (Console.ReadLine() is { } line)
         {
-            try { Console.WriteLine(Wire.Write(await instance.Invoke(subject, Wire.Read<Request>(line)))); }
+            try { Console.WriteLine(Wire.Write(await context.Instance.Invoke(context.Subject, Wire.Read<Request>(line)))); }
             catch (System.Text.Json.JsonException) { Console.WriteLine(Wire.Write(new Reply(Guid.NewGuid(), 0, Error: Failure.InvalidInput))); }
         }
     }

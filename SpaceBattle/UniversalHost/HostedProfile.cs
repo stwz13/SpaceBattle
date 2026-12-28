@@ -7,14 +7,18 @@ internal static class HostedProfile
     internal static async Task RunAsync(string profilePath, string[] arguments)
     {
         var path = Path.GetFullPath(profilePath);
-        using var packages = InstallationPackages.Open(path, Wire.Read<Installation>(File.ReadAllText(path)));
+        var profile = Wire.Read<Installation>(File.ReadAllText(path));
+        using var packages = InstallationPackages.Open(path, profile);
+        await using var workers = profile.Workers.Create();
         var builder = new ProfileBuilder();
         foreach (var module in packages.Modules) builder.Add(module);
         await using var root = await builder.Build().StartAsync();
-        await ConsoleErrors.WithMappings(root.GetAll<IErrorMapper<ConsoleFailure>>(), () =>
+        await ConsoleErrors.WithMappings(root.GetAll<IErrorMapper<ConsoleFailure>>(), async () =>
         {
-            root.Get<IHostedApplication>().Run(arguments);
-            return Task.CompletedTask;
+            await using var session = await root.Get<IApplicationInstance>().StartAsync(workers, arguments);
+            var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var registration = session.Stopping.Register(() => stopped.TrySetResult());
+            await stopped.Task;
         });
     }
 }

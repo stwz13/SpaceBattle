@@ -1,8 +1,8 @@
 using Adapters.Execution;
 using Adapters.Extensions;
 using Adapters.Http;
-using Applications.Ledger;
-using Applications.Tickets;
+using LedgerFixture;
+using TicketsFixture;
 using Microsoft.AspNetCore.Http;
 using Platform.Contracts;
 using System.Security.Claims;

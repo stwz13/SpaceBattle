@@ -6,9 +6,9 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../UniversalHost/UniversalHost.csproj" />
-    <ProjectReference Include="../Applications.Ledger/Applications.Ledger.csproj" />
-    <ProjectReference Include="../Applications.Booking/Applications.Booking.csproj" />
-    <ProjectReference Include="../Applications.Tickets/Applications.Tickets.csproj" />
+    <ProjectReference Include="../PluginFixtures/LedgerFixture/LedgerFixture.csproj" />
+    <ProjectReference Include="../PluginFixtures/BookingFixture/BookingFixture.csproj" />
+    <ProjectReference Include="../PluginFixtures/TicketsFixture/TicketsFixture.csproj" />
     <ProjectReference Include="../Adapters.Execution/Adapters.Execution.csproj" />
     <ProjectReference Include="../Adapters.Http/Adapters.Http.csproj" />
     <ProjectReference Include="../Adapters.Extensions/Adapters.Extensions.csproj" />

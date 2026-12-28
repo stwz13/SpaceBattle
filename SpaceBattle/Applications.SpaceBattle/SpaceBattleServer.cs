@@ -6,12 +6,10 @@ using SpaceBattle.Lib;
 
 namespace Applications.SpaceBattle;
 
-public sealed class SpaceBattleServer : IHostedApplication, IApplicationInstance
+public sealed class SpaceBattleServer : IApplicationInstance
 {
     private static string[] HostArguments(string[] arguments) =>
         ["--applicationName", typeof(Program).Assembly.GetName().Name!, .. arguments];
-
-    public void Run(string[] arguments) => Program.Main(HostArguments(arguments));
 
     public async Task<IServerSession> StartAsync(IWorkerHost host, string[] arguments)
     {

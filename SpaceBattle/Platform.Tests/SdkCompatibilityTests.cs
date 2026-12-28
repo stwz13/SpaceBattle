@@ -1,5 +1,5 @@
 using Platform.Contracts;
-using Applications.Booking;
+using BookingFixture;
 
 namespace Platform.Tests;
 

@@ -5,6 +5,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Applications.Ledger/Applications.Ledger.csproj" />
+    <ProjectReference Include="../LedgerFixture/LedgerFixture.csproj" />
   </ItemGroup>
 </Project>
