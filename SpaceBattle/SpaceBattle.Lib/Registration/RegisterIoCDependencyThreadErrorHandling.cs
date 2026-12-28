@@ -15,7 +15,7 @@ public sealed class RegisterIoCDependencyThreadErrorHandling(ILog log) : IComman
             [ErrorAction.StopThread] = stop,
             [ErrorAction.StopGame] = stop
         };
-        Ioc.Resolve<DeferredExceptionHandler>(ServerThreadDependencies.ExceptionHandler).Bind(
+        Ioc.Resolve<DeferredExceptionHandler>(ErrorDependencies.ExecutionHandler).Bind(
             new LoggingExceptionHandler(new ErrorRecovery("server",
                 Ioc.Resolve<IErrorPolicy>(ErrorDependencies.Policy), log, actions)));
     }
