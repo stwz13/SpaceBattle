@@ -11,7 +11,10 @@ public sealed class RegisterIoCDependencyServerPolicies(AuthorizationOptions aut
     {
         new RegisterIoCDependencyPlayerAuthorization(authorization.CommandTargets, authorization.Players,
             authorization.CommandAccessRules.ToDictionary(pair => pair.Key,
-                pair => (IReadOnlyList<IAccessRule>)pair.Value.Select(name => App.Ioc.Resolve<IAccessRule>(AuthenticationDependencies.AccessRule(name))).ToArray())).Execute();
+                pair => (IReadOnlyList<IAccessRule>)pair.Value.Select(name => App.Ioc.Resolve<IAccessRule>(AuthenticationDependencies.AccessRule(name))).ToArray()))
+        {
+            CommandGrants = authorization.CommandGrants
+        }.Execute();
         new RegisterIoCDependencyErrorPolicy(new Dictionary<Type, (ErrorAction, int)>(), output, _recovery).Execute();
         new RegisterIoCDependencyThreadErrorHandling(output).Execute();
     }

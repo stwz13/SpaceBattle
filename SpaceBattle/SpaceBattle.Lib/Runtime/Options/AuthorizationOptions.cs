@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public sealed record AuthorizationOptions
+public sealed partial record AuthorizationOptions
 {
     public string[] AllowedCommands { get; set; } = [];
     public Dictionary<string, string> CommandTargets { get; set; } = [];
@@ -9,6 +9,7 @@ public sealed record AuthorizationOptions
 
     internal AuthorizationOptions Copy() => this with
     {
+        CommandGrants = CommandGrants.ToArray(),
         AllowedCommands = AllowedCommands.ToArray(),
         CommandTargets = CommandTargets.ToDictionary(x => x.Key, x => x.Value, CommandTargets.Comparer),
         Players = Players.ToDictionary(x => x.Key, x => new PlayerAccessOptions { Commands = x.Value.Commands.ToArray(), Items = x.Value.Items.ToArray() }, Players.Comparer),

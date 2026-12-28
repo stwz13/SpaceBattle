@@ -1,0 +1,9 @@
+<Project>
+  <ItemGroup Condition="'$(JwtAuthentication)' != 'false'">
+    <HostPackage Include="PlayerMatchmakingHost" />
+    <AssemblyMetadata Include="SpaceBattle.HostPackage.Matchmaking" Value="PlayerMatchmakingHost.dll" />
+    <AssemblyMetadata Include="SpaceBattle.HostRequires.Matchmaking" Value="PlayerTokens" />
+    <AssemblyMetadata Include="SpaceBattle.HostRequires.Matchmaking" Value="JwtValidation" />
+    <AssemblyMetadata Include="SpaceBattle.HostRequires.Matchmaking" Value="Lobby" />
+  </ItemGroup>
+</Project>

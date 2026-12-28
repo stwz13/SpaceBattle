@@ -5,7 +5,37 @@ on:
     branches: ['**']
 
 jobs:
+  windows-storage-coverage:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Cover Windows account file creation
+        shell: pwsh
+        run: |
+          dotnet build SpaceBattle/SpaceBattle.slnx -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet test SpaceBattle/SpaceBattle.Tests/SpaceBattle.Tests.csproj -c Release --no-build `
+            --filter "FullyQualifiedName~Store_Reports_A_Corrupt_Account_And_Keeps_A_Previous_Registration" `
+            --collect "XPlat Code Coverage" --results-directory windows-coverage `
+            -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:GITHUB_WORKSPACE | Set-Content -Encoding utf8 windows-coverage/source-root.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-storage-coverage
+          path: windows-coverage
+          if-no-files-found: error
+
   build-and-test:
+    needs: windows-storage-coverage
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -95,8 +125,15 @@ jobs:
           python scripts/publish_spacebattle.py "$RUNNER_TEMP/session-games" session
           python SpaceBattle/SpaceBattle.PluginTests/check_game_profiles.py "$RUNNER_TEMP/portable-games" "$RUNNER_TEMP/spacebattle-host" SpaceBattle/SpaceBattle.PluginTests/bin/Release/net10.0 "$RUNNER_TEMP/session-games" SpaceBattle/PluginFixtures/SessionProbe/bin/Release/net10.0/SessionProbe.dll SpaceBattle/PluginFixtures/ScoreProbe/bin/Release/net10.0/profile.json
 
+      - name: Download Windows coverage
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-storage-coverage
+          path: coverage/windows
+
       - name: Merge coverage from all test projects
         run: |
+          python scripts/rebase_coverage_paths.py coverage/windows "$(cat coverage/windows/source-root.txt)"
           dotnet tool install dotnet-reportgenerator-globaltool --version 5.5.11 --tool-path "$RUNNER_TEMP/coverage-tools"
           "$RUNNER_TEMP/coverage-tools/reportgenerator" \
             "-reports:coverage/**/coverage.opencover.xml" \

@@ -5,13 +5,16 @@ public sealed class PlayerCommandRules(IPlayerCommandPermissions permissions, IT
     IPlayerItemPermissions items,
     IReadOnlyDictionary<string, IReadOnlyList<IAccessRule>> commandRules) : IPlayerCommandRules
 {
+    public IReadOnlyList<IPlayerCommandGrant> Grants { private get; init; } = [];
+
     public void Validate(IAuthenticatedMessage message, IItemOwners owners)
     {
-        permissions.Check(message);
+        var granted = Grants.Any(grant => grant.Allows(message));
+        if (!granted) permissions.Check(message);
         if (!commandRules.TryGetValue(message.Command, out var rules))
             throw new UnauthorizedAccessException("The command has no access rules.");
         var itemId = targets.Resolve(message);
-        items.Check(message.PlayerId, itemId);
+        if (!granted) items.Check(message.PlayerId, itemId);
         foreach (var rule in rules) rule.Check(message, itemId, owners);
     }
 }
