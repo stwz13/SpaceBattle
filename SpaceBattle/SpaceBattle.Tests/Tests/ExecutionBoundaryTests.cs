@@ -31,6 +31,17 @@ public sealed class ExecutionBoundaryTests
     }
 
     [Fact]
+    public void Physical_stop_strategies_belong_to_the_platform()
+    {
+        var runtime = typeof(WorkerHost).Assembly;
+        foreach (var type in new[] { typeof(HardStopCommand), typeof(SoftStopCommand),
+            typeof(StopThreadCommand), typeof(IThreadStopControl), typeof(IThreadStopStrategy) })
+            Assert.Same(runtime, type.Assembly);
+        Assert.DoesNotContain(runtime.GetReferencedAssemblies(), a => a.Name == "SpaceBattle.Lib");
+        Assert.Null(typeof(GameRuntime).Assembly.GetType("SpaceBattle.Lib.RegisterIoCDependencyRouting"));
+    }
+
+    [Fact]
     public void Game_contract_does_not_offer_physical_thread_controls()
     {
         var contracts = typeof(IGameRuntime).GetInterfaces().Append(typeof(IGameRuntime));
