@@ -11,6 +11,10 @@ public class RefuelCommand : ICommand
         _source = source ?? throw new ArgumentNullException(nameof(source));
     }
 
+    /// <summary>
+    /// Transfers fuel between the two participants. If either balance write fails,
+    /// both balances retain their original values for participants that honor their setter contracts.
+    /// </summary>
     public void Execute()
     {
         var limit = _source.RefuelAmount;
@@ -19,7 +23,17 @@ public class RefuelCommand : ICommand
             throw new InvalidOperationException("The refuelling limit and fuel reserve cannot be negative.");
 
         var amount = Math.Min(limit, reserve);
-        _target.Fuel = checked(_target.Fuel + amount);
-        _source.FuelReserve = reserve - amount;
+        var fuel = _target.Fuel;
+        _target.Fuel = checked(fuel + amount);
+        try
+        {
+            _source.FuelReserve = reserve - amount;
+        }
+        catch (Exception debitError)
+        {
+            try { _target.Fuel = fuel; }
+            catch (Exception rollbackError) { throw new TransactionRollbackException(debitError, [rollbackError]); }
+            throw;
+        }
     }
 }
