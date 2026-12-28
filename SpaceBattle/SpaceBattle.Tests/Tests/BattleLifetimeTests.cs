@@ -60,9 +60,11 @@ public sealed class BattleLifetimeTests
     public async Task Http_opens_after_application_start()
     {
         await using var workers = new WorkerHost(1, 8, 8);
-        var server = new SpaceBattleApplication([], new HttpBattleTransport());
+        var server = new SpaceBattleApplication([], new HttpBattleProfile());
         await using var session = await server.StartAsync(workers, ["--urls=http://127.0.0.1:0", "--Server:Jwt:Secret=" + AuthenticationTests.Secret]);
         Assert.False(session.Stopping.IsCancellationRequested);
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            session.ForInstance("demo").TransferAsync(Guid.NewGuid(), "missing"));
     }
 
     private sealed class Probe(bool fail = false) : IBattleTransport, IAsyncDisposable
