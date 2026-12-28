@@ -3,18 +3,14 @@ using Platform.Contracts;
 using Platform.Runtime;
 
 /// <summary>Adapts a state model and its named operations to the host lifecycle.</summary>
-internal sealed class JournalApplication(Address address, Installation settings, IEnumerable<IApplicationModule> modules,
-    string data, string subject, Func<ManagementContext, Task> ready) : IApplicationInstance
+internal sealed class JournalApplication(Address address, Installation settings,
+    string data, string subject, Func<ManagementContext, Task> ready)
 {
-    public async Task<IServerSession> StartAsync(IWorkerHost host, string[] arguments)
+    public async Task<IRequestSession> StartAsync(ProfileScope scope, IWorkerHost host, string[] arguments)
     {
         var resources = new ResourceGroup();
         try
         {
-            var builder = new ProfileBuilder().Add(new JournalStoresModule())
-                .Add(new SharedExecutionModule(host.Workers, Wire.Write(address))).Add(ManagementProfile.Create());
-            foreach (var module in modules) builder.Add(module);
-            var scope = resources.Own(await builder.Build().StartAsync());
             var context = Open(scope, resources);
             var session = new JournalSession(address.Instance, JournalMaintenance.Create(context), resources,
                 request => context.Instance.Invoke(subject, request, default));

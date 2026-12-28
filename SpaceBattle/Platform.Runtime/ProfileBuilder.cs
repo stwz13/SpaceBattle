@@ -7,6 +7,15 @@ public sealed class ProfileBuilder
 {
     private readonly List<IApplicationModule> _modules = [];
 
+    private readonly List<(Type Contract, IApplicationModule Module)> _conditional = [];
+
+    public ProfileBuilder WhenProvided<T>(IApplicationModule module) where T : class
+    {
+        ArgumentNullException.ThrowIfNull(module);
+        _conditional.Add((typeof(T), module));
+        return this;
+    }
+
     public ProfileBuilder Add(IApplicationModule module)
     {
         ArgumentNullException.ThrowIfNull(module);
@@ -41,6 +50,8 @@ public sealed class ProfileBuilder
             module.Configure(new Registration(module.Id, providers));
         }
         foreach (var module in _modules) Visit(module);
+        var contracts = providers.Select(provider => provider.Contract).ToHashSet();
+        foreach (var entry in _conditional.Where(entry => contracts.Contains(entry.Contract))) Visit(entry.Module);
         return new ApplicationProfile(providers.ToArray(), activator);
     }
 }
