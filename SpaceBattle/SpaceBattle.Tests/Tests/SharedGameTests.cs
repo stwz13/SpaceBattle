@@ -52,6 +52,34 @@ public sealed class SharedGameTests
         await app.Runtime.Server.SoftStop().WaitAsync(TimeSpan.FromSeconds(5));
     }
 
+    [Fact]
+    public async Task Removal_rejects_busy_session_then_preserves_command_order_on_survivor()
+    {
+        await using var workers = new WorkerHost(3, 32, 64);
+        var bridge = new SharedWorkerExtension(new WorkerAccess(workers));
+        var app = ServerComposition.Create(bridge, new ServerOptions(), null, null, null, [bridge],
+            GameInputFacade.Default, null, _ => Mock.Of<IPlayerTokenValidator>());
+        await app.Start();
+        try
+        {
+            var game = app.Runtime.Start("ordered");
+            var target = app.Runtime.Server.Targets.Single(entry => entry.Thread == game.Thread);
+            var seen = new List<int>();
+            await game.Enqueue(() => seen.Add(1));
+            await bridge.Lifecycle.WaitAsync();
+            try { await Assert.ThrowsAsync<ServerOverloadedException>(() => workers.RemoveWorker(target.Id)); }
+            finally { bridge.Lifecycle.Release(); }
+            Assert.Equal(3, app.Runtime.Server.ThreadCount);
+            await game.Enqueue(() => seen.Add(2));
+            Assert.Equal(2, await workers.RemoveWorker(target.Id).WaitAsync(TimeSpan.FromSeconds(5)));
+            var moved = app.Runtime.Games.Single(g => g.Id == "ordered");
+            Assert.NotSame(target.Thread, moved.Thread);
+            await moved.Enqueue(() => seen.Add(3)).WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal([1, 2, 3], seen);
+        }
+        finally { await app.Stop(); }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

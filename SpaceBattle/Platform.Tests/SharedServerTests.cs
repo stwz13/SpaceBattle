@@ -37,6 +37,13 @@ public sealed class SharedServerTests : IExceptionHandler, ICommand
         var key = Enumerable.Range(0, 4096).Select(i => $"key-{i}").First(key => binding.Find(key) == added);
         Assert.Equal(added.ThreadId, await access.Workers.Run(key, () => Environment.CurrentManagedThreadId, default));
         Assert.NotEqual(original.ThreadId, added.ThreadId);
+        var removal = Wire.Write(new SharedRequest(binding.Targets[1].Id, "remove-worker"));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => child.Execute(removal));
+        Assert.Equal(Wire.Write(new { Threads = 1 }), await console.Execute(removal));
+        Assert.Same(original, binding.Find(key));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => owner.RemoveWorker("missing"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => owner.RemoveWorker(binding.Targets[0].Id));
+        Assert.Single(binding.Targets);
         await binding.SoftStop();
     }
 
