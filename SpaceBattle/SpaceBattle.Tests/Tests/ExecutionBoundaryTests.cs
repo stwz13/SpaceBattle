@@ -45,6 +45,35 @@ public sealed class ExecutionBoundaryTests
     }
 
     [Fact]
+    public void Published_http_cannot_construct_start_or_stop_the_game()
+    {
+        var assembly = typeof(HttpApplication).Assembly;
+        Assert.Null(assembly.GetType("SpaceBattle.Http.ServerLifetime"));
+        using var stream = File.OpenRead(assembly.Location);
+        using var image = new PEReader(stream);
+        var metadata = image.GetMetadataReader();
+        var forbidden = new HashSet<(string?, string)>
+        {
+            (typeof(BattleComposition).FullName, nameof(BattleComposition.Create)),
+            (typeof(BattleSetup).FullName, nameof(BattleSetup.Create)),
+            (typeof(BattleApplication).FullName, ".ctor"),
+            (typeof(GameSession).FullName, ".ctor")
+        };
+        foreach (var contract in new[] { typeof(IBattleApplication), typeof(BattleApplication),
+            typeof(IGameSession), typeof(GameSession), typeof(IExecutionLifetime), typeof(IServerLifecycle) })
+            foreach (var operation in new[] { "Start", "Stop", "SoftStop", "HardStop" })
+                forbidden.Add((contract.FullName, operation));
+        foreach (var handle in metadata.MemberReferences)
+        {
+            var member = metadata.GetMemberReference(handle);
+            if (member.Parent.Kind != HandleKind.TypeReference) continue;
+            var type = metadata.GetTypeReference((TypeReferenceHandle)member.Parent);
+            var name = metadata.GetString(type.Namespace) + "." + metadata.GetString(type.Name);
+            Assert.DoesNotContain((name, metadata.GetString(member.Name)), forbidden);
+        }
+    }
+
+    [Fact]
     public void Physical_stop_strategies_belong_to_the_platform()
     {
         var runtime = typeof(WorkerHost).Assembly;

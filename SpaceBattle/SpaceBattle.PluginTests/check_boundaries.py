@@ -44,6 +44,10 @@ def validate_source(project, source):
     if project in {"SpaceBattle.Lib", "Applications.SpaceBattle", "SpaceBattle.Http"}:
         if re.search(r"\bnew\s+(?:[\w.]+[.])?(?:WorkerHost(?:Builder)?|ServerThread(?:Topology)?|Thread|Server)\s*\(", source):
             raise ValueError(f"Independent worker construction in {project}")
+    if project == "UniversalHost" and re.search(r"\(\s*IRequestSession\s*\)|\bIAddressedModule\b", source):
+        raise ValueError("Use a typed session factory before activation")
+    if project == "SpaceBattle.Http" and re.search(r"\b(?:BattleComposition\.Create|new\s+(?:GameSession|BattleApplication))\s*\(", source):
+        raise ValueError("HTTP cannot create the battle session")
     if project in {"Platform.Contracts", "Platform.Runtime", "Platform.Loader", "UniversalHost"}:
         if re.search(r"\bSpaceBattle\.|Messages\.Command\.|Server:Jwt:", source):
             raise ValueError(f"Game dependency in {project}")
@@ -79,6 +83,8 @@ def inventory(root):
 
 if __name__ == "__main__":
     for project, source in (("Applications.SpaceBattle", "new Platform.Runtime.WorkerHost(1, 1, 1)"),
+                            ("UniversalHost", "(IRequestSession)session"),
+                            ("SpaceBattle.Http", "BattleComposition.Create(binding, options)"),
                             ("Platform.Runtime", 'config["Server:Jwt:Secret"]')):
         try:
             validate_source(project, source)

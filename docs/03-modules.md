@@ -149,7 +149,7 @@ BattlePresentationPlugin публикует проекции штатного б
 - `BlockingCommandQueue` — простая FIFO; `PriorityCommandQueue` — по приоритету (`IPrioritizedCommand.Priority`, больше — раньше), внутри приоритета FIFO; `AddFirst` обгоняет всех.
 - `QueueScheduler` — FIFO запланированных игр (не потокобезопасен).
 - `ServerThread` управляет запуском, очередью и остановкой потока. `IServerThreadLoop` отвечает за выполнение очередного шага и опустошение очереди. Приёмник команд в цикле передаёт ошибки в `IExceptionHandler`. `HardStopCommand` и `SoftStopCommand` проверяют, что выполняются потоком, которому предназначены.
-- Ёмкость ящика — `ServerOptions.Queues.InboxCapacity`. Когда поток не может принять сообщение, а также когда игра сейчас не в состоянии `Running` или буфер переноса полон, бросается `ServerOverloadedException` (HTTP 503 с `Retry-After: 1`).
+- Ёмкость ящика — `BattleOptions.Queues.InboxCapacity`. Когда поток не может принять сообщение, а также когда игра сейчас не в состоянии `Running` или буфер переноса полон, бросается `ServerOverloadedException` (HTTP 503 с `Retry-After: 1`).
 - Тесты: `ServerThreadTests`, `ServerThreadRegistrationTests`, `CommandCollectionsTests`, `PriorityQueueTests`.
 
 ### 3.12 Маршрутизация
@@ -298,7 +298,7 @@ HTTP-обработчики пакета `GameLobbyHost` получают `IGame
 
 GameSnapshotService координирует паузу, сохранение и остановку партии. Выбор формата отдельной партии остаётся за IGameSnapshotFormatWriter и IGameInputFacade. Версии разделов модулей описаны в [справочнике IoC](04-ioc-keys.md#версионные-разделы-снимка).
 
-FileSnapshotStore принимает третьим аргументом ISnapshotSetFormat для кодирования всего словаря документов. Два аргумента сохраняют прежний JSON через JsonSnapshotSetFormat. Передайте настроенное хранилище в ServerComposition.Create через snapshots или зарегистрируйте ISnapshotStore в модуле хоста. При замене формата нужен читатель предыдущего файла или перенос данных до запуска. Ошибка кодирования не заменяет прошлую версию файла. MemorySnapshotStore хранит отдельные документы без дополнительной сериализации словаря.
+FileSnapshotStore принимает третьим аргументом ISnapshotSetFormat для кодирования всего словаря документов. Два аргумента сохраняют прежний JSON через JsonSnapshotSetFormat. Передайте настроенное хранилище в BattleComposition.Create через snapshots или зарегистрируйте ISnapshotStore в модуле хоста. При замене формата нужен читатель предыдущего файла или перенос данных до запуска. Ошибка кодирования не заменяет прошлую версию файла. MemorySnapshotStore хранит отдельные документы без дополнительной сериализации словаря.
 
 
 ## Граница между механиками и SpaceBattle.Lib
@@ -348,7 +348,7 @@ MovementPlugin и ShootingPlugin используют именованные п�
 
 Профили demo, full, minimal и portable подключают JwtValidation. Для собственных именованных профилей добавьте `"JwtValidation": {}` в Modules или подключите другой валидатор. Пакет PlayerTokens независимо управляет маршрутом выдачи JWT. Выключение выдачи оставляет проверку входящих запросов включённой.
 
-При создании сервера заданный расширением `UseTokenValidator` имеет приоритет. Если такого расширения нет, HTTP-хост требует единственную `IPlayerTokenValidatorFactory`. Её метод Create вызывается после применения настроек сервера. Отсутствие фабрики или несколько фабрик останавливают запуск. Прямые вызовы прежних перегрузок ServerComposition.Create вне HTTP сохраняют прежнюю совместимость с JWT.
+При создании сервера заданный расширением `UseTokenValidator` имеет приоритет. Если такого расширения нет, HTTP-хост требует единственную `IPlayerTokenValidatorFactory`. Её метод Create вызывается после применения настроек сервера. Отсутствие фабрики или несколько фабрик останавливают запуск. Прямые вызовы прежних перегрузок BattleComposition.Create вне HTTP сохраняют прежнюю совместимость с JWT.
 
 Для поставки без JWT задайте `-p:JwtAuthentication=false` при публикации HTTP-проекта и выберите профиль без JwtValidation и PlayerTokens. Подключите свой IHttpHostModule с проверкой токена. Пример SessionProbe предназначен только для изолированной проверки одной тестовой партии и не входит в поставку.
 

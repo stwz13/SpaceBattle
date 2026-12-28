@@ -76,6 +76,7 @@ jobs:
         run: |
           python scripts/publish_spacebattle.py "$RUNNER_TEMP/spacebattle-host" full
           python SpaceBattle/SpaceBattle.PluginTests/check_published_host.py "$RUNNER_TEMP/spacebattle-host"
+          python SpaceBattle/SpaceBattle.PluginTests/check_session_isolation.py "$RUNNER_TEMP/spacebattle-host"
 
       - name: Test with coverage
         run: |
