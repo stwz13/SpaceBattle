@@ -6,6 +6,8 @@ public sealed class RegisterIoCDependencyPlayerAuthorization(IReadOnlyDictionary
     IReadOnlyDictionary<string, PlayerAccessOptions> players,
     IReadOnlyDictionary<string, IReadOnlyList<IAccessRule>>? configuredRules = null) : ICommand
 {
+    public IReadOnlyList<IPlayerCommandGrant> CommandGrants { private get; init; } = [];
+
     public void Execute()
     {
         if (commandTargets.Any(pair => string.IsNullOrWhiteSpace(pair.Key) || string.IsNullOrWhiteSpace(pair.Value))
@@ -28,7 +30,7 @@ public sealed class RegisterIoCDependencyPlayerAuthorization(IReadOnlyDictionary
             new PlayerCommandPermissions(players.ToDictionary(pair => pair.Key, pair => (IReadOnlySet<string>)pair.Value.Commands.ToHashSet(StringComparer.Ordinal))),
             new TargetItemResolver(commandTargets.ToDictionary()),
             itemPermissions,
-            commandRules);
+            commandRules) { Grants = CommandGrants };
         var owners = new ScopedItemOwners(() => Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage));
         IoCRegistrar.Register(AuthenticationDependencies.CommandRules, _ => rules);
         Ioc.Resolve<IMessageInterpreter>(MessagePipelineDependencies.Decorate, (Func<IMessageInterpreter, IMessageInterpreter>)(inner =>

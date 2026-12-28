@@ -142,6 +142,10 @@ Invoke-RestMethod -Uri "$api/games/duel/result" -Headers $p1 | ConvertTo-Json -D
 
 ## Проверки и покрытие
 
+На Windows тесты файлового журнала и снимков используют `File.Replace` с сохранением метаданных исходного файла. Если ограниченная среда возвращает `UnauthorizedAccessException` при переносе ACL, повторите проверку в отдельной копии с правами Windows, достаточными для этой операции. Перемещение папки временных файлов само по себе этого права не меняет. [File.Replace](https://learn.microsoft.com/en-us/dotnet/api/system.io.file.replace)
+
+CI объединяет OpenCover полного прогона на Linux с проверкой записи файла учётной записи на Windows. Тест исполняет обе реализационные ветки создания файла в их штатных средах. Перед объединением пути к исходникам Windows приводятся к путям Linux-копии, а данные посещения веток сохраняются. [Конфигурация CI](../../.github/workflows/ci.yml)
+
 ```powershell
 dotnet test SpaceBattle/SpaceBattle.slnx -c Release
 dotnet test SpaceBattle/SpaceBattle.slnx -c Release --collect:"XPlat Code Coverage"
