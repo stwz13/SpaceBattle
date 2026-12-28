@@ -99,7 +99,7 @@ public sealed class AdditiveTransactionHttpTests
         await Send(first, FleetOrderCommand.Name, new { id = "atomic", action = "Turn" });
 
         var game = Assert.IsAssignableFrom<IManagedGameHost>(
-            host.Services.GetRequiredService<IServerApplication>().Runtime.Find(GameId));
+            host.Services.GetRequiredService<IBattleApplication>().Runtime.Find(GameId));
         await game.Enqueue(() =>
         {
             var items = Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage);

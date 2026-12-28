@@ -15,7 +15,7 @@ public sealed partial class BattleArchiveHttpTests
         public string? ArchivePath { get; init; }
         public string[] StartupGames { get; init; } = [];
         public IBattleResultStore? ResultStore { get; init; }
-        public IServerApplication Application => Services.GetRequiredService<IServerApplication>();
+        public IBattleApplication Application => Services.GetRequiredService<IBattleApplication>();
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {

@@ -56,7 +56,7 @@ public class TransferRouteBoundaryTests
         var store = new Routes();
         var routes = new GameTransferRoutes(Options, store);
         var runtime = new Mock<IGameRuntime>();
-        var app = Mock.Of<IServerApplication>(s => s.Runtime == runtime.Object);
+        var app = Mock.Of<IBattleApplication>(s => s.Runtime == runtime.Object);
         var game = new Mock<IManagedGameHost>();
         game.SetupGet(g => g.State).Returns(GameHostState.Moving);
         runtime.Setup(r => r.Find("game")).Returns(game.Object);
@@ -77,7 +77,7 @@ public class TransferRouteBoundaryTests
         var store = new Routes();
         var routes = new GameTransferRoutes(Options, store);
         var runtime = new Mock<IGameRuntime>();
-        var app = Mock.Of<IServerApplication>(s => s.Runtime == runtime.Object);
+        var app = Mock.Of<IBattleApplication>(s => s.Runtime == runtime.Object);
         var peers = new Dictionary<string, IRemoteServer> { ["one"] = Mock.Of<IRemoteServer>() };
         runtime.Setup(r => r.Transfer("absent", peers["one"])).ThrowsAsync(new KeyNotFoundException());
         await Assert.ThrowsAsync<KeyNotFoundException>(() => routes.Transfer(app, peers, "absent", "one"));

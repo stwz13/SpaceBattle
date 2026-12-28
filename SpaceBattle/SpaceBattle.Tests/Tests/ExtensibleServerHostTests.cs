@@ -51,7 +51,7 @@ public sealed partial class ExtensibleServerHostTests
         await using (var source = settings.WithWebHostBuilder(builder => builder.ConfigureServices(Compose)))
         {
             using var client = source.CreateClient();
-            var server = source.Services.GetRequiredService<IServerApplication>();
+            var server = source.Services.GetRequiredService<IBattleApplication>();
             Assert.Same(snapshots, server.Store);
             using var accepted = await HttpApiTests.Post(client,
                 """{"gameId":"demo","command":"CreateItem","args":{"kind":"Ship","id":"s","properties":{"Fuel":{"type":"int","value":12},"Owner":{"type":"string","value":"p"}}}}""",
@@ -67,7 +67,7 @@ public sealed partial class ExtensibleServerHostTests
         {
             using var client = destination.CreateClient();
             var host = Assert.IsAssignableFrom<IManagedGameHost>(
-                destination.Services.GetRequiredService<IServerApplication>().Runtime.Find("demo"));
+                destination.Services.GetRequiredService<IBattleApplication>().Runtime.Find("demo"));
             await host.Enqueue(VerifyShip).WaitAsync(Timeout);
         }
 

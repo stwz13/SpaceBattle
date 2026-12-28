@@ -167,7 +167,7 @@ public sealed class GameRuleAdapterHttpTests
         await Submit(second, game, "enemy");
         await Submit(first, game, "ally");
 
-        var runtime = host.Services.GetRequiredService<IServerApplication>().Runtime;
+        var runtime = host.Services.GetRequiredService<IBattleApplication>().Runtime;
         var instance = Assert.IsAssignableFrom<IManagedGameHost>(runtime.Find(game));
         await instance.Enqueue(() =>
         {

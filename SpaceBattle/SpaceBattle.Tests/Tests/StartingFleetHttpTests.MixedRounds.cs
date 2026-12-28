@@ -15,7 +15,7 @@ public sealed partial class StartingFleetHttpTests
         using var player = Player(factory, "p1");
         using var missing = await player.GetAsync($"/games/{GameId}/round");
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
-        var host = factory.ServerApplication.Runtime.Start(GameId);
+        var host = factory.BattleApplication.Runtime.Start(GameId);
         using var unsupported = await player.GetAsync($"/games/{GameId}/round");
         Assert.Equal(HttpStatusCode.NotFound, unsupported.StatusCode);
 

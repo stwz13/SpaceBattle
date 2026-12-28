@@ -358,7 +358,7 @@ public sealed class PluginComposedBattleHttpTests
 
     private sealed class Factory(string scaffoldId = "unconfigured", string? collisionCatalog = null, bool manualTicks = false) : WebApplicationFactory<HttpFixture>
     {
-        public IServerApplication App => Services.GetRequiredService<IServerApplication>();
+        public IBattleApplication App => Services.GetRequiredService<IBattleApplication>();
 
         protected override void ConfigureWebHost(IWebHostBuilder builder) =>
             builder.ConfigureServices(services =>

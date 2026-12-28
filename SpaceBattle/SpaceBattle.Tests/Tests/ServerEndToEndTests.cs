@@ -125,8 +125,8 @@ public class ServerEndToEndTests
         }), token);
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
     }
-    private static Task Barrier(ServerApplication app, string game) => ((ManagedGameHost)app.Runtime.Find(game)).Enqueue(() => { });
-    private static Task AssertFuel(ServerApplication app, string game, int value, string owner) => ((ManagedGameHost)app.Runtime.Find(game)).Enqueue(() =>
+    private static Task Barrier(BattleApplication app, string game) => ((ManagedGameHost)app.Runtime.Find(game)).Enqueue(() => { });
+    private static Task AssertFuel(BattleApplication app, string game, int value, string owner) => ((ManagedGameHost)app.Runtime.Find(game)).Enqueue(() =>
     {
         var item = Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage.Get("ship");
         Assert.Equal(value, item.GetProperty("Fuel"));
@@ -137,7 +137,7 @@ public class ServerEndToEndTests
         IReadOnlyDictionary<string, IRemoteServer>? targets = null, bool restore = false) : WebApplicationFactory<HttpFixture>
     {
         public MemoryLog Log { get; } = new(new ConcurrentQueue<(string, Exception, ErrorAction, int)>());
-        public ServerApplication Application => Services.GetRequiredService<ServerApplication>();
+        public BattleApplication Application => Services.GetRequiredService<BattleApplication>();
         protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureServices(services =>
         {
             var options = new ServerOptions

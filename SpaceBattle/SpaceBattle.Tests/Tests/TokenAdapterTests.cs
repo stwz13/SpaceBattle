@@ -39,7 +39,7 @@ public sealed class TokenAdapterTests
                 Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
                 using var accepted = await HttpApiTests.Post(client, body, token);
                 Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
-                var game = host.Services.GetRequiredService<IServerApplication>().Runtime.Games.Single(g => g.Id == "demo");
+                var game = host.Services.GetRequiredService<IBattleApplication>().Runtime.Games.Single(g => g.Id == "demo");
                 await game.Enqueue(() => { }).WaitAsync(TimeSpan.FromSeconds(10));
             }
             var snapshot = await File.ReadAllTextAsync(path);

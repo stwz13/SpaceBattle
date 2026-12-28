@@ -8,7 +8,7 @@ public static class GameRuleEndpoints
     public static void Map(WebApplication app)
     {
         var routes = app.MapGroup("/games/{id}/rules");
-        routes.MapPost("/lobby", (HttpContext context, string id, IGameRuleRooms rooms, IServerApplication server) =>
+        routes.MapPost("/lobby", (HttpContext context, string id, IGameRuleRooms rooms, IBattleApplication server) =>
             Handle(context, id, server, async player =>
             {
                 var roster = await Body<string[]>(context);
@@ -19,7 +19,7 @@ public static class GameRuleEndpoints
                 rooms.Create(id, player, roster);
                 return Results.StatusCode(StatusCodes.Status201Created);
             }));
-        routes.MapPut("", (HttpContext context, string id, IGameRuleRooms rooms, IServerApplication server, IGameInputFacade input) =>
+        routes.MapPut("", (HttpContext context, string id, IGameRuleRooms rooms, IBattleApplication server, IGameInputFacade input) =>
             Handle(context, id, server, async player =>
             {
                 using var body = new StreamReader(context.Request.Body);
@@ -27,16 +27,16 @@ public static class GameRuleEndpoints
                 var rules = GameInputCompatibility.ToRules(normalized);
                 return Results.Ok(new { revision = rooms.Find(id).Propose(player, rules) });
             }));
-        routes.MapGet("", (HttpContext context, string id, IGameRuleRooms rooms, IServerApplication server) =>
+        routes.MapGet("", (HttpContext context, string id, IGameRuleRooms rooms, IBattleApplication server) =>
             Handle(context, id, server, player => Task.FromResult<IResult>(Results.Ok(rooms.Find(id).ForParticipant(player)))));
         routes.MapPost("/{revision:long}/confirm", (HttpContext context, string id, long revision,
-            IGameRuleRooms rooms, IServerApplication server) => Handle(context, id, server, player =>
+            IGameRuleRooms rooms, IBattleApplication server) => Handle(context, id, server, player =>
             {
                 rooms.Find(id).Confirm(player, revision);
                 return Task.FromResult<IResult>(Results.NoContent());
             }));
         routes.MapPost("/{revision:long}/start", (HttpContext context, string id, long revision,
-            IGameRuleRooms rooms, IServerApplication server) => Handle(context, id, server, player =>
+            IGameRuleRooms rooms, IBattleApplication server) => Handle(context, id, server, player =>
             {
                 rooms.Start(id, player, revision);
                 return Task.FromResult<IResult>(Results.NoContent());
@@ -47,7 +47,7 @@ public static class GameRuleEndpoints
         await JsonSerializer.DeserializeAsync<T>(context.Request.Body, cancellationToken: context.RequestAborted)
             ?? throw new JsonException("Expected a JSON value.");
 
-    internal static async Task<IResult> Handle(HttpContext context, string id, IServerApplication server,
+    internal static async Task<IResult> Handle(HttpContext context, string id, IBattleApplication server,
         Func<string, Task<IResult>> action)
     {
         var identity = await PlayerRequestAuthentication.Authenticate(context, server.Tokens);

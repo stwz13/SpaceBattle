@@ -87,7 +87,7 @@ public class HostDependencyTests
         var runtime = new Mock<IGameRuntime>();
         var remote = Mock.Of<IRemoteServer>();
         var services = new ServiceCollection();
-        services.AddShared(Mock.Of<IServerApplication>(s => s.Runtime == runtime.Object));
+        services.AddShared(Mock.Of<IBattleApplication>(s => s.Runtime == runtime.Object));
         services.AddShared<IReadOnlyDictionary<string, IRemoteServer>>(
             new Dictionary<string, IRemoteServer> { ["peer"] = remote });
         ServerHostComposition.Configure(services);

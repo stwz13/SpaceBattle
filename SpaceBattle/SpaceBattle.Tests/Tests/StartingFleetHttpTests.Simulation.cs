@@ -16,7 +16,7 @@ public sealed partial class StartingFleetHttpTests
         using var invalid = Json("""{"parameters":{"Simulation.TicksPerRound":0}}""");
         using var response = await first.PutAsync(Rules, invalid);
         Assert.Equal(System.Net.HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.DoesNotContain(factory.ServerApplication.Runtime.Games, game => game.Id == GameId);
+        Assert.DoesNotContain(factory.BattleApplication.Runtime.Games, game => game.Id == GameId);
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public sealed partial class StartingFleetHttpTests
         var resumed = new RoundPhysicsLanguage();
         await using var destination = SessionFactory(resumed);
         using var ready = destination.CreateClient();
-        await destination.ServerApplication.Runtime.Restore(store).WaitAsync(deadline.Token);
+        await destination.BattleApplication.Runtime.Restore(store).WaitAsync(deadline.Token);
         await resumed.NextReply(deadline.Token);
         await destination.Game.Execute(() =>
         {

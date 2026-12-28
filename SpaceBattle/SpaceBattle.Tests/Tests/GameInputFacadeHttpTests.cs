@@ -71,7 +71,7 @@ public sealed class GameInputFacadeHttpTests
         });
 
         Assert.Equal(HttpStatusCode.Accepted, created.StatusCode);
-        var game = Game(host.Services.GetRequiredService<IServerApplication>());
+        var game = Game(host.Services.GetRequiredService<IBattleApplication>());
         await game.Enqueue(() => Assert.Equal(alternate,
             Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage).Get("s1").GetProperty("Destroyed")))
             .WaitAsync(Timeout);
@@ -126,7 +126,7 @@ public sealed class GameInputFacadeHttpTests
                 """));
             Assert.Equal(HttpStatusCode.Accepted, created.StatusCode);
             await Rotate(first, format);
-            var application = source.Services.GetRequiredService<IServerApplication>();
+            var application = source.Services.GetRequiredService<IBattleApplication>();
             await Game(application).Enqueue(() => AssertProbe(2)).WaitAsync(Timeout);
 
             var store = new MemorySnapshotStore(new());
@@ -135,7 +135,7 @@ public sealed class GameInputFacadeHttpTests
             await using var targetModel = new ItemKindDefinitionTestHost(folder.FullName);
             await using var target = WithFormats(targetModel);
             using var restored = Player(target, "p1");
-            var targetApplication = target.Services.GetRequiredService<IServerApplication>();
+            var targetApplication = target.Services.GetRequiredService<IBattleApplication>();
             await targetApplication.Runtime.Restore(store).WaitAsync(Timeout);
             await Rotate(restored, format);
             await Game(targetApplication).Enqueue(() =>
@@ -242,7 +242,7 @@ public sealed class GameInputFacadeHttpTests
             """;
         await using var model = new ItemKindDefinitionTestHost(null);
         await using var host = WithFormats(model);
-        var runtime = host.Services.GetRequiredService<IServerApplication>().Runtime;
+        var runtime = host.Services.GetRequiredService<IBattleApplication>().Runtime;
         var store = new MemorySnapshotStore(new());
         store.Save(Match, format == "json" ? snapshot : "#!spacebattle-format " + format + "\n" + Encode(format, snapshot));
 
@@ -252,7 +252,7 @@ public sealed class GameInputFacadeHttpTests
         Assert.Empty(runtime.Games);
     }
 
-    private static IManagedGameHost Game(IServerApplication app) => Assert.IsAssignableFrom<IManagedGameHost>(app.Runtime.Find(Match));
+    private static IManagedGameHost Game(IBattleApplication app) => Assert.IsAssignableFrom<IManagedGameHost>(app.Runtime.Find(Match));
 
     private static void AssertProbe(int direction)
     {

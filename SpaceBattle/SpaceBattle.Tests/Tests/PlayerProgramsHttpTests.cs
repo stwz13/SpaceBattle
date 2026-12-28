@@ -33,7 +33,7 @@ public sealed class PlayerProgramsHttpTests
         using var second = Player(host, "p2");
         await Start(first, second);
         await CreateShip(first, "s1", "p1");
-        var game = Assert.IsAssignableFrom<IManagedGameHost>(host.Services.GetRequiredService<IServerApplication>().Runtime.Find(GameId));
+        var game = Assert.IsAssignableFrom<IManagedGameHost>(host.Services.GetRequiredService<IBattleApplication>().Runtime.Find(GameId));
         await game.Enqueue(() => Assert.Equal("p1",
             Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage).Get("s1").GetProperty("Owner"))).WaitAsync(Timeout);
         await Upload(first, "python", "test", HttpStatusCode.NoContent);
@@ -68,7 +68,7 @@ public sealed class PlayerProgramsHttpTests
         await Start(first, second);
         await Invoke(first, HttpStatusCode.Forbidden);
         await Invoke(second, HttpStatusCode.NotFound);
-        var server = host.Services.GetRequiredService<IServerApplication>();
+        var server = host.Services.GetRequiredService<IBattleApplication>();
         var game = Assert.IsAssignableFrom<IManagedGameHost>(server.Runtime.Find(GameId));
         await CreateShip(first, "s1", "p1");
         await CreateShip(second, "s2", "p2");
@@ -134,7 +134,7 @@ public sealed class PlayerProgramsHttpTests
         using var player = Player(host, "p1");
         using var opponent = Player(host, "p2");
         await Start(player, opponent);
-        var server = host.Services.GetRequiredService<IServerApplication>();
+        var server = host.Services.GetRequiredService<IBattleApplication>();
         var game = Assert.IsAssignableFrom<IManagedGameHost>(server.Runtime.Find(GameId));
         await CreateShip(player, "s1", "p1");
         await game.Enqueue(() => { }).WaitAsync(Timeout);
@@ -155,7 +155,7 @@ public sealed class PlayerProgramsHttpTests
         using var first = Player(host, "p1");
         using var second = Player(host, "p2");
         await Upload(first, "python", "print('null')", HttpStatusCode.NoContent);
-        var server = host.Services.GetRequiredService<IServerApplication>();
+        var server = host.Services.GetRequiredService<IBattleApplication>();
         server.Runtime.Add(GameId, new UnmanagedGame());
         await Invoke(first, HttpStatusCode.NotFound);
         Assert.True(server.Runtime.Remove(GameId));
@@ -174,7 +174,7 @@ public sealed class PlayerProgramsHttpTests
         await using var destination = new Factory();
         using var restored = Player(destination, "p1");
         await Upload(restored, "python", "print('null')", HttpStatusCode.NoContent);
-        var target = destination.Services.GetRequiredService<IServerApplication>();
+        var target = destination.Services.GetRequiredService<IBattleApplication>();
         await target.Runtime.Restore(store).WaitAsync(Timeout);
         await Invoke(restored, HttpStatusCode.Conflict);
         Assert.Empty(destination.Engine.CreateArguments);

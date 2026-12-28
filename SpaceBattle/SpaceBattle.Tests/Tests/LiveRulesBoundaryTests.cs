@@ -62,7 +62,7 @@ public sealed class LiveRulesBoundaryTests
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
-        var server = new Mock<IServerApplication>();
+        var server = new Mock<IBattleApplication>();
         var tokens = new Mock<IPlayerTokenValidator>();
         tokens.Setup(t => t.Validate("valid")).ReturnsAsync(new PlayerIdentity("alice", "game", false));
         server.SetupGet(s => s.Tokens).Returns(tokens.Object);

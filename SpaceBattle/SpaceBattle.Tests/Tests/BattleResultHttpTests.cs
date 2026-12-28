@@ -378,7 +378,7 @@ public sealed partial class BattleResultHttpTests
     private sealed class Factory(int projectileMaxTicks = 100_000, IGameItemFactory? itemFactory = null,
         string? pathPlugin = null) : WebApplicationFactory<HttpFixture>
     {
-        public IServerApplication Application => Services.GetRequiredService<IServerApplication>();
+        public IBattleApplication Application => Services.GetRequiredService<IBattleApplication>();
 
         protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.WithLongRunningBattle()
             .ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>

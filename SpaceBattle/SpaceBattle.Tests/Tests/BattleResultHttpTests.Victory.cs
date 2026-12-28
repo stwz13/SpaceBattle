@@ -37,7 +37,7 @@ public sealed partial class BattleResultHttpTests
         await Ship(second, "two", "p2", 100);
         await Eventually(async () => await Result(first) == expected);
         var store = new MemorySnapshotStore(new());
-        await source.Services.GetRequiredService<IServerApplication>().Runtime.SnapshotAndStop(store).WaitAsync(Timeout);
+        await source.Services.GetRequiredService<IBattleApplication>().Runtime.SnapshotAndStop(store).WaitAsync(Timeout);
 
         var restored = new Mock<IRestorableBattleProgressTracker>();
         var progress = new BattleProgress(false, false, null);
@@ -51,7 +51,7 @@ public sealed partial class BattleResultHttpTests
             registration.RegisterService(VictoryDependencies.Tracker, _ => restored.Object);
         }));
         using var spectator = Player(destination, "p2");
-        var runtime = destination.Services.GetRequiredService<IServerApplication>().Runtime;
+        var runtime = destination.Services.GetRequiredService<IBattleApplication>().Runtime;
         if (failRestore)
         {
             var error = await Assert.ThrowsAsync<FormatException>(() => runtime.Restore(store).WaitAsync(Timeout));

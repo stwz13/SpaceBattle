@@ -146,7 +146,7 @@ public partial class PeerTransferHttpTests
         }
     }
 
-    private sealed class FuelProjection(IServerApplication server) : IHttpGameProjectionFallback
+    private sealed class FuelProjection(IBattleApplication server) : IHttpGameProjectionFallback
     {
         public async Task<IResult?> Read(GamePluginService<Func<PlayerIdentity, JsonObject?>> projection,
             PlayerIdentity player, CancellationToken cancellationToken)

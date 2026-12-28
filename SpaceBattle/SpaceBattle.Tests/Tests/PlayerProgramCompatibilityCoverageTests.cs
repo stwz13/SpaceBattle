@@ -112,7 +112,7 @@ public sealed class PlayerProgramCompatibilityCoverageTests
             Assert.Equal("ship-1", request.RootElement.GetProperty("args").GetProperty("id").GetString());
             return receipt;
         });
-        var server = new Mock<IServerApplication>(MockBehavior.Strict);
+        var server = new Mock<IBattleApplication>(MockBehavior.Strict);
         server.Setup(value => value.Receiver(player)).Returns(receiver.Object);
 
         var game = new PlayerProgramGame(Mock.Of<IProgramTurnReader>(), new ProgramOrderSender(server.Object.Receiver, new FleetProgramOrderMapper()));

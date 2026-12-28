@@ -13,5 +13,5 @@ public interface IBattleComposition
     PreparedBattle Prepare(IBattleBinding binding, string[] arguments, ResourceGroup resources, Action requestStop);
 }
 
-public sealed record PreparedBattle(IServerApplication Application, Func<string, string, Task> Transfer,
+public sealed record PreparedBattle(IBattleApplication Application, Func<string, string, Task> Transfer,
     IEnumerable<IBattleTransport> Transports);

@@ -4,7 +4,7 @@ using SpaceBattle.Lib;
 
 namespace Applications.SpaceBattle;
 
-public sealed class SpaceBattleServer(IBattleTransport[] transports, IBattleComposition? composition = null) : IApplicationInstance
+public sealed class SpaceBattleApplication(IBattleTransport[] transports, IBattleComposition? composition = null) : IApplicationInstance
 {
     private readonly IBattleComposition _composition = composition ?? new LocalBattleComposition();
     private readonly IBattleTransport[] _transports = transports ?? throw new ArgumentNullException(nameof(transports));
@@ -34,7 +34,7 @@ public sealed class SpaceBattleServer(IBattleTransport[] transports, IBattleComp
         }
     }
 
-    private sealed class RunningBattle(IServerApplication application) : IAsyncDisposable
+    private sealed class RunningBattle(IBattleApplication application) : IAsyncDisposable
     {
         public ValueTask DisposeAsync() => new(application.Stop());
     }

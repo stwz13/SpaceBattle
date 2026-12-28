@@ -7,7 +7,7 @@ internal sealed class BattlePlaybackRoutes(BattleHistory history) : IHttpRouteMo
 {
     public void Map(WebApplication app)
     {
-        app.MapGet("/games/{id}/replay", (string id, long? after, HttpContext context, IServerApplication server) =>
+        app.MapGet("/games/{id}/replay", (string id, long? after, HttpContext context, IBattleApplication server) =>
             WithPlayer(id, context, server, player =>
             {
                 var recording = history.Find(id);
@@ -16,7 +16,7 @@ internal sealed class BattlePlaybackRoutes(BattleHistory history) : IHttpRouteMo
                     : Results.StatusCode(StatusCodes.Status403Forbidden);
                 return Task.FromResult(result);
             }));
-        app.MapPost("/games/{id}/abort", (string id, HttpContext context, IServerApplication server) =>
+        app.MapPost("/games/{id}/abort", (string id, HttpContext context, IBattleApplication server) =>
             WithPlayer(id, context, server, async player =>
             {
                 var host = server.Runtime.Games.FirstOrDefault(game => game.Id == id);
@@ -45,7 +45,7 @@ internal sealed class BattlePlaybackRoutes(BattleHistory history) : IHttpRouteMo
         return Results.Accepted();
     }
 
-    private static async Task<IResult> WithPlayer(string id, HttpContext context, IServerApplication server,
+    private static async Task<IResult> WithPlayer(string id, HttpContext context, IBattleApplication server,
         Func<PlayerIdentity, Task<IResult>> action)
     {
         context.Response.Headers.CacheControl = "no-store";

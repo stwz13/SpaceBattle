@@ -13,7 +13,7 @@ public sealed class HttpBattleTransport : IBattleComposition
             services => services.AddShared<IExecutionRegistration>(binding).AddShared<IServerExtension>(binding)
                 .AddShared(binding.Settings).AddShared(new BattleShutdown(requestStop)),
             services => services.Remove(services.Single(s => s.ImplementationType == typeof(ServerLifetime)))));
-        var application = app.Services.GetRequiredService<IServerApplication>();
+        var application = app.Services.GetRequiredService<IBattleApplication>();
         return new PreparedBattle(application, app.Services.GetRequiredService<HttpGameServices>().Transfer,
             [new HttpBattleEndpoint(app)]);
     }

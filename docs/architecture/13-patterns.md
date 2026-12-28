@@ -67,7 +67,7 @@ classDiagram
 
 В универсальном профиле `Provide<T,TImplementation>` связывает контракты и классы, а `ConstructorActivator` создаёт объект по проверенному плану. `ProvideFactory` предназначен для фабрик без зависимостей профиля. Область жизни явно управляет созданным экземпляром.
 
-[Registration.cs](../../SpaceBattle/Platform.Runtime/Registration.cs) · [ActivationPlan.cs](../../SpaceBattle/Platform.Runtime/ActivationPlan.cs) · [ServerComposition.cs](../../SpaceBattle/SpaceBattle.Lib/Registration/ServerComposition.cs).
+[Registration.cs](../../SpaceBattle/Platform.Runtime/Registration.cs) · [ActivationPlan.cs](../../SpaceBattle/Platform.Runtime/ActivationPlan.cs) · [BattleComposition.cs](../../SpaceBattle/SpaceBattle.Lib/Registration/BattleComposition.cs).
 
 **Что проверять:** фабрика создаёт объект с правильными инвариантами в правильной области жизни. Два экземпляра игры имеют раздельное изменяемое состояние. Ошибка активации освобождает уже созданные ресурсы. Подстановку реализации можно провести через регистрацию, сохранив прежние контракты потребителя.
 

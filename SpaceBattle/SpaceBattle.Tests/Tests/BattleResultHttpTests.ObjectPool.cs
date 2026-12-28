@@ -24,7 +24,7 @@ public sealed partial class BattleResultHttpTests
         await Start(first, second);
         await Ship(first, "s1", "p1", 0);
         await Ship(second, "s2", "p2", 100);
-        var runtime = host.Services.GetRequiredService<IServerApplication>().Runtime;
+        var runtime = host.Services.GetRequiredService<IBattleApplication>().Runtime;
         var game = Assert.IsAssignableFrom<IManagedGameHost>(runtime.Find(GameId));
         await game.Enqueue(() =>
         {
@@ -62,7 +62,7 @@ public sealed partial class BattleResultHttpTests
         await Start(first, second);
         await Ship(first, "s1", "p1", 0);
         await Ship(second, "s2", "p2", 1_000_000_000);
-        var runtime = source.Services.GetRequiredService<IServerApplication>().Runtime;
+        var runtime = source.Services.GetRequiredService<IBattleApplication>().Runtime;
         var game = Assert.IsAssignableFrom<IManagedGameHost>(runtime.Find(GameId));
         await game.Enqueue(() =>
         {
@@ -103,7 +103,7 @@ public sealed partial class BattleResultHttpTests
         await using var configured = new Factory();
         await using var host = PoolHost(configured, provider, true);
         using var client = host.CreateClient();
-        var runtime = host.Services.GetRequiredService<IServerApplication>().Runtime;
+        var runtime = host.Services.GetRequiredService<IBattleApplication>().Runtime;
         var first = runtime.Start("first");
         var second = runtime.Start("second");
         await first.Enqueue(() =>

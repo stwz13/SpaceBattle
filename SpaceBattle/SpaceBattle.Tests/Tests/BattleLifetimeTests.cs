@@ -28,7 +28,7 @@ public sealed class BattleLifetimeTests
         await using var workers = new WorkerHost(1, 8, 8);
         var first = new Probe();
         var second = new Probe();
-        var server = new SpaceBattleServer([first, second]);
+        var server = new SpaceBattleApplication([first, second]);
         await using var session = await server.StartAsync(workers, ["demo"]);
         Assert.Same(first.Access, second.Access);
         await first.DisposeAsync();
@@ -41,7 +41,7 @@ public sealed class BattleLifetimeTests
         await session.DisposeAsync();
         Assert.True(second.Closed);
         Assert.Equal(2, workers.AddWorker());
-        Assert.Throws<ArgumentNullException>(() => new SpaceBattleServer(null!));
+        Assert.Throws<ArgumentNullException>(() => new SpaceBattleApplication(null!));
     }
 
     [Fact]
@@ -49,18 +49,18 @@ public sealed class BattleLifetimeTests
     {
         await using var workers = new WorkerHost(1, 8, 8);
         var first = new Probe();
-        var server = new SpaceBattleServer([first, new Probe(true)]);
+        var server = new SpaceBattleApplication([first, new Probe(true)]);
         await Assert.ThrowsAsync<IOException>(() => server.StartAsync(workers, ["demo"]));
         Assert.True(first.Closed);
         await workers.Rebalance().WaitAsync(TimeSpan.FromSeconds(5));
-        await using var retry = await new SpaceBattleServer([]).StartAsync(workers, ["demo"]);
+        await using var retry = await new SpaceBattleApplication([]).StartAsync(workers, ["demo"]);
     }
 
     [Fact]
     public async Task Http_opens_after_application_start()
     {
         await using var workers = new WorkerHost(1, 8, 8);
-        var server = new SpaceBattleServer([], new HttpBattleTransport());
+        var server = new SpaceBattleApplication([], new HttpBattleTransport());
         await using var session = await server.StartAsync(workers, ["--urls=http://127.0.0.1:0", "--Server:Jwt:Secret=" + AuthenticationTests.Secret]);
         Assert.False(session.Stopping.IsCancellationRequested);
     }

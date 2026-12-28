@@ -9,5 +9,5 @@ public sealed class SpaceBattleModule : IApplicationModule
     public int SdkVersion => 1;
 
     public void Configure(IModuleRegistration registration) =>
-        registration.Provide<IApplicationInstance, SpaceBattleServer>(Lifetime.Process);
+        registration.Provide<IApplicationInstance, SpaceBattleApplication>(Lifetime.Process);
 }

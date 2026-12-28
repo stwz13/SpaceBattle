@@ -68,7 +68,7 @@ public sealed class RuntimeDependencyContractsTests
             [lifecycle, new object(), pause, resume], "lifecycle", "gate", "pause", "resume");
         ExtensionDependencyBranchTests.VerifyGuards(nameof(GameSession),
             [Mock.Of<IGameRuntime>(), Mock.Of<ISnapshotStore>(), new ServerOptions()], "runtime", "store", "options");
-        ExtensionDependencyBranchTests.VerifyGuards(nameof(ServerApplication),
+        ExtensionDependencyBranchTests.VerifyGuards(nameof(BattleApplication),
             [Mock.Of<IGameSession>(), Mock.Of<IPlayerTokenValidator>(),
                 (Func<PlayerIdentity, IMessageReceiver>)(_ => Mock.Of<IMessageReceiver>())],
             "session", "tokens", "receiver");

@@ -48,7 +48,7 @@ public sealed class HostModuleCompositionTests
         finally { File.Delete(snapshots); }
     }
 
-    private static async Task<string> ReadModuleValue(IServerApplication server, CancellationToken cancellationToken)
+    private static async Task<string> ReadModuleValue(IBattleApplication server, CancellationToken cancellationToken)
     {
         var game = (IManagedGameHost)server.Runtime.Find(GameId);
         var value = string.Empty;
