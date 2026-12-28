@@ -5,6 +5,7 @@ namespace Platform.Runtime;
 public sealed class WorkerHost : IWorkerHost, IAsyncDisposable, ICommandReceiver
 {
     private readonly IServer _server;
+    private readonly IConsistentHashRing<IServerThread> _routes;
     private readonly int _capacity;
     public IWorkPool Workers { get; }
 
@@ -12,25 +13,20 @@ public sealed class WorkerHost : IWorkerHost, IAsyncDisposable, ICommandReceiver
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(capacity, 1);
         _capacity = capacity;
-        var routes = new ConsistentHashRing<IServerThread>(new FnvHashFunction(), replicas);
-        _server = CreateServer(routes, CreateWorker, threads);
-        Workers = new ServerWorkPool(routes, _server);
+        _routes = new ConsistentHashRing<IServerThread>(new FnvHashFunction(), replicas);
+        _server = new Server(_routes, CreateWorker, worker => new StopWorker(worker.SoftStop),
+            worker => new StopWorker(worker.HardStop), threads);
+        Workers = new ServerWorkPool(_routes, _server);
         _server.Start();
     }
 
-    public IServer Attach(IExceptionHandler errors, IConsistentHashRing<IServerThread> routes)
+    public IApplicationBinding Attach(IExceptionHandler errors)
     {
-        ArgumentNullException.ThrowIfNull(errors);
         _server.EnsureRunning();
-        var pool = _server.Threads;
-        var index = 0;
-        return CreateServer(routes, () => new SessionThread(pool[index++ % pool.Count].Thread, _capacity, errors),
-            pool.Count);
+        var lifetime = new WorkLifetime();
+        var targets = new ApplicationTargets(_server, _routes.Find, lifetime, new SafeThreadCommandReceiver(errors));
+        return new ExecutionBinding(lifetime, targets, targets.Find, targets.StopTarget);
     }
-
-    private static IServer CreateServer(IConsistentHashRing<IServerThread> routes,
-        Func<IServerThread> create, int count) => new Server(routes, create,
-            thread => new StopWorker(thread.SoftStop), thread => new StopWorker(thread.HardStop), count);
 
     private IServerThread CreateWorker()
     {

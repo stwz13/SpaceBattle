@@ -35,13 +35,19 @@ public sealed class SharedServerTests : IExceptionHandler, ICommand
     {
         await using var host = new WorkerHost(1, 8, 4);
         var other = new SharedServerTests();
-        var first = host.Attach(this, new ConsistentHashRing<IServerThread>(new FnvHashFunction(), 4));
-        var second = host.Attach(other, new ConsistentHashRing<IServerThread>(new FnvHashFunction(), 4));
+        var first = host.Attach(this);
+        var second = host.Attach(other);
+        Assert.Throws<InvalidOperationException>(first.EnsureRunning);
         first.Start();
         second.Start();
-        var a = Assert.Single(first.Threads).Thread;
-        var b = Assert.Single(second.Threads).Thread;
-        await Assert.ThrowsAsync<InvalidOperationException>(a.Start);
+        Assert.Throws<InvalidOperationException>(first.Start);
+        var a = first.Find("one");
+        var b = second.Find("two");
+        Assert.Same(a, Assert.Single(first.Targets).Thread);
+        Assert.Equal(1, first.ThreadCount);
+        Assert.True(first.IsRunning);
+        Assert.False(a.IsStopping);
+        Assert.False(a is IServerThread);
         Assert.True(a.TryAdd(this));
         Assert.IsType<IOException>(await _error.Task.WaitAsync(TimeSpan.FromSeconds(5)));
         Assert.False(other._error.Task.IsCompleted);
@@ -50,6 +56,7 @@ public sealed class SharedServerTests : IExceptionHandler, ICommand
         Assert.NotSame(a, b);
         await first.HardStop().WaitAsync(TimeSpan.FromSeconds(5));
         Assert.True(a.IsStopping);
+        Assert.Throws<InvalidOperationException>(() => a.Add(this));
         second.EnsureRunning();
         b.Schedule(other);
         Assert.IsType<IOException>(await other._error.Task.WaitAsync(TimeSpan.FromSeconds(5)));
@@ -58,18 +65,66 @@ public sealed class SharedServerTests : IExceptionHandler, ICommand
     }
 
     [Fact]
-    public async Task Failed_handler_faults_only_the_affected_lane()
+    public async Task Failed_handler_faults_only_the_affected_application()
+    {
+        await using var host = new WorkerHost(1, 8, 4);
+        var app = host.Attach(this);
+        app.Start();
+        var target = app.Find("a");
+        target.Add(this);
+        target.Add(this);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => app.SoftStop().WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.False(target.TryAdd(this));
+        Assert.Equal(1, await host.Workers.Run("test", () => 1, default));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Shutdown_tracks_accepted_commands_and_their_continuations(bool hard)
     {
         await using var host = new WorkerHost(1, 1, 4);
-        var app = host.Attach(this, new ConsistentHashRing<IServerThread>(new FnvHashFunction(), 4));
-        var lane = app.AddThread();
-        lane.Add(this);
-        Assert.False(lane.TryAdd(this));
-        lane.Interrupt(this);
+        var app = host.Attach(this);
         app.Start();
-        var completion = app.Threads.First().Completion!;
-        await Assert.ThrowsAsync<InvalidOperationException>(() => completion.WaitAsync(TimeSpan.FromSeconds(5)));
-        Assert.Equal(1, await host.Workers.Run("test", () => 1, default));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => app.HardStop());
+        var target = app.Find("game");
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release = new ManualResetEventSlim();
+        var count = 0;
+        var next = new SharedCallback(() => count++);
+        target.Add(new SharedCallback(() =>
+        {
+            entered.SetResult();
+            release.Wait(TimeSpan.FromSeconds(5));
+            target.Schedule(next);
+        }));
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(target.TryAdd(next));
+        Assert.False(target.TryAdd(next));
+        var stopped = hard ? app.HardStop() : app.SoftStop();
+        Assert.False(stopped.IsCompleted);
+        Assert.False(target.TryAdd(next));
+        release.Set();
+        await stopped.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(hard ? 0 : 2, count);
+        await app.SoftStop();
+    }
+
+    [Fact]
+    public async Task Disabling_a_target_suppresses_only_its_own_work()
+    {
+        await using var host = new WorkerHost(1, 8, 4);
+        var app = host.Attach(this);
+        app.Start();
+        var target = app.Find("one");
+        target.Add(new SharedCallback(() =>
+        {
+            target.Add(this);
+            app.StopTarget(target);
+        }));
+        await host.Workers.Run("one", () => 1, default);
+        await app.SoftStop().WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(target.IsStopping);
+        Assert.False(target.TryAdd(this));
+        Assert.False(_error.Task.IsCompleted);
     }
 }
