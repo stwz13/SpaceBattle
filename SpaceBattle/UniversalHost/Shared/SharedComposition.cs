@@ -54,13 +54,14 @@ public sealed class SharedComposition(ResourceGroup lifetime, string data, strin
         IEnumerable<IApplicationModule> modules)
     {
         var address = new Address(application, settings.Tenant, settings.Instance);
-        var module = new JournalModule(address, settings, modules.ToArray(), data, subject, _ => Task.CompletedTask);
+        var access = new WorkerAccess(workers);
         var resources = new ResourceGroup();
         try
         {
-            var scope = resources.Own(await module.Profile().Build().StartAsync());
-            var session = await StartSession(scope, resources, []);
-            resources.Own(Registry.Publish(alias, address, (IRequestSession)session));
+            var scope = resources.Own(await RequestProfile.Open(address, settings, modules, data, subject, access,
+                _ => Task.CompletedTask));
+            var session = resources.Own(await scope.Get<StartRequestSession>()(scope, access, []));
+            resources.Own(Registry.Publish(alias, address, session));
             return lifetime.Own(new RegisteredSession(session, resources));
         }
         catch
