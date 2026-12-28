@@ -23,7 +23,7 @@ flowchart TB
         cli --> loader
         registry["RegistryHost"] --> bridge["Adapters.Http"]
         bridge --> exec
-        apps["Applications.Ledger / Applications.Tickets / Adapters.Extensions"] --> sdk["Platform.Contracts"]
+        apps["LedgerFixture / TicketsFixture / Adapters.Extensions"] --> sdk["Platform.Contracts"]
     end
     lib --> rt["Platform.Runtime"]
     exec --> rt

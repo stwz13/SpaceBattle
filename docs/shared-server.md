@@ -122,8 +122,19 @@ dotnet exec --runtimeconfig SpaceBattle.Http.runtimeconfig.json UniversalHost.dl
 
 ## Точки расширения
 
-- IApplicationInstance открывает IServerSession. SpaceBattleServer реализует оба контракта запуска. В общем режиме SharedWorkerExtension подключает приложение через IWorkerHost.Attach с его обработчиком ошибок.
+- IApplicationInstance открывает IServerSession. SpaceBattleServer использует этот контракт и для --serve, и для --shared. В общем режиме SharedWorkerExtension подключает приложение через IWorkerHost.Attach с его обработчиком ошибок.
 - IWorkPool отделяет SharedDispatch от выбора потока. ServerWorkPool использует существующий IConsistentHashRing. WorkerCall передаёт результат или исключение вызывающей стороне.
 - SharedComposition собирает профили через ProfileBuilder. InstanceRegistry отклоняет повтор адреса или псевдонима. ResourceGroup владеет открытыми ресурсами.
 - IInstanceMaintenance объединяет управление снимками и переносом. BattleMaintenance и JournalMaintenance сохраняют свои форматы. AuthorizedMaintenance проверяет полномочия при обращении к игровому серверу.
 - Дополнительную локальную команду реализуйте через ISharedCommand и зарегистрируйте в модуле серверного профиля с multiple: true. Имена должны быть уникальны. SharedCommandProbe показывает регистрацию в тесте.
+
+## Как подключить модуль
+
+1. Реализуйте IApplicationModule.Configure и зарегистрируйте IApplicationInstance в IoC профиля. Для приложения с журналом достаточно зарегистрировать IApplication и именованные операции. JournalApplication адаптирует их к тому же контракту запуска.
+2. В StartAsync примите IWorkerHost и верните IServerSession. Передавайте команды через назначенную сервером цель. Приложение владеет состоянием и обработкой собственных ошибок. Выбор рабочего потока и остановка пула остаются за хостом.
+3. Для одного сервиса используйте --serve с профилем и секцией Workers. Для нескольких профилей в одном процессе используйте --shared. Прямой запуск SpaceBattle.Http создаёт самостоятельный сервер.
+4. При завершении подайте сигнал Stopping и освободите ресурсы сессии. При переходе со старого Run перенесите запуск в StartAsync и пересоберите пакет.
+
+Для операций с журналом SharedExecutionModule выбирает стратегию WorkerDeadline. Она вызывает обработчик на назначенном потоке. Обработчик должен учитывать CancellationToken. Просроченный результат отбрасывается, но блокирующий обработчик занимает поток до возврата.
+
+Проверку назначения потока и повторной доставки см. в [SharedCompositionTests](../SpaceBattle/Platform.Tests/SharedCompositionTests.cs). BookingFixture, TicketsFixture и LedgerFixture нужны только тестам и находятся в PluginFixtures.

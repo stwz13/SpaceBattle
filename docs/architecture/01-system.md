@@ -9,7 +9,7 @@
 | `Platform.Loader` | Поиск точек входа, загрузка и проверка идентичности сборок | `ApplicationModuleDiscovery`, `ApplicationPackage` |
 | `Adapters.Execution`, `Adapters.Http`, `Adapters.Extensions` | Универсальное исполнение прикладных операций с журналом, хранение, транспорт и независимые стратегии | `Instance`, `JournalRecovery`, `HttpBridge`, `ICheckpointCodec` |
 | `UniversalHost`, `RegistryHost` | Консольный хост закреплённых DLL и отдельный реестр удалённого хранения | `InstallationPackages`, `ManagementProfile` |
-| `Applications.Ledger`, `Applications.Tickets` | Независимые прикладные модули для демонстрации платформы | Ledger, Tickets, самостоятельные `INamedOperation` |
+| `LedgerFixture`, `TicketsFixture` | Тестовые модули для проверки платформы | Ledger, Tickets, самостоятельные `INamedOperation` |
 | `Game.Contracts`, `Game.ModuleRuntime`, `SpaceBattle.GameIntegration` | SDK самостоятельных игр и адаптеры подключения игровых DLL через общий модульный профиль | `IGameModule`, `IDataGameModule`, `GamePackageReader`, `IGamePluginSource` |
 | `SpaceBattle.Lib` | Исполнение партий, объектные контракты, игровая композиция, права, сохранение | `Runtime`, `Games`, `Authorization`, `Registration`, `Serialization` |
 | `SpaceBattle.Http` и `SpaceBattle.Http.Contracts` | Сборка приложения, базовые HTTP-маршруты и границы расширений; JWT, программы и связь серверов подключаются модулями | `HostComposition`, `IHttpHostModule`, `IHttpRouteModule` |

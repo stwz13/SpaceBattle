@@ -53,7 +53,7 @@ classDiagram
 
 В универсальном исполнении самостоятельная операция объявляет имя, тип входа, проверку доступа и действие. Регистрация нескольких `INamedOperation` позволяет дополнить приложение без изменения его словаря вручную. Консольные действия обслуживания реализуют `IManagementCommand` и также выбираются по имени.
 
-[NamedOperation.cs](../../SpaceBattle/Platform.Contracts/NamedOperation.cs) · [команды Ledger](../../SpaceBattle/Applications.Ledger) · [команды Tickets](../../SpaceBattle/Applications.Tickets) · [ManagementCommands.cs](../../SpaceBattle/UniversalHost/ManagementCommands.cs).
+[NamedOperation.cs](../../SpaceBattle/Platform.Contracts/NamedOperation.cs) · [команды Ledger](../../SpaceBattle/PluginFixtures/LedgerFixture) · [команды Tickets](../../SpaceBattle/PluginFixtures/TicketsFixture) · [ManagementCommands.cs](../../SpaceBattle/UniversalHost/ManagementCommands.cs).
 
 **Что проверять:** последовательность шагов, отказ на промежуточном шаге, изменение только разрешённого состояния, отсутствие двойного исполнения при повторе поручения. Для атомарности требуется соответствующая транзакционная стратегия. Сам по себе простой `MacroCommand` только последовательно исполняет шаги.
 
@@ -148,7 +148,7 @@ var profile = new ProfileBuilder()
 await using var root = await profile.StartAsync();
 ~~~
 
-Пример использует существующие модули. Их пространства имён — Platform.Runtime, Adapters.Execution, Applications.Tickets и Adapters.Extensions. Композиция проходит проверку уникальности ID, версий и зависимостей до запуска профиля. Такой же подход используют `ManagementProfile` для команд оператора и `InstallationPackages` для загрузки произвольного числа DLL.
+Пример использует существующие модули. Их пространства имён — Platform.Runtime, Adapters.Execution, TicketsFixture и Adapters.Extensions. Композиция проходит проверку уникальности ID, версий и зависимостей до запуска профиля. Такой же подход используют `ManagementProfile` для команд оператора и `InstallationPackages` для загрузки произвольного числа DLL.
 
 [ProfileBuilder.cs](../../SpaceBattle/Platform.Runtime/ProfileBuilder.cs) · [ModuleGroup.cs](../../SpaceBattle/Platform.Runtime/ModuleGroup.cs) · [ManagementProfile.cs](../../SpaceBattle/UniversalHost/ManagementProfile.cs).
 

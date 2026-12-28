@@ -24,19 +24,19 @@ python SpaceBattle/Platform.Tests/check_crash.py installation.json
 ```text
 UniversalHost → Platform.Loader, Platform.Runtime, Adapters.Execution
 RegistryHost → Adapters.Http → Adapters.Execution → Platform.Runtime
-Applications.Ledger, Applications.Tickets, Adapters.Extensions → Platform.Contracts
+LedgerFixture, TicketsFixture, Adapters.Extensions → Platform.Contracts
 ```
 
-Создайте библиотеку net10.0 с единственной ссылкой на Platform.Contracts.dll. Реализуйте публичный IApplicationModule с уникальным Id и SdkVersion 1. В Configure зарегистрируйте реализацию IApplication через Provide с Lifetime.Process. Поместите данные экземпляра в тип StateType, создавайте начальное состояние в Create и проверяйте его в Validate. В Operations объявите типы входов, доступ для каждого ресурса и детерминированное изменение переданной копии. Для чтения укажите query=true. Образец находится в `SpaceBattle/Applications.Tickets/Tickets.cs`. Соберите DLL, вычислите SHA-256 и поместите её рядом с профилем. Доверенные пакеты выполняются с полномочиями процесса.
+Создайте библиотеку net10.0 с единственной ссылкой на Platform.Contracts.dll. Реализуйте публичный IApplicationModule с уникальным Id и SdkVersion 1. В Configure зарегистрируйте реализацию IApplication через Provide с Lifetime.Process. Поместите данные экземпляра в тип StateType, создавайте начальное состояние в Create и проверяйте его в Validate. В Operations объявите типы входов, доступ для каждого ресурса и детерминированное изменение переданной копии. Для чтения укажите query=true. Образец находится в `SpaceBattle/PluginFixtures/TicketsFixture/Tickets.cs`. Соберите DLL, вычислите SHA-256 и поместите её рядом с профилем. Доверенные пакеты выполняются с полномочиями процесса.
 
 ```json
 {
-  "Application": {"Id":"Applications.Ledger","Version":"1.0.0.0","Sha256":"<SHA-256 DLL>"},
+  "Application": {"Id":"LedgerFixture","Version":"1.0.0.0","Sha256":"<SHA-256 DLL>"},
   "Tenant":"demo", "Instance":"one", "Owner":{"Node":"a","Generation":1}, "Extensions":null
 }
 ```
 
-Для второго профиля установите Applications.Tickets и заполните Extensions таким же описанием для Adapters.Extensions. Пакет подключает XML, политику доступа и метрики. Журнал хранения и схема запроса имеют версию 1. Внешний снимок приложения с ISectionedApplication использует формат 2. Журнал переводов объявляет обязательные секции accounts и postings. Владелец секции задаёт её тип, версию, сохранение и восстановление. Каталог проверяет уникальность имён, а приложение проверяет восстановленное состояние целиком до публикации. Приложения без каталога используют формат 2 с обязательной секцией state. Смена хеша любого пакета требует отдельного перехода данных. XML оборачивает сериализованный документ. Текущий предел внутреннего документа составляет 32 МиБ. Журнал целиком перезаписывается при фиксации. Для HTTP действует также ограничение сервера на размер тела.
+Для второго профиля установите TicketsFixture и заполните Extensions таким же описанием для Adapters.Extensions. Пакет подключает XML, политику доступа и метрики. Журнал хранения и схема запроса имеют версию 1. Внешний снимок приложения с ISectionedApplication использует формат 2. Журнал переводов объявляет обязательные секции accounts и postings. Владелец секции задаёт её тип, версию, сохранение и восстановление. Каталог проверяет уникальность имён, а приложение проверяет восстановленное состояние целиком до публикации. Приложения без каталога используют формат 2 с обязательной секцией state. Смена хеша любого пакета требует отдельного перехода данных. XML оборачивает сериализованный документ. Текущий предел внутреннего документа составляет 32 МиБ. Журнал целиком перезаписывается при фиксации. Для HTTP действует также ограничение сервера на размер тела.
 
 ## Команды и обслуживание
 
