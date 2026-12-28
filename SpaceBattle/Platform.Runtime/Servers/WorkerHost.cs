@@ -54,7 +54,7 @@ public sealed class WorkerHost : IWorkerHost, IWorkerCapacity, IAsyncDisposable,
 
     private IServerThread CreateWorker()
     {
-        var inbox = _inbox();
+        var inbox = new FairInbox(_inbox(), Settings.Capacity);
         var scheduler = _factories.ThreadSchedulers is { } create ? create() : new QueueScheduler();
         return new ServerThread(inbox, new BlockingCommandQueue(), scheduler, new ExceptionFactory(),
             _factories.ThreadLoops is { } loops ? loops.Create(inbox, scheduler, this)

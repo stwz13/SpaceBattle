@@ -4,6 +4,14 @@ namespace SpaceBattle.Tests;
 
 public sealed class WorkerBuilderTests
 {
+    [Fact]
+    public void External_worker_pool_keeps_its_own_admission_policy()
+    {
+        var pool = Mock.Of<Platform.Contracts.IWorkPool>();
+        var host = Mock.Of<IWorkerHost>(worker => worker.Workers == pool);
+        Assert.Same(pool, new WorkerAccess(host).Workers);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

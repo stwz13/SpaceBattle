@@ -7,6 +7,8 @@ public sealed class ServerWorkPool(IConsistentHashRing<IServerThread> routes, IS
     private readonly IConsistentHashRing<IServerThread> _routes = routes ?? throw new ArgumentNullException(nameof(routes));
     private readonly IServerThreadCatalog _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
 
+    internal ServerWorkPool CreateLane() => new(_routes, _catalog);
+
     public async Task<T> Run<T>(string key, Func<T> operation, CancellationToken cancellation)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
@@ -16,7 +18,7 @@ public sealed class ServerWorkPool(IConsistentHashRing<IServerThread> routes, IS
         var lifetime = _catalog.Threads.FirstOrDefault(entry => ReferenceEquals(entry.Thread, thread)).Completion;
         if (lifetime is null || lifetime.IsCompleted || thread.IsStopping)
             throw new InvalidOperationException("Worker unavailable.");
-        var work = new WorkerCall<T>(operation, cancellation);
+        var work = new WorkerCall<T>(operation, cancellation, this);
         if (!thread.TryAdd(work)) throw new Rejection(Failure.Overloaded);
         await Task.WhenAny(work.Result, lifetime).ConfigureAwait(false);
         if (!work.Result.IsCompleted) throw new InvalidOperationException("Worker stopped before dispatch.");
