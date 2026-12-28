@@ -2,13 +2,13 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Http;
 
-internal sealed class HttpBattleEndpoint(WebApplication app, HttpGameServices games) : IBattleEndpoint
+internal sealed class HttpBattleEndpoint(WebApplication app) : IBattleTransport, IAsyncDisposable
 {
-    public CancellationToken Stopping => app.Lifetime.ApplicationStopping;
-    public Task Transfer(string id, string destination) => games.Transfer(id, destination);
-    public async ValueTask DisposeAsync()
+    public async Task<IAsyncDisposable> OpenAsync(BattleAccess access, string[] arguments)
     {
-        try { await app.StopAsync(); }
-        finally { await app.DisposeAsync(); }
+        await app.StartAsync();
+        return this;
     }
+
+    public ValueTask DisposeAsync() => new(app.StopAsync());
 }

@@ -1,7 +1,7 @@
 namespace SpaceBattle.Http;
 
 internal sealed class ServerStopEndpoints(
-    ServerStopAccess access, ServerStopLifecycle shutdown, IHostApplicationLifetime lifetime) : IHttpRouteModule
+    ServerStopAccess access, ServerStopLifecycle shutdown, IHostApplicationLifetime lifetime, SpaceBattle.Lib.BattleShutdown signal) : IHttpRouteModule
 {
     private readonly ServerStopAccess _access = access ?? throw new ArgumentNullException(nameof(access));
     private readonly ServerStopLifecycle _shutdown = shutdown ?? throw new ArgumentNullException(nameof(shutdown));
@@ -23,7 +23,7 @@ internal sealed class ServerStopEndpoints(
 
         context.Response.OnCompleted(() =>
         {
-            _lifetime.StopApplication();
+            signal.Request();
             return Task.CompletedTask;
         });
         return Results.Accepted();
