@@ -90,7 +90,7 @@ public class HostDependencyTests
         services.AddShared(Mock.Of<IBattleApplication>(s => s.Runtime == runtime.Object));
         services.AddShared<IReadOnlyDictionary<string, IRemoteServer>>(
             new Dictionary<string, IRemoteServer> { ["peer"] = remote });
-        ServerHostComposition.Configure(services);
+        FixtureComposition.Register(services);
         using var provider = services.BuildServiceProvider();
         var api = provider.GetRequiredService<HttpGameServices>();
         await Assert.ThrowsAsync<KeyNotFoundException>(() => api.Transfer("game", "absent"));

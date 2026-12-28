@@ -26,7 +26,7 @@ public class ServerLifetimeAbstractionTests
         application.Setup(value => value.Stop()).Returns(Task.CompletedTask);
         var services = new ServiceCollection();
         services.AddShared(application.Object);
-        HostComposition.Configure(services, new ConfigurationBuilder().Build());
+        FixtureComposition.Configure(services, new ConfigurationBuilder().Build());
         using var provider = services.BuildServiceProvider();
         var http = provider.GetRequiredService<HttpGameServices>();
         Assert.Same(tokens.Object, http.Tokens);

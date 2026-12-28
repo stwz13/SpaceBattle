@@ -49,7 +49,7 @@ public sealed class PeerTransferConfigurationTests
         settings["ServerTransfer:" + setting] = value;
         var services = new ServiceCollection();
         services.AddLogging();
-        HostComposition.Configure(services, new ConfigurationBuilder().AddInMemoryCollection(settings).Build());
+        FixtureComposition.Configure(services, new ConfigurationBuilder().AddInMemoryCollection(settings).Build());
         return services.BuildServiceProvider();
     }
 }

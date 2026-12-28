@@ -20,7 +20,7 @@ public sealed class PlayerProgramContractTests
         var services = new ServiceCollection();
         var configuration = new ConfigurationBuilder().AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.json"))
             .AddInMemoryCollection(new Dictionary<string, string?> { ["PlayerPrograms:Limits:OutputBytes"] = "128" }).Build();
-        HostComposition.Configure(services, configuration);
+        FixtureComposition.Configure(services, configuration);
         services.AddShared<IProgramProcess>(new ProcessAdapter(execution));
         services.AddShared<IPlayerProgramLanguage>(new ReplacementLanguage(execution));
         services.AddShared<IPlayerProgramGame>(game);

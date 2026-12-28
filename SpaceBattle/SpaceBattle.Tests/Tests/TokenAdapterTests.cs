@@ -69,7 +69,7 @@ public sealed class TokenAdapterTests
         builder.Configuration["Server:Modules:JwtValidation"] = "false";
         builder.Configuration["Server:Jwt:Secret"] = AuthenticationTests.Secret;
         HttpFixture.Configure(builder.Services);
-        HostComposition.Configure(builder.Services, builder.Configuration);
+        FixtureComposition.Configure(builder.Services, builder.Configuration);
         await using var app = builder.Build();
         Assert.NotNull(app.Services.GetRequiredService<IPlayerCredentialVerifier>());
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => app.StartAsync());

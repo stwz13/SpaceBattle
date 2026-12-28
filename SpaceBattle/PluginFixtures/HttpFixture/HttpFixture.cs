@@ -16,7 +16,11 @@ public sealed class HttpFixture
             Path = "appsettings.json",
             FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(AppContext.BaseDirectory)
         });
-        HttpApplication.Build(builder, Configure).Run();
+        Configure(builder.Services);
+        FixtureComposition.Configure(builder.Services, builder.Configuration);
+        var app = builder.Build();
+        HttpApplication.Map(app);
+        app.Run();
     }
 
     public static void Configure(IServiceCollection services)
