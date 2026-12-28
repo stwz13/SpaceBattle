@@ -122,7 +122,7 @@ public class ThreadRebalanceTests
         var member = fixture.Runtime.Server.Targets.Single(entry => entry.Thread == source.Thread);
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            fixture.Runtime.RemoveThread(member.Id).WaitAsync(TimeSpan.FromSeconds(10)));
+            fixture.Resolve<Task>("Server.RemoveThread", member.Id).WaitAsync(TimeSpan.FromSeconds(10)));
 
         Assert.Same(activationError, error);
         Assert.Same(source, fixture.Runtime.Find("game"));
@@ -178,7 +178,8 @@ public class ThreadRebalanceTests
             new RegisterIoCDependencyThreadRemoval().Execute();
         }
 
-        var rebalance = fixture.Runtime.RemoveThread(member.Id);
+        using var current = new GameScope(overrides).Enter();
+        var rebalance = Ioc.Resolve<Task>("Server.RemoveThread", member.Id);
         try
         {
             Assert.Same(entered.Task, await Task.WhenAny(entered.Task, rebalance).WaitAsync(TimeSpan.FromSeconds(10)));

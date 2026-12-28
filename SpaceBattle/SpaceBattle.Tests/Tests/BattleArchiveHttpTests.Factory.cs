@@ -10,7 +10,7 @@ namespace SpaceBattle.Tests;
 
 public sealed partial class BattleArchiveHttpTests
 {
-    private sealed class Factory(TimeProvider? clock = null, BattleLimits? limits = null) : WebApplicationFactory<Program>
+    private sealed class Factory(TimeProvider? clock = null, BattleLimits? limits = null) : WebApplicationFactory<HttpFixture>
     {
         public string? ArchivePath { get; init; }
         public string[] StartupGames { get; init; } = [];

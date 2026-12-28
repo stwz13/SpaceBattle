@@ -213,7 +213,7 @@ public sealed class AdditiveTransactionHttpTests
         }
     };
 
-    private sealed class Factory(bool enabled) : WebApplicationFactory<Program>
+    private sealed class Factory(bool enabled) : WebApplicationFactory<HttpFixture>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {

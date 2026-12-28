@@ -133,7 +133,7 @@ public sealed partial class BattleResultHttpTests
         }).WaitAsync(Timeout);
     }
 
-    private static WebApplicationFactory<Program> PoolHost(Factory configured, TrackingPoolProvider provider, bool enabled) =>
+    private static WebApplicationFactory<HttpFixture> PoolHost(Factory configured, TrackingPoolProvider provider, bool enabled) =>
         configured.WithWebHostBuilder(builder =>
         {
             if (enabled)

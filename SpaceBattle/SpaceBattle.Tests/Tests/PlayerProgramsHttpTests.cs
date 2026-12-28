@@ -200,7 +200,7 @@ public sealed class PlayerProgramsHttpTests
         start.EnsureSuccessStatusCode();
     }
 
-    private static HttpClient Player(WebApplicationFactory<Program> host, string player, string game = GameId)
+    private static HttpClient Player(WebApplicationFactory<HttpFixture> host, string player, string game = GameId)
     {
         var client = host.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AuthenticationTests.Token(player, game));
@@ -242,7 +242,7 @@ public sealed class PlayerProgramsHttpTests
         Assert.Equal(HttpStatusCode.Accepted, reply.StatusCode);
     }
 
-    private sealed class Factory : WebApplicationFactory<Program>
+    private sealed class Factory : WebApplicationFactory<HttpFixture>
     {
         public DockerDouble Engine { get; } = new();
 

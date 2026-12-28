@@ -44,7 +44,7 @@ public sealed class DirectTokenProfileTests
         builder.WebHost.UseTestServer();
         builder.Configuration["Server:Jwt:Secret"] = AuthenticationTests.Secret;
         builder.Configuration["Server:Snapshots:SnapshotPath"] = path;
-        HttpLauncher.Configure(builder.Services);
+        HttpFixture.Configure(builder.Services);
         HostComposition.Configure(builder.Services, builder.Configuration);
         builder.Services.AddSingleton<IPlayerTokenValidatorFactory, JwtValidatorFactory>();
         await using var app = builder.Build();

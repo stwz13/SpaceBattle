@@ -51,14 +51,15 @@ public class BoundedLoadRoutingRegistrationTests
             Scheduling = { QuantumMilliseconds = 0 },
             Placement = { LoadTolerance = 0 }
         };
+        WorkerAdministration controls = null!;
         var application = TestJwtComposition.Create(options,
-            new MemorySnapshotStore(new System.Collections.Concurrent.ConcurrentDictionary<string, string>()));
+            new MemorySnapshotStore(new System.Collections.Concurrent.ConcurrentDictionary<string, string>()), ready: value => controls = value);
         await application.Start();
         try
         {
             Enumerable.Range(0, 12).ToList().ForEach(index => application.Runtime.Start($"game-{index}"));
 
-            await application.Runtime.Rebalancing!.AddThread();
+            await controls.AddThread();
 
             var perThread = application.Runtime.Games.GroupBy(game => game.Thread).Select(group => group.Count()).ToArray();
             Assert.Equal(2, perThread.Length);

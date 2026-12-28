@@ -3,7 +3,7 @@ using SpaceBattle.Lib;
 namespace SpaceBattle.Tests;
 
 // Low-level topology tests exercise the server directly, including physical thread removal.
-internal sealed class TopologyFixture(ServerOptions options, WorkerFactories? factories = null) : IExecutionRegistration, IServerExtension
+internal sealed class TopologyFixture(ServerOptions options, WorkerFactories? factories = null, Action<WorkerAdministration>? ready = null) : IExecutionRegistration, IServerExtension
 {
     public void Configure(ServerExtensionRegistration registration)
     {
@@ -11,6 +11,7 @@ internal sealed class TopologyFixture(ServerOptions options, WorkerFactories? fa
         {
             new RegisterIoCDependencyRebalancing().Execute();
             new RegisterIoCDependencyThreadRemoval().Execute();
+            ready?.Invoke(App.Ioc.Resolve<WorkerAdministration>("Host.Administration"));
         });
     }
 

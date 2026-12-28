@@ -14,7 +14,7 @@ namespace SpaceBattle.Tests;
 
 public sealed partial class MeteorFieldHttpTests
 {
-    private sealed class Factory(TimeProvider clock, string? storage = null, string? fieldSettings = null) : WebApplicationFactory<Program>
+    private sealed class Factory(TimeProvider clock, string? storage = null, string? fieldSettings = null) : WebApplicationFactory<HttpFixture>
     {
         public string PluginStorage { get; } = storage ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(),
             "spacebattle-test-rule-library", Guid.NewGuid().ToString("N"));

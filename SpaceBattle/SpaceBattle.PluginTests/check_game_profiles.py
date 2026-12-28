@@ -71,7 +71,9 @@ def play(root, published, fixtures, game, packages, command=None, args=None, exp
         except error.HTTPError as failure:
             raise AssertionError((game, path, failure.code, failure.read()[:300])) from failure
 
-    host = subprocess.Popen(["dotnet", "SpaceBattle.Http.dll"], cwd=folder, env=env)
+    host = subprocess.Popen(["dotnet", "exec", "--runtimeconfig", "SpaceBattle.Http.runtimeconfig.json",
+                             "--additional-deps", "SpaceBattle.Http.deps.json", "UniversalHost.dll",
+                             "--serve", "modules/server.json"], cwd=folder, env=env)
     try:
         deadline = time.monotonic() + 30
         while True:

@@ -35,13 +35,14 @@ public sealed partial class ExtensibleServerHostTests
         registration.UseThreadTopologyFactory(topologies.Object);
         registration.UseThreadLoopFactory(loopFactory.Object);
         registration.UseThreadRemovalExecutor(removal.Object);
+        WorkerAdministration controls = null!;
         var app = TestJwtComposition.Create(new ServerOptions
         {
             ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
             Threads = { ThreadCount = 2 },
             Queues = { PriorityQueues = priorityQueues },
             World = { Games = ["demo"] }
-        }, new MemorySnapshotStore(new()), factories: registration);
+        }, new MemorySnapshotStore(new()), factories: registration, ready: value => controls = value);
 
         await app.Start().WaitAsync(Timeout);
         var server = Assert.IsAssignableFrom<IServer>(app.Runtime.Server);
@@ -71,9 +72,9 @@ public sealed partial class ExtensibleServerHostTests
             Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => pendingRemoval.WaitAsync(Timeout)));
             Assert.Equal(2, routing!.Count);
             Assert.Equal(2, server.ThreadCount);
-            await app.Runtime.Rebalancing!.AddThread().WaitAsync(Timeout);
+            await controls.AddThread().WaitAsync(Timeout);
             Assert.Equal("Worker-2", server.Threads.Last().Id);
-            await app.Runtime.ThreadRemoval!.RemoveThread(server.Threads[2].Id).WaitAsync(Timeout);
+            await controls.RemoveThread(server.Threads[2].Id).WaitAsync(Timeout);
             Assert.Equal(2, routing.Count);
             Assert.Equal(2, server.ThreadCount);
             await Assert.Single(app.Runtime.Games).Enqueue(() => { }).WaitAsync(Timeout);

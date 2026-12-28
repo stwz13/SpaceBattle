@@ -152,7 +152,7 @@ public sealed class ServerStopHttpTests
         while (server.IsRunning) await Task.Delay(10, timeout.Token);
     }
 
-    private sealed class StopHost(string? token = Token) : WebApplicationFactory<Program>
+    private sealed class StopHost(string? token = Token) : WebApplicationFactory<HttpFixture>
     {
         public MemorySnapshotStore Snapshots { get; } = new(new ConcurrentDictionary<string, string>());
 

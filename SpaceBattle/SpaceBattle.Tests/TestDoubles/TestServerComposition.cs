@@ -25,10 +25,10 @@ internal static class TestServerComposition
 
     public static ServerApplication Create(ServerOptions options, ISnapshotStore? snapshots,
         Action? configureCommands, ILog? log, IEnumerable<IServerExtension> modules, IGameInputFacade input,
-        IGameSnapshotFormatWriter? snapshotWriter, Func<ServerOptions, IPlayerTokenValidator>? defaultValidator, WorkerFactories? factories = null)
+        IGameSnapshotFormatWriter? snapshotWriter, Func<ServerOptions, IPlayerTokenValidator>? defaultValidator, WorkerFactories? factories = null, Action<WorkerAdministration>? ready = null)
     {
         ArgumentNullException.ThrowIfNull(modules);
-        var fixture = new TopologyFixture(options, factories);
+        var fixture = new TopologyFixture(options, factories, ready);
         return ServerComposition.Create(fixture, options, snapshots, configureCommands, log, [.. modules, fixture],
             input, snapshotWriter, defaultValidator);
     }

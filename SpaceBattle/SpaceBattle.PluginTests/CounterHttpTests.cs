@@ -174,7 +174,7 @@ public sealed partial class CounterHttpTests
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
     }
 
-    private sealed class Factory(string storage, string emptyGame, bool counterOrders = false) : WebApplicationFactory<Program>
+    private sealed class Factory(string storage, string emptyGame, bool counterOrders = false) : WebApplicationFactory<HttpFixture>
     {
         public const string OperatorToken = "private-local-counter-probe-operator";
         public IServerApplication App => Services.GetRequiredService<IServerApplication>();

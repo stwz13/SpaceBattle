@@ -269,7 +269,7 @@ public sealed class LocalHostModulesHttpTests
         }
     }
 
-    internal static WebApplicationFactory<Program> DashboardHost(string? key = null, Action<IServiceCollection>? configure = null, bool useKestrel = true) =>
+    internal static WebApplicationFactory<HttpFixture> DashboardHost(string? key = null, Action<IServiceCollection>? configure = null, bool useKestrel = true) =>
         new Factory(enabled: true, dashboardAccessKey: key, configure: configure);
 
     private static readonly Dictionary<string, string> BattlePackages = new()
@@ -306,7 +306,7 @@ public sealed class LocalHostModulesHttpTests
         }
     }
 
-    private sealed class Factory : WebApplicationFactory<Program>
+    private sealed class Factory : WebApplicationFactory<HttpFixture>
     {
         private readonly bool _enabled;
         private readonly string? _dashboardAccessKey;

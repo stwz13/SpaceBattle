@@ -7,7 +7,7 @@ using SpaceBattle.Lib;
 namespace SpaceBattle.Tests;
 
 public sealed class GameApiFactory(RuntimeFixture fixture, IReadOnlyDictionary<string, IRemoteServer>? targets = null)
-    : WebApplicationFactory<Program>
+    : WebApplicationFactory<HttpFixture>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {

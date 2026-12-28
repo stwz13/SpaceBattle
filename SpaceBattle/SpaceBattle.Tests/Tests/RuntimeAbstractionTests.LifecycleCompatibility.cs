@@ -92,8 +92,9 @@ public partial class RuntimeAbstractionTests
         var registry = new Mock<IManagedGameRegistry>();
         registry.SetupGet(value => value.Games).Returns([host.Object]);
         var game = new Mock<IManagedGame>();
-        var rebalancing = new GameRebalanceService(Mock.Of<IServerThreads>(), registry.Object, new SemaphoreSlim(1),
-            _ => game.Object, (_, _) => replacement, _ => target, () => [], 10);
+        var rebalancing = new WorkerAdministration(Mock.Of<IServer>(),
+            GamePlacement.Create(new SemaphoreSlim(1), registry.Object,
+                _ => game.Object, (_, _) => replacement, _ => target, () => [], 10));
 
         await rebalancing.Rebalance().WaitAsync(TimeSpan.FromSeconds(10));
 

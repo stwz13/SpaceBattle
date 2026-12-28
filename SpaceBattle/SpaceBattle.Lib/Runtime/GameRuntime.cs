@@ -8,12 +8,10 @@ public sealed partial class GameRuntime(IExecutionRuntime server, IManagedGameRe
     private readonly IServerSnapshots _snapshots = snapshots ?? throw new ArgumentNullException(nameof(snapshots));
 
     public GameRuntime(IExecutionRuntime server, IManagedGameRegistry registry, IGameLifecycle games, IServerSnapshots snapshots,
-        IGameTransferService transfers, IGameRebalanceService rebalancing, IThreadRemoval threadRemoval)
+        IGameTransferService transfers)
         : this(server, registry, games, snapshots)
     {
         Transfers = transfers ?? throw new ArgumentNullException(nameof(transfers));
-        Rebalancing = rebalancing ?? throw new ArgumentNullException(nameof(rebalancing));
-        ThreadRemoval = threadRemoval ?? throw new ArgumentNullException(nameof(threadRemoval));
     }
 
     public IExecutionRuntime Server { get; } = server ?? throw new ArgumentNullException(nameof(server));

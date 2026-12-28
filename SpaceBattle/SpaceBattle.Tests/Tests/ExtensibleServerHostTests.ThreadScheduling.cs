@@ -32,7 +32,8 @@ public sealed partial class ExtensibleServerHostTests
             schedulers.Add(scheduler);
             return scheduler;
         });
-        var app = TestJwtComposition.Create(options, new MemorySnapshotStore(new()), factories: registration);
+        WorkerAdministration controls = null!;
+        var app = TestJwtComposition.Create(options, new MemorySnapshotStore(new()), factories: registration, ready: value => controls = value);
         await app.Start().WaitAsync(Timeout);
         try
         {
@@ -40,7 +41,7 @@ public sealed partial class ExtensibleServerHostTests
             await host.Enqueue(() => { }).WaitAsync(Timeout);
             Assert.True(Assert.Single(schedulers).Scheduled > 0);
 
-            await app.Runtime.Rebalancing!.AddThread().WaitAsync(Timeout);
+            await controls.AddThread().WaitAsync(Timeout);
             Assert.Equal(2, schedulers.Count);
             Assert.Equal(2, inboxes.Count);
             Assert.NotSame(schedulers[0], schedulers[1]);

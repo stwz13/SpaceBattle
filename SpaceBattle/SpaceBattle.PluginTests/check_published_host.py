@@ -47,7 +47,9 @@ def run(published, folder, minimal):
         # Docker follows the PlayerPrograms prerequisite without its own switch.
         for feature in ("OrderFeedback", "ServerStop", "RuleLibrary", "Projections", "PlayerTokens", "PlayerPrograms", "PeerTransfer", "Lobby"):
             env["Server__Modules__" + feature] = "false"
-    host = subprocess.Popen(["dotnet", "SpaceBattle.Http.dll"], cwd=folder, env=env)
+    host = subprocess.Popen(["dotnet", "exec", "--runtimeconfig", "SpaceBattle.Http.runtimeconfig.json",
+                             "--additional-deps", "SpaceBattle.Http.deps.json", "UniversalHost.dll",
+                             "--serve", "modules/server.json"], cwd=folder, env=env)
     try:
         deadline = time.monotonic() + 30
         while True:

@@ -39,7 +39,7 @@ public class ServerHostTests
         finally { if (File.Exists(path)) File.Delete(path); }
     }
 
-    public sealed class ConfiguredFactory(string path) : WebApplicationFactory<Program>
+    public sealed class ConfiguredFactory(string path) : WebApplicationFactory<HttpFixture>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureAppConfiguration((_, configuration) =>
             configuration.AddInMemoryCollection(new Dictionary<string, string?>

@@ -3,9 +3,19 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Http;
 
-/// <summary>Composition root for the executable only. The HTTP adapter requires an execution registration.</summary>
-public static class HttpLauncher
+public sealed class HttpFixture
 {
+    public static void Main(string[] args)
+    {
+        var builder = WebApplication.CreateBuilder(args);
+        builder.Configuration.Sources.Insert(0, new Microsoft.Extensions.Configuration.Json.JsonConfigurationSource
+        {
+            Path = "appsettings.json",
+            FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(AppContext.BaseDirectory)
+        });
+        HttpApplication.Build(builder, Configure).Run();
+    }
+
     public static void Configure(IServiceCollection services)
     {
         services.AddShared<WorkerHost>(provider =>

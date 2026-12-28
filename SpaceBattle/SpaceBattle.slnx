@@ -1,4 +1,6 @@
 <Solution>
+  <Project Path="PluginFixtures/HttpFixture/HttpFixture.csproj" />
+  <Project Path="Transports.SpaceBattleHttp/Transports.SpaceBattleHttp.csproj" />
   <Project Path="RegistryHost/RegistryHost.csproj" />
   <Project Path="Applications.SpaceBattle/Applications.SpaceBattle.csproj" />
   <Project Path="Adapters.Execution/Adapters.Execution.csproj" />

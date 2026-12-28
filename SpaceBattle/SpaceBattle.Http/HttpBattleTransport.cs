@@ -6,7 +6,8 @@ public sealed class HttpBattleTransport : IBattleTransport
 {
     public async Task<IBattleEndpoint> OpenAsync(IExecutionRegistration execution, IServerExtension module, string[] arguments)
     {
-        var app = Program.Build(["--applicationName", typeof(Program).Assembly.GetName().Name!, .. arguments],
+        var app = HttpApplication.Build(WebApplication.CreateBuilder(
+            ["--applicationName", typeof(HttpApplication).Assembly.GetName().Name!, .. arguments]),
             services => services.AddShared(execution).AddShared(module));
         try
         {

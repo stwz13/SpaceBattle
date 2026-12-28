@@ -134,7 +134,7 @@ public class ServerEndToEndTests
     });
 
     public sealed class ApplicationFactory(string[] games, ISnapshotStore store,
-        IReadOnlyDictionary<string, IRemoteServer>? targets = null, bool restore = false) : WebApplicationFactory<Program>
+        IReadOnlyDictionary<string, IRemoteServer>? targets = null, bool restore = false) : WebApplicationFactory<HttpFixture>
     {
         public MemoryLog Log { get; } = new(new ConcurrentQueue<(string, Exception, ErrorAction, int)>());
         public ServerApplication Application => Services.GetRequiredService<ServerApplication>();

@@ -7,7 +7,7 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Tests;
 
-internal sealed class BattleLimitsTestHost(TimeProvider clock) : WebApplicationFactory<Program>
+internal sealed class BattleLimitsTestHost(TimeProvider clock) : WebApplicationFactory<HttpFixture>
 {
     public IGameRuntime Runtime => Services.GetRequiredService<IServerApplication>().Runtime;
     public IManagedGameHost Game(string id) => Assert.IsAssignableFrom<IManagedGameHost>(Runtime.Find(id));

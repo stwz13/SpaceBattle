@@ -37,18 +37,15 @@ public sealed class RuntimeDependencyContractsTests
             "server", "games", "lifecycle", "create", "hostFactory");
         ExtensionDependencyBranchTests.VerifyGuards(nameof(GameSnapshotService),
             [server, catalog, gate, create, Mock.Of<IGameStarter>()], "server", "registry", "lifecycle", "restore", "starter");
-        ExtensionDependencyBranchTests.VerifyGuards(nameof(GameRebalanceService), [server, catalog, gate, create, hostFactory, route, buffer, 1],
-            "server", "registry", "lifecycle", "restore", "hostFactory", "Route", "TransferBuffer");
         ExtensionDependencyBranchTests.VerifyGuards(nameof(GameTransferService), [server, catalog, gate, create, hostFactory, buffer, arrive, 1, self],
             "server", "registry", "lifecycle", "restore", "hostFactory", "TransferBuffer", "ArrivalFactory", "Self");
-        ExtensionDependencyBranchTests.VerifyGuards(nameof(ThreadRemovalService),
-            [server, Mock.Of<IGameRebalanceService>(), gate], "server", "rebalancing", "lifecycle");
+        Assert.Throws<ArgumentNullException>(() => new WorkerAdministration(null!, () => Mock.Of<IPlacementLease>()));
+        Assert.Throws<ArgumentNullException>(() => new WorkerAdministration(server, null!));
         ExtensionDependencyBranchTests.VerifyGuards(nameof(GameRuntime),
             [server, catalog, Mock.Of<IGameLifecycle>(), Mock.Of<IServerSnapshots>()], "server", "registry", "games", "snapshots");
         ExtensionDependencyBranchTests.VerifyGuards(nameof(GameRuntime),
             [server, catalog, Mock.Of<IGameLifecycle>(), Mock.Of<IServerSnapshots>(),
-                Mock.Of<IGameTransferService>(), Mock.Of<IGameRebalanceService>(), Mock.Of<IThreadRemoval>()],
-            "transfers", "rebalancing", "threadRemoval");
+                Mock.Of<IGameTransferService>()], "transfers");
     }
 
     [Fact]

@@ -351,7 +351,7 @@ public sealed partial class BattleResultHttpTests
         Assert.IsAssignableFrom<IManagedGameHost>(host.Application.Runtime.Find(GameId));
     private static IGameItemStorage Items() => Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage);
 
-    private static HttpClient Player(WebApplicationFactory<Program> host, string player, string game = GameId)
+    private static HttpClient Player(WebApplicationFactory<HttpFixture> host, string player, string game = GameId)
     {
         var client = host.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AuthenticationTests.Token(player, game));
@@ -376,7 +376,7 @@ public sealed partial class BattleResultHttpTests
     }
 
     private sealed class Factory(int projectileMaxTicks = 100_000, IGameItemFactory? itemFactory = null,
-        string? pathPlugin = null) : WebApplicationFactory<Program>
+        string? pathPlugin = null) : WebApplicationFactory<HttpFixture>
     {
         public IServerApplication Application => Services.GetRequiredService<IServerApplication>();
 

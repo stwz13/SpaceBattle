@@ -264,7 +264,7 @@ public sealed class GameInputFacadeHttpTests
         Assert.Equal(new Angle(direction), probe.GetProperty("Direction"));
     }
 
-    private static WebApplicationFactory<Program> WithFormats(ItemKindDefinitionTestHost host) => host.WithWebHostBuilder(builder =>
+    private static WebApplicationFactory<HttpFixture> WithFormats(ItemKindDefinitionTestHost host) => host.WithWebHostBuilder(builder =>
         builder.WithTestPackage("test-format", registration =>
         {
             const string turns = "objects.Probe";
@@ -278,7 +278,7 @@ public sealed class GameInputFacadeHttpTests
             registration.RegisterAction(new GamePluginAction("Rotation", [key], [key]));
         }).ConfigureServices(services => services.AddShared<IGameInputFormatReader, TestXmlGameInputReader>()));
 
-    private static HttpClient Player(WebApplicationFactory<Program> host, string player)
+    private static HttpClient Player(WebApplicationFactory<HttpFixture> host, string player)
     {
         var client = host.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AuthenticationTests.Token(player, Match));

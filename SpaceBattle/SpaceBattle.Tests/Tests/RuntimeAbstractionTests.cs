@@ -61,23 +61,12 @@ public partial class RuntimeAbstractionTests
         var basic = new GameRuntime(server, registry, lifecycle, snapshots);
         var target = Mock.Of<IRemoteServer>();
         await Assert.ThrowsAsync<InvalidOperationException>(() => basic.Transfer("demo", target));
-        await Assert.ThrowsAsync<InvalidOperationException>(basic.Rebalance);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => basic.RemoveThread("retired"));
-
         var transfers = new Mock<IGameTransferService>();
         transfers.Setup(service => service.Transfer("demo", target)).Returns(Task.CompletedTask);
-        var rebalancing = new Mock<IGameRebalanceService>();
-        rebalancing.Setup(service => service.Rebalance()).Returns(Task.CompletedTask);
-        var removal = new Mock<IThreadRemoval>();
-        removal.Setup(service => service.RemoveThread("retired")).Returns(Task.CompletedTask);
-        IGameRuntime runtime = new GameRuntime(server, registry, lifecycle, snapshots,
-            transfers.Object, rebalancing.Object, removal.Object);
-
+        IGameRuntime runtime = new GameRuntime(server, registry, lifecycle, snapshots, transfers.Object);
         await runtime.Transfer("demo", target);
-        await runtime.Rebalancing!.Rebalance();
-        await runtime.ThreadRemoval!.RemoveThread("retired");
         transfers.Verify(service => service.Transfer("demo", target), Times.Once);
-        rebalancing.Verify(service => service.Rebalance(), Times.Once);
-        removal.Verify(service => service.RemoveThread("retired"), Times.Once);
+        Assert.DoesNotContain(typeof(IGameRuntime).GetProperties(),
+            property => typeof(IServerThreads).IsAssignableFrom(property.PropertyType));
     }
 }

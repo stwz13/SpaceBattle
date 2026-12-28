@@ -27,7 +27,7 @@ public class HostCompositionCoverageTests
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        HttpLauncher.Configure(services);
+        HttpFixture.Configure(services);
         HostComposition.Configure(services, new ConfigurationBuilder().Build());
         await using var provider = services.BuildServiceProvider();
         var options = provider.GetRequiredService<ServerOptions>();

@@ -20,8 +20,8 @@ public sealed class SharedGameTests
         options.Placement.LoadTolerance = tolerance;
         var app = ServerComposition.Create(bridge, options, null, null, null, [bridge],
             GameInputFacade.Default, null, _ => Mock.Of<IPlayerTokenValidator>());
-        Assert.Null(app.Runtime.Rebalancing);
-        Assert.Null(app.Runtime.ThreadRemoval);
+        Assert.False(app.Runtime.Server is IServerThreads);
+        Assert.False(app.Runtime.Server is IServerThreadRemoval);
         Assert.Equal(1, app.Runtime.Server.ThreadCount);
         Assert.NotNull(bridge.Registry);
         Assert.Equal(1, bridge.Lifecycle.CurrentCount);
