@@ -119,10 +119,6 @@ public class ServerRegistrationTests
     }
 
     [Fact]
-    public void Management_Commands_Validate_The_Server()
-    {
-        Assert.Throws<ArgumentNullException>(() => new StartServerCommand(null!));
-        Assert.Throws<ArgumentNullException>(() => new SoftStopServerCommand(null!));
-        Assert.Throws<ArgumentNullException>(() => new HardStopServerCommand(null!));
-    }
+    public void Execution_binding_rejects_missing_lifetime_before_registering_commands() =>
+        Assert.Throws<ArgumentNullException>("server", () => ExecutionServices.Bind(null!));
 }
