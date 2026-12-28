@@ -1,8 +1,9 @@
 namespace Platform.Runtime;
 
 internal sealed class ApplicationCommand(IWorkAdmission lifetime, ICommandReceiver receiver,
-    ICommand command, Func<bool> disabled) : ICommand
+    ICommand command, Func<bool> disabled) : IApplicationWork
 {
+    public object Owner => lifetime;
     public void Execute()
     {
         try
