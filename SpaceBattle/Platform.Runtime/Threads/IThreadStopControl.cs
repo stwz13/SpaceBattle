@@ -1,4 +1,4 @@
-namespace SpaceBattle.Lib;
+namespace Platform.Runtime;
 
 /// <summary>Operations available to a shutdown strategy on the owning thread.</summary>
 public interface IThreadStopControl
