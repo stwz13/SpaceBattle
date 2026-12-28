@@ -145,5 +145,52 @@ public sealed class SharedCompositionTests : IDisposable
         Assert.Equal(reply, await composition.Registry.Invoke("counter", request));
     }
 
+    [Fact]
+    public async Task Failed_publication_disposes_only_new_session_and_address_can_be_reused()
+    {
+        await using var resources = new ResourceGroup();
+        var workers = resources.Own(new WorkerHost(1, 8, 8));
+        var host = new SharedComposition(resources, _data, "operator", workers);
+        var first = await host.Attach("one", "native", Settings, [new NativeModule()]);
+        var duplicate = new NativeModule();
+        await Assert.ThrowsAsync<InvalidDataException>(() => host.Attach("other", "native", Settings, [duplicate]));
+        Assert.True(duplicate.Session.Closed);
+        var request = new Request(Guid.NewGuid(), "ping", "");
+        Assert.Equal(request.Id, (await host.Registry.Invoke("one", request)).Id);
+        await first.DisposeAsync();
+        Assert.Throws<KeyNotFoundException>(() => host.Registry.Control("one"));
+        var retry = await host.Attach("one", "native", Settings, [new NativeModule()]);
+        await first.DisposeAsync();
+        Assert.Same(retry.ForInstance("one"), host.Registry.Control("one"));
+    }
+
+    private sealed class NativeModule : IAddressedModule, IApplicationInstance
+    {
+        public string Id => "native";
+        public int SdkVersion => 1;
+        public NativeSession Session { get; } = new();
+        public void Configure(IModuleRegistration registration) =>
+            registration.ProvideFactory<IApplicationInstance, NativeModule>(() => this, Lifetime.Process);
+        public Task<IServerSession> StartAsync(IWorkerHost host, string[] arguments)
+        {
+            Assert.False(host is IWorkerCapacity);
+            return Task.FromResult<IServerSession>(Session);
+        }
+    }
+
+    private sealed class NativeSession : IRequestSession
+    {
+        private readonly SessionStub _control = new();
+        public bool Closed { get; private set; }
+        public CancellationToken Stopping => default;
+        public IInstanceMaintenance ForInstance(string id) => _control;
+        public Task<Reply> Invoke(Request request) => Task.FromResult(new Reply(request.Id, 1));
+        public ValueTask DisposeAsync()
+        {
+            Closed = true;
+            return ValueTask.CompletedTask;
+        }
+    }
+
     public void Dispose() => Directory.Delete(_data, true);
 }
