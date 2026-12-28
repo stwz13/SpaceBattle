@@ -14,7 +14,7 @@ public class RegisterIoCDependencyContextActionComposition : ICommand
                 throw new ArgumentException("A context action requires an action name and an ICommandContext.");
             }
             ArgumentException.ThrowIfNullOrWhiteSpace(action);
-            return ActionCompositionStrategy.Compose(action, context);
+            return ScopedCommandFactory.Action(action, context);
         }).Execute();
     }
 }
