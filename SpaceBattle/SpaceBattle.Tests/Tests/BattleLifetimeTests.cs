@@ -18,8 +18,23 @@ public sealed class BattleLifetimeTests
         {
             await session.ForInstance("demo").SaveAsync(path).WaitAsync(TimeSpan.FromSeconds(5));
             Assert.Contains("demo", await File.ReadAllTextAsync(path));
+            await using var other = new WorkerHost(2, 8, 8);
+            await using var restored = await new SpaceBattleServer([]).StartAsync(other, []);
+            var target = restored.ForInstance("demo");
+            var recovery = Assert.IsAssignableFrom<Platform.Contracts.IInstanceRecovery>(target);
+            await recovery.RestoreAsync(path).WaitAsync(TimeSpan.FromSeconds(5));
+            await Assert.ThrowsAsync<TransferConflictException>(() => recovery.RestoreAsync(path));
+            await Assert.ThrowsAsync<InvalidDataException>(() =>
+                ((Platform.Contracts.IInstanceRecovery)restored.ForInstance("another")).RestoreAsync(path));
+            var mismatched = new InstanceCheckpoint("spacebattle", "local", "demo").Encode(
+                System.Text.Encoding.UTF8.GetBytes("""{"gameId":"other","items":[],"commands":[]}"""));
+            await File.WriteAllBytesAsync(path, mismatched);
+            await Assert.ThrowsAsync<InvalidDataException>(() => recovery.RestoreAsync(path));
+            var copy = path + ".copy";
+            try { await target.SaveAsync(copy); }
+            finally { File.Delete(copy); File.Delete(copy + ".lock"); }
         }
-        finally { File.Delete(path); }
+        finally { File.Delete(path); File.Delete(path + ".lock"); }
     }
 
     [Fact]

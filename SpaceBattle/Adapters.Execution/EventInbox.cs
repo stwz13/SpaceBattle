@@ -8,7 +8,7 @@ public sealed class EventInbox(string directory) : IEventSink
     public void Deliver(string eventId, string name, long version)
     {
         var path = Path.Combine(_root, Wire.Hash(eventId));
-        using var guard = FileStore.Acquire(path + ".lock");
+        using var guard = Platform.Runtime.AtomicFiles.Acquire(path + ".lock");
         var data = Wire.Write(new { eventId, name, version });
         void Verify(string stored)
         {
@@ -16,6 +16,6 @@ public sealed class EventInbox(string directory) : IEventSink
         }
 
         if (File.Exists(path)) Verify(File.ReadAllText(path));
-        else FileStore.Publish(path, System.Text.Encoding.UTF8.GetBytes(data), bytes => Verify(System.Text.Encoding.UTF8.GetString(bytes)));
+        else Platform.Runtime.AtomicFiles.Publish(path, System.Text.Encoding.UTF8.GetBytes(data), bytes => Verify(System.Text.Encoding.UTF8.GetString(bytes)));
     }
 }

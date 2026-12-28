@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace Adapters.Execution;
+namespace Platform.Runtime;
 
 internal static class SnapshotDestination
 {

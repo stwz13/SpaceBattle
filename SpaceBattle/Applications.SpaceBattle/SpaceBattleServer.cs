@@ -4,7 +4,8 @@ using SpaceBattle.Lib;
 
 namespace Applications.SpaceBattle;
 
-public sealed class SpaceBattleServer(IBattleTransport[] transports, IBattleComposition? composition = null) : IApplicationInstance
+public sealed class SpaceBattleServer(IBattleTransport[] transports, IBattleComposition? composition = null,
+    CheckpointScope? scope = null) : IApplicationInstance
 {
     private readonly IBattleComposition _composition = composition ?? new LocalBattleComposition();
     private readonly IBattleTransport[] _transports = transports ?? throw new ArgumentNullException(nameof(transports));
@@ -25,7 +26,8 @@ public sealed class SpaceBattleServer(IBattleTransport[] transports, IBattleComp
             foreach (var transport in battle.Transports.Concat(_transports))
                 resources.Own(await transport.OpenAsync(access, arguments));
             return new BattleSession(resources, stopping.Token,
-                id => new BattleMaintenance(id, checkpoint.Capture, battle.Transfer));
+                new BattleMaintenance(checkpoint, bridge.Input, app, battle.Transfer,
+                    scope ?? new CheckpointScope("spacebattle", "local", 1)).ForInstance);
         }
         catch
         {

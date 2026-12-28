@@ -43,6 +43,10 @@ public sealed class SharedCompositionTests : IDisposable
         var snapshot = Path.Combine(_data, "copy.json");
         await control.SaveAsync(snapshot);
         Assert.True(File.Exists(snapshot));
+        var restored = await console.Execute(Wire.Write(new SharedRequest("first", "restore", Path: snapshot)));
+        Assert.Contains("Restored", restored);
+        await Assert.ThrowsAsync<Rejection>(() =>
+            console.Execute(Wire.Write(new SharedRequest("second", "restore", Path: snapshot))));
         var id = Guid.NewGuid();
         var receipt = await control.TransferAsync(id, "backup");
         Assert.False(receipt.Committed);
