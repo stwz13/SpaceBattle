@@ -23,8 +23,10 @@ public static class HostCommand
         using var packages = InstallationPackages.Open(path, profile);
         await using var workers = profile.Workers.Create();
         var address = new Address(packages.ApplicationId, profile.Tenant, profile.Instance);
-        IApplicationInstance app = new JournalApplication(address, profile, packages.Modules, args[1], args[2], (context, _) => ReadCommands(context));
-        await using var session = await app.StartAsync(workers, args[3..]);
+        var module = new JournalModule(address, profile, packages.Modules.ToArray(), args[1], args[2], ReadCommands);
+        await using var scope = await module.Profile().Build().StartAsync();
+        var app = scope.Get<IApplicationInstance>();
+        await using var session = await app.StartAsync(new WorkerAccess(workers), args[3..]);
     }
 
     private static async Task ReadCommands(ManagementContext context)

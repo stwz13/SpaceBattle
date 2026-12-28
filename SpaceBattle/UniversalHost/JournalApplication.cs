@@ -4,7 +4,7 @@ using Platform.Runtime;
 
 /// <summary>Adapts a state model and its named operations to the host lifecycle.</summary>
 internal sealed class JournalApplication(Address address, Installation settings, IEnumerable<IApplicationModule> modules,
-    string data, string subject, Func<ManagementContext, IServerSession, Task> ready) : IApplicationInstance
+    string data, string subject, Func<ManagementContext, Task> ready) : IApplicationInstance
 {
     public async Task<IServerSession> StartAsync(IWorkerHost host, string[] arguments)
     {
@@ -16,7 +16,8 @@ internal sealed class JournalApplication(Address address, Installation settings,
             foreach (var module in modules) builder.Add(module);
             var scope = resources.Own(await builder.Build().StartAsync());
             var context = Open(scope, resources);
-            var session = new JournalSession(address.Instance, new JournalMaintenance(context), resources);
+            var session = new JournalSession(address.Instance, new JournalMaintenance(context), resources,
+                request => context.Instance.Invoke(subject, request, default));
             await ConsoleErrors.WithMappings(scope.GetAll<IErrorMapper<ConsoleFailure>>(), async () =>
             {
                 if (arguments.Length > 0)
@@ -24,7 +25,7 @@ internal sealed class JournalApplication(Address address, Installation settings,
                 else
                 {
                     context.Instance.Recover();
-                    await ready(context, session);
+                    await ready(context);
                 }
             });
             return session;
