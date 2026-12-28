@@ -15,7 +15,8 @@ internal static class HostedProfile
         await using var root = await builder.Build().StartAsync();
         await ConsoleErrors.WithMappings(root.GetAll<IErrorMapper<ConsoleFailure>>(), async () =>
         {
-            await using var session = await root.Get<IApplicationInstance>().StartAsync(workers, arguments);
+            await using var resources = new ResourceGroup();
+            var session = resources.Own(await root.Get<IApplicationInstance>().StartAsync(workers, arguments));
             var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             using var registration = session.Stopping.Register(() => stopped.TrySetResult());
             await stopped.Task;
