@@ -3,7 +3,7 @@ using Platform.Contracts;
 
 namespace HostedProbe;
 
-public sealed class HostedModule : IApplicationModule
+public sealed class HostedModule : IAddressedModule
 {
     public string Id => "server";
     public int SdkVersion => 1;

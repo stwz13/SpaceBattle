@@ -8,7 +8,7 @@ public sealed class Probe : IApplicationInstance, IAsyncDisposable
     public Task<IServerSession> StartAsync(IWorkerHost host, string[] arguments)
     {
         Console.WriteLine(string.Join("|", arguments));
-        return Task.FromResult<IServerSession>(new EmptySession(new CancellationToken(true)));
+        return Task.FromResult<IServerSession>(new ProbeSession(host.Workers));
     }
     public ValueTask DisposeAsync() => new(Console.Out.WriteLineAsync("released"));
 }
