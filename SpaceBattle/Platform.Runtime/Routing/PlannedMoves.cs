@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 
-namespace SpaceBattle.Lib;
+namespace Platform.Runtime;
 
 public sealed class PlannedMoves<TNode>
     where TNode : class

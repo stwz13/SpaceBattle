@@ -27,21 +27,6 @@ public class RegisterIoCDependencyServer : ICommand
             ScopeExecution.InScope(scope, () => Ioc.Resolve<global::Platform.Runtime.ICommand>(ServerThreadDependencies.HardStop, thread));
         var topology = TopologyFactory is { } factory ? factory.Create(ring, CreateThread) : new ServerThreadTopology(ring, CreateThread);
         var server = new Server(topology, SoftStop, HardStop, ThreadRemoval ?? new ServerThreadRemovalService(SoftStop), _threadCount);
-        Bind(server);
+        ExecutionServices.Bind(server);
     }
-
-    internal static void Bind(IExecutionLifetime server)
-    {
-        Register(ServerDependencies.Instance, args => Checked(args, server));
-        Register(ServerDependencies.Start, args => Checked(args, new StartServerCommand(server)));
-        Register(ServerDependencies.SoftStop, args => Checked(args, new SoftStopServerCommand(server)));
-        Register(ServerDependencies.HardStop, args => Checked(args, new HardStopServerCommand(server)));
-    }
-
-
-    private static object Checked(object[] args, object result) =>
-        args.Length == 0 ? result : throw new ArgumentException("Server dependencies take no arguments.");
-
-    private static void Register(string key, Func<object[], object> strategy) =>
-        Ioc.Resolve<App.ICommand>("IoC.Register", key, strategy).Execute();
 }

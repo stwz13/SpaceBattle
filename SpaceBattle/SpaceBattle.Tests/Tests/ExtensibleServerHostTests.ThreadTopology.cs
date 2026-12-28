@@ -31,19 +31,17 @@ public sealed partial class ExtensibleServerHostTests
         var removal = new Mock<IServerThreadRemovalExecutor>();
         removal.Setup(value => value.Remove(It.IsAny<IServerThreadMembership>(), It.IsAny<string>(), It.IsAny<Func<IServerThread, Task>>()))
             .Returns(standardRemoval.Remove);
-        var extension = new ConfigureServerExtension(registration =>
-        {
-            registration.UseThreadTopologyFactory(topologies.Object);
-            registration.UseThreadLoopFactory(loopFactory.Object);
-            registration.UseThreadRemovalExecutor(removal.Object);
-        });
-        var app = JwtServerComposition.Create(new ServerOptions
+        var registration = new WorkerFactories();
+        registration.UseThreadTopologyFactory(topologies.Object);
+        registration.UseThreadLoopFactory(loopFactory.Object);
+        registration.UseThreadRemovalExecutor(removal.Object);
+        var app = TestJwtComposition.Create(new ServerOptions
         {
             ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
             Threads = { ThreadCount = 2 },
             Queues = { PriorityQueues = priorityQueues },
             World = { Games = ["demo"] }
-        }, new MemorySnapshotStore(new()), null, null, [extension]);
+        }, new MemorySnapshotStore(new()), factories: registration);
 
         await app.Start().WaitAsync(Timeout);
         var server = Assert.IsAssignableFrom<IServer>(app.Runtime.Server);

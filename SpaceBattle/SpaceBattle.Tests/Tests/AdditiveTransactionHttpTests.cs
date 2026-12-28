@@ -31,7 +31,7 @@ public sealed class AdditiveTransactionHttpTests
             }
             """);
         var fuel = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var server = JwtServerComposition.Create(new ServerOptions
+        var server = TestJwtComposition.Create(new ServerOptions
         {
             ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
             Snapshots = { RestoreOnStart = true },
@@ -146,7 +146,7 @@ public sealed class AdditiveTransactionHttpTests
               "commands": []
             }
             """);
-        var server = JwtServerComposition.Create(new ServerOptions
+        var server = TestJwtComposition.Create(new ServerOptions
         {
             Threads = { ThreadCount = 1 },
             Snapshots = { RestoreOnStart = true },

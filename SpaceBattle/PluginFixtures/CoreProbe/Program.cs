@@ -14,7 +14,8 @@ async Task Run(bool restore)
         World = { Games = restore ? [] : ["probe"], ItemKinds = new() { ["Meter"] = ["Reading"] } },
         Snapshots = { RestoreOnStart = restore, SnapshotOnStop = true }
     };
-    var app = ServerComposition.Create(options, snapshots, new RegisterIoCDependencyMacroCommand().Execute, null, [new LocalOnly()]);
+    await using var workers = new Platform.Runtime.WorkerHost(1, 64, 16);
+    var app = ServerComposition.Create(new SharedWorkerExtension(workers), options, snapshots, new RegisterIoCDependencyMacroCommand().Execute, null, [new LocalOnly()], GameInputFacade.Default, null, null);
     await app.Start().WaitAsync(limit);
     if (!restore)
     {

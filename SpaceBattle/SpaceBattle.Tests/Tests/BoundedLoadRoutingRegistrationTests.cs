@@ -23,7 +23,7 @@ public class BoundedLoadRoutingRegistrationTests
             Scheduling = { QuantumMilliseconds = 0 },
             Placement = { LoadTolerance = 0 }
         };
-        var application = JwtServerComposition.Create(options,
+        var application = TestJwtComposition.Create(options,
             new MemorySnapshotStore(new System.Collections.Concurrent.ConcurrentDictionary<string, string>()));
         await application.Start();
         try
@@ -51,7 +51,7 @@ public class BoundedLoadRoutingRegistrationTests
             Scheduling = { QuantumMilliseconds = 0 },
             Placement = { LoadTolerance = 0 }
         };
-        var application = JwtServerComposition.Create(options,
+        var application = TestJwtComposition.Create(options,
             new MemorySnapshotStore(new System.Collections.Concurrent.ConcurrentDictionary<string, string>()));
         await application.Start();
         try

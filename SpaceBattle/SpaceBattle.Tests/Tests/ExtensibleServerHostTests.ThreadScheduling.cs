@@ -18,23 +18,21 @@ public sealed partial class ExtensibleServerHostTests
         };
         var inboxes = new List<ICommandQueue>();
         var schedulers = new List<RecordingScheduler>();
-        var module = new ConfigureServerExtension(registration =>
+        var registration = new WorkerFactories();
+        registration.UseThreadInboxFactory(capacity =>
         {
-            registration.UseThreadInboxFactory(capacity =>
-            {
-                Assert.Equal(8, capacity);
-                var inbox = new BlockingCommandQueue(capacity);
-                inboxes.Add(inbox);
-                return inbox;
-            });
-            registration.UseThreadSchedulerFactory(() =>
-            {
-                var scheduler = new RecordingScheduler(new QueueScheduler());
-                schedulers.Add(scheduler);
-                return scheduler;
-            });
+            Assert.Equal(8, capacity);
+            var inbox = new BlockingCommandQueue(capacity);
+            inboxes.Add(inbox);
+            return inbox;
         });
-        var app = JwtServerComposition.Create(options, new MemorySnapshotStore(new()), null, null, [module]);
+        registration.UseThreadSchedulerFactory(() =>
+        {
+            var scheduler = new RecordingScheduler(new QueueScheduler());
+            schedulers.Add(scheduler);
+            return scheduler;
+        });
+        var app = TestJwtComposition.Create(options, new MemorySnapshotStore(new()), factories: registration);
         await app.Start().WaitAsync(Timeout);
         try
         {

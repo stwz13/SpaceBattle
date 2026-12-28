@@ -69,7 +69,7 @@ public sealed class GameRuleAdapterHttpTests
         Assert.Throws<ArgumentNullException>(() => new GameRuleAdapterModule([registration]).Configure(null!));
 
         var standard = RegisterIoCDependencyGameRuleAdapter.Generate<IRefuelSource>();
-        var error = Assert.Throws<InvalidOperationException>(() => JwtServerComposition.Create(new ServerOptions { ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings() }, null,
+        var error = Assert.Throws<InvalidOperationException>(() => TestJwtComposition.Create(new ServerOptions { ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings() }, null,
             () => App.Ioc.Resolve<App.ICommand>("IoC.Register", GeneratedNames.AdapterDependency(typeof(IRefuelSource)),
                 (Func<object[], object>)(_ => new object())).Execute(), null, [new GameRuleAdapterModule([standard])]));
         Assert.Contains("already registered", error.Message);
@@ -103,7 +103,7 @@ public sealed class GameRuleAdapterHttpTests
             ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
             World = { Games = ["demo"] }
         };
-        var application = JwtServerComposition.Create(options, modules: [module]);
+        var application = TestJwtComposition.Create(options, modules: [module]);
         await application.Start();
         try
         {

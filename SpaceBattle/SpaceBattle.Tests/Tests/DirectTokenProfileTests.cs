@@ -16,10 +16,10 @@ public sealed class DirectTokenProfileTests
         var options = new ServerOptions { ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings() };
         var configured = false;
         var error = Assert.Throws<InvalidOperationException>(() =>
-            ServerComposition.Create(options, configureCommands: () => configured = true));
+            TestServerComposition.Create(options, configureCommands: () => configured = true));
         Assert.Contains("no player token validator", error.Message);
         Assert.Throws<InvalidOperationException>(() =>
-            ServerComposition.Create(options, null, () => configured = true, null, [], GameInputFacade.Default, null, _ => null!));
+            TestServerComposition.Create(options, null, () => configured = true, null, [], GameInputFacade.Default, null, _ => null!));
         Assert.False(configured);
     }
 
@@ -27,7 +27,7 @@ public sealed class DirectTokenProfileTests
     public void Explicit_Validator_Takes_Priority_Over_The_Direct_Jwt_Profile()
     {
         var validator = Mock.Of<IPlayerTokenValidator>();
-        var app = JwtServerComposition.Create(new ServerOptions(), modules: [new Session(validator)]);
+        var app = TestJwtComposition.Create(new ServerOptions(), modules: [new Session(validator)]);
         Assert.Same(validator, app.Tokens);
     }
 
@@ -44,6 +44,7 @@ public sealed class DirectTokenProfileTests
         builder.WebHost.UseTestServer();
         builder.Configuration["Server:Jwt:Secret"] = AuthenticationTests.Secret;
         builder.Configuration["Server:Snapshots:SnapshotPath"] = path;
+        HttpLauncher.Configure(builder.Services);
         HostComposition.Configure(builder.Services, builder.Configuration);
         builder.Services.AddSingleton<IPlayerTokenValidatorFactory, JwtValidatorFactory>();
         await using var app = builder.Build();
@@ -56,7 +57,7 @@ public sealed class DirectTokenProfileTests
     [Fact]
     public async Task Legacy_Profile_Checks_Issuer_And_Audience_On_Direct_Start()
     {
-        var application = JwtServerComposition.Create(new ServerOptions { ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret, Issuer = "issuer", Audience = "audience" }.AsSettings() });
+        var application = TestJwtComposition.Create(new ServerOptions { ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret, Issuer = "issuer", Audience = "audience" }.AsSettings() });
         var accepted = await application.Tokens.Validate(AuthenticationTests.Token("p", "board",
             issuer: "issuer", audience: "audience"));
         Assert.Equal("p", accepted.PlayerId);

@@ -1,4 +1,4 @@
-namespace SpaceBattle.Lib;
+namespace Platform.Runtime;
 
 public sealed class PlacementLoadMeter<TNode> : ILoadMeter<TNode>
     where TNode : class

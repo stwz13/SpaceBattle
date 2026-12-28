@@ -24,11 +24,11 @@ public sealed class ExtensionDependencyBranchTests
         Assert.Throws<ArgumentNullException>("factory", () => extensions.UseGameItemFactory(null!));
         Assert.Throws<ArgumentNullException>("factory", () => extensions.UseGameQueueFactory(null!));
         Assert.Throws<ArgumentNullException>("factory", () => extensions.UseGameRunnerFactory(null!));
-        Assert.Throws<ArgumentNullException>("factory", () => extensions.UseThreadSchedulerFactory(null!));
-        Assert.Throws<ArgumentNullException>("factory", () => extensions.UseThreadInboxFactory(null!));
-        Assert.Throws<ArgumentNullException>("factory", () => extensions.UseThreadTopologyFactory(null!));
-        Assert.Throws<ArgumentNullException>("factory", () => extensions.UseThreadLoopFactory(null!));
-        Assert.Throws<ArgumentNullException>("executor", () => extensions.UseThreadRemovalExecutor(null!));
+        Assert.Throws<ArgumentNullException>("factory", () => new WorkerFactories().UseThreadSchedulerFactory(null!));
+        Assert.Throws<ArgumentNullException>("factory", () => new WorkerFactories().UseThreadInboxFactory(null!));
+        Assert.Throws<ArgumentNullException>("factory", () => new WorkerFactories().UseThreadTopologyFactory(null!));
+        Assert.Throws<ArgumentNullException>("factory", () => new WorkerFactories().UseThreadLoopFactory(null!));
+        Assert.Throws<ArgumentNullException>("executor", () => new WorkerFactories().UseThreadRemovalExecutor(null!));
         Assert.Throws<ArgumentNullException>("decorate", () => extensions.DecorateBattleExecution(null!));
     }
 

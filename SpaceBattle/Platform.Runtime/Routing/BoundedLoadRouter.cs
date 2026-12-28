@@ -1,4 +1,4 @@
-namespace SpaceBattle.Lib;
+namespace Platform.Runtime;
 
 public sealed class BoundedLoadRouter<TNode> : IRouter<TNode>
     where TNode : class

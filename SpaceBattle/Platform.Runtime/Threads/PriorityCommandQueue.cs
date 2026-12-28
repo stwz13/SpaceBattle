@@ -1,14 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 
-namespace SpaceBattle.Lib;
-
-public interface IPrioritizedCommand : ICommand { int Priority { get; } }
-
-public sealed class PrioritizedCommand(ICommand command, int priority) : IPrioritizedCommand
-{
-    public int Priority { get; } = priority;
-    public void Execute() => command.Execute();
-}
+namespace Platform.Runtime;
 
 /// <summary>Linearizes insertions under one lock. Equal priorities are FIFO in insertion order.</summary>
 public sealed class PriorityCommandQueue(

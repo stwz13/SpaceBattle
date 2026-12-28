@@ -18,7 +18,7 @@ public sealed class SharedGameTests
         var bridge = new SharedWorkerExtension(workers);
         var options = new ServerOptions();
         options.Placement.LoadTolerance = tolerance;
-        var app = ServerComposition.Create(options, null, null, null, [bridge],
+        var app = ServerComposition.Create(bridge, options, null, null, null, [bridge],
             GameInputFacade.Default, null, _ => Mock.Of<IPlayerTokenValidator>());
         Assert.Null(app.Runtime.Rebalancing);
         Assert.Null(app.Runtime.ThreadRemoval);

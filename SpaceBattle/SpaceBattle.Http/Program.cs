@@ -4,7 +4,7 @@ public partial class Program
 {
     public static void Main(string[] args)
     {
-        Build(args, _ => { }).Run();
+        Build(args, HttpLauncher.Configure).Run();
     }
 
     public static WebApplication Build(string[] args, Action<IServiceCollection> configure)

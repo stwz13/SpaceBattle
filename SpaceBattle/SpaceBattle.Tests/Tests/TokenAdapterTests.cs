@@ -55,8 +55,8 @@ public sealed class TokenAdapterTests
         var sessions = new Sessions();
         var options = new ServerOptions();
         Assert.Throws<InvalidOperationException>(() =>
-            ServerComposition.Create(options, null, null, null, [sessions, sessions]));
-        var app = ServerComposition.Create(options, null, null, null, [sessions]);
+            TestServerComposition.Create(options, null, null, null, [sessions, sessions]));
+        var app = TestServerComposition.Create(options, null, null, null, [sessions]);
         Assert.Same(sessions, app.Tokens);
         Assert.Throws<ArgumentNullException>(() => new RegisterIoCDependencyPlayerAuthentication(null!));
     }
@@ -68,6 +68,7 @@ public sealed class TokenAdapterTests
         builder.WebHost.UseTestServer();
         builder.Configuration["Server:Modules:JwtValidation"] = "false";
         builder.Configuration["Server:Jwt:Secret"] = AuthenticationTests.Secret;
+        HttpLauncher.Configure(builder.Services);
         HostComposition.Configure(builder.Services, builder.Configuration);
         await using var app = builder.Build();
         Assert.NotNull(app.Services.GetRequiredService<IPlayerCredentialVerifier>());

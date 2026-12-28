@@ -6,26 +6,11 @@ namespace SpaceBattle.Lib;
 /// <summary>The single composition root for a running server. No runtime command resolves these services itself.</summary>
 public static class ServerComposition
 {
-    public static ServerApplication Create(ServerOptions options, ISnapshotStore? snapshots = null,
-        Action? configureCommands = null, ILog? log = null) => Create(options, snapshots, configureCommands, log, []);
-
-    public static ServerApplication Create(ServerOptions options, ISnapshotStore? snapshots,
-        Action? configureCommands, ILog? log, IEnumerable<IServerExtension> modules)
-        => Create(options, snapshots, configureCommands, log, modules, GameInputFacade.Default);
-
-    public static ServerApplication Create(ServerOptions options, ISnapshotStore? snapshots,
-        Action? configureCommands, ILog? log, IEnumerable<IServerExtension> modules, IGameInputFacade input)
-        => Create(options, snapshots, configureCommands, log, modules, input, null);
-
-    public static ServerApplication Create(ServerOptions options, ISnapshotStore? snapshots,
-        Action? configureCommands, ILog? log, IEnumerable<IServerExtension> modules, IGameInputFacade input,
-        IGameSnapshotFormatWriter? snapshotWriter)
-        => Create(options, snapshots, configureCommands, log, modules, input, snapshotWriter, null);
-
-    public static ServerApplication Create(ServerOptions options, ISnapshotStore? snapshots,
+    public static ServerApplication Create(IExecutionRegistration execution, ServerOptions options, ISnapshotStore? snapshots,
         Action? configureCommands, ILog? log, IEnumerable<IServerExtension> modules, IGameInputFacade input,
         IGameSnapshotFormatWriter? snapshotWriter, Func<ServerOptions, IPlayerTokenValidator>? defaultValidator)
     {
+        ArgumentNullException.ThrowIfNull(execution);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(modules);
         ArgumentNullException.ThrowIfNull(input);
@@ -39,10 +24,9 @@ public static class ServerComposition
         try
         {
             var output = log ?? new MemoryLog(new System.Collections.Concurrent.ConcurrentQueue<(string, Exception, ErrorAction, int)>());
-            new RegisterIoCDependencyServerFoundation(options.Threads, options.Queues, options.Placement, options.Scheduling) { Extensions = extensions }.Execute();
+            new RegisterIoCDependencyServerFoundation(options.Scheduling, execution) { Extensions = extensions }.Execute();
             new RegisterIoCDependencyServerRuntime(options.World, options.Queues, options.Placement, admission)
             {
-                OwnsTopology = extensions.Workers is null,
                 Input = input,
                 SnapshotWriter = snapshotWriter,
                 CommandSnapshotCodecFactory = extensions.CommandSnapshotCodecFactory

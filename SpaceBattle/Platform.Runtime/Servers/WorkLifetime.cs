@@ -6,20 +6,15 @@ internal sealed class WorkLifetime : IExecutionLifetime, IWorkAdmission
     private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int _pending;
     private Exception? _failure;
-    private enum Phase { Created, Running, Draining, Canceled }
-    private volatile Phase _phase;
+    private volatile IWorkState _state = new PendingWork();
 
-    public bool IsRunning => _phase == Phase.Running;
+    public bool IsRunning => _state.Running;
     public bool Accepting => IsRunning;
-    public bool Canceled => _phase == Phase.Canceled;
+    public bool Canceled => _state.Canceled;
 
     public void Start()
     {
-        lock (_gate)
-        {
-            if (_phase != Phase.Created) throw new InvalidOperationException("Application already started or closed.");
-            _phase = Phase.Running;
-        }
+        lock (_gate) _state = _state.Start();
     }
 
     public void EnsureRunning()
@@ -31,7 +26,7 @@ internal sealed class WorkLifetime : IExecutionLifetime, IWorkAdmission
     {
         lock (_gate)
         {
-            if (!IsRunning && !(continuation && _phase == Phase.Draining && _pending > 0)) return false;
+            if (!_state.Allows(continuation, _pending)) return false;
             _pending++;
             return true;
         }
@@ -46,15 +41,15 @@ internal sealed class WorkLifetime : IExecutionLifetime, IWorkAdmission
         }
     }
 
-    public Task SoftStop() => Stop(Phase.Draining);
-    public Task HardStop() => Stop(Phase.Canceled);
-    public void Fail(Exception error) => Stop(Phase.Canceled, error);
+    public Task SoftStop() => Stop(state => state.Drain());
+    public Task HardStop() => Stop(_ => new CanceledWork());
+    public void Fail(Exception error) => Stop(_ => new CanceledWork(), error);
 
-    private Task Stop(Phase phase, Exception? error = null)
+    private Task Stop(Func<IWorkState, IWorkState> transition, Exception? error = null)
     {
         lock (_gate)
         {
-            if (!Canceled) _phase = phase;
+            _state = transition(_state);
             _failure ??= error;
             CompleteIfIdle();
             return _closed.Task;

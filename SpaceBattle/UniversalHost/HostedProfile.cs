@@ -9,13 +9,13 @@ internal static class HostedProfile
         var path = Path.GetFullPath(profilePath);
         var profile = Wire.Read<Installation>(File.ReadAllText(path));
         using var packages = InstallationPackages.Open(path, profile);
-        await using var workers = profile.Workers.Create();
+        await using var resources = new ResourceGroup();
+        var workers = resources.Own(profile.Workers.Create());
         var builder = new ProfileBuilder();
         foreach (var module in packages.Modules) builder.Add(module);
-        await using var root = await builder.Build().StartAsync();
+        var root = resources.Own(await builder.Build().StartAsync());
         await ConsoleErrors.WithMappings(root.GetAll<IErrorMapper<ConsoleFailure>>(), async () =>
         {
-            await using var resources = new ResourceGroup();
             var session = resources.Own(await root.Get<IApplicationInstance>().StartAsync(workers, arguments));
             var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             using var registration = session.Stopping.Register(() => stopped.TrySetResult());

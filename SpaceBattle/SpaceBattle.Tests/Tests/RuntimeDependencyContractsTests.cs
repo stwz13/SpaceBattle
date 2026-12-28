@@ -85,7 +85,7 @@ public sealed class RuntimeDependencyContractsTests
         using var scope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Create")).Enter();
 
         var profile = new ServerOptions { Queues = { PriorityQueues = priority } };
-        new RegisterIoCDependencyServerFoundation(profile.Threads, profile.Queues, profile.Placement, profile.Scheduling).Execute();
+        new RegisterIoCDependencyServerFoundation(profile.Scheduling, new TopologyFixture(profile)).Execute();
         new RegisterIoCDependencyServerRuntime(profile.World, profile.Queues, profile.Placement).Execute();
         new RegisterIoCDependencyServerSecurity(profile.Authorization) { Validator = Mock.Of<IPlayerTokenValidator>() }.Execute();
         new RegisterIoCDependencyServerPolicies(profile.Authorization, Mock.Of<ILog>()).Execute();

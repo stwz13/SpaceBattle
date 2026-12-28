@@ -66,7 +66,7 @@ public sealed class ModularOptionsTests
             }
         };
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            ServerComposition.Create(options, null, null, null, [new Mutation()]));
+            TestServerComposition.Create(options, null, null, null, [new Mutation()]));
         Assert.Equal("old", options.World.Games[0]);
         Assert.Equal("old", options.Authorization.Players["TEST"].Items[0]);
         Assert.Equal("old", options.World.ItemKinds["probe"][0]);

@@ -2,15 +2,22 @@ using App;
 
 namespace SpaceBattle.Lib;
 
-public sealed class SharedWorkerExtension(IWorkerHost host) : IServerExtension
+public sealed class SharedWorkerExtension(IWorkerHost host) : IExecutionRegistration, IServerExtension
 {
     private readonly IWorkerHost _host = host ?? throw new ArgumentNullException(nameof(host));
     public IManagedGameRegistry Registry { get; private set; } = null!;
     public SemaphoreSlim Lifecycle { get; private set; } = null!;
 
+    public void Bind(IExceptionHandler errors)
+    {
+        var execution = _host.Attach(errors);
+        ExecutionServices.Bind(execution);
+        IoCRegistrar.Register(RoutingDependencies.Ring, _ => execution);
+        IoCRegistrar.Register(RoutingDependencies.Thread, args => execution.Find((string)args[0]));
+    }
+
     public void Configure(ServerExtensionRegistration registration)
     {
-        registration.Workers = _host;
         registration.AfterCommands(_ =>
         {
             Registry = Ioc.Resolve<IManagedGameRegistry>(RuntimeServiceDependencies.Registry);

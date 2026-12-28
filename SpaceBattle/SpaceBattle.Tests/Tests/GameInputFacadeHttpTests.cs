@@ -211,7 +211,7 @@ public sealed class GameInputFacadeHttpTests
         Assert.Throws<FormatException>(() => GameInputFacade.Default.ReadItemKind("{\"A\":{\"required\":1}}"));
         Assert.Throws<FormatException>(() => GameInputFacade.Default.ReadItemKind("{\"A\":{\"minimum\":1.2}}"));
         Assert.Throws<ArgumentNullException>("content", () => GameInputFacade.Default.ReadSnapshot(null!));
-        Assert.Throws<ArgumentNullException>(() => ServerComposition.Create(new ServerOptions(), null, null, null, null!));
+        Assert.Throws<ArgumentNullException>(() => TestServerComposition.Create(new ServerOptions(), null, null, null, null!));
         Assert.Equal("step", Assert.Single(GameInputFacade.Default.ReadRules("{\"Rotation\":[\"step\"]}").Actions["Rotation"]));
     }
 

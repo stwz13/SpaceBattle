@@ -160,7 +160,7 @@ public class ServerEndToEndTests
                 Snapshots = { SnapshotOnStop = true, RestoreOnStart = restore }
             };
             services.AddShared(options);
-            services.AddShared(_ => JwtServerComposition.Create(options, store, () =>
+            services.AddShared(_ => TestJwtComposition.Create(options, store, () =>
                 RuntimeFixture.Register("Messages.Command.AddFuel", args => new CallbackCommand(() =>
                 {
                     var payload = ((IMessage)args[0]).Args;

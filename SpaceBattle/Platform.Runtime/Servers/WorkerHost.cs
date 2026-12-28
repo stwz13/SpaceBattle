@@ -6,16 +6,25 @@ public sealed class WorkerHost : IWorkerHost, IAsyncDisposable, ICommandReceiver
 {
     private readonly IServer _server;
     private readonly IConsistentHashRing<IServerThread> _routes;
-    private readonly int _capacity;
+    private readonly WorkerFactories _factories;
+    private readonly Func<ICommandQueue> _inbox;
     public IWorkPool Workers { get; }
 
     public WorkerHost(int threads, int capacity, int replicas)
+        : this(threads, capacity, replicas, size => new BlockingCommandQueue(size), new WorkerFactories()) { }
+
+    internal WorkerHost(int threads, int capacity, int replicas, Func<int, ICommandQueue> inbox, WorkerFactories factories)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(capacity, 1);
-        _capacity = capacity;
+        _factories = factories;
+        _inbox = () => inbox(capacity);
         _routes = new ConsistentHashRing<IServerThread>(new FnvHashFunction(), replicas);
-        _server = new Server(_routes, CreateWorker, worker => new StopWorker(worker.SoftStop),
-            worker => new StopWorker(worker.HardStop), threads);
+        var topology = factories.ThreadTopology is { } topologyFactory
+            ? topologyFactory.Create(_routes, CreateWorker)
+            : new ServerThreadTopology(_routes, CreateWorker);
+        static ICommand Stop(IServerThread worker) => new StopWorker(worker.SoftStop);
+        _server = new Server(topology, Stop, worker => new StopWorker(worker.HardStop),
+            factories.ThreadRemoval ?? new ServerThreadRemovalService(Stop), threads);
         Workers = new ServerWorkPool(_routes, _server);
         _server.Start();
     }
@@ -30,10 +39,11 @@ public sealed class WorkerHost : IWorkerHost, IAsyncDisposable, ICommandReceiver
 
     private IServerThread CreateWorker()
     {
-        var inbox = new BlockingCommandQueue(_capacity);
-        var scheduler = new QueueScheduler();
+        var inbox = _inbox();
+        var scheduler = _factories.ThreadSchedulers is { } create ? create() : new QueueScheduler();
         return new ServerThread(inbox, new BlockingCommandQueue(), scheduler, new ExceptionFactory(),
-            new ServerThreadLoop(inbox, scheduler, this));
+            _factories.ThreadLoops is { } loops ? loops.Create(inbox, scheduler, this)
+                : new ServerThreadLoop(inbox, scheduler, this));
     }
 
     void ICommandReceiver.Receive(ICommand command) => command.Execute();

@@ -1,16 +1,12 @@
-using Microsoft.AspNetCore.Builder;
+using SpaceBattle.Lib;
 using Platform.Contracts;
 
 namespace Applications.SpaceBattle;
 
-internal sealed class BattleSession(WebApplication app,
+internal sealed class BattleSession(IBattleEndpoint endpoint,
     Func<string, IInstanceMaintenance> instance) : IServerSession
 {
-    public CancellationToken Stopping => app.Lifetime.ApplicationStopping;
+    public CancellationToken Stopping => endpoint.Stopping;
     public IInstanceMaintenance ForInstance(string id) => instance(id);
-    public async ValueTask DisposeAsync()
-    {
-        try { await app.StopAsync(); }
-        finally { await app.DisposeAsync(); }
-    }
+    public ValueTask DisposeAsync() => endpoint.DisposeAsync();
 }

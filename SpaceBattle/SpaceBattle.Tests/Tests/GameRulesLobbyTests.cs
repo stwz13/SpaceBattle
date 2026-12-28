@@ -58,7 +58,7 @@ public class GameRulesLobbyTests
         })]);
         var library = new GameRuleLibrary(new Packages(package));
         AgreedGameStarter starter = null!;
-        var app = JwtServerComposition.Create(new ServerOptions
+        var app = TestJwtComposition.Create(new ServerOptions
         {
             World = { Games = ["default-game"] },
             ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings()
@@ -120,7 +120,7 @@ public class GameRulesLobbyTests
         var installation = new Moq.Mock<IGameRuleInstallation>();
         var library = new GameRuleLibrary(Moq.Mock.Of<IGamePluginCatalog>());
         AgreedGameStarter starter = null!;
-        var app = JwtServerComposition.Create(new ServerOptions
+        var app = TestJwtComposition.Create(new ServerOptions
         {
             World = { Games = ["default-game"] },
             ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings()
