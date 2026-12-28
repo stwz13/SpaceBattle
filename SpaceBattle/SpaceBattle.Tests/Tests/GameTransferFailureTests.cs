@@ -26,6 +26,24 @@ public class GameTransferFailureTests
         Assert.Same(existing, target.Runtime.Find("game"));
     }
 
+    [Fact]
+    public async Task Busy_lifecycle_rejects_start_without_publishing_or_releasing_another_operations_gate()
+    {
+        await using var target = new RuntimeFixture();
+        var gate = target.Resolve<SemaphoreSlim>(RuntimeServiceDependencies.Lifecycle);
+        Assert.True(await gate.WaitAsync(TimeSpan.FromSeconds(5)));
+        try
+        {
+            Assert.Throws<ServerOverloadedException>(() => target.Runtime.Start("busy"));
+            Assert.Empty(target.Runtime.Games);
+            Assert.Equal(0, gate.CurrentCount);
+        }
+        finally { gate.Release(); }
+
+        Assert.Equal("busy", target.Runtime.Start("busy").Id);
+        Assert.Single(target.Runtime.Games);
+    }
+
     private const string EmptyGame = "{\"gameId\":\"game\",\"items\":[],\"commands\":[]}";
 
     [Fact]

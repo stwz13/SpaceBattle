@@ -65,6 +65,27 @@ public sealed class InstanceMaintenanceTests : IDisposable
         await Assert.ThrowsAsync<KeyNotFoundException>(() => command.Execute(request, new ReadOnlyAccess()));
     }
 
+    [Fact]
+    public async Task Journal_save_rejects_a_lossy_codec_before_replacing_an_existing_snapshot()
+    {
+        using var root = new ProfileBuilder().Add(new ExecutionModule()).Add(new TicketsFixture.TicketsModule()).Build().Start();
+        var address = new Address("tickets", "tenant", "one");
+        await using var source = new Instance(root, address, "pkg", new Owner("node", 1),
+            new MemoryStore(), new LocalAccess(), false);
+        var request = new Request(Guid.NewGuid(), "Create", Wire.Write(new TicketsFixture.SelectTicket("A")));
+        Assert.Null((await source.Invoke("alice", request)).Error);
+        var path = Path.Combine(_root, "journal");
+        var snapshots = new ModuleSnapshots(root.Get<IApplication>());
+        var image = source.Export("operator");
+        snapshots.Save(path, image, new JsonCheckpoint());
+        var original = File.ReadAllBytes(path);
+
+        Assert.Throws<InvalidDataException>(() => snapshots.Save(path, image, new Lossy()));
+
+        Assert.Equal(original, File.ReadAllBytes(path));
+        Assert.Equal(image.State, snapshots.Read(path, new JsonCheckpoint()).State);
+    }
+
     private sealed class Lossy : ICheckpointCodec
     {
         public byte[] Encode(byte[] data) => data;
