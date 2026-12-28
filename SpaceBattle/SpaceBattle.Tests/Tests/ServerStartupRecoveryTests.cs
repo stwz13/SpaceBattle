@@ -46,7 +46,7 @@ public sealed class ServerStartupRecoveryTests
     public async Task Stopped_Worker_Does_Not_Count_As_A_Removal_Alternative()
     {
         await using var f = new RuntimeFixture(2);
-        var server = f.Runtime.Server;
+        var server = Assert.IsAssignableFrom<IServer>(f.Runtime.Server);
         var threads = server.Threads;
         var old = threads.First();
         var live = threads.Last();

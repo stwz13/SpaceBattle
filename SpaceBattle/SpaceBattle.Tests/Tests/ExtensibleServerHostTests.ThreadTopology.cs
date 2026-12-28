@@ -46,7 +46,7 @@ public sealed partial class ExtensibleServerHostTests
         }, new MemorySnapshotStore(new()), null, null, [extension]);
 
         await app.Start().WaitAsync(Timeout);
-        var server = app.Runtime.Server;
+        var server = Assert.IsAssignableFrom<IServer>(app.Runtime.Server);
         var worker = server.Threads[0];
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -73,9 +73,9 @@ public sealed partial class ExtensibleServerHostTests
             Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => pendingRemoval.WaitAsync(Timeout)));
             Assert.Equal(2, routing!.Count);
             Assert.Equal(2, server.ThreadCount);
-            await app.Runtime.AddThread().WaitAsync(Timeout);
+            await app.Runtime.Rebalancing!.AddThread().WaitAsync(Timeout);
             Assert.Equal("Worker-2", server.Threads.Last().Id);
-            await app.Runtime.RemoveThread(server.Threads[2].Id).WaitAsync(Timeout);
+            await app.Runtime.ThreadRemoval!.RemoveThread(server.Threads[2].Id).WaitAsync(Timeout);
             Assert.Equal(2, routing.Count);
             Assert.Equal(2, server.ThreadCount);
             await Assert.Single(app.Runtime.Games).Enqueue(() => { }).WaitAsync(Timeout);

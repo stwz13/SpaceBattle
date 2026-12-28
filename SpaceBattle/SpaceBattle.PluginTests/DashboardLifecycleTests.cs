@@ -20,7 +20,7 @@ public sealed class DashboardLifecycleTests
     {
         var thread = new ServerThread(new BlockingCommandQueue(), new BlockingCommandQueue(), new QueueScheduler(),
             new DeferredExceptionHandler(), new ExceptionFactory());
-        var workers = new Dictionary<IServerThread, string> { [thread] = "worker" };
+        var workers = new Dictionary<ICommandTarget, string> { [thread] = "worker" };
         Assert.Equal(new DashboardGame("game", state.ToString(), worker),
             DashboardSampler.Describe(("game", state, thread), workers));
     }

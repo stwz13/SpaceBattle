@@ -74,8 +74,8 @@ public partial class RuntimeAbstractionTests
             transfers.Object, rebalancing.Object, removal.Object);
 
         await runtime.Transfer("demo", target);
-        await runtime.Rebalance();
-        await runtime.RemoveThread("retired");
+        await runtime.Rebalancing!.Rebalance();
+        await runtime.ThreadRemoval!.RemoveThread("retired");
         transfers.Verify(service => service.Transfer("demo", target), Times.Once);
         rebalancing.Verify(service => service.Rebalance(), Times.Once);
         removal.Verify(service => service.RemoveThread("retired"), Times.Once);

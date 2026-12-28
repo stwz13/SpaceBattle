@@ -341,7 +341,7 @@ public sealed class PluginComposedBattleHttpTests
     private sealed class ManualTicks : IServerExtension, IGameRunnerFactory
     {
         public void Configure(ServerExtensionRegistration registration) => registration.UseGameRunnerFactory(this);
-        public IGameRunner Create(IGame game, IServerThread thread, Func<bool>? canRun) =>
+        public IGameRunner Create(IGame game, ICommandTarget thread, Func<bool>? canRun) =>
             new ManualRunner(new GameRunner(game, thread, canRun));
 
         private sealed class ManualRunner(IGameRunner inner) : IGameRunner

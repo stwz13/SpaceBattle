@@ -76,7 +76,7 @@ public sealed class GameSnapshotExtensionTests
             """;
         var game = fixture.Resolve<Func<string, IManagedGame>>(RuntimeServiceDependencies.Restore)(snapshot);
         game.Paused = true;
-        var host = fixture.Resolve<Func<IManagedGame, IServerThread?, IManagedGameHost>>(
+        var host = fixture.Resolve<Func<IManagedGame, ICommandTarget?, IManagedGameHost>>(
             RuntimeServiceDependencies.HostFactory)(game, null);
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => host.PauseAndSnapshot().WaitAsync(Timeout));

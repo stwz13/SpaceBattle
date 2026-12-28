@@ -14,7 +14,7 @@ public sealed class RuntimeDependencyContractsTests
         ExtensionDependencyBranchTests.VerifyGuards("ManagedGame",
             [Mock.Of<IGame>(), Mock.Of<IGameScope>(), Mock.Of<IGameExecutionState>()], "inner", "scope", "state");
         ExtensionDependencyBranchTests.VerifyGuards("ThreadErrorShutdown",
-            [Mock.Of<IManagedGameRegistry>(), Mock.Of<IServerThreadControl>()], "games", "server");
+            [Mock.Of<IManagedGameRegistry>(), Mock.Of<ITargetControl>()], "games", "server");
         ExtensionDependencyBranchTests.VerifyGuards("GameArrival",
             [new object(), (Action<IReadOnlyCollection<IMessage>>)(_ => { }), (Action)(() => { })], "gate", "commit", "abort");
         ExtensionDependencyBranchTests.VerifyGuards("TransactionalGameItemStorage",
@@ -27,7 +27,7 @@ public sealed class RuntimeDependencyContractsTests
         var catalog = Mock.Of<IManagedGameRegistry>();
         var server = Mock.Of<IServer>();
         Func<string, IManagedGame> create = _ => Mock.Of<IManagedGame>();
-        Func<IManagedGame, IServerThread?, IManagedGameHost> hostFactory = (_, _) => Mock.Of<IManagedGameHost>();
+        Func<IManagedGame, ICommandTarget?, IManagedGameHost> hostFactory = (_, _) => Mock.Of<IManagedGameHost>();
         Func<List<IMessage>> buffer = () => [];
         Func<string, IServerThread> route = _ => Mock.Of<IServerThread>();
         Func<IRemoteServer> self = () => Mock.Of<IRemoteServer>();
@@ -56,9 +56,9 @@ public sealed class RuntimeDependencyContractsTests
     {
         var lifecycle = Mock.Of<IGameHostLifecycle>();
         Func<IGameRunner, IMessage, Command> post = (_, _) => new CallbackCommand(() => { });
-        Func<IServerThread, Action, Task> invoke = (_, action) => Task.Run(action);
+        Func<ICommandTarget, Action, Task> invoke = (_, action) => Task.Run(action);
         Func<IGame, Action<string>, Command> snapshot = (_, receive) => new CallbackCommand(() => receive("snapshot"));
-        Func<IGameRunner, IServerThread, Action, Task> enqueue = (_, _, action) => Task.Run(action);
+        Func<IGameRunner, ICommandTarget, Action, Task> enqueue = (_, _, action) => Task.Run(action);
         Action<IGameRunner> wake = _ => { };
         Func<Task<string>> pause = () => Task.FromResult("snapshot");
         Func<IReadOnlyCollection<IMessage>, Task> resume = _ => Task.CompletedTask;

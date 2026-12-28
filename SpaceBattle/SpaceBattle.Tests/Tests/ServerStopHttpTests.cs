@@ -55,7 +55,7 @@ public sealed class ServerStopHttpTests
         var lifetime = app.Services.GetRequiredService<IHostApplicationLifetime>();
         var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var registration = lifetime.ApplicationStopped.Register(() => stopped.TrySetResult());
-        var worker = Assert.Single(application.Runtime.Server.Threads).Thread;
+        var worker = Assert.Single(application.Runtime.Server.Targets).Thread;
 
         using var release = new ManualResetEventSlim();
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -75,7 +75,7 @@ public sealed class ServerStopHttpTests
 
             if (!savesSnapshot)
             {
-                await WaitUntilUnrouted(application.Runtime.Server);
+                await WaitUntilUnrouted(Assert.IsAssignableFrom<IServer>(application.Runtime.Server));
                 using var repeat = await client.PostAsync($"{StopPath}/soft", null).WaitAsync(Timeout);
                 Assert.Equal(HttpStatusCode.Conflict, repeat.StatusCode);
             }

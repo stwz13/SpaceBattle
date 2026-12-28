@@ -33,11 +33,11 @@ public class ThreadRebalanceTests
         await using var fixture = new RuntimeFixture(2);
         Configure(fixture);
         var host = fixture.Runtime.Start("game");
-        var target = fixture.Runtime.Server.Threads.Single(entry => entry.Thread != host.Thread).Thread;
+        var target = fixture.Runtime.Server.Targets.Single(entry => entry.Thread != host.Thread).Thread;
         var payload = await host.BeginTransfer([], 10);
         var restored = fixture.Resolve<Func<string, IManagedGame>>(RuntimeServiceDependencies.Restore)(payload);
         restored.Paused = true;
-        var destination = fixture.Resolve<Func<IManagedGame, IServerThread?, IManagedGameHost>>(
+        var destination = fixture.Resolve<Func<IManagedGame, ICommandTarget?, IManagedGameHost>>(
             RuntimeServiceDependencies.HostFactory)(restored, target);
         var activation = new Mock<IGameActivation>();
         var cleanupRead = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -86,7 +86,7 @@ public class ThreadRebalanceTests
             """;
         var restored = fixture.Resolve<Func<string, IManagedGame>>(RuntimeServiceDependencies.Restore)(payload);
         restored.Paused = true;
-        var host = fixture.Resolve<Func<IManagedGame, IServerThread?, IManagedGameHost>>(
+        var host = fixture.Resolve<Func<IManagedGame, ICommandTarget?, IManagedGameHost>>(
             RuntimeServiceDependencies.HostFactory)(restored, null);
 
         var snapshot = await host.PauseAndSnapshot().WaitAsync(TimeSpan.FromSeconds(10));
@@ -119,7 +119,7 @@ public class ThreadRebalanceTests
         Configure(fixture);
         using (fixture.Scope.Enter()) new RegisterIoCDependencyThreadRemoval().Execute();
         var source = fixture.Runtime.Start("game");
-        var member = fixture.Runtime.Server.Threads.Single(entry => entry.Thread == source.Thread);
+        var member = fixture.Runtime.Server.Targets.Single(entry => entry.Thread == source.Thread);
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             fixture.Runtime.RemoveThread(member.Id).WaitAsync(TimeSpan.FromSeconds(10)));
@@ -129,7 +129,7 @@ public class ThreadRebalanceTests
         Assert.Same(member.Thread, source.Thread);
         Assert.Same(original, source.Game);
         Assert.Equal(GameHostState.Running, source.State);
-        Assert.Contains(member, fixture.Runtime.Server.Threads);
+        Assert.Contains(member, fixture.Runtime.Server.Targets);
         source.Send(RuntimeFixture.Message("game", 7));
         await source.Enqueue(() => { }).WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(7, Assert.Single(fixture.Seen).Value);
@@ -144,9 +144,9 @@ public class ThreadRebalanceTests
         GameTransferTests.Configure(fixture);
         var host = fixture.Runtime.Start("game");
         var origin = host.Thread;
-        var member = fixture.Runtime.Server.Threads.Single(entry => entry.Thread == origin);
-        var target = fixture.Runtime.Server.Threads.Single(entry => entry.Id != member.Id).Thread;
-        var originalFactory = fixture.Resolve<Func<IManagedGame, IServerThread?, IManagedGameHost>>(
+        var member = fixture.Runtime.Server.Targets.Single(entry => entry.Thread == origin);
+        var target = fixture.Runtime.Server.Targets.Single(entry => entry.Id != member.Id).Thread;
+        var originalFactory = fixture.Resolve<Func<IManagedGame, ICommandTarget?, IManagedGameHost>>(
             RuntimeServiceDependencies.HostFactory);
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -156,7 +156,7 @@ public class ThreadRebalanceTests
         using (new GameScope(overrides).Enter())
         {
             RuntimeFixture.Register(RuntimeServiceDependencies.HostFactory, _ =>
-                (Func<IManagedGame, IServerThread?, IManagedGameHost>)((game, thread) =>
+                (Func<IManagedGame, ICommandTarget?, IManagedGameHost>)((game, thread) =>
                 {
                     var destination = originalFactory(game, thread);
                     replacement.SetupGet(value => value.Game).Returns(game);

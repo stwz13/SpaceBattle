@@ -58,7 +58,7 @@ public class BoundedLoadRoutingRegistrationTests
         {
             Enumerable.Range(0, 12).ToList().ForEach(index => application.Runtime.Start($"game-{index}"));
 
-            await application.Runtime.AddThread();
+            await application.Runtime.Rebalancing!.AddThread();
 
             var perThread = application.Runtime.Games.GroupBy(game => game.Thread).Select(group => group.Count()).ToArray();
             Assert.Equal(2, perThread.Length);

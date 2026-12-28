@@ -42,7 +42,7 @@ public sealed partial class ExtensibleServerHostTests
             await host.Enqueue(() => { }).WaitAsync(Timeout);
             Assert.True(Assert.Single(schedulers).Scheduled > 0);
 
-            await app.Runtime.AddThread().WaitAsync(Timeout);
+            await app.Runtime.Rebalancing!.AddThread().WaitAsync(Timeout);
             Assert.Equal(2, schedulers.Count);
             Assert.Equal(2, inboxes.Count);
             Assert.NotSame(schedulers[0], schedulers[1]);
