@@ -1,4 +1,5 @@
 using Applications.SpaceBattle;
+using Microsoft.Extensions.DependencyInjection;
 using SpaceBattle.Lib;
 using SpaceBattle.Http;
 
@@ -72,11 +73,22 @@ public sealed class BattleLifetimeTests
     }
 
     [Fact]
-    public async Task Http_opens_after_application_start()
+    public void Eager_http_plugin_cannot_resolve_an_unstarted_application()
+    {
+        var services = new ServiceCollection();
+        new HttpSessionServices().Register(services);
+        using var provider = services.BuildServiceProvider();
+        Assert.Throws<InvalidOperationException>(() => provider.GetRequiredService<IBattleApplication>());
+    }
+
+    [Theory]
+    [InlineData("minimal")]
+    [InlineData("full")]
+    public async Task Http_opens_after_application_start(string profile)
     {
         await using var workers = new WorkerHost(1, 8, 8);
         var server = new SpaceBattleApplication([], new HttpBattleProfile());
-        await using var session = await server.StartAsync(workers, ["--urls=http://127.0.0.1:0", "--Server:Jwt:Secret=" + AuthenticationTests.Secret]);
+        await using var session = await server.StartAsync(workers, ["--Server:Profile=" + profile, "--urls=http://127.0.0.1:0", "--Server:Jwt:Secret=" + AuthenticationTests.Secret]);
         Assert.False(session.Stopping.IsCancellationRequested);
         await Assert.ThrowsAsync<KeyNotFoundException>(() =>
             session.ForInstance("demo").TransferAsync(Guid.NewGuid(), "missing"));

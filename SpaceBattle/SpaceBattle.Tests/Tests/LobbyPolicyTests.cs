@@ -21,7 +21,7 @@ public sealed class LobbyPolicyTests
             services.AddShared<IRuleConfirmationPolicy>(policy);
             services.AddShared<ILobbyRosterCheck>(policy);
         }
-        HostComposition.Configure(services, new ConfigurationManager());
+        FixtureComposition.Configure(services, new ConfigurationManager());
         using var provider = services.BuildServiceProvider();
         var rooms = provider.GetRequiredService<IGameRuleRooms>();
         if (majority)

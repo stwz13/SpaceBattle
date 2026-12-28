@@ -12,7 +12,7 @@ public sealed class PlayerProgramProcessTests
     {
         var services = new ServiceCollection();
         var configuration = new ConfigurationBuilder().AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.json")).Build();
-        HostComposition.Configure(services, configuration);
+        FixtureComposition.Configure(services, configuration);
         await using var provider = services.BuildServiceProvider();
         var process = provider.GetRequiredService<IProgramProcess>();
         var (shell, echo, sleep) = OperatingSystem.IsWindows()

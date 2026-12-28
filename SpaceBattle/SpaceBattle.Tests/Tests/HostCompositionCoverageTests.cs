@@ -16,7 +16,7 @@ public class HostCompositionCoverageTests
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        HostComposition.Configure(services, new ConfigurationBuilder().Build());
+        FixtureComposition.Configure(services, new ConfigurationBuilder().Build());
         using var provider = services.BuildServiceProvider();
         var error = Assert.Throws<InvalidOperationException>(() => provider.GetRequiredService<BattleApplication>());
         Assert.Contains(nameof(IExecutionRegistration), error.Message);
@@ -29,7 +29,7 @@ public class HostCompositionCoverageTests
         services.AddLogging();
         services.AddSingleton<IConfiguration>(new ConfigurationManager());
         HttpFixture.Configure(services);
-        HostComposition.Configure(services, new ConfigurationBuilder().Build());
+        FixtureComposition.Configure(services, new ConfigurationBuilder().Build());
         await using var provider = services.BuildServiceProvider();
         var options = provider.GetRequiredService<BattleOptions>();
         Assert.Equal(2, provider.GetRequiredService<WorkerSettings>().Threads);

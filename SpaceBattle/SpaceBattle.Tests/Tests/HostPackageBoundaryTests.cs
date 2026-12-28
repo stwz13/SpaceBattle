@@ -56,7 +56,7 @@ public sealed class HostPackageBoundaryTests
         config["Server:Modules:PeerTransfer"] = enabled.ToString();
         if (enabled) config["Server:HostPlugins:duplicate"] = typeof(PeerTransferHostModule).Assembly.Location;
         var services = new ServiceCollection();
-        HostComposition.Configure(services, config);
+        FixtureComposition.Configure(services, config);
         var hosted = services.Where(service => service.ServiceType == typeof(IHostedService))
             .Select(service => service.ImplementationType).ToList();
         var cleanup = hosted.Where(type => type?.Assembly == typeof(PeerTransferHostModule).Assembly);
@@ -90,7 +90,7 @@ public sealed class HostPackageBoundaryTests
     {
         var config = new ConfigurationManager { ["Server:Modules:RuleLibrary"] = "false" };
         var services = new ServiceCollection();
-        HostComposition.Configure(services, config);
+        FixtureComposition.Configure(services, config);
         using var provider = services.BuildServiceProvider();
         var catalog = provider.GetRequiredService<SpaceBattle.Lib.IGamePluginCatalog>();
         Assert.Empty(catalog.Names);

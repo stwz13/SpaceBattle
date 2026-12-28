@@ -5,10 +5,7 @@ namespace SpaceBattle.Http;
 
 public static class HostComposition
 {
-    public static void Configure(IServiceCollection services, IConfiguration configuration) =>
-        Configure(services, configuration, ServerHostComposition.Configure);
-
-    internal static void Configure(IServiceCollection services, IConfiguration configuration,
+    public static void Configure(IServiceCollection services, IConfiguration configuration,
         Action<IServiceCollection> attach) =>
         HttpHostModules.Configure(services, configuration, () =>
         {

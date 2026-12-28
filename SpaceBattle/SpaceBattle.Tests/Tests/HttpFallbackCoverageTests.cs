@@ -52,7 +52,7 @@ public sealed class HttpFallbackCoverageTests
             ["PlayerTokenIssuance:Accounts:alice:PasswordHash"] = hash
         }).Build();
         var services = new ServiceCollection();
-        HostComposition.Configure(services, configuration);
+        FixtureComposition.Configure(services, configuration);
         using var provider = services.BuildServiceProvider();
 
         var error = Assert.ThrowsAny<ArgumentException>(() => provider.GetRequiredService<IPlayerCredentialVerifier>());

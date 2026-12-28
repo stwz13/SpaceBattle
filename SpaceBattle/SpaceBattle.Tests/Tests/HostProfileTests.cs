@@ -18,7 +18,7 @@ public sealed class HostProfileTests
         config.AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.json"));
         config["Server:Profile"] = name;
         var services = new ServiceCollection();
-        HostComposition.Configure(services, config);
+        FixtureComposition.Configure(services, config);
         var routes = services.Where(s => s.ServiceType == typeof(IHttpRouteModule))
             .Select(s => s.ImplementationType?.Assembly.GetName().Name).ToArray();
         Assert.Equal(lobby, routes.Contains("GameLobbyHost"));
@@ -35,7 +35,7 @@ public sealed class HostProfileTests
         config[Prefix + "probe:" + first] = a;
         config[Prefix + "other:" + second] = b;
         var services = new ServiceCollection();
-        var error = Assert.Throws<FormatException>(() => HostComposition.Configure(services, config));
+        var error = Assert.Throws<FormatException>(() => FixtureComposition.Configure(services, config));
         Assert.Contains(reason, error.Message);
         Assert.Empty(services);
     }
@@ -45,9 +45,9 @@ public sealed class HostProfileTests
     {
         var config = Configuration();
         config[Prefix + "unknown:Requires:0"] = "probe";
-        Assert.Throws<FormatException>(() => HostComposition.Configure(new ServiceCollection(), config));
+        Assert.Throws<FormatException>(() => FixtureComposition.Configure(new ServiceCollection(), config));
         config[Prefix + "unknown:Path"] = typeof(HostComposition).Assembly.Location;
-        Assert.Throws<FormatException>(() => HostComposition.Configure(new ServiceCollection(), config));
+        Assert.Throws<FormatException>(() => FixtureComposition.Configure(new ServiceCollection(), config));
     }
 
     [Fact]
@@ -61,11 +61,11 @@ public sealed class HostProfileTests
         var marker = new List<string>();
         services.AddSingleton(marker);
         config["Fail"] = "true";
-        Assert.Throws<InvalidOperationException>(() => HostComposition.Configure(services, config));
+        Assert.Throws<InvalidOperationException>(() => FixtureComposition.Configure(services, config));
         Assert.Single(services);
         Assert.Equal(["configure", "dispose"], marker);
         config["Fail"] = "false";
-        HostComposition.Configure(services, config);
+        FixtureComposition.Configure(services, config);
         Assert.Equal(["configure", "dispose", "configure"], marker);
     }
 

@@ -6,12 +6,12 @@ public static class ExecutionServices
 {
     public static void Bind(IExecutionLifetime server)
     {
+        ArgumentNullException.ThrowIfNull(server);
         Register(ServerDependencies.Instance, args => Checked(args, server));
-        Register(ServerDependencies.Start, args => Checked(args, new StartServerCommand(server)));
-        Register(ServerDependencies.SoftStop, args => Checked(args, new SoftStopServerCommand(server)));
-        Register(ServerDependencies.HardStop, args => Checked(args, new HardStopServerCommand(server)));
+        Register(ServerDependencies.Start, args => Checked(args, new CallbackCommand(server.Start)));
+        Register(ServerDependencies.SoftStop, args => Checked(args, new CallbackCommand(() => _ = server.SoftStop())));
+        Register(ServerDependencies.HardStop, args => Checked(args, new CallbackCommand(() => _ = server.HardStop())));
     }
-
 
     private static object Checked(object[] args, object result) =>
         args.Length == 0 ? result : throw new ArgumentException("Server dependencies take no arguments.");

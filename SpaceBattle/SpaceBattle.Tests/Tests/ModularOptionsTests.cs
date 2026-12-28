@@ -78,7 +78,7 @@ public sealed class ModularOptionsTests
     {
         var services = new ServiceCollection();
         if (module != null) services.AddSingleton(module);
-        HostComposition.Configure(services, config);
+        FixtureComposition.Configure(services, config);
         using var provider = services.BuildServiceProvider();
         return provider.GetRequiredService<BattleOptions>();
     }

@@ -46,13 +46,13 @@ flowchart LR
 
 ## Что происходит при старте
 
-1. `UniversalHost` читает профиль, создаёт `WorkerHost` и передаёт `WorkerAccess` приложению. При выборе HTTP `HttpBattleTransport` создаёт `WebApplicationBuilder`. `HttpHostModules.Configure` загружает DLL из `Server:HostPlugins` и вызывает `Configure` у экспортируемых `IHttpHostModule`. Примеры — автоматические бои и архив результатов. После этого `HostComposition.Configure` устанавливает базовые зависимости HTTP-хоста.
+1. `UniversalHost` читает профиль, создаёт `WorkerHost` и передаёт `WorkerAccess` приложению. При выборе HTTP `HttpBattleProfile` создаёт `WebApplicationBuilder`. `HttpHostModules.Configure` загружает DLL из `Server:HostPlugins` и вызывает `Configure` у экспортируемых `IHttpHostModule`. Примеры — автоматические бои и архив результатов. После этого `HostComposition.Configure` устанавливает базовые зависимости HTTP-хоста.
 2. Сборка хоста регистрирует базовые сервисы, фабрики и адаптеры. Модули самого HTTP-приложения могут передать регистрации через `IHostingStartup`. Пример — квитанции. Маршруты переноса подключает пакет `PeerTransferHost` через `IHttpHostModule`. Пакеты механик доступны через каталог и подключаются по правилам конкретной партии.
-3. `HttpApplication.Build` подключает штатные маршруты. Затем он собирает `IHttpRouteModule` и вызывает `Map` каждого модуля. Новый модуль может объявить свой маршрут отдельным классом и зарегистрировать его в собственной точке запуска.
+3. `HttpApplication.Map` подключает штатные маршруты. Затем он собирает `IHttpRouteModule` и вызывает `Map` каждого модуля. Новый модуль может объявить свой маршрут отдельным классом и зарегистрировать его в собственной точке запуска.
 4. `SpaceBattleApplication` запускает одну сессию через `IBattleApplication.Start`. Она создаёт или восстанавливает партии на общем пуле. Затем открываются слушатели. В профиле без транспорта можно выполнять операции обслуживания партий. `ServerLifetime` остаётся для автономного HTTP-стенда.
 5. При штатном завершении хост останавливает сервер. Настройка `SnapshotOnStop` включает запись полного снимка. `RestoreOnStart` задаёт чтение при следующем запуске. Для интерфейса наблюдения и итогов порядок завершения партии описан отдельно.
 
-[HttpApplication](../../SpaceBattle/SpaceBattle.Http/HttpApplication.cs) · [HostComposition](../../SpaceBattle/SpaceBattle.Http/HostComposition.cs) · [HttpHostModules](../../SpaceBattle/SpaceBattle.Http/Extensions/HttpHostModules.cs) · [ServerHostComposition](../../SpaceBattle/SpaceBattle.Http/ServerHostComposition.cs) · [ServerLifetime](../../SpaceBattle/SpaceBattle.Http/ServerLifetime.cs) · [Конфигурация](../../SpaceBattle/SpaceBattle.Http/appsettings.json)
+[HttpApplication](../../SpaceBattle/SpaceBattle.Http/HttpApplication.cs) · [HostComposition](../../SpaceBattle/SpaceBattle.Http/HostComposition.cs) · [HttpHostModules](../../SpaceBattle/SpaceBattle.Http/Extensions/HttpHostModules.cs) · [BattleSetupReader](../../SpaceBattle/SpaceBattle.Http/BattleSetupReader.cs) · [ServerLifetime](../../SpaceBattle/PluginFixtures/HttpFixture/ServerLifetime.cs) · [Конфигурация](../../SpaceBattle/SpaceBattle.Http/appsettings.json)
 
 ## Три механизма композиции и границы их областей
 
