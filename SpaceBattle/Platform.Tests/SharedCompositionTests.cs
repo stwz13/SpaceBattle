@@ -81,7 +81,7 @@ public sealed class SharedCompositionTests : IDisposable
     }
 
     [Fact]
-    public async Task Named_transports_route_the_same_id_to_separate_sessions()
+    public async Task Named_applications_route_the_same_id_to_separate_sessions()
     {
         await using var resources = new ResourceGroup();
         var host = new SharedComposition(resources, _data, "operator", resources.Own(new WorkerHost(1, 8, 8)));
@@ -91,10 +91,10 @@ public sealed class SharedCompositionTests : IDisposable
         var right = new SessionStub();
         var profile = new SharedProfile([]);
         Assert.Equal(stop.Token, profile.ShutdownToken(stop.Token));
-        profile.Transports.Add("first", new("left", ["port1"]));
-        profile.Transports.Add("second", new("right", ["port2"]));
+        profile.HostedInstances.Add("first", new("left", ["port1"]));
+        profile.HostedInstances.Add("second", new("right", ["port2"]));
         var modules = new Dictionary<string, SessionStub> { ["left"] = left, ["right"] = right };
-        await host.Connect(console, profile.Transports, key => [modules[key]]);
+        await host.StartNamed(console, profile.HostedInstances, key => [modules[key]]);
         Assert.Equal("port1", Assert.Single(left.Arguments));
         Assert.Equal("port2", Assert.Single(right.Arguments));
         var request = new SharedRequest("demo", "save", Path: "file", Transport: "first");
@@ -132,7 +132,7 @@ public sealed class SharedCompositionTests : IDisposable
     }
 
     [Fact]
-    public async Task Invalid_transport_rolls_back_earlier_sessions()
+    public async Task Invalid_application_rolls_back_earlier_sessions()
     {
         var stub = new SessionStub();
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
@@ -140,13 +140,13 @@ public sealed class SharedCompositionTests : IDisposable
             await using var resources = new ResourceGroup();
             var host = new SharedComposition(resources, _data, "operator", resources.Own(new WorkerHost(1, 8, 8)));
             var (_, console) = await host.Start(null, []);
-            var profiles = new Dictionary<string, TransportProfile>
+            var profiles = new Dictionary<string, HostedInstanceProfile>
             {
                 ["ok"] = new("working", []),
                 ["invalid"] = new("empty", [])
             };
             var packages = new Dictionary<string, IApplicationModule[]> { ["working"] = [stub], ["empty"] = [] };
-            await host.Connect(console, profiles, path => packages[path]);
+            await host.StartNamed(console, profiles, path => packages[path]);
         });
         Assert.True(stub.Disposed);
     }

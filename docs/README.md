@@ -123,3 +123,5 @@ InterpretMessageCommand → [проверка прав игрока] → [пол
 - [Исполнение команд, установка и восстановление U06–U14](universal-execution.md)
 
 [Миграция игровых контрактов после #249](architecture/22-application-contracts.md)
+
+[Подключение транспортов в общем профиле](architecture/23-transports.md)
