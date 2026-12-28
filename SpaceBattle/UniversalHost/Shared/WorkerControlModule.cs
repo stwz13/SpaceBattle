@@ -8,6 +8,8 @@ public sealed class WorkerControlModule(IWorkerCapacity capacity) : IApplication
 
     public void Configure(IModuleRegistration registration)
     {
+        registration.ProvideFactory<ISharedCommand, RemoveWorker>(() => new RemoveWorker(capacity),
+            Lifetime.Process, multiple: true);
         registration.ProvideFactory<ISharedCommand, AddWorker>(() => new AddWorker(capacity),
             Lifetime.Process, multiple: true);
         registration.ProvideFactory<ISharedCommand, RebalanceWorkers>(() => new RebalanceWorkers(capacity),
