@@ -11,7 +11,7 @@ internal sealed class PlayerProgramEndpoints : IHttpRouteModule
         app.MapPost("/games/{id}/program/run", Run);
     }
 
-    private static async Task<IResult> Upload(HttpContext context, string language, IServerApplication server,
+    private static async Task<IResult> Upload(HttpContext context, string language, IBattleApplication server,
         PlayerProgramService programs, IPlayerProgramLimits limits)
     {
         var player = await PlayerRequestAuthentication.Authenticate(context, server.Tokens);
@@ -26,7 +26,7 @@ internal sealed class PlayerProgramEndpoints : IHttpRouteModule
         catch (ArgumentException error) { return Results.BadRequest(error.Message); }
     }
 
-    private static async Task<IResult> Run(HttpContext context, string id, IServerApplication server,
+    private static async Task<IResult> Run(HttpContext context, string id, IBattleApplication server,
         IProgramOrderFlow programs)
     {
         var player = await PlayerRequestAuthentication.Authenticate(context, server.Tokens);

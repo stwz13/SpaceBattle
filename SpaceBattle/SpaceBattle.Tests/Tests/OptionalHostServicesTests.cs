@@ -47,7 +47,7 @@ public sealed class OptionalHostServicesTests
         var services = new ServiceCollection();
         var cleanup = new Mock<IGameRoomCleanup>();
         var archive = new Mock<IBattleResultStore>();
-        services.AddSingleton(new ServerOptions());
+        services.AddSingleton(new BattleOptions());
         if (supplied)
         {
             services.AddSingleton(cleanup.Object);
@@ -55,8 +55,8 @@ public sealed class OptionalHostServicesTests
         }
         new BattlePresentationHostModule().Configure(services, new ConfigurationBuilder().Build());
         using var provider = services.BuildServiceProvider();
-        var registration = new ServerExtensionRegistration();
-        provider.GetRequiredService<IServerExtension>().Configure(registration);
+        var registration = new BattleExtensionRegistration();
+        provider.GetRequiredService<IBattleExtension>().Configure(registration);
         registration.NotifyGameReleased("demo");
         cleanup.Verify(lobby => lobby.Forget("demo"), supplied ? Times.Once() : Times.Never());
 

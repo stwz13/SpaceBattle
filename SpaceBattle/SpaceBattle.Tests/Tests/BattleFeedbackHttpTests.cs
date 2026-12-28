@@ -144,7 +144,7 @@ public sealed partial class BattleFeedbackHttpTests
         saved.Save(GameId, serialized);
         await using var target = new Factory();
         using var restored = Player(target, "p1");
-        var runtime = target.Services.GetRequiredService<IServerApplication>().Runtime;
+        var runtime = target.Services.GetRequiredService<IBattleApplication>().Runtime;
         await runtime.Restore(saved).WaitAsync(Timeout);
         var restoredHost = Assert.IsAssignableFrom<IManagedGameHost>(runtime.Find(GameId));
         await restoredHost.Enqueue(() => { }).WaitAsync(Timeout);
@@ -169,7 +169,7 @@ public sealed partial class BattleFeedbackHttpTests
         start.EnsureSuccessStatusCode();
         await Ship(first, "s1", "p1", 0);
         await Ship(second, "s2", "p2", 20);
-        var game = Assert.IsAssignableFrom<IManagedGameHost>(factory.Services.GetRequiredService<IServerApplication>().Runtime.Find(GameId));
+        var game = Assert.IsAssignableFrom<IManagedGameHost>(factory.Services.GetRequiredService<IBattleApplication>().Runtime.Find(GameId));
         await game.Enqueue(() => { }).WaitAsync(Timeout);
         return game;
     }

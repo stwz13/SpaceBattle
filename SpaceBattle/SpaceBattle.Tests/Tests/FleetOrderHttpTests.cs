@@ -154,7 +154,7 @@ public sealed class FleetOrderHttpTests
     private sealed class Factory : WebApplicationFactory<HttpFixture>
     {
         public List<string> Inspections { get; } = [];
-        public IServerApplication Application => Services.GetRequiredService<IServerApplication>();
+        public IBattleApplication Application => Services.GetRequiredService<IBattleApplication>();
 
         protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.WithLongRunningBattle().WithTestPackage("test-orders", registration =>
         {
@@ -172,7 +172,7 @@ public sealed class FleetOrderHttpTests
             });
         }).ConfigureServices(services =>
         {
-            services.AddShared(new ServerOptions
+            services.AddShared(new BattleOptions
             {
                 ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
                 Authorization =

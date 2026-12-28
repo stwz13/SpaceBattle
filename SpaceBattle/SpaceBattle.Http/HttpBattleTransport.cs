@@ -10,10 +10,10 @@ public sealed class HttpBattleTransport : IBattleComposition
         var builder = WebApplication.CreateBuilder(
             ["--applicationName", typeof(HttpApplication).Assembly.GetName().Name!, .. arguments]);
         var app = resources.Own(HttpApplication.Build(builder,
-            services => services.AddShared<IExecutionRegistration>(binding).AddShared<IServerExtension>(binding)
+            services => services.AddShared<IExecutionRegistration>(binding).AddShared<IBattleExtension>(binding)
                 .AddShared(binding.Settings).AddShared(new BattleShutdown(requestStop)),
             services => services.Remove(services.Single(s => s.ImplementationType == typeof(ServerLifetime)))));
-        var application = app.Services.GetRequiredService<IServerApplication>();
+        var application = app.Services.GetRequiredService<IBattleApplication>();
         return new PreparedBattle(application, app.Services.GetRequiredService<HttpGameServices>().Transfer,
             [new HttpBattleEndpoint(app)]);
     }

@@ -9,7 +9,7 @@
 | Самостоятельная игра со своим состоянием и действиями | `IGameModule`, `IDataGameModule` | Game.Contracts | Каталог игровых пакетов, выбор в правилах партии |
 | Игра с прямой модульной регистрацией платформы | `IApplicationModule` + `IGamePluginSource` | SpaceBattle.GameIntegration (через него доступны Game.Contracts и Platform.Contracts) | Тот же каталог игр |
 | Правило существующего боя, механика, шаг тика или новый предмет | `IGamePlugin`, узкие контракты вроде `ICommandContribution` | SpaceBattle.Lib и требуемые контракты механик | Правила партии, допустимые горячие дополнения |
-| HTTP-маршрут, интеграция, инфраструктура сервера | `IHttpHostModule`, при необходимости `IHttpRouteModule`, `IServerExtension` | SpaceBattle.Http.Contracts и Microsoft.AspNetCore.App | Профиль HTTP-хоста, запуск процесса |
+| HTTP-маршрут, интеграция, инфраструктура сервера | `IHttpHostModule`, при необходимости `IHttpRouteModule`, `IBattleExtension` | SpaceBattle.Http.Contracts и Microsoft.AspNetCore.App | Профиль HTTP-хоста, запуск процесса |
 | Самостоятельное прикладное приложение со своим журналом | `IApplicationModule` + `IApplication` и `INamedOperation` | Platform.Contracts | UniversalHost |
 | Формат аргументов, снимка, доступ или метрики универсального приложения | `IApplicationModule` с регистрацией выбранного сервиса | Platform.Contracts | Дополнительные DLL в профиле установки UniversalHost |
 
@@ -353,7 +353,7 @@ public sealed class GameProjectionHostModule : IHttpHostModule
 }
 ~~~
 
-Это схема настройки для собственного пакета `MyHost.dll`. Проверьте зависимости на поставщиков возможности и корректность путей. Модули обнаруживаются и конфигурируются до регистрации базового сервера. Если новый пакет должен влиять на само ядро, зарегистрируйте нужную реализацию `IServerExtension` через DI хоста. Контракт `IServerExtension` используется при сборке в ServerComposition.
+Это схема настройки для собственного пакета `MyHost.dll`. Проверьте зависимости на поставщиков возможности и корректность путей. Модули обнаруживаются и конфигурируются до регистрации базового сервера. Если новый пакет должен влиять на само ядро, зарегистрируйте нужную реализацию `IBattleExtension` через DI хоста. Контракт `IBattleExtension` используется при сборке в BattleComposition.
 
 Для воспроизводимой поставки штатных HTTP-пакетов используются [HostPackage.props](../../SpaceBattle/Plugins/GameProjectionHost/HostPackage.props), а для переносимого состава — PortablePackage.props. Подробнее о профилях, публикации и порядке жизненного цикла — [20-host-packages.md](../20-host-packages.md) и [11-extension-points.md](../11-extension-points.md).
 

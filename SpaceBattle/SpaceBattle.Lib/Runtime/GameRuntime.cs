@@ -1,13 +1,13 @@
 namespace SpaceBattle.Lib;
 
 public sealed partial class GameRuntime(IExecutionRuntime server, IManagedGameRegistry registry,
-    IGameLifecycle games, IServerSnapshots snapshots) : IGameRuntime
+    IGameLifecycle games, IBattleSnapshots snapshots) : IGameRuntime
 {
     private readonly IManagedGameRegistry _registry = registry ?? throw new ArgumentNullException(nameof(registry));
     private readonly IGameLifecycle _games = games ?? throw new ArgumentNullException(nameof(games));
-    private readonly IServerSnapshots _snapshots = snapshots ?? throw new ArgumentNullException(nameof(snapshots));
+    private readonly IBattleSnapshots _snapshots = snapshots ?? throw new ArgumentNullException(nameof(snapshots));
 
-    public GameRuntime(IExecutionRuntime server, IManagedGameRegistry registry, IGameLifecycle games, IServerSnapshots snapshots,
+    public GameRuntime(IExecutionRuntime server, IManagedGameRegistry registry, IGameLifecycle games, IBattleSnapshots snapshots,
         IGameTransferService transfers)
         : this(server, registry, games, snapshots)
     {

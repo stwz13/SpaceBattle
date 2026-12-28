@@ -24,7 +24,7 @@ public sealed partial class BattleFeedbackHttpTests
             }
         };
         using var player = Player(factory, "p1");
-        var runtime = factory.Services.GetRequiredService<IServerApplication>().Runtime;
+        var runtime = factory.Services.GetRequiredService<IBattleApplication>().Runtime;
         var host = runtime.Start(GameId);
 
         using var submitted = await player.PostAsJsonAsync("/messages", new

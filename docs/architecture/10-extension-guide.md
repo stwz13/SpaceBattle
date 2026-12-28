@@ -14,7 +14,7 @@
 | Состояние механики | `RegisterLifecycle` и `RegisterSnapshotSection` | Вторая партия изолирована, пауза и возобновление сохраняют смысл времени и ресурсов |
 | Состояние для клиента или программы | Типизированные `GameProjections` в `RegisterService` | Разрешённый наблюдатель видит ожидаемые поля, разные права дают правильный результат |
 | Приём программ на новом языке | `IPlayerProgramLanguage` и при необходимости `IPlayerProgramSandbox` | Сохраняются формат stdout, лимит, изоляция, отмена и разные классы ошибок |
-| HTTP-модуль или инфраструктура | `IHttpHostModule`, `IHttpRouteModule`, подходящий `IServerExtension` | Достаточно подключить DLL регистратора, приложение собирается с модулем и без него |
+| HTTP-модуль или инфраструктура | `IHttpHostModule`, `IHttpRouteModule`, подходящий `IBattleExtension` | Достаточно подключить DLL регистратора, приложение собирается с модулем и без него |
 | Реакция на ошибку | `INamedErrorAction` | Выбранное имя разрешается, меняется только состояние, предусмотренное контрактом |
 
 [Контракт пакета](../../SpaceBattle/SpaceBattle.Lib/Interfaces/IGamePluginRegistration.cs) · [Точки расширения HTTP и сервера](../11-extension-points.md) · [Фасад документов](../18-game-input-facade.md) · [Именованные реакции](../17-named-error-actions.md)

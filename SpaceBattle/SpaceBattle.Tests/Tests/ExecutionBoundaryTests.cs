@@ -8,7 +8,7 @@ namespace SpaceBattle.Tests;
 public sealed class ExecutionBoundaryTests
 {
     [Theory]
-    [InlineData(typeof(Applications.SpaceBattle.SpaceBattleServer))]
+    [InlineData(typeof(Applications.SpaceBattle.SpaceBattleApplication))]
     [InlineData(typeof(GameRuntime))]
     [InlineData(typeof(HttpApplication))]
     public void Application_and_transport_cannot_construct_workers(Type marker)
@@ -38,7 +38,7 @@ public sealed class ExecutionBoundaryTests
     [Fact]
     public void Application_does_not_link_the_listener_or_web_framework()
     {
-        var app = typeof(Applications.SpaceBattle.SpaceBattleServer).Assembly;
+        var app = typeof(Applications.SpaceBattle.SpaceBattleApplication).Assembly;
         Assert.DoesNotContain(app.GetReferencedAssemblies(), dependency =>
             dependency.Name!.StartsWith("SpaceBattle.Http", StringComparison.Ordinal) ||
             dependency.Name.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal));

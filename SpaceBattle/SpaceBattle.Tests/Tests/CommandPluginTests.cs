@@ -62,7 +62,7 @@ public sealed class CommandPluginTests
     private sealed class Factory(string initial = "demo") : WebApplicationFactory<HttpFixture>
     {
         public const string OperatorToken = "local-repair-test-operator";
-        public IGameRuntime Runtime => Services.GetRequiredService<IServerApplication>().Runtime;
+        public IGameRuntime Runtime => Services.GetRequiredService<IBattleApplication>().Runtime;
 
         protected override void ConfigureWebHost(IWebHostBuilder builder) => builder
             .ConfigureLogging(logging => logging.ClearProviders())

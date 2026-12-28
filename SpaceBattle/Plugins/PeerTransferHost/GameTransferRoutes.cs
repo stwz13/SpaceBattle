@@ -32,7 +32,7 @@ internal sealed class GameTransferRoutes : IGameLocation, IGameIdAdmission
     public bool Recovered(string id) => _recovered.Contains(id);
     public string? Denial(string gameId) => _routes.ContainsKey(gameId) ? "Game has an outgoing transfer." : null;
 
-    public async Task Transfer(IServerApplication server, IReadOnlyDictionary<string, IRemoteServer> peers,
+    public async Task Transfer(IBattleApplication server, IReadOnlyDictionary<string, IRemoteServer> peers,
         string id, string destination)
     {
         if (!peers.TryGetValue(destination, out var target)) throw new KeyNotFoundException("Unknown destination.");

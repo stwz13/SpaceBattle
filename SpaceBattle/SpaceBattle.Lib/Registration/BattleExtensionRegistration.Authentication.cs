@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public sealed partial class ServerExtensionRegistration
+public sealed partial class BattleExtensionRegistration
 {
     internal IPlayerTokenValidator? TokenValidator { get; private set; }
 

@@ -18,7 +18,7 @@ public sealed partial class MeteorFieldHttpTests
     {
         public string PluginStorage { get; } = storage ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(),
             "spacebattle-test-rule-library", Guid.NewGuid().ToString("N"));
-        public IGameRuntime Runtime => Services.GetRequiredService<IServerApplication>().Runtime;
+        public IGameRuntime Runtime => Services.GetRequiredService<IBattleApplication>().Runtime;
 
         protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.WithBattlePackages().WithControlledRounds(clock).ConfigureAppConfiguration((_, configuration) =>
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
@@ -29,7 +29,7 @@ public sealed partial class MeteorFieldHttpTests
                     ?? """{"LeftX":-4,"RightX":4,"MinY":0,"MaxY":1,"MaxActive":2}""",
             })).ConfigureServices(services =>
         {
-            services.AddShared(new ServerOptions
+            services.AddShared(new BattleOptions
             {
                 ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
                 Authorization =

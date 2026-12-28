@@ -12,9 +12,9 @@ public class HostDependencyTests
     [Fact]
     public async Task Token_services_reject_missing_bearer_and_short_signing_key()
     {
-        Assert.Equal(("SpaceBattle", "Players", ""), JwtOptions.Read(new ServerOptions()));
+        Assert.Equal(("SpaceBattle", "Players", ""), JwtOptions.Read(new BattleOptions()));
         Assert.Throws<ArgumentException>(() => new JwtPlayerTokenIssuer("issuer", "players", "short", TimeProvider.System));
-        var options = new ServerOptions { ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings() };
+        var options = new BattleOptions { ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings() };
         var validator = JwtServerComposition.CreateValidator(new JwtValidatorFactory(), options);
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => validator.Validate(" "));
     }
@@ -76,9 +76,9 @@ public class HostDependencyTests
     {
         Assert.Throws<ArgumentNullException>(() => new ApplicationLog(null!));
         var services = new ServiceCollection();
-        services.AddShared<Func<ServerOptions, IPlayerTokenValidator>>(new Func<ServerOptions, IPlayerTokenValidator>(_ => null!));
+        services.AddShared<Func<BattleOptions, IPlayerTokenValidator>>(new Func<BattleOptions, IPlayerTokenValidator>(_ => null!));
         using var provider = services.BuildServiceProvider();
-        Assert.Throws<InvalidOperationException>(() => HostAuthentication.Create(provider, new ServerOptions()));
+        Assert.Throws<InvalidOperationException>(() => HostAuthentication.Create(provider, new BattleOptions()));
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public class HostDependencyTests
         var runtime = new Mock<IGameRuntime>();
         var remote = Mock.Of<IRemoteServer>();
         var services = new ServiceCollection();
-        services.AddShared(Mock.Of<IServerApplication>(s => s.Runtime == runtime.Object));
+        services.AddShared(Mock.Of<IBattleApplication>(s => s.Runtime == runtime.Object));
         services.AddShared<IReadOnlyDictionary<string, IRemoteServer>>(
             new Dictionary<string, IRemoteServer> { ["peer"] = remote });
         ServerHostComposition.Configure(services);
@@ -132,7 +132,7 @@ public class HostDependencyTests
     {
         var builder = new Mock<IWebHostBuilder>();
         var services = new ServiceCollection();
-        services.AddShared(new ServerOptions());
+        services.AddShared(new BattleOptions());
         builder.Setup(b => b.ConfigureServices(It.IsAny<Action<IServiceCollection>>()))
             .Callback<Action<IServiceCollection>>(configure => configure(services)).Returns(builder.Object);
         new NamedErrorActionsHostingStartup().Configure(builder.Object);

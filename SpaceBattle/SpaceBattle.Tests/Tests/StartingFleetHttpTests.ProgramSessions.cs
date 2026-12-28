@@ -103,7 +103,7 @@ public sealed partial class StartingFleetHttpTests
         var destinationLanguage = new SessionLanguage();
         await using var destination = SessionFactory(destinationLanguage);
         using var ready = destination.CreateClient();
-        var target = destination.ServerApplication.Runtime;
+        var target = destination.BattleApplication.Runtime;
         foreach (var invalid in new[]
         {
             "{}", """{"p1":{},"other":{}}""",

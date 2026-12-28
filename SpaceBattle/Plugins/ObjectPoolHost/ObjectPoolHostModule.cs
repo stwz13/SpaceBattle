@@ -15,7 +15,7 @@ public sealed class ObjectPoolHostModule : IHttpHostModule
         var capacity = configuration.GetValue("Server:ObjectPool:MaximumRetained", 64);
         ArgumentOutOfRangeException.ThrowIfLessThan(capacity, 1);
 
-        services.AddShared<IServerExtension>(provider =>
+        services.AddShared<IBattleExtension>(provider =>
             new ObjectPoolExtension(provider.GetKeyedService<ObjectPoolProvider>(typeof(GameItemPool))
                 ?? new DefaultObjectPoolProvider { MaximumRetained = capacity }));
     }

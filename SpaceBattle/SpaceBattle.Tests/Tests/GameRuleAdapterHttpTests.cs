@@ -69,7 +69,7 @@ public sealed class GameRuleAdapterHttpTests
         Assert.Throws<ArgumentNullException>(() => new GameRuleAdapterModule([registration]).Configure(null!));
 
         var standard = RegisterIoCDependencyGameRuleAdapter.Generate<IRefuelSource>();
-        var error = Assert.Throws<InvalidOperationException>(() => TestJwtComposition.Create(new ServerOptions { ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings() }, null,
+        var error = Assert.Throws<InvalidOperationException>(() => TestJwtComposition.Create(new BattleOptions { ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings() }, null,
             () => App.Ioc.Resolve<App.ICommand>("IoC.Register", GeneratedNames.AdapterDependency(typeof(IRefuelSource)),
                 (Func<object[], object>)(_ => new object())).Execute(), null, [new GameRuleAdapterModule([standard])]));
         Assert.Contains("already registered", error.Message);
@@ -98,7 +98,7 @@ public sealed class GameRuleAdapterHttpTests
             RegisterIoCDependencyGameRuleAdapter.Explicit<IExternalCharge>(_ => standard),
             RegisterIoCDependencyGameRuleAdapter.ForKind<IExternalCharge>("Tanker", _ => specialized)
         ]);
-        var options = new ServerOptions
+        var options = new BattleOptions
         {
             ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
             World = { Games = ["demo"] }
@@ -124,7 +124,7 @@ public sealed class GameRuleAdapterHttpTests
         services.AddShared(new GameRuleSchemaView(typeof(IExternalCharge)));
         services.AddGameRuleAdapter(RegisterIoCDependencyGameRuleAdapter.Explicit<IExternalChargeReceiver>(item => new ExternalChargeReceiver(item)));
         services.AddShared<IGameObjectRuleValue>(GameObjectRuleValue<int>.Constant("testCharge", value => value.GetInt32()));
-        services.AddShared(new ServerOptions
+        services.AddShared(new BattleOptions
         {
             ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
             Authorization =
@@ -167,7 +167,7 @@ public sealed class GameRuleAdapterHttpTests
         await Submit(second, game, "enemy");
         await Submit(first, game, "ally");
 
-        var runtime = host.Services.GetRequiredService<IServerApplication>().Runtime;
+        var runtime = host.Services.GetRequiredService<IBattleApplication>().Runtime;
         var instance = Assert.IsAssignableFrom<IManagedGameHost>(runtime.Find(game));
         await instance.Enqueue(() =>
         {

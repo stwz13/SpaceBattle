@@ -34,9 +34,9 @@ public partial class PeerTransferHttpTests
 
     private static void UseWrappedCommandRecords(IServiceCollection services, Mock<ICommandSnapshotCodec> codec)
     {
-        var extension = new Mock<IServerExtension>();
-        extension.Setup(module => module.Configure(It.IsAny<ServerExtensionRegistration>()))
-            .Callback((ServerExtensionRegistration registration) => registration.UseCommandSnapshotCodecFactory(
+        var extension = new Mock<IBattleExtension>();
+        extension.Setup(module => module.Configure(It.IsAny<BattleExtensionRegistration>()))
+            .Callback((BattleExtensionRegistration registration) => registration.UseCommandSnapshotCodecFactory(
                 serializers =>
                 {
                     var inner = new CommandJsonSerializer(serializers);

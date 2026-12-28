@@ -7,13 +7,13 @@ internal sealed class GameProjectionEndpoints : IHttpRouteModule
 {
     public void Map(WebApplication app)
     {
-        app.MapGet("/games/{id}/state", (HttpContext context, string id, IServerApplication server) =>
+        app.MapGet("/games/{id}/state", (HttpContext context, string id, IBattleApplication server) =>
             Read(context, id, server, GameProjections.State));
-        app.MapGet("/games/{id}/result", (HttpContext context, string id, IServerApplication server) =>
+        app.MapGet("/games/{id}/result", (HttpContext context, string id, IBattleApplication server) =>
             Read(context, id, server, GameProjections.Result));
     }
 
-    private static async Task<IResult> Read(HttpContext context, string id, IServerApplication server,
+    private static async Task<IResult> Read(HttpContext context, string id, IBattleApplication server,
         GamePluginService<Func<PlayerIdentity, JsonObject?>> projection)
     {
         var player = await PlayerRequestAuthentication.Authenticate(context, server.Tokens);

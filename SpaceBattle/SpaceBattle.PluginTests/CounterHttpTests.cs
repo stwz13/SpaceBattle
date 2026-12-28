@@ -177,7 +177,7 @@ public sealed partial class CounterHttpTests
     private sealed class Factory(string storage, string emptyGame, bool counterOrders = false) : WebApplicationFactory<HttpFixture>
     {
         public const string OperatorToken = "private-local-counter-probe-operator";
-        public IServerApplication App => Services.GetRequiredService<IServerApplication>();
+        public IBattleApplication App => Services.GetRequiredService<IBattleApplication>();
 
         protected override void ConfigureWebHost(IWebHostBuilder builder) =>
             builder.UseSetting("Server:Modules:FleetOrders", (!counterOrders).ToString())

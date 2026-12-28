@@ -10,12 +10,12 @@ internal sealed class ItemKindDefinitionTestHost(string? definitionsPath, params
 {
     public static string SampleKinds => Path.Combine(AppContext.BaseDirectory, "TestData", "ItemKinds");
 
-    public IGameRuntime Runtime => Services.GetRequiredService<IServerApplication>().Runtime;
+    public IGameRuntime Runtime => Services.GetRequiredService<IBattleApplication>().Runtime;
 
     public IManagedGameHost Game(string id) => Assert.IsAssignableFrom<IManagedGameHost>(Runtime.Find(id));
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureServices(services =>
-        services.AddShared(new ServerOptions
+        services.AddShared(new BattleOptions
         {
             ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
             World =

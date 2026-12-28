@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public interface IServerModuleSettings
+public interface IBattleModuleSettings
 {
     T? Read<T>(string name) where T : class;
 }

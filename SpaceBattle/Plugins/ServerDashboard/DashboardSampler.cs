@@ -3,7 +3,7 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Dashboard;
 
-internal sealed class DashboardSampler(DashboardMetrics metrics, IServerApplication application) : BackgroundService
+internal sealed class DashboardSampler(DashboardMetrics metrics, IBattleApplication application) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {

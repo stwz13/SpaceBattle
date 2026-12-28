@@ -89,7 +89,7 @@ public partial class PeerTransferHttpTests
         using var response = await client.PostAsync(Operations, body);
 
         Assert.Equal((HttpStatusCode)status, response.StatusCode);
-        Assert.Equal(GameHostState.Running, Assert.Single(app.Services.GetRequiredService<IServerApplication>().Runtime.Games).State);
+        Assert.Equal(GameHostState.Running, Assert.Single(app.Services.GetRequiredService<IBattleApplication>().Runtime.Games).State);
     }
 
     [Fact]

@@ -1,7 +1,7 @@
 namespace SpaceBattle.Lib;
 
-public sealed class ServerApplication(IGameSession session, IPlayerTokenValidator tokens,
-    Func<PlayerIdentity, IMessageReceiver> receiver) : IServerApplication, IGameIdAdmission
+public sealed class BattleApplication(IGameSession session, IPlayerTokenValidator tokens,
+    Func<PlayerIdentity, IMessageReceiver> receiver) : IBattleApplication, IGameIdAdmission
 {
     private readonly IGameSession _session = session ?? throw new ArgumentNullException(nameof(session));
     private readonly Func<PlayerIdentity, IMessageReceiver> _receiver = receiver ?? throw new ArgumentNullException(nameof(receiver));

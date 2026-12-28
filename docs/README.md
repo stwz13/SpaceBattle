@@ -121,3 +121,5 @@ InterpretMessageCommand → [проверка прав игрока] → [пол
 [Подключаемые пакеты HTTP-сервера](20-host-packages.md)
 
 - [Исполнение команд, установка и восстановление U06–U14](universal-execution.md)
+
+[Миграция игровых контрактов после #249](architecture/22-application-contracts.md)

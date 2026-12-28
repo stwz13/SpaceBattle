@@ -38,7 +38,7 @@ public partial class RuntimeAbstractionTests
     [Fact]
     public async Task Snapshot_Command_Uses_Only_Snapshot_Contract_And_Preserves_Completion()
     {
-        var snapshots = new Mock<IServerSnapshots>();
+        var snapshots = new Mock<IBattleSnapshots>();
         var store = new Mock<ISnapshotStore>();
         var pending = new TaskCompletionSource<IReadOnlyDictionary<string, string>>();
         snapshots.Setup(value => value.SnapshotAndStop(store.Object)).Returns(pending.Task);
@@ -57,7 +57,7 @@ public partial class RuntimeAbstractionTests
         var server = Mock.Of<IServer>();
         var registry = Mock.Of<IManagedGameRegistry>();
         var lifecycle = Mock.Of<IGameLifecycle>();
-        var snapshots = Mock.Of<IServerSnapshots>();
+        var snapshots = Mock.Of<IBattleSnapshots>();
         var basic = new GameRuntime(server, registry, lifecycle, snapshots);
         var target = Mock.Of<IRemoteServer>();
         await Assert.ThrowsAsync<InvalidOperationException>(() => basic.Transfer("demo", target));

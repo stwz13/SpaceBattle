@@ -21,7 +21,7 @@ public sealed partial class BattleResultHttpTests
         await Start(a, b, new { parameters = new Dictionary<string, bool> { ["Transactions.Enabled"] = true } });
         await Ship(a, "s1", "p1", 0);
         await Ship(b, "s2", "p2", 3, health: 1);
-        var game = Assert.IsAssignableFrom<IManagedGameHost>(host.Services.GetRequiredService<IServerApplication>().Runtime.Find(GameId));
+        var game = Assert.IsAssignableFrom<IManagedGameHost>(host.Services.GetRequiredService<IBattleApplication>().Runtime.Find(GameId));
         await game.Enqueue(() =>
         {
             Tick();

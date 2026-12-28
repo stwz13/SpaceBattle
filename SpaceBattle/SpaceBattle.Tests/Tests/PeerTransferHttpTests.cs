@@ -262,7 +262,7 @@ public partial class PeerTransferHttpTests
         Action<IServiceCollection>? configure = null, string? routesPath = null)
         : WebApplicationFactory<HttpFixture>
     {
-        public IGameRuntime Runtime => Services.GetRequiredService<IServerApplication>().Runtime;
+        public IGameRuntime Runtime => Services.GetRequiredService<IBattleApplication>().Runtime;
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {

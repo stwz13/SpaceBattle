@@ -2,7 +2,7 @@ namespace SpaceBattle.Lib;
 
 public sealed class RegisterIoCDependencyServerFoundation(SchedulerOptions scheduling, IExecutionRegistration execution) : ICommand
 {
-    internal ServerExtensionRegistration? Extensions { get; init; }
+    internal BattleExtensionRegistration? Extensions { get; init; }
 
     public void Execute()
     {
@@ -12,7 +12,7 @@ public sealed class RegisterIoCDependencyServerFoundation(SchedulerOptions sched
         new RegisterIoCDependencyGameQuantum(TimeSpan.FromMilliseconds(scheduling.QuantumMilliseconds)).Execute();
         new RegisterIoCDependencyGame { CreateQueue = Extensions?.GameQueues ?? (() => new GameQueue()) }.Execute();
         var handler = new DeferredExceptionHandler();
-        IoCRegistrar.Register(ServerThreadDependencies.ExceptionHandler, _ => handler);
+        IoCRegistrar.Register(ErrorDependencies.ExecutionHandler, _ => handler);
         new RegisterIoCDependencyGameRunner { Factory = Extensions?.GameRunners ?? new GameRunnerFactory() }.Execute();
         new RegisterIoCDependencyMessages().Execute();
         execution.Bind(handler);

@@ -370,15 +370,15 @@ public sealed partial class BattleResultHttpTests
         }
     }
 
-    private sealed class ItemFactoryExtension(IGameItemFactory itemFactory) : IServerExtension
+    private sealed class ItemFactoryExtension(IGameItemFactory itemFactory) : IBattleExtension
     {
-        public void Configure(ServerExtensionRegistration registration) => registration.UseGameItemFactory(itemFactory);
+        public void Configure(BattleExtensionRegistration registration) => registration.UseGameItemFactory(itemFactory);
     }
 
     private sealed class Factory(int projectileMaxTicks = 100_000, IGameItemFactory? itemFactory = null,
         string? pathPlugin = null) : WebApplicationFactory<HttpFixture>
     {
-        public IServerApplication Application => Services.GetRequiredService<IServerApplication>();
+        public IBattleApplication Application => Services.GetRequiredService<IBattleApplication>();
 
         protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.WithLongRunningBattle()
             .ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
@@ -388,8 +388,8 @@ public sealed partial class BattleResultHttpTests
             })).ConfigureServices(services =>
         {
             if (itemFactory is not null)
-                services.AddShared<IServerExtension>(new ItemFactoryExtension(itemFactory));
-            services.AddShared(new ServerOptions
+                services.AddShared<IBattleExtension>(new ItemFactoryExtension(itemFactory));
+            services.AddShared(new BattleOptions
             {
                 ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
                 Authorization =

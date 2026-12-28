@@ -4,19 +4,19 @@ using App.Scopes;
 namespace SpaceBattle.Lib;
 
 /// <summary>The single composition root for a running server. No runtime command resolves these services itself.</summary>
-public static class ServerComposition
+public static class BattleComposition
 {
-    public static ServerApplication Create(IExecutionRegistration execution, ServerOptions options, ISnapshotStore? snapshots,
-        Action? configureCommands, ILog? log, IEnumerable<IServerExtension> modules, IGameInputFacade input,
-        IGameSnapshotFormatWriter? snapshotWriter, Func<ServerOptions, IPlayerTokenValidator>? defaultValidator)
+    public static BattleApplication Create(IExecutionRegistration execution, BattleOptions options, ISnapshotStore? snapshots,
+        Action? configureCommands, ILog? log, IEnumerable<IBattleExtension> modules, IGameInputFacade input,
+        IGameSnapshotFormatWriter? snapshotWriter, Func<BattleOptions, IPlayerTokenValidator>? defaultValidator)
     {
         ArgumentNullException.ThrowIfNull(execution);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(modules);
         ArgumentNullException.ThrowIfNull(input);
-        var extensions = new ServerExtensionRegistration();
+        var extensions = new BattleExtensionRegistration();
         foreach (var module in modules) module.Configure(extensions);
-        options = new ServerOptionsBuilder(options).Configure(extensions.ApplyOptions).Build();
+        options = new BattleOptionsBuilder(options).Configure(extensions.ApplyOptions).Build();
         var admission = extensions.Admission;
         new InitCommand().Execute();
         var previous = Ioc.Resolve<object>("IoC.Scope.Current");
@@ -49,7 +49,7 @@ public static class ServerComposition
                 () => Ioc.Resolve<IMessage>(AuthenticationDependencies.Authenticate, message, identity));
             var store = snapshots ?? new FileSnapshotStore(options.Snapshots.SnapshotPath, new object());
             var session = new GameSession(runtime, store, options) { GameIds = admission };
-            return new ServerApplication(session, validator,
+            return new BattleApplication(session, validator,
                 player => extensions.Receiver(new AuthenticatedReceiverContext(player,
                     authenticate => new AuthenticatedMessageReceiver(parser, runtime, whitelist, player, authenticate), Authenticate)));
         }

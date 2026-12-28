@@ -1,7 +1,7 @@
 namespace SpaceBattle.Lib;
 
 /// <summary>Contributes registrations when composing a server instance.</summary>
-public interface IServerExtension
+public interface IBattleExtension
 {
-    void Configure(ServerExtensionRegistration registration);
+    void Configure(BattleExtensionRegistration registration);
 }

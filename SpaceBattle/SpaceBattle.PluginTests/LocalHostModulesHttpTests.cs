@@ -80,7 +80,7 @@ public sealed class LocalHostModulesHttpTests
         var game = lobby.GetProperty("gameId").GetString()!;
         var jwt = lobby.GetProperty("accessToken").GetString()!;
         Assert.Equal(new PlayerIdentity("p1", game, false),
-            await host.Services.GetRequiredService<IServerApplication>().Tokens.Validate(jwt));
+            await host.Services.GetRequiredService<IBattleApplication>().Tokens.Validate(jwt));
         alice.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jwt);
         using var joined = await bob.PostAsJsonAsync("/auth/player-token", new { login = "bob", password = Password, game });
         Assert.Equal(HttpStatusCode.OK, joined.StatusCode);

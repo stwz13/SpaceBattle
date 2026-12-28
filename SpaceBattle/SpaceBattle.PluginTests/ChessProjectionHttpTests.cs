@@ -126,7 +126,7 @@ public sealed class ChessProjectionHttpTests
     private sealed class Factory(string storage, string emptyGame) : WebApplicationFactory<HttpFixture>
     {
         public const string OperatorToken = "private-local-chess-probe-operator";
-        public IServerApplication App => Services.GetRequiredService<IServerApplication>();
+        public IBattleApplication App => Services.GetRequiredService<IBattleApplication>();
 
         public ProbeProgram Program { get; } = new();
 

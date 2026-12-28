@@ -19,7 +19,7 @@ internal sealed class AutomaticProgramBattleHttpAccess(RequestDelegate next)
         var tokens = context.RequestServices.GetRequiredService<HttpGameServices>().Tokens;
         var player = await PlayerRequestAuthentication.Authenticate(context, tokens);
         if (player is null || (!programOnly && !RequiresProgram(
-            context.RequestServices.GetRequiredService<IServerApplication>().Runtime, player, message)))
+            context.RequestServices.GetRequiredService<IBattleApplication>().Runtime, player, message)))
         {
             await _next(context);
             return;

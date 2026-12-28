@@ -4,11 +4,11 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Plugins.ObjectPooling;
 
-public sealed class ObjectPoolExtension(ObjectPoolProvider provider) : IServerExtension
+public sealed class ObjectPoolExtension(ObjectPoolProvider provider) : IBattleExtension
 {
     private readonly ObjectPoolProvider _provider = provider ?? throw new ArgumentNullException(nameof(provider));
 
-    public void Configure(ServerExtensionRegistration registration)
+    public void Configure(BattleExtensionRegistration registration)
     {
         ArgumentNullException.ThrowIfNull(registration);
         var pools = new ConditionalWeakTable<IGameItemStorage, GameItemPool>();
