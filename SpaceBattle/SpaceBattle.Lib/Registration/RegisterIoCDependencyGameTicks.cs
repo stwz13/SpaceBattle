@@ -16,7 +16,7 @@ public sealed class RegisterIoCDependencyGameTicks(Func<string[]> phases, Func<o
         IoCRegistrar.Register(RegisterIoCDependencyGamePlugins.TickCompleted, _ => (Action)(() => { }));
         IoCRegistrar.Register(GameTickDependencies.Step, args => args.Length == 0
             ? new GameTickCommand(
-                () => ActionCompositionStrategy.Compose(
+                () => ScopedCommandFactory.Actions.Compose(
                     Ioc.Resolve<IEnumerable<string>>(RegisterIoCDependencyGamePlugins.TickPhases),
                     Ioc.Resolve<object[]>(Arguments)),
                 Ioc.Resolve<Action>(RegisterIoCDependencyGamePlugins.TickCompleted))

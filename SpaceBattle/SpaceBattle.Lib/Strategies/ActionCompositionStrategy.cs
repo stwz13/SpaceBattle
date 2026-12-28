@@ -1,16 +1,18 @@
-using ICommand = Platform.Runtime.ICommand;
-using App;
-
 namespace SpaceBattle.Lib;
 
-internal static class ActionCompositionStrategy
+public sealed class ActionCompositionStrategy
 {
-    public static ICommand Compose(string action, params object[] commandArguments) =>
-        Compose(Ioc.Resolve<string[]>(action + ".Config"), commandArguments);
+    private readonly Func<string, object[], ICommand> _command;
+    private readonly Func<ICommand[], ICommand> _macro;
 
-    internal static ICommand Compose(IEnumerable<string> names, params object[] commandArguments)
+    public ActionCompositionStrategy(Func<string, object[], ICommand> command, Func<ICommand[], ICommand> macro)
     {
-        var commands = names.Select(name => Ioc.Resolve<ICommand>(name, commandArguments)).ToArray();
-        return Ioc.Resolve<ICommand>("Commands.Macro", commands.Cast<object>().ToArray());
+        ArgumentNullException.ThrowIfNull(command);
+        ArgumentNullException.ThrowIfNull(macro);
+        _command = command;
+        _macro = macro;
     }
+
+    public ICommand Compose(IEnumerable<string> names, params object[] arguments) =>
+        _macro(names.Select(name => _command(name, arguments)).ToArray());
 }

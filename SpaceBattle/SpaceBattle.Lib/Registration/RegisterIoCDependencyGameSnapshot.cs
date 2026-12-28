@@ -19,7 +19,7 @@ public class RegisterIoCDependencyGameSnapshot : ICommand
     public void Execute()
     {
         var codec = new JsonValueCodec();
-        IMessageInterpreter interpreter = new IoCMessageInterpreter();
+        IMessageInterpreter interpreter = new IoCMessageInterpreter(ScopedCommandFactory.Message);
         var serializers = new List<ICommandSerializer>
         {
             new MessageCommandSerializer(new DelegatingMessageInterpreter(() => interpreter))
