@@ -163,6 +163,7 @@ public sealed class ServerStopHttpTests
                 new Dictionary<string, string?> { ["Server:Shutdown:OperatorToken"] = token }));
             builder.ConfigureServices(services =>
             {
+                services.AddShared(new WorkerSettings(Threads: 1));
                 services.AddShared(new ServerOptions
                 {
                     World = { Games = ["demo"] },
