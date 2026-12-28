@@ -33,7 +33,7 @@ public sealed partial class BattleFeedbackHttpTests
             services.AddShared<IPlayerProgramLanguage, TestLanguage>();
             RegisterProjections?.Invoke(services);
             foreach (var classifier in Classifiers) services.AddShared(classifier);
-            services.AddShared(new ServerOptions
+            services.AddShared(new BattleOptions
             {
                 ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
                 Authorization =

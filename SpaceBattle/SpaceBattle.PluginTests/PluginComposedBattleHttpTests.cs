@@ -32,7 +32,7 @@ public sealed class PluginComposedBattleHttpTests
             reference => mechanics.Contains(reference.Name!));
         Assert.Null(typeof(IGamePlugin).Assembly.GetType("SpaceBattle.Lib.IProjectileFactory"));
         Assert.Null(typeof(IGamePlugin).Assembly.GetType("SpaceBattle.Lib.IProjectileLifecycle"));
-        Assert.Null(typeof(ServerOptions).GetProperty("ProjectileMaxTicks"));
+        Assert.Null(typeof(BattleOptions).GetProperty("ProjectileMaxTicks"));
         Assert.Null(typeof(IGamePlugin).Assembly.GetType("SpaceBattle.Lib.ICommandPlugin"));
         Assert.Null(typeof(IGamePluginRegistration).GetMethod("SetTickPhases"));
     }
@@ -338,9 +338,9 @@ public sealed class PluginComposedBattleHttpTests
     private static void Step() => App.Ioc.Resolve<global::Platform.Runtime.ICommand>(GameTickDependencies.Step).Execute();
 
     // Drive the real phases explicitly, without the scheduler racing the snapshot.
-    private sealed class ManualTicks : IServerExtension, IGameRunnerFactory
+    private sealed class ManualTicks : IBattleExtension, IGameRunnerFactory
     {
-        public void Configure(ServerExtensionRegistration registration) => registration.UseGameRunnerFactory(this);
+        public void Configure(BattleExtensionRegistration registration) => registration.UseGameRunnerFactory(this);
         public IGameRunner Create(IGame game, ICommandTarget thread, Func<bool>? canRun) =>
             new ManualRunner(new GameRunner(game, thread, canRun));
 
@@ -363,7 +363,7 @@ public sealed class PluginComposedBattleHttpTests
         protected override void ConfigureWebHost(IWebHostBuilder builder) =>
             builder.ConfigureServices(services =>
             {
-                if (manualTicks) services.AddShared<IServerExtension>(new ManualTicks());
+                if (manualTicks) services.AddShared<IBattleExtension>(new ManualTicks());
             }).ConfigureAppConfiguration((_, configuration) =>
             {
                 var settings = Packages.ToDictionary(entry => "Server:GamePlugins:Packages:" + entry.Key,

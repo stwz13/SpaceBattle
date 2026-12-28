@@ -9,14 +9,14 @@ public sealed class OrderFeedbackHostingStartup : IHttpHostModule
     {
         services.TryAddShared(provider =>
         {
-            var options = provider.GetService<OrderReceiptOptions>() ?? provider.GetRequiredService<ServerOptions>()
+            var options = provider.GetService<OrderReceiptOptions>() ?? provider.GetRequiredService<BattleOptions>()
                 .ModuleSettings?.Read<OrderReceiptOptions>("OrderReceipts");
             var book = options is null ? null : new OrderReceiptBook(options.Capacity, options.Retention, TimeProvider.System,
                 provider.GetServices<IOrderFailureClassifier>());
             return new OrderFeedbackAccess(book);
         });
         services.TryAddShared<IOrderReceiptSelection, FleetOrderReceiptSelection>();
-        services.AddShared<IServerExtension>(provider => new RegisterIoCDependencyOrderReceipts(
+        services.AddShared<IBattleExtension>(provider => new RegisterIoCDependencyOrderReceipts(
             provider.GetRequiredService<OrderFeedbackAccess>().Book, provider.GetRequiredService<IOrderReceiptSelection>().Tracks));
         services.TryAddShared<IHttpMessageSubmission, ReceiptMessageSubmission>();
         services.TryAddShared<IHttpProgramOrderSubmission>(provider =>

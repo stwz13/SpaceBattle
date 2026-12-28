@@ -6,17 +6,17 @@ namespace SpaceBattle.Lib;
 /// <summary>The single composition root for a running server. No runtime command resolves these services itself.</summary>
 public static class BattleComposition
 {
-    public static BattleApplication Create(IExecutionRegistration execution, ServerOptions options, ISnapshotStore? snapshots,
-        Action? configureCommands, ILog? log, IEnumerable<IServerExtension> modules, IGameInputFacade input,
-        IGameSnapshotFormatWriter? snapshotWriter, Func<ServerOptions, IPlayerTokenValidator>? defaultValidator)
+    public static BattleApplication Create(IExecutionRegistration execution, BattleOptions options, ISnapshotStore? snapshots,
+        Action? configureCommands, ILog? log, IEnumerable<IBattleExtension> modules, IGameInputFacade input,
+        IGameSnapshotFormatWriter? snapshotWriter, Func<BattleOptions, IPlayerTokenValidator>? defaultValidator)
     {
         ArgumentNullException.ThrowIfNull(execution);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(modules);
         ArgumentNullException.ThrowIfNull(input);
-        var extensions = new ServerExtensionRegistration();
+        var extensions = new BattleExtensionRegistration();
         foreach (var module in modules) module.Configure(extensions);
-        options = new ServerOptionsBuilder(options).Configure(extensions.ApplyOptions).Build();
+        options = new BattleOptionsBuilder(options).Configure(extensions.ApplyOptions).Build();
         var admission = extensions.Admission;
         new InitCommand().Execute();
         var previous = Ioc.Resolve<object>("IoC.Scope.Current");

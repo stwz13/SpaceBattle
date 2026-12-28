@@ -31,7 +31,7 @@ public sealed class AdditiveTransactionHttpTests
             }
             """);
         var fuel = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var server = TestJwtComposition.Create(new ServerOptions
+        var server = TestJwtComposition.Create(new BattleOptions
         {
             ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
             Snapshots = { RestoreOnStart = true },
@@ -146,7 +146,7 @@ public sealed class AdditiveTransactionHttpTests
               "commands": []
             }
             """);
-        var server = TestJwtComposition.Create(new ServerOptions
+        var server = TestJwtComposition.Create(new BattleOptions
         {
             Snapshots = { RestoreOnStart = true },
             ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
@@ -234,7 +234,7 @@ public sealed class AdditiveTransactionHttpTests
             builder.UseSetting("Transactions:Enabled", enabled.ToString());
             builder.ConfigureServices(services =>
             {
-                services.AddShared(new ServerOptions
+                services.AddShared(new BattleOptions
                 {
                     ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
                     Authorization =

@@ -25,7 +25,7 @@ public sealed class TokenAdapterTests
             {
                 builder.UseSetting("Server:Modules:PlayerTokens", "false");
                 if (alternative) builder.UseSetting("Server:Modules:JwtValidation", "false");
-                if (alternative) builder.ConfigureServices(services => services.AddSingleton<IServerExtension>(new Sessions()));
+                if (alternative) builder.ConfigureServices(services => services.AddSingleton<IBattleExtension>(new Sessions()));
             }))
             {
                 using var client = host.CreateClient();
@@ -53,7 +53,7 @@ public sealed class TokenAdapterTests
     public void Server_Rejects_Conflicting_Validators_And_Can_Use_A_Session_Without_A_Jwt_Secret()
     {
         var sessions = new Sessions();
-        var options = new ServerOptions();
+        var options = new BattleOptions();
         Assert.Throws<InvalidOperationException>(() =>
             TestServerComposition.Create(options, null, null, null, [sessions, sessions]));
         var app = TestServerComposition.Create(options, null, null, null, [sessions]);
@@ -76,9 +76,9 @@ public sealed class TokenAdapterTests
         Assert.Contains("no player token validator", error.Message);
     }
 
-    private sealed class Sessions : IServerExtension, IPlayerTokenValidator
+    private sealed class Sessions : IBattleExtension, IPlayerTokenValidator
     {
-        public void Configure(ServerExtensionRegistration registration) => registration.UseTokenValidator(this);
+        public void Configure(BattleExtensionRegistration registration) => registration.UseTokenValidator(this);
 
         public Task<PlayerIdentity> Validate(string token) => token == "opaque-player-session"
             ? Task.FromResult(new PlayerIdentity("p", "demo", false))

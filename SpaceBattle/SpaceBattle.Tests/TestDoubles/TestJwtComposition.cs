@@ -4,8 +4,8 @@ namespace SpaceBattle.Tests;
 
 internal static class TestJwtComposition
 {
-    public static BattleApplication Create(ServerOptions options, ISnapshotStore? snapshots = null,
-        Action? configureCommands = null, ILog? log = null, IEnumerable<IServerExtension>? modules = null,
+    public static BattleApplication Create(BattleOptions options, ISnapshotStore? snapshots = null,
+        Action? configureCommands = null, ILog? log = null, IEnumerable<IBattleExtension>? modules = null,
         IGameInputFacade? input = null, IGameSnapshotFormatWriter? snapshotWriter = null, WorkerFactories? factories = null, Action<WorkerAdministration>? ready = null, WorkerSettings? workers = null) =>
         TestServerComposition.Create(options, snapshots, configureCommands, log, modules ?? [],
             input ?? GameInputFacade.Default, snapshotWriter, settings => JwtServerComposition.CreateValidator(new JwtValidatorFactory(), settings), factories, ready, workers);

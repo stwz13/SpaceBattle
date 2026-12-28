@@ -164,7 +164,7 @@ public sealed class ServerStopHttpTests
             builder.ConfigureServices(services =>
             {
                 services.AddShared(new WorkerSettings(Threads: 1));
-                services.AddShared(new ServerOptions
+                services.AddShared(new BattleOptions
                 {
                     World = { Games = ["demo"] },
                     Snapshots = { SnapshotOnStop = true },

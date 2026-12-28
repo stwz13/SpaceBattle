@@ -9,7 +9,7 @@ Console.WriteLine("Core command, tick, restore and stop passed.");
 
 async Task Run(bool restore)
 {
-    var options = new ServerOptions
+    var options = new BattleOptions
     {
         World = { Games = restore ? [] : ["probe"], ItemKinds = new() { ["Meter"] = ["Reading"] } },
         Snapshots = { RestoreOnStart = restore, SnapshotOnStop = true }
@@ -45,8 +45,8 @@ async Task Run(bool restore)
 static T Require<T>(string key) where T : class =>
     ScopeExecution.TryResolve<T>(key, out var value) ? value : throw new InvalidOperationException(key);
 
-sealed class LocalOnly : IServerExtension, IPlayerTokenValidator
+sealed class LocalOnly : IBattleExtension, IPlayerTokenValidator
 {
-    public void Configure(ServerExtensionRegistration registration) => registration.UseTokenValidator(this);
+    public void Configure(BattleExtensionRegistration registration) => registration.UseTokenValidator(this);
     public Task<PlayerIdentity> Validate(string token) => Task.FromException<PlayerIdentity>(new UnauthorizedAccessException());
 }

@@ -22,12 +22,12 @@ internal static class ServerHostComposition
 
     private static BattleApplication CreateApplication(IServiceProvider services)
     {
-        var options = services.GetRequiredService<ServerOptions>();
+        var options = services.GetRequiredService<BattleOptions>();
         return BattleComposition.Create(services.GetRequiredService<IExecutionRegistration>(), options,
             snapshots: services.GetService<ISnapshotStore>(),
             configureCommands: () => GameRuleComposition.Install(services),
             log: new ApplicationLog(services.GetRequiredService<ILogger<ApplicationLog>>()),
-            modules: services.GetServices<IServerExtension>(),
+            modules: services.GetServices<IBattleExtension>(),
             input: services.GetRequiredService<IGameInputFacade>(),
             snapshotWriter: services.GetService<IGameSnapshotFormatWriter>(),
             defaultValidator: settings => HostAuthentication.Create(services, settings));

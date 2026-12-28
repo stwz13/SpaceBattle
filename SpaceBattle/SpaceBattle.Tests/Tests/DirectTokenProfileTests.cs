@@ -13,7 +13,7 @@ public sealed class DirectTokenProfileTests
     [Fact]
     public void Missing_Or_Null_Provider_Fails_Before_Command_Registration()
     {
-        var options = new ServerOptions { ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings() };
+        var options = new BattleOptions { ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings() };
         var configured = false;
         var error = Assert.Throws<InvalidOperationException>(() =>
             TestServerComposition.Create(options, configureCommands: () => configured = true));
@@ -27,13 +27,13 @@ public sealed class DirectTokenProfileTests
     public void Explicit_Validator_Takes_Priority_Over_The_Direct_Jwt_Profile()
     {
         var validator = Mock.Of<IPlayerTokenValidator>();
-        var app = TestJwtComposition.Create(new ServerOptions(), modules: [new Session(validator)]);
+        var app = TestJwtComposition.Create(new BattleOptions(), modules: [new Session(validator)]);
         Assert.Same(validator, app.Tokens);
     }
 
-    private sealed class Session(IPlayerTokenValidator validator) : IServerExtension
+    private sealed class Session(IPlayerTokenValidator validator) : IBattleExtension
     {
-        public void Configure(ServerExtensionRegistration registration) => registration.UseTokenValidator(validator);
+        public void Configure(BattleExtensionRegistration registration) => registration.UseTokenValidator(validator);
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public sealed class DirectTokenProfileTests
     [Fact]
     public async Task Legacy_Profile_Checks_Issuer_And_Audience_On_Direct_Start()
     {
-        var application = TestJwtComposition.Create(new ServerOptions { ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret, Issuer = "issuer", Audience = "audience" }.AsSettings() });
+        var application = TestJwtComposition.Create(new BattleOptions { ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret, Issuer = "issuer", Audience = "audience" }.AsSettings() });
         var accepted = await application.Tokens.Validate(AuthenticationTests.Token("p", "board",
             issuer: "issuer", audience: "audience"));
         Assert.Equal("p", accepted.PlayerId);

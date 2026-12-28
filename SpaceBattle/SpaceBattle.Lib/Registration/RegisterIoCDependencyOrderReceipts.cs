@@ -2,14 +2,14 @@ using App;
 
 namespace SpaceBattle.Lib;
 
-public sealed class RegisterIoCDependencyOrderReceipts(IOrderReceiptBook? receipts, Func<IMessage, bool> tracks) : IServerExtension
+public sealed class RegisterIoCDependencyOrderReceipts(IOrderReceiptBook? receipts, Func<IMessage, bool> tracks) : IBattleExtension
 {
     public const string Dependency = "Messages.Orders.Receipts";
     private readonly Func<IMessage, bool> _tracks = tracks ?? throw new ArgumentNullException(nameof(tracks));
 
     public RegisterIoCDependencyOrderReceipts(IOrderReceiptBook? receipts) : this(receipts, _ => true) { }
 
-    public void Configure(ServerExtensionRegistration registration)
+    public void Configure(BattleExtensionRegistration registration)
     {
         ArgumentNullException.ThrowIfNull(registration);
         registration.AfterCommands(_ => Install());

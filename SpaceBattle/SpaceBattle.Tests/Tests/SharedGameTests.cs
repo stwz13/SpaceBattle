@@ -16,7 +16,7 @@ public sealed class SharedGameTests
     {
         await using var workers = new WorkerHost(1, 8, 8);
         var bridge = new SharedWorkerExtension(new WorkerAccess(workers));
-        var options = new ServerOptions();
+        var options = new BattleOptions();
         options.Placement.LoadTolerance = tolerance;
         var app = BattleComposition.Create(bridge, options, null, null, null, [bridge],
             GameInputFacade.Default, null, _ => Mock.Of<IPlayerTokenValidator>());
@@ -57,7 +57,7 @@ public sealed class SharedGameTests
     {
         await using var workers = new WorkerHost(3, 32, 64);
         var bridge = new SharedWorkerExtension(new WorkerAccess(workers));
-        var app = BattleComposition.Create(bridge, new ServerOptions(), null, null, null, [bridge],
+        var app = BattleComposition.Create(bridge, new BattleOptions(), null, null, null, [bridge],
             GameInputFacade.Default, null, _ => Mock.Of<IPlayerTokenValidator>());
         await app.Start();
         try

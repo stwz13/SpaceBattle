@@ -7,7 +7,7 @@ internal sealed class LocalBattleComposition : IBattleComposition, IPlayerTokenV
 {
     public PreparedBattle Prepare(IBattleBinding binding, string[] arguments, ResourceGroup resources, Action requestStop)
     {
-        var options = new ServerOptions { World = new WorldOptions { Games = arguments } };
+        var options = new BattleOptions { World = new WorldOptions { Games = arguments } };
         var app = BattleComposition.Create(binding, options, null, null, null, [binding],
             GameInputFacade.Default, null, _ => this);
         return new PreparedBattle(app, (_, _) => throw new KeyNotFoundException("Unknown destination."), []);

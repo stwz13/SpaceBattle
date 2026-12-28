@@ -249,7 +249,7 @@ public sealed class PlayerProgramsHttpTests
         protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.WithLongRunningBattle().ConfigureServices(services =>
         {
             services.AddShared<IProgramProcess>(Engine);
-            services.AddShared(new ServerOptions
+            services.AddShared(new BattleOptions
             {
                 ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
                 Authorization =

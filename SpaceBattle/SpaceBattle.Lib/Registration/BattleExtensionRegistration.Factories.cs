@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public sealed partial class ServerExtensionRegistration
+public sealed partial class BattleExtensionRegistration
 {
     internal IGameWorldFactory? Worlds { get; private set; }
     internal IGameItemFactory? GameItems { get; private set; }

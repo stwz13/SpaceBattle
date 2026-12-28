@@ -116,7 +116,7 @@ public sealed class ItemKindDefinitionHttpTests
         try
         {
             await File.WriteAllTextAsync(Path.Combine(folder.FullName, "Probe.json"), descriptor);
-            var error = Assert.Throws<FormatException>(() => TestServerComposition.Create(new ServerOptions { World = { ItemKindDefinitionsPath = folder.FullName } }));
+            var error = Assert.Throws<FormatException>(() => TestServerComposition.Create(new BattleOptions { World = { ItemKindDefinitionsPath = folder.FullName } }));
             Assert.Contains(message, error.Message);
         }
         finally { folder.Delete(recursive: true); }

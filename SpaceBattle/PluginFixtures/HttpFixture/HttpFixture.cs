@@ -26,6 +26,6 @@ public sealed class HttpFixture
         services.AddShared(provider => provider.GetRequiredService<WorkerSettings>().Create());
         services.AddShared(provider => new SharedWorkerExtension(new WorkerAccess(provider.GetRequiredService<WorkerHost>())));
         services.AddShared<IExecutionRegistration>(provider => provider.GetRequiredService<SharedWorkerExtension>());
-        services.AddShared<IServerExtension>(provider => provider.GetRequiredService<SharedWorkerExtension>());
+        services.AddShared<IBattleExtension>(provider => provider.GetRequiredService<SharedWorkerExtension>());
     }
 }

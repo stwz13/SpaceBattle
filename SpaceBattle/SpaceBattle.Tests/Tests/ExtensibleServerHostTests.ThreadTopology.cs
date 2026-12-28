@@ -36,7 +36,7 @@ public sealed partial class ExtensibleServerHostTests
         registration.UseThreadLoopFactory(loopFactory.Object);
         registration.UseThreadRemovalExecutor(removal.Object);
         WorkerAdministration controls = null!;
-        var app = TestJwtComposition.Create(new ServerOptions
+        var app = TestJwtComposition.Create(new BattleOptions
         {
             ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
             World = { Games = ["demo"] }

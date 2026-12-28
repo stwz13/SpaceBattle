@@ -38,7 +38,7 @@ public sealed partial class ExtensibleServerHostTests
         void Compose(IServiceCollection services)
         {
             services.AddShared(snapshots);
-            services.AddShared<IServerExtension>(new ConfigureServerExtension(registration =>
+            services.AddShared<IBattleExtension>(new ConfigureServerExtension(registration =>
             {
                 registration.AddOptions(options => options.World.ItemKindDefinitionsPath = ItemKindDefinitionTestHost.SampleKinds);
                 registration.UseGameWorldFactory(contexts.Object);

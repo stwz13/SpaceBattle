@@ -15,7 +15,7 @@ public class BoundedLoadRoutingRegistrationTests
     [Fact]
     public async Task Server_Spreads_Games_Evenly_When_Bounded_Load_Is_Enabled()
     {
-        var options = new ServerOptions
+        var options = new BattleOptions
         {
             ModuleSettings = new JwtOptions { Secret = "0123456789abcdef0123456789abcdef-test-secret" }.AsSettings(),
             Scheduling = { QuantumMilliseconds = 0 },
@@ -41,7 +41,7 @@ public class BoundedLoadRoutingRegistrationTests
     [Fact]
     public async Task Rebalancing_Uses_The_Bounded_Router()
     {
-        var options = new ServerOptions
+        var options = new BattleOptions
         {
             ModuleSettings = new JwtOptions { Secret = "0123456789abcdef0123456789abcdef-test-secret" }.AsSettings(),
             Scheduling = { QuantumMilliseconds = 0 },

@@ -92,18 +92,18 @@ public sealed class GameWorldContractTests
         finally { await server.Stop().WaitAsync(Timeout); }
     }
 
-    private sealed class Profile(string mode) : IServerExtension, IGameWorldFactory
+    private sealed class Profile(string mode) : IBattleExtension, IGameWorldFactory
     {
         private readonly List<IGameWorld> _created = [];
         public bool Fail { get; set; }
         public IGameItemStorage Storage => Assert.Single(_created).Storage;
         public object Value => Storage.Get("mark").GetProperty("Value");
-        public BattleApplication CreateServer() => TestServerComposition.Create(new ServerOptions
+        public BattleApplication CreateServer() => TestServerComposition.Create(new BattleOptions
         {
             World = { ItemKinds = new() { ["Marker"] = ["Value"] } }
         }, new MemorySnapshotStore(new()), null, null, [this]);
 
-        public void Configure(ServerExtensionRegistration registration)
+        public void Configure(BattleExtensionRegistration registration)
         {
             registration.UseTokenValidator(Mock.Of<IPlayerTokenValidator>());
             registration.UseGameWorldFactory(this);

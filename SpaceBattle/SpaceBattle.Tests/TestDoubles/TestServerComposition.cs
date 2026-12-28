@@ -7,25 +7,25 @@ namespace SpaceBattle.Tests;
 /// <summary>The single composition root for a running server. No runtime command resolves these services itself.</summary>
 internal static class TestServerComposition
 {
-    public static BattleApplication Create(ServerOptions options, ISnapshotStore? snapshots = null,
+    public static BattleApplication Create(BattleOptions options, ISnapshotStore? snapshots = null,
         Action? configureCommands = null, ILog? log = null) => Create(options, snapshots, configureCommands, log, []);
 
-    public static BattleApplication Create(ServerOptions options, ISnapshotStore? snapshots,
-        Action? configureCommands, ILog? log, IEnumerable<IServerExtension> modules)
+    public static BattleApplication Create(BattleOptions options, ISnapshotStore? snapshots,
+        Action? configureCommands, ILog? log, IEnumerable<IBattleExtension> modules)
         => Create(options, snapshots, configureCommands, log, modules, GameInputFacade.Default);
 
-    public static BattleApplication Create(ServerOptions options, ISnapshotStore? snapshots,
-        Action? configureCommands, ILog? log, IEnumerable<IServerExtension> modules, IGameInputFacade input)
+    public static BattleApplication Create(BattleOptions options, ISnapshotStore? snapshots,
+        Action? configureCommands, ILog? log, IEnumerable<IBattleExtension> modules, IGameInputFacade input)
         => Create(options, snapshots, configureCommands, log, modules, input, null);
 
-    public static BattleApplication Create(ServerOptions options, ISnapshotStore? snapshots,
-        Action? configureCommands, ILog? log, IEnumerable<IServerExtension> modules, IGameInputFacade input,
+    public static BattleApplication Create(BattleOptions options, ISnapshotStore? snapshots,
+        Action? configureCommands, ILog? log, IEnumerable<IBattleExtension> modules, IGameInputFacade input,
         IGameSnapshotFormatWriter? snapshotWriter)
         => Create(options, snapshots, configureCommands, log, modules, input, snapshotWriter, null);
 
-    public static BattleApplication Create(ServerOptions options, ISnapshotStore? snapshots,
-        Action? configureCommands, ILog? log, IEnumerable<IServerExtension> modules, IGameInputFacade input,
-        IGameSnapshotFormatWriter? snapshotWriter, Func<ServerOptions, IPlayerTokenValidator>? defaultValidator, WorkerFactories? factories = null, Action<WorkerAdministration>? ready = null, WorkerSettings? workers = null)
+    public static BattleApplication Create(BattleOptions options, ISnapshotStore? snapshots,
+        Action? configureCommands, ILog? log, IEnumerable<IBattleExtension> modules, IGameInputFacade input,
+        IGameSnapshotFormatWriter? snapshotWriter, Func<BattleOptions, IPlayerTokenValidator>? defaultValidator, WorkerFactories? factories = null, Action<WorkerAdministration>? ready = null, WorkerSettings? workers = null)
     {
         ArgumentNullException.ThrowIfNull(modules);
         var fixture = new TopologyFixture(workers ?? new WorkerSettings(), factories, ready);

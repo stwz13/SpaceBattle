@@ -24,7 +24,7 @@ public partial class RuntimeAbstractionTests
         });
         using var gate = new SemaphoreSlim(1);
         var lifecycle = new GameLifecycle(available, catalog.Object, gate, _ => game, (_, _) => host.Object);
-        var runtime = new GameRuntime(available, catalog.Object, lifecycle, Mock.Of<IServerSnapshots>());
+        var runtime = new GameRuntime(available, catalog.Object, lifecycle, Mock.Of<IBattleSnapshots>());
 
         var starting = Task.Run(() => runtime.Start("game"));
         try

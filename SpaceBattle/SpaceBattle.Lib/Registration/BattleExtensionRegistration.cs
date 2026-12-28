@@ -1,8 +1,8 @@
 namespace SpaceBattle.Lib;
 
-public sealed partial class ServerExtensionRegistration
+public sealed partial class BattleExtensionRegistration
 {
-    private readonly List<Action<ServerOptions>> _options = [];
+    private readonly List<Action<BattleOptions>> _options = [];
     private readonly List<IGameIdAdmission> _admission = [];
     private readonly List<Action<ILog>> _configure = [];
     private readonly List<Action<string>> _release = [];
@@ -18,7 +18,7 @@ public sealed partial class ServerExtensionRegistration
             _recovery.Insert(0, (message, standard) => new NamedOrderErrorRecovery(standard, actions, message.GameId));
     }
 
-    public void AddOptions(Action<ServerOptions> configure) => _options.Add(configure ?? throw new ArgumentNullException(nameof(configure)));
+    public void AddOptions(Action<BattleOptions> configure) => _options.Add(configure ?? throw new ArgumentNullException(nameof(configure)));
     public void AddAdmission(IGameIdAdmission policy) => _admission.Add(policy ?? throw new ArgumentNullException(nameof(policy)));
     public void AfterCommands(Action<ILog> configure) => _configure.Add(configure ?? throw new ArgumentNullException(nameof(configure)));
     public void OnGameReleased(Action<string> release) => _release.Add(release ?? throw new ArgumentNullException(nameof(release)));
@@ -32,7 +32,7 @@ public sealed partial class ServerExtensionRegistration
     }
 
     internal IGameIdAdmission Admission => new GameIdAdmission(_admission.ToArray());
-    internal void ApplyOptions(ServerOptions options) => _options.ForEach(configure => configure(options));
+    internal void ApplyOptions(BattleOptions options) => _options.ForEach(configure => configure(options));
     internal void Install(ILog log) => _configure.ForEach(configure => configure(log));
 
     internal IMessageReceiver Receiver(AuthenticatedReceiverContext context) => _receivers.Aggregate(

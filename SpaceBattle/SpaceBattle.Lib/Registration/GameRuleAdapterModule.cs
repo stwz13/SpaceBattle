@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public sealed class GameRuleAdapterModule : IServerExtension
+public sealed class GameRuleAdapterModule : IBattleExtension
 {
     private readonly IReadOnlyDictionary<Type, RegisterIoCDependencyGameRuleAdapter> _registrations;
     private readonly IReadOnlyDictionary<Type, Dictionary<string, RegisterIoCDependencyGameRuleAdapter>> _byKind;
@@ -14,7 +14,7 @@ public sealed class GameRuleAdapterModule : IServerExtension
             .ToDictionary(group => group.Key, group => group.ToDictionary(adapter => adapter.Kind!, StringComparer.Ordinal));
     }
 
-    public void Configure(ServerExtensionRegistration registration)
+    public void Configure(BattleExtensionRegistration registration)
     {
         ArgumentNullException.ThrowIfNull(registration);
         registration.AfterCommands(_ =>

@@ -31,7 +31,7 @@ public class HostCompositionCoverageTests
         HttpFixture.Configure(services);
         HostComposition.Configure(services, new ConfigurationBuilder().Build());
         await using var provider = services.BuildServiceProvider();
-        var options = provider.GetRequiredService<ServerOptions>();
+        var options = provider.GetRequiredService<BattleOptions>();
         Assert.Equal(2, provider.GetRequiredService<WorkerSettings>().Threads);
         Assert.Empty(JwtOptions.Read(options).Secret);
         Assert.Throws<ArgumentException>(() => provider.GetRequiredService<BattleApplication>());
@@ -67,7 +67,7 @@ public class HostCompositionCoverageTests
     [Fact]
     public async Task Fifo_Composition_Stops_Without_Snapshot_And_Stop_Before_Start_Is_Harmless()
     {
-        var options = new ServerOptions
+        var options = new BattleOptions
         {
             ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
             World = { Games = ["a"] }

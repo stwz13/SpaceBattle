@@ -69,7 +69,7 @@ public sealed class RegistrationBoundaryCoverageTests
         var runtime = new Mock<IGameRuntime>();
         runtime.SetupGet(r => r.Server).Returns(Mock.Of<IServer>());
         runtime.SetupGet(r => r.Games).Returns([Mock.Of<IManagedGameHost>(g => g.Id == "existing")]);
-        var options = new ServerOptions { World = { Games = ["existing", "new"] } };
+        var options = new BattleOptions { World = { Games = ["existing", "new"] } };
         var application = new GameSession(runtime.Object, new MemorySnapshotStore(new()), options);
         Assert.Null(application.Denial("new"));
         await application.Start();
@@ -151,7 +151,7 @@ public sealed class RegistrationBoundaryCoverageTests
         runtime.SetupGet(value => value.Server).Returns(server.Object);
         var store = new MemorySnapshotStore(new());
         runtime.Setup(value => value.Restore(store)).ThrowsAsync(failure);
-        var application = new GameSession(runtime.Object, store, new ServerOptions { Snapshots = { RestoreOnStart = true } });
+        var application = new GameSession(runtime.Object, store, new BattleOptions { Snapshots = { RestoreOnStart = true } });
 
         Assert.Same(failure, await Assert.ThrowsAsync<FormatException>(application.Start));
 

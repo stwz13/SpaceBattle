@@ -140,7 +140,7 @@ public class ServerEndToEndTests
         public BattleApplication Application => Services.GetRequiredService<BattleApplication>();
         protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureServices(services =>
         {
-            var options = new ServerOptions
+            var options = new BattleOptions
             {
                 Transfers = { BufferCapacity = 1 },
                 Scheduling = { QuantumMilliseconds = 0 },

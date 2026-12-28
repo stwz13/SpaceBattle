@@ -2,7 +2,7 @@ namespace SpaceBattle.Lib;
 
 public sealed class RegisterIoCDependencyServerFoundation(SchedulerOptions scheduling, IExecutionRegistration execution) : ICommand
 {
-    internal ServerExtensionRegistration? Extensions { get; init; }
+    internal BattleExtensionRegistration? Extensions { get; init; }
 
     public void Execute()
     {

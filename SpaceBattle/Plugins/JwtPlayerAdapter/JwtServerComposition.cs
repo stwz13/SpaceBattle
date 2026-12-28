@@ -3,7 +3,7 @@ namespace SpaceBattle.Lib;
 /// <summary>JWT validation for the configured server profile.</summary>
 public static class JwtServerComposition
 {
-    public static IPlayerTokenValidator CreateValidator(IPlayerTokenValidatorFactory factory, ServerOptions options)
+    public static IPlayerTokenValidator CreateValidator(IPlayerTokenValidatorFactory factory, BattleOptions options)
     {
         ArgumentNullException.ThrowIfNull(factory);
         ArgumentNullException.ThrowIfNull(options);

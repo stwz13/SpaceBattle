@@ -2,11 +2,11 @@ using App;
 
 namespace SpaceBattle.Lib;
 
-public sealed class RegisterIoCDependencyBattleCompletion(IBattleResultStore? results, Action<string> releaseLobby) : IServerExtension
+public sealed class RegisterIoCDependencyBattleCompletion(IBattleResultStore? results, Action<string> releaseLobby) : IBattleExtension
 {
     private readonly Action<string> _releaseLobby = releaseLobby ?? throw new ArgumentNullException(nameof(releaseLobby));
 
-    public void Configure(ServerExtensionRegistration registration)
+    public void Configure(BattleExtensionRegistration registration)
     {
         ArgumentNullException.ThrowIfNull(registration);
         if (results is not null) registration.AddAdmission(new ArchivedGamePolicy(results));

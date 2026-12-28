@@ -29,7 +29,7 @@ public sealed partial class MeteorFieldHttpTests
                     ?? """{"LeftX":-4,"RightX":4,"MinY":0,"MaxY":1,"MaxActive":2}""",
             })).ConfigureServices(services =>
         {
-            services.AddShared(new ServerOptions
+            services.AddShared(new BattleOptions
             {
                 ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
                 Authorization =

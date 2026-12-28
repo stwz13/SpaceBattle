@@ -172,7 +172,7 @@ public sealed class FleetOrderHttpTests
             });
         }).ConfigureServices(services =>
         {
-            services.AddShared(new ServerOptions
+            services.AddShared(new BattleOptions
             {
                 ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
                 Authorization =

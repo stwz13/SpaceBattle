@@ -16,13 +16,13 @@ public sealed class GamePluginHostingStartup : IHttpHostModule
         services.TryAddEnumerable(SharedServices.Describe<IHttpRouteModule, RuleLibraryEndpoints>());
         services.TryAddShared(provider => new GamePluginActivation(
             provider.GetRequiredService<IBattleApplication>().Runtime, provider.GetRequiredService<IGamePluginCatalog>().Load));
-        services.TryAddEnumerable(SharedServices.Describe<IServerExtension, SnapshotExtension>());
+        services.TryAddEnumerable(SharedServices.Describe<IBattleExtension, SnapshotExtension>());
         services.TryAddEnumerable(SharedServices.Describe<IHttpRouteModule, GamePluginEndpoints>());
     }
 
-    private sealed class SnapshotExtension(IGamePluginCatalog catalog, GameRuleLibrary library) : IServerExtension
+    private sealed class SnapshotExtension(IGamePluginCatalog catalog, GameRuleLibrary library) : IBattleExtension
     {
-        public void Configure(ServerExtensionRegistration registration) => registration.AfterCommands(_ =>
+        public void Configure(BattleExtensionRegistration registration) => registration.AfterCommands(_ =>
             RegisterIoCDependencyGamePlugins.RegisterRestore(catalog.Load, library.Prepare));
     }
 }

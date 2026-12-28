@@ -44,11 +44,11 @@ public sealed class HostSubstitutionTests
     public void Receipt_extension_can_be_composed_without_module_settings()
     {
         var services = new ServiceCollection();
-        services.AddSingleton(new ServerOptions());
+        services.AddSingleton(new BattleOptions());
         new OrderFeedbackHostingStartup().Configure(services, new ConfigurationBuilder().Build());
         using var provider = services.BuildServiceProvider();
-        var extension = Assert.Single(provider.GetServices<IServerExtension>());
-        extension.Configure(new ServerExtensionRegistration());
+        var extension = Assert.Single(provider.GetServices<IBattleExtension>());
+        extension.Configure(new BattleExtensionRegistration());
     }
 
     [Fact]
@@ -65,9 +65,9 @@ public sealed class HostSubstitutionTests
         using var scope = new GameScope(App.Ioc.Resolve<object>("IoC.Scope.Create")).Enter();
         Assert.False(ScopeExecution.TryResolve<IGameItemStorage>(GameItemStorageDependencies.Storage, out _));
         var provider = new TrackingPoolProvider();
-        var registration = new ServerExtensionRegistration();
+        var registration = new BattleExtensionRegistration();
         new ObjectPoolExtension(provider).Configure(registration);
-        var factory = Assert.IsAssignableFrom<IGameItemFactory>(typeof(ServerExtensionRegistration)
+        var factory = Assert.IsAssignableFrom<IGameItemFactory>(typeof(BattleExtensionRegistration)
             .GetProperty("GameItems", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(registration));
         Assert.NotSame(factory.Create(), factory.Create());
         Assert.Empty(provider.Rentals);

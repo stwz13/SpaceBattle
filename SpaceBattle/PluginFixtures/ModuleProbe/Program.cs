@@ -13,7 +13,7 @@ Console.WriteLine("Lamp module loaded, toggled and restored without HTTP.");
 async Task Run(bool restore)
 {
     AgreedGameStarter starter = null!;
-    var options = new ServerOptions { Snapshots = { RestoreOnStart = restore, SnapshotOnStop = true } };
+    var options = new BattleOptions { Snapshots = { RestoreOnStart = restore, SnapshotOnStop = true } };
     await using var workers = new Platform.Runtime.WorkerHost(1, 64, 16);
     var app = BattleComposition.Create(new SharedWorkerExtension(workers), options, store, () =>
     {
