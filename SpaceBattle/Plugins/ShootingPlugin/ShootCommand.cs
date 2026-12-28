@@ -12,10 +12,10 @@ public class ShootCommand(IShooting shooting) : ICommand
             throw new InvalidOperationException("Not enough ammunition to shoot.");
         }
 
-        var storage = _shooting.Storage;
+        var insertion = _shooting.Storage;
         var projectile = _shooting.ProjectileFactory.Create(
             _shooting.Position, _shooting.Direction, _shooting.ProjectileSpeed, _shooting.ProjectileDamage);
-        storage.Add((string)projectile.GetProperty("Id"), projectile);
+        insertion.Add((string)projectile.GetProperty("Id"), projectile);
         _shooting.Ammo = ammo - 1;
     }
 }

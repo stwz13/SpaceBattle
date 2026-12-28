@@ -64,8 +64,7 @@ public sealed class ProjectileCompensationTests
     {
         new InitCommand().Execute();
         var scope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Create")).Enter();
-        var shooter = Mock.Of<IShooting>(value => value.Storage == storage);
-        RuntimeFixture.Register(GeneratedNames.AdapterDependency(typeof(IShooting)), _ => shooter);
+        new RegisterIoCDependencyGameItemStorage(storage).Execute();
         return scope;
     }
 }

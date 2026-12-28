@@ -55,8 +55,7 @@ public sealed class OperationContractTests
         var active = sameJournal ? journal.Object : Mock.Of<ITransactionUndo>();
         writer.Setup(w => w.RecordsInsertionsFor(It.IsAny<ITransactionUndo>()))
             .Returns((ITransactionUndo candidate) => ReferenceEquals(candidate, active));
-        var shooter = Mock.Of<IShooting>(value => value.Storage == storage.Object);
-        RuntimeFixture.Register(GeneratedNames.AdapterDependency(typeof(IShooting)), _ => shooter);
+        new RegisterIoCDependencyGameItemStorage(storage.Object).Execute();
         var executions = 0;
         var command = new CallbackCommand(() => executions++);
         var decorated = new ProjectileInsertionEffect().Decorate([], command, journal.Object);
