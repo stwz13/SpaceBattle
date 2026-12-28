@@ -88,7 +88,7 @@ dotnet build SpaceBattle/Plugins/PluginLibraries.slnx -c Release
 ```powershell
 python ./plugins/Tools/generate_collisions.py --catalog -o ./data/collision-trees.json `
   --plugin ./plugins/BattleRulesPlugin.dll --plugin ./plugins/ShootingPlugin.dll `
-  --plugin ./plugins/MeteorsPlugin.dll --run dotnet ./SpaceBattle.Http.dll
+  --plugin ./plugins/MeteorsPlugin.dll --run dotnet exec --runtimeconfig SpaceBattle.Http.runtimeconfig.json --additional-deps SpaceBattle.Http.deps.json UniversalHost.dll --serve modules/server.json
 ```
 
 Вместо DLL можно передать сами декларации через повторяемый `--manifest`. Для отдельной подготовки при развёртывании опустите `--run` и укажите `{"catalogPath":"<абсолютный путь>"}` в `Server:GamePlugins:Settings:collisions-v1`. При добавлении новой формы в библиотеку пакетов подготовьте новый каталог перед следующим запуском сервера. Сервис держит один неизменяемый каталог на подготовленную версию пакета.

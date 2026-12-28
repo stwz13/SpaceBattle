@@ -20,9 +20,9 @@ dotnet test SpaceBattle/SpaceBattle.slnx -c Release --collect:"XPlat Code Covera
 dotnet publish SpaceBattle/PluginFixtures/CoreProbe -c Release -o artifacts/core
 python SpaceBattle/SpaceBattle.PluginTests/check_core.py artifacts/core
 dotnet artifacts/core/CoreProbe.dll
-dotnet publish SpaceBattle/SpaceBattle.Http -c Release -p:IsTransformWebConfigDisabled=true -o artifacts/full
-dotnet publish SpaceBattle/SpaceBattle.Http -c Release -p:PortableGames=true -p:IsTransformWebConfigDisabled=true -o artifacts/portable
-dotnet publish SpaceBattle/SpaceBattle.Http -c Release -p:PortableGames=true -p:JwtAuthentication=false -p:IsTransformWebConfigDisabled=true -o artifacts/session
+python scripts/publish_spacebattle.py artifacts/full full
+python scripts/publish_spacebattle.py artifacts/portable portable
+python scripts/publish_spacebattle.py artifacts/session session
 dotnet build SpaceBattle/PluginFixtures/SessionProbe -c Release
 dotnet build SpaceBattle/PluginFixtures/ScoreProbe -c Release
 python SpaceBattle/SpaceBattle.PluginTests/check_game_profiles.py artifacts/portable artifacts/full SpaceBattle/SpaceBattle.PluginTests/bin/Release/net10.0 artifacts/session SpaceBattle/PluginFixtures/SessionProbe/bin/Release/net10.0/SessionProbe.dll SpaceBattle/PluginFixtures/ScoreProbe/bin/Release/net10.0/profile.json

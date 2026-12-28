@@ -114,7 +114,9 @@ $env:Server__Authorization__CommandTargets__Increment = 'id'
 $env:Server__Authorization__Players__alice__Commands__0 = 'Increment'
 $env:Server__Authorization__Players__alice__Items__0 = 'total'
 
-dotnet run --project SpaceBattle/SpaceBattle.Http -c Release --no-launch-profile -- --urls http://127.0.0.1:5075
+python scripts/publish_spacebattle.py artifacts/host5075 full
+cd artifacts/host5075
+dotnet exec --runtimeconfig SpaceBattle.Http.runtimeconfig.json --additional-deps SpaceBattle.Http.deps.json UniversalHost.dll --serve modules/server.json --urls http://127.0.0.1:5075
 ~~~
 
 Профиль `demo` подключает валидатор JWT, RuleLibrary, Lobby, Projections, PlayerTokens и FleetOrders. Для теста счётчика важны библиотека пакетов, выдача токена игроку, лобби и проекции. Выдача токена в игру не создаёт права на выполнение команды. Права `Increment` и предмета `total` заданы отдельно.

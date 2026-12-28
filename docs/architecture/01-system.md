@@ -36,7 +36,7 @@ flowchart LR
     Game --> Plugins["Пакеты механик партии"]
 ```
 
-Состоянием партии владеет сервер. `SpaceBattle.Lib` можно проверять тестами напрямую, а HTTP-хост можно запускать без браузера. Интерфейс игры работает поверх опубликованного API. Внешние модули хоста могут добавить маршруты и сервисы. Пакеты партии предоставляют правила, данные наблюдения и команды. Сквозной тест проверяет, что сборки движка и HTTP-хоста не содержат ссылок на отдельные механики. [Точка входа](../../SpaceBattle/SpaceBattle.Http/Program.cs) · [Тест границ](../../SpaceBattle/SpaceBattle.PluginTests/PluginComposedBattleHttpTests.cs)
+Состоянием партии владеет сервер. `SpaceBattle.Lib` можно проверять тестами напрямую, а HTTP-хост можно запускать без браузера. Интерфейс игры работает поверх опубликованного API. Внешние модули хоста могут добавить маршруты и сервисы. Пакеты партии предоставляют правила, данные наблюдения и команды. Сквозной тест проверяет, что сборки движка и HTTP-хоста не содержат ссылок на отдельные механики. [Точка входа](../../SpaceBattle/SpaceBattle.Http/HttpApplication.cs) · [Тест границ](../../SpaceBattle/SpaceBattle.PluginTests/PluginComposedBattleHttpTests.cs)
 
 ## Что происходит при старте
 
@@ -46,7 +46,7 @@ flowchart LR
 4. Жизненный цикл .NET запускает `ServerLifetime`. Он передаёт управление экземпляру `IServerApplication`. Библиотека собирает внутренний сервер, запускает работников и создаёт или восстанавливает партии по конфигурации.
 5. При штатном завершении хост останавливает сервер. Настройка `SnapshotOnStop` включает запись полного снимка. `RestoreOnStart` задаёт чтение при следующем запуске. Для интерфейса наблюдения и итогов порядок завершения партии описан отдельно.
 
-[Program](../../SpaceBattle/SpaceBattle.Http/Program.cs) · [HostComposition](../../SpaceBattle/SpaceBattle.Http/HostComposition.cs) · [HttpHostModules](../../SpaceBattle/SpaceBattle.Http/Extensions/HttpHostModules.cs) · [ServerHostComposition](../../SpaceBattle/SpaceBattle.Http/ServerHostComposition.cs) · [ServerLifetime](../../SpaceBattle/SpaceBattle.Http/ServerLifetime.cs) · [Конфигурация](../../SpaceBattle/SpaceBattle.Http/appsettings.json)
+[HttpApplication](../../SpaceBattle/SpaceBattle.Http/HttpApplication.cs) · [HostComposition](../../SpaceBattle/SpaceBattle.Http/HostComposition.cs) · [HttpHostModules](../../SpaceBattle/SpaceBattle.Http/Extensions/HttpHostModules.cs) · [ServerHostComposition](../../SpaceBattle/SpaceBattle.Http/ServerHostComposition.cs) · [ServerLifetime](../../SpaceBattle/SpaceBattle.Http/ServerLifetime.cs) · [Конфигурация](../../SpaceBattle/SpaceBattle.Http/appsettings.json)
 
 ## Три механизма композиции и границы их областей
 

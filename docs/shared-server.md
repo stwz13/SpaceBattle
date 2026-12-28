@@ -13,7 +13,7 @@ Set-Location ./shared-host
 dotnet UniversalHost.dll --shared shared.json ./data operator
 ~~~
 
-Threads задаёт число потоков, Capacity ограничивает очередь каждого потока, Replicas задаёт число виртуальных узлов на поток. Общий сервер использует BlockingCommandQueue. Настройки потоков и приоритетных очередей отдельного игрового сервера на него не распространяются.
+Threads задаёт число потоков, Capacity ограничивает очередь каждого потока, Replicas задаёт число виртуальных узлов на поток. По умолчанию используется BlockingCommandQueue. Для приоритетных очередей задайте PriorityQueues равным true.
 
 ## Путь запроса
 
@@ -132,7 +132,7 @@ dotnet exec --runtimeconfig SpaceBattle.Http.runtimeconfig.json --additional-dep
 
 1. Реализуйте IApplicationModule.Configure и зарегистрируйте IApplicationInstance в IoC профиля. Для приложения с журналом достаточно зарегистрировать IApplication и именованные операции. JournalApplication адаптирует их к тому же контракту запуска.
 2. В StartAsync примите IWorkerHost и верните IServerSession. Передавайте команды через назначенную сервером цель. Приложение владеет состоянием и обработкой собственных ошибок. Выбор рабочего потока и остановка пула остаются за хостом.
-3. Для одного сервиса используйте --serve с профилем и секцией Workers. Для нескольких профилей в одном процессе используйте --shared. При запуске SpaceBattle.Http.dll точка входа HttpLauncher запрашивает у платформы один пул. Через UniversalHost эта точка входа не вызывается.
+3. Для одного приложения используйте --serve с секцией Workers. Для нескольких приложений используйте --shared с параметрами пула в корне профиля.
 4. При завершении подайте сигнал Stopping и освободите ресурсы сессии. При переходе со старого Run перенесите запуск в StartAsync и пересоберите пакет.
 
 Для операций с журналом SharedExecutionModule выбирает стратегию WorkerDeadline. Она вызывает обработчик на назначенном потоке. Обработчик должен учитывать CancellationToken. Просроченный результат отбрасывается, но блокирующий обработчик занимает поток до возврата.
@@ -177,3 +177,17 @@ UniversalHost → WorkerHostBuilder → WorkerHost → Server → ServerThread
 WorkerFactories задаёт заменяемые фабрики потоков, очередей и планировщиков. Приложение получает IWorkerHost через WorkerAccess. Управление пулом остаётся у хоста. При мягкой остановке сессия принимает продолжение уже начатой работы, пока есть незавершённые команды. При жёсткой остановке новые продолжения отклоняются и остальные приложения продолжают работать.
 
 Внешним интеграциям нужно передать IExecutionRegistration первым аргументом ServerComposition.Create. У HTTP-адаптера нет резервного конструктора сервера. Для замены транспорта зарегистрируйте реализацию IBattleTransport в модуле приложения. Открытый канал возвращает IBattleEndpoint для завершения и переноса. Пользовательские реализации IApplicationBinding должны поддержать RegisterPlacement. Собственные фабрики потоков настраиваются через WorkerHostBuilder.Factories вместо ServerExtensionRegistration.
+
+## Граница сервера и игры
+
+[Инструкция запуска](universal-spacebattle.md) описывает публикацию в новый каталог. Единственная точка входа для SpaceBattle — UniversalHost. В профиле modules/server.json поле Application указывает на Applications.SpaceBattle, а Packages подключает Transports.SpaceBattleHttp. Модуль транспорта регистрирует IBattleTransport. Библиотека SpaceBattle.Http предоставляет маршруты и управление HTTP. При замене пакетов обновите их версии и контрольные суммы в профиле.
+
+В режиме --serve профиль публикации задаёт следующий пул.
+
+```json
+{ "Workers": { "Threads": 2, "Capacity": 1024, "Replicas": 64, "PriorityQueues": false } }
+```
+
+При переходе со старой конфигурации перенесите Server.Threads.ThreadCount в Workers.Threads, Server.Queues.InboxCapacity в Workers.Capacity, Server.Placement.RingReplicas в Workers.Replicas и Server.Queues.PriorityQueues в Workers.PriorityQueues. Чтобы сохранить прежний приоритетный режим, задайте true явно. Если буфер переноса тоже должен иметь прежний размер, задайте его отдельно в appsettings.json через Server.Transfers.BufferCapacity.
+
+WorkerAdministration управляет изменением состава пула. Игра предоставляет аренду размещения через GamePlacement для согласования переноса. IBattleBinding передаёт транспорту настройки пула и регистрацию исполнения. ServerApplication делегирует запуск и остановку игровой сессии, восстановление и сохранение снимков реализации IGameSession. GameRuntime обслуживает партии без команд управления потоками.

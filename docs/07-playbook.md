@@ -14,22 +14,20 @@
 Проект `SpaceBattle.Http` входит в решение ветки `main`.
 
 ```bash
-cd SpaceBattle
 export Server__Jwt__Secret="замените-на-секрет-не-короче-32-байт-0000"
 export Server__Authorization__Players__p1__Commands__0=CreateItem
 export Server__Authorization__Players__p1__Items__0='*'
-dotnet run --project SpaceBattle.Http -- --urls http://localhost:5000
+python scripts/publish_spacebattle.py artifacts/host5000 full
+cd artifacts/host5000
+dotnet exec --runtimeconfig SpaceBattle.Http.runtimeconfig.json --additional-deps SpaceBattle.Http.deps.json UniversalHost.dll --serve modules/server.json --urls http://localhost:5000
 ```
 
-Настройки — секция `Server` в `SpaceBattle.Http/appsettings.json` (переопределяются переменными окружения вида `Server__Threads__ThreadCount`):
+Настройки — секция `Server` в `SpaceBattle.Http/appsettings.json` (переопределяются переменными окружения вида `Server__Transfers__BufferCapacity`):
 
 | Параметр | Значение по умолчанию | Смысл |
 |---|---|---|
-| `Threads:ThreadCount` | 2 | число серверных потоков |
-| `Queues:InboxCapacity` | 1024 | размер входящего ящика потока; также буфера переноса |
-| `Placement:RingReplicas` | 64 | виртуальных узлов на поток в кольце |
+| `Transfers:BufferCapacity` | 1024 | размер буфера при переносе партии |
 | `Scheduling:QuantumMilliseconds` | 10 | квант времени игры |
-| `Queues:PriorityQueues` | true | приоритетные очереди вместо обычных |
 | `Placement:LoadTolerance` | не задан | включает ограничение нагрузки (`bounded-load-routing`), допуск, например `0.25` |
 | `Placement:LoadProbes` | 16 | число попыток подбора потока при ограничении нагрузки |
 | `World:Games` | `["demo"]` | игры, запускаемые при старте |
@@ -76,7 +74,9 @@ foreach ($player in $ships.Keys) {
     [Environment]::SetEnvironmentVariable("Server__Authorization__Players__${player}__Items__0", $ships[$player])
 }
 
-dotnet run --project ./SpaceBattle/SpaceBattle.Http --no-launch-profile -- --urls http://127.0.0.1:5000
+python scripts/publish_spacebattle.py artifacts/host5000 full
+Set-Location artifacts/host5000
+dotnet exec --runtimeconfig SpaceBattle.Http.runtimeconfig.json --additional-deps SpaceBattle.Http.deps.json UniversalHost.dll --serve modules/server.json --urls http://127.0.0.1:5000
 ```
 
 Во второй консоли PowerShell введите те же пароли. Получите токены, создайте лобби, запустите партию и отправьте приказ.
@@ -169,7 +169,6 @@ curl -X POST http://localhost:5000/messages \
 
 ```csharp
 var profile = new ServerOptionsBuilder()
-    .Configure(o => o.Threads.ThreadCount = 2)
     .Configure(o => o.World.Games = ["demo"])
     .Configure(o => o.Authorization.AllowedCommands = ["Echo"])
     .Configure(o => o.ModuleSettings = new JwtOptions
@@ -177,8 +176,7 @@ var profile = new ServerOptionsBuilder()
         Secret = Environment.GetEnvironmentVariable("Server__Jwt__Secret")
     }.AsSettings(o.ModuleSettings))
     .Build();
-await using var workers = new WorkerHostBuilder(profile.Threads.ThreadCount, profile.Queues.InboxCapacity,
-    profile.Placement.RingReplicas).Build();
+await using var workers = new WorkerSettings(2, 1024, 64).Create();
 var bridge = new SharedWorkerExtension(new WorkerAccess(workers));
 var app = ServerComposition.Create(bridge,
     profile,
@@ -425,7 +423,9 @@ registration.RunTick(tick, game =>
 $env:Server__World__Games__0 = 'target-local'
 $env:Server__Snapshots__SnapshotOnStop = 'false'
 $env:Server__Snapshots__RestoreOnStart = 'false'
-dotnet run --project SpaceBattle/SpaceBattle.Http -- --urls http://127.0.0.1:5001
+python scripts/publish_spacebattle.py artifacts/host5001 full
+Set-Location artifacts/host5001
+dotnet exec --runtimeconfig SpaceBattle.Http.runtimeconfig.json --additional-deps SpaceBattle.Http.deps.json UniversalHost.dll --serve modules/server.json --urls http://127.0.0.1:5001
 ```
 
 На исходном сервере в другом окне PowerShell настройте адрес получателя и запустите `demo`.
@@ -435,7 +435,9 @@ $env:Server__World__Games__0 = 'demo'
 $env:Server__Snapshots__SnapshotOnStop = 'false'
 $env:Server__Snapshots__RestoreOnStart = 'false'
 ${env:ServerTransfer__Peers__server-b} = 'http://127.0.0.1:5001'
-dotnet run --project SpaceBattle/SpaceBattle.Http -- --urls http://127.0.0.1:5000
+python scripts/publish_spacebattle.py artifacts/host5000 full
+Set-Location artifacts/host5000
+dotnet exec --runtimeconfig SpaceBattle.Http.runtimeconfig.json --additional-deps SpaceBattle.Http.deps.json UniversalHost.dll --serve modules/server.json --urls http://127.0.0.1:5000
 ```
 
 Отправьте запрос на исходный сервер с JWT для `demo` и утверждением `permission = transfer`. Ответ `204` подтверждает перенос. Команды `/messages` для `demo`, отправленные на исходный сервер после переноса, пересылаются получателю. Если в партии запущен бой, его результат доступен на получателе по `GET /games/demo/result`.
@@ -466,8 +468,8 @@ Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:5000/games/demo/transfer' 
 
 ~~~powershell
 dotnet build SpaceBattle/SpaceBattle.slnx -c Release
-dotnet publish SpaceBattle/SpaceBattle.Http -c Release --no-build -p:IsTransformWebConfigDisabled=true -o artifacts/full
-dotnet publish SpaceBattle/SpaceBattle.Http -c Release -p:PortableGames=true -p:IsTransformWebConfigDisabled=true -o artifacts/portable
+python scripts/publish_spacebattle.py artifacts/full full
+python scripts/publish_spacebattle.py artifacts/portable portable
 python SpaceBattle/SpaceBattle.PluginTests/check_game_profiles.py artifacts/portable artifacts/full SpaceBattle/SpaceBattle.PluginTests/bin/Release/net10.0
 ~~~
 
@@ -499,7 +501,7 @@ BattleContracts больше не предоставляет доступ к в�
 
 ## Секции сервера и настройки модулей
 
-Внутри Server доступны Threads, Queues, Scheduling, Placement, Authorization, Snapshots и World. Например, Server:Threads:ThreadCount задаёт число потоков, Server:Scheduling:QuantumMilliseconds задаёт технический квант. Плоские ключи больше не читаются. Изменения файла требуют повторной сборки профиля.
+Потоки и очереди настраиваются в профиле UniversalHost. В Server остаются настройки игры, включая Server:Scheduling:QuantumMilliseconds и Server:Transfers:BufferCapacity.
 
 Пакет подключает IServerOptionsContributor через TryAddEnumerable и SharedServices.Describe. Configure читает собственную секцию через IServerModuleSettings.Read<T>, проверяет диапазоны и может отклонить запуск. Настройки приложения доступны из ServerOptions.ModuleSettings. Не добавляйте поля плагинов в общий класс. В HTTP-профиле пакет JWT читает Server:Jwt:Issuer, Audience и Secret. Задайте секрет до запуска. Секрет передавайте через переменную окружения Server__Jwt__Secret. Прямой вызов ServerComposition.Create принимает уже подготовленные настройки.
 
@@ -550,7 +552,7 @@ IGamePluginRegistration остаётся входом старых плагин�
 
 ### Переход на ServerOptionsBuilder
 
-В ServerOptions остаются семь секций ядра и источник настроек модулей. В C# замените `options.ThreadCount` на `options.Threads.ThreadCount`, `options.Players` на `options.Authorization.Players`, `options.Games` на `options.World.Games`. Обновите и пересоберите внешние пакеты, использующие плоские свойства. Пример прямого запуска с JWT приведён выше. Сервер передаёт им только используемые секции.
+Передайте настройки пула через WorkerSettings. Для игры используйте options.Authorization.Players и options.World.Games. Пересоберите внешние пакеты после обновления контрактов.
 
 1. В HTTP-хосте укажите вложенные секции. Например, Server__World__Games__0 задаёт первую игру, Server__Jwt__Secret задаёт секрет JWT.
 2. ServerOptionsBuilder копирует исходные секции, применяет шаги Configure по порядку и проверяет число потоков, ёмкость очереди, число реплик и квант. Каждый Build повторяет шаги на новой копии. Не запускайте потоки и не выполняйте необратимые операции в Configure.
