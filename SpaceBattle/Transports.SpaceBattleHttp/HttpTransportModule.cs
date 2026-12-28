@@ -10,5 +10,5 @@ public sealed class HttpTransportModule : IApplicationModule
     public int SdkVersion => 1;
 
     public void Configure(IModuleRegistration registration) =>
-        registration.Provide<IBattleComposition, HttpBattleTransport>(Lifetime.Process);
+        registration.Provide<IBattleProfile, HttpBattleProfile>(Lifetime.Process);
 }
