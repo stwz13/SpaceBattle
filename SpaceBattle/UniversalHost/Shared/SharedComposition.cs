@@ -11,13 +11,25 @@ public sealed class SharedComposition(ResourceGroup lifetime, string data, strin
     {
         var builder = new ProfileBuilder().Add(new SharedCommandsModule());
         foreach (var control in controls) builder.Add(control);
-        var scope = await Activate(builder, modules ?? []);
-        var commands = scope.GetAll<ISharedCommand>();
-        IServerSession session = modules is null
-            ? new EmptySession(default)
-            : lifetime.Own(await scope.Get<IApplicationInstance>().StartAsync(workers, arguments));
-        var access = new InstanceAccess(session, Registry, subject, scope.GetOptional<IAccess>() ?? new LocalAccess());
-        return (session, new SharedConsole(commands, access));
+        var resources = new ResourceGroup();
+        try
+        {
+            foreach (var module in modules ?? []) builder.Add(module);
+            var scope = resources.Own(await builder.Build().StartAsync());
+            var commands = scope.GetAll<ISharedCommand>();
+            var policy = scope.GetOptional<IAccess>() ?? new LocalAccess();
+            var active = modules is null
+                ? new EmptySession(default)
+                : await StartSession(scope, resources, arguments);
+            var session = lifetime.Own(new RegisteredSession(active, resources));
+            var access = new InstanceAccess(session, Registry, subject, policy);
+            return (session, new SharedConsole(commands, access));
+        }
+        catch
+        {
+            await resources.DisposeAsync();
+            throw;
+        }
     }
 
     public async Task Connect(SharedConsole console, IReadOnlyDictionary<string, TransportProfile> profiles,
@@ -47,8 +59,7 @@ public sealed class SharedComposition(ResourceGroup lifetime, string data, strin
         try
         {
             var scope = resources.Own(await module.Profile().Build().StartAsync());
-            var app = scope.Get<IApplicationInstance>();
-            var session = resources.Own(await app.StartAsync(new WorkerAccess(workers), []));
+            var session = await StartSession(scope, resources, []);
             resources.Own(Registry.Publish(alias, address, (IRequestSession)session));
             return lifetime.Own(new RegisteredSession(session, resources));
         }
@@ -59,9 +70,11 @@ public sealed class SharedComposition(ResourceGroup lifetime, string data, strin
         }
     }
 
-    private async Task<ProfileScope> Activate(ProfileBuilder builder, IEnumerable<IApplicationModule> modules)
+    private async Task<IServerSession> StartSession(ProfileScope scope, ResourceGroup resources, string[] arguments)
     {
-        foreach (var module in modules) builder.Add(module);
-        return lifetime.Own(await builder.Build().StartAsync());
+        var app = scope.Get<IApplicationInstance>();
+        var session = await app.StartAsync(new WorkerAccess(workers), arguments);
+        // Process providers are already owned by their scope.
+        return ReferenceEquals(app, session) ? session : resources.Own(session);
     }
 }

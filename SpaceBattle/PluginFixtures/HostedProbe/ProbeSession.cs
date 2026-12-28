@@ -2,9 +2,9 @@ using Platform.Contracts;
 
 namespace HostedProbe;
 
-internal sealed class ProbeSession(IWorkPool workers) : IRequestSession, IInstanceMaintenance
+internal sealed class ProbeSession(IWorkPool workers, CancellationToken stopping) : IRequestSession, IInstanceMaintenance
 {
-    public CancellationToken Stopping => new(true);
+    public CancellationToken Stopping => stopping;
     public IInstanceMaintenance ForInstance(string id) => this;
     public Task<Reply> Invoke(Request request) =>
         workers.Run("probe", () => new Reply(request.Id, 1, request.Arguments), default);
