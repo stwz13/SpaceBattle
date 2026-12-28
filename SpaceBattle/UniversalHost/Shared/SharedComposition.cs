@@ -42,13 +42,21 @@ public sealed class SharedComposition(ResourceGroup lifetime, string data, strin
         IEnumerable<IApplicationModule> modules)
     {
         var address = new Address(application, settings.Tenant, settings.Instance);
-        IApplicationInstance app = new JournalApplication(address, settings, modules, data, subject, (context, session) =>
+        var module = new JournalModule(address, settings, modules.ToArray(), data, subject, _ => Task.CompletedTask);
+        var resources = new ResourceGroup();
+        try
         {
-            Registry.Add(alias, address, session.ForInstance(address.Instance),
-                request => context.Instance.Invoke(subject, request, default));
-            return Task.CompletedTask;
-        });
-        return lifetime.Own(await app.StartAsync(workers, []));
+            var scope = resources.Own(await module.Profile().Build().StartAsync());
+            var app = scope.Get<IApplicationInstance>();
+            var session = resources.Own(await app.StartAsync(new WorkerAccess(workers), []));
+            resources.Own(Registry.Publish(alias, address, (IRequestSession)session));
+            return lifetime.Own(new RegisteredSession(session, resources));
+        }
+        catch
+        {
+            await resources.DisposeAsync();
+            throw;
+        }
     }
 
     private async Task<ProfileScope> Activate(ProfileBuilder builder, IEnumerable<IApplicationModule> modules)
