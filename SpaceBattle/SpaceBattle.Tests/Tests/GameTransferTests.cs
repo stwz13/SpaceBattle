@@ -17,13 +17,24 @@ public class GameTransferTests
         await using var target = new RuntimeFixture();
         Configure(source); Configure(target);
         var host = source.Runtime.Start("game");
+        var neighbour = source.Runtime.Start("neighbour");
         foreach (var i in Enumerable.Range(0, 10)) host.Send(RuntimeFixture.Message("game", i));
         var remote = new GatedRemote(target.Runtime);
         var transfer = source.Runtime.Transfer("game", remote);
         await remote.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var frozen = source.Seen.ToArray();
         foreach (var i in Enumerable.Range(10, 10)) host.Send(RuntimeFixture.Message("game", i));
-        Assert.Equal(GameHostState.Moving, host.State);
-        remote.Release.SetResult();
+        try
+        {
+            Assert.Equal(GameHostState.Moving, host.State);
+            var progress = false;
+            await neighbour.Enqueue(() => progress = true).WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.True(progress);
+            Assert.Empty(target.Seen);
+            Assert.Equal(frozen, source.Seen.ToArray());
+            Assert.Equal(Enumerable.Range(0, frozen.Length), frozen.Select(entry => entry.Value));
+        }
+        finally { remote.Release.SetResult(); }
         await transfer.WaitAsync(TimeSpan.FromSeconds(10));
         foreach (var i in Enumerable.Range(20, 10)) host.Send(RuntimeFixture.Message("game", i));
         await ((ManagedGameHost)target.Runtime.Find("game")).Enqueue(() => { });
