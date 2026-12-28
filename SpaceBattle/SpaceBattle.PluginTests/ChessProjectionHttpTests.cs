@@ -123,7 +123,7 @@ public sealed class ChessProjectionHttpTests
         Assert.True(response.StatusCode == HttpStatusCode.Accepted, await response.Content.ReadAsStringAsync());
     }
 
-    private sealed class Factory(string storage, string emptyGame) : WebApplicationFactory<Program>
+    private sealed class Factory(string storage, string emptyGame) : WebApplicationFactory<HttpFixture>
     {
         public const string OperatorToken = "private-local-chess-probe-operator";
         public IServerApplication App => Services.GetRequiredService<IServerApplication>();

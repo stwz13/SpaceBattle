@@ -114,7 +114,9 @@ $env:Server__Authorization__CommandTargets__Increment = 'id'
 $env:Server__Authorization__Players__alice__Commands__0 = 'Increment'
 $env:Server__Authorization__Players__alice__Items__0 = 'total'
 
-dotnet run --project SpaceBattle/SpaceBattle.Http -c Release --no-launch-profile -- --urls http://127.0.0.1:5075
+python scripts/publish_spacebattle.py artifacts/host5075 full
+cd artifacts/host5075
+dotnet exec --runtimeconfig SpaceBattle.Http.runtimeconfig.json --additional-deps SpaceBattle.Http.deps.json UniversalHost.dll --serve modules/server.json --urls http://127.0.0.1:5075
 ~~~
 
 Профиль `demo` подключает валидатор JWT, RuleLibrary, Lobby, Projections, PlayerTokens и FleetOrders. Для теста счётчика важны библиотека пакетов, выдача токена игроку, лобби и проекции. Выдача токена в игру не создаёт права на выполнение команды. Права `Increment` и предмета `total` заданы отдельно.
@@ -357,7 +359,7 @@ public sealed class GameProjectionHostModule : IHttpHostModule
 
 ## 14.6. Прикладные DLL для UniversalHost
 
-Самостоятельное приложение имеет собственный тип сериализуемого состояния и операции. Создайте библиотеку net10.0 с единственной ссылкой на Platform.Contracts. Реальный [TicketsModule](../../SpaceBattle/Applications.Tickets/Tickets.cs) регистрирует приложение и четыре независимые операции.
+Самостоятельное приложение имеет собственный тип сериализуемого состояния и операции. Создайте библиотеку net10.0 с единственной ссылкой на Platform.Contracts. Реальный [TicketsModule](../../SpaceBattle/PluginFixtures/TicketsFixture/Tickets.cs) регистрирует приложение и четыре независимые операции.
 
 ~~~csharp
 public sealed class TicketsModule : IApplicationModule
@@ -378,7 +380,7 @@ public sealed class TicketsModule : IApplicationModule
 
 `NamedOperation<TState, TInput>` позволяет объявлять имя, политику `Allows` и метод `Apply` на типизированном состоянии. Признак `Query` включает режим чтения. Тип `Tickets` формирует набор операций, создаёт Board и проверяет инварианты карточек. Поставщик новой команды с уникальным именем может быть зарегистрирован дополнительным модулем.
 
-[CreateOperation.cs](../../SpaceBattle/Applications.Tickets/CreateOperation.cs) · [ListOperation.cs](../../SpaceBattle/Applications.Tickets/ListOperation.cs) · [NamedOperationTests.cs](../../SpaceBattle/Platform.Tests/NamedOperationTests.cs).
+[CreateOperation.cs](../../SpaceBattle/PluginFixtures/TicketsFixture/CreateOperation.cs) · [ListOperation.cs](../../SpaceBattle/PluginFixtures/TicketsFixture/ListOperation.cs) · [NamedOperationTests.cs](../../SpaceBattle/Platform.Tests/NamedOperationTests.cs).
 
 ### Собрать хост и установить прикладные модули
 
@@ -390,14 +392,14 @@ $work = Join-Path (Get-Location) ("artifacts/tickets-" + [Guid]::NewGuid().ToStr
 $hostDir = Join-Path $work 'host'
 dotnet publish SpaceBattle/UniversalHost -c Release -o $hostDir
 if ($LASTEXITCODE -ne 0) { throw 'UniversalHost publish failed' }
-dotnet build SpaceBattle/Applications.Tickets -c Release
+dotnet build SpaceBattle/PluginFixtures/TicketsFixture -c Release
 if ($LASTEXITCODE -ne 0) { throw 'Tickets build failed' }
 dotnet build SpaceBattle/Adapters.Extensions -c Release
 if ($LASTEXITCODE -ne 0) { throw 'Extensions build failed' }
 
 $modules = Join-Path $hostDir 'modules'
 New-Item -ItemType Directory -Path $modules | Out-Null
-Copy-Item SpaceBattle/Applications.Tickets/bin/Release/net10.0/Applications.Tickets.dll $modules
+Copy-Item SpaceBattle/PluginFixtures/TicketsFixture/bin/Release/net10.0/TicketsFixture.dll $modules
 Copy-Item SpaceBattle/Adapters.Extensions/bin/Release/net10.0/Adapters.Extensions.dll $modules
 
 function Get-PackagePin([string]$path) {
@@ -412,7 +414,7 @@ function Get-PackagePin([string]$path) {
 
 $profilePath = Join-Path $modules 'tickets.json'
 $profile = @{
-    Application = Get-PackagePin (Join-Path $modules 'Applications.Tickets.dll')
+    Application = Get-PackagePin (Join-Path $modules 'TicketsFixture.dll')
     Packages = @(Get-PackagePin (Join-Path $modules 'Adapters.Extensions.dll'))
     Tenant = 'demo'
     Instance = 'tickets-demo'

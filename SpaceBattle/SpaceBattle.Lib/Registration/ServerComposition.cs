@@ -6,26 +6,11 @@ namespace SpaceBattle.Lib;
 /// <summary>The single composition root for a running server. No runtime command resolves these services itself.</summary>
 public static class ServerComposition
 {
-    public static ServerApplication Create(ServerOptions options, ISnapshotStore? snapshots = null,
-        Action? configureCommands = null, ILog? log = null) => Create(options, snapshots, configureCommands, log, []);
-
-    public static ServerApplication Create(ServerOptions options, ISnapshotStore? snapshots,
-        Action? configureCommands, ILog? log, IEnumerable<IServerExtension> modules)
-        => Create(options, snapshots, configureCommands, log, modules, GameInputFacade.Default);
-
-    public static ServerApplication Create(ServerOptions options, ISnapshotStore? snapshots,
-        Action? configureCommands, ILog? log, IEnumerable<IServerExtension> modules, IGameInputFacade input)
-        => Create(options, snapshots, configureCommands, log, modules, input, null);
-
-    public static ServerApplication Create(ServerOptions options, ISnapshotStore? snapshots,
-        Action? configureCommands, ILog? log, IEnumerable<IServerExtension> modules, IGameInputFacade input,
-        IGameSnapshotFormatWriter? snapshotWriter)
-        => Create(options, snapshots, configureCommands, log, modules, input, snapshotWriter, null);
-
-    public static ServerApplication Create(ServerOptions options, ISnapshotStore? snapshots,
+    public static ServerApplication Create(IExecutionRegistration execution, ServerOptions options, ISnapshotStore? snapshots,
         Action? configureCommands, ILog? log, IEnumerable<IServerExtension> modules, IGameInputFacade input,
         IGameSnapshotFormatWriter? snapshotWriter, Func<ServerOptions, IPlayerTokenValidator>? defaultValidator)
     {
+        ArgumentNullException.ThrowIfNull(execution);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(modules);
         ArgumentNullException.ThrowIfNull(input);
@@ -39,8 +24,8 @@ public static class ServerComposition
         try
         {
             var output = log ?? new MemoryLog(new System.Collections.Concurrent.ConcurrentQueue<(string, Exception, ErrorAction, int)>());
-            new RegisterIoCDependencyServerFoundation(options.Threads, options.Queues, options.Placement, options.Scheduling) { Extensions = extensions }.Execute();
-            new RegisterIoCDependencyServerRuntime(options.World, options.Queues, options.Placement, admission)
+            new RegisterIoCDependencyServerFoundation(options.Scheduling, execution) { Extensions = extensions }.Execute();
+            new RegisterIoCDependencyServerRuntime(options.World, options.Transfers, options.Placement, admission)
             {
                 Input = input,
                 SnapshotWriter = snapshotWriter,
@@ -62,11 +47,11 @@ public static class ServerComposition
             var whitelist = Ioc.Resolve<ICommandWhitelist>(MessagePipelineDependencies.Whitelist);
             IMessage Authenticate(IMessage message, PlayerIdentity identity) => ScopeExecution.InScope(scope,
                 () => Ioc.Resolve<IMessage>(AuthenticationDependencies.Authenticate, message, identity));
-            return new ServerApplication(runtime, validator,
+            var store = snapshots ?? new FileSnapshotStore(options.Snapshots.SnapshotPath, new object());
+            var session = new GameSession(runtime, store, options) { GameIds = admission };
+            return new ServerApplication(session, validator,
                 player => extensions.Receiver(new AuthenticatedReceiverContext(player,
-                    authenticate => new AuthenticatedMessageReceiver(parser, runtime, whitelist, player, authenticate), Authenticate)),
-                snapshots ?? new FileSnapshotStore(options.Snapshots.SnapshotPath, new object()), options, new object())
-            { GameIds = admission };
+                    authenticate => new AuthenticatedMessageReceiver(parser, runtime, whitelist, player, authenticate), Authenticate)));
         }
         finally { Ioc.Resolve<App.ICommand>("IoC.Scope.Current.Set", previous).Execute(); }
     }

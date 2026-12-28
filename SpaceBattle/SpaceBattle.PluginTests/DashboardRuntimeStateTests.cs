@@ -15,7 +15,7 @@ public sealed class DashboardRuntimeStateTests
         using var client = host.CreateClient();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         var server = host.Services.GetRequiredService<IServerApplication>().Runtime.Server;
-        var member = server.Threads.First();
+        var member = server.Targets.First();
         Assert.Equal("Created", DashboardRuntimeState.Worker(member.Thread, null));
 
         await WaitForState(client, member.Id, "Running", "Running", timeout.Token);
@@ -32,7 +32,7 @@ public sealed class DashboardRuntimeStateTests
         try
         {
             await entered.Task.WaitAsync(timeout.Token);
-            member.Thread.HardStop();
+            server.StopTarget(member.Thread);
             stopped = server.SoftStop();
             await WaitForState(client, member.Id, "Stopping", "Stopping", timeout.Token);
         }

@@ -13,7 +13,7 @@ namespace SpaceBattle.Tests;
 
 public sealed partial class BattleFeedbackHttpTests
 {
-    private sealed class Factory : WebApplicationFactory<Program>
+    private sealed class Factory : WebApplicationFactory<HttpFixture>
     {
         public Action<IServiceCollection>? RegisterErrorActions { get; init; }
         public IBattleResultStore? Archive { get; init; }

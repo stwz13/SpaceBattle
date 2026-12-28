@@ -1,6 +1,6 @@
 using Adapters.Execution;
 using Adapters.Extensions;
-using Applications.Tickets;
+using TicketsFixture;
 using Platform.Contracts;
 using Platform.Runtime;
 

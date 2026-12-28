@@ -20,9 +20,7 @@ public sealed class ServerOptionsBuilder
     {
         var options = Copy(_seed);
         foreach (var step in _steps) step(options);
-        ArgumentOutOfRangeException.ThrowIfLessThan(options.Threads.ThreadCount, 1);
-        ArgumentOutOfRangeException.ThrowIfLessThan(options.Queues.InboxCapacity, 1);
-        ArgumentOutOfRangeException.ThrowIfLessThan(options.Placement.RingReplicas, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(options.Transfers.BufferCapacity, 1);
         ArgumentOutOfRangeException.ThrowIfNegative(options.Scheduling.QuantumMilliseconds);
         // A contributor may retain the draft or supply its own collections.
         return Copy(options);
@@ -30,8 +28,7 @@ public sealed class ServerOptionsBuilder
 
     private static ServerOptions Copy(ServerOptions source) => new()
     {
-        Threads = source.Threads with { },
-        Queues = source.Queues with { },
+        Transfers = source.Transfers with { },
         Placement = source.Placement with { },
         Scheduling = source.Scheduling with { },
         Snapshots = source.Snapshots with { },

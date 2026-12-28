@@ -20,8 +20,8 @@ public sealed partial class ExtensibleServerHostTests
         var contexts = new Mock<IGameWorldFactory>(MockBehavior.Strict);
         contexts.Setup(factory => factory.Create("demo")).Returns(() => new GameWorld("demo", new GameItemStorage()));
         var runners = new Mock<IGameRunnerFactory>(MockBehavior.Strict);
-        runners.Setup(factory => factory.Create(It.IsAny<IGame>(), It.IsAny<IServerThread>(), It.IsAny<Func<bool>>()))
-            .Returns((IGame game, IServerThread thread, Func<bool> canRun) => new GameRunner(game, thread, canRun));
+        runners.Setup(factory => factory.Create(It.IsAny<IGame>(), It.IsAny<ICommandTarget>(), It.IsAny<Func<bool>>()))
+            .Returns((IGame game, ICommandTarget thread, Func<bool> canRun) => new GameRunner(game, thread, canRun));
         var items = new Mock<IGameItemFactory>(MockBehavior.Strict);
         items.Setup(factory => factory.Create(It.IsAny<IEnumerable<KeyValuePair<string, object>>>()))
             .Returns((IEnumerable<KeyValuePair<string, object>> properties) => new GameItemFactory().Create(
@@ -73,7 +73,7 @@ public sealed partial class ExtensibleServerHostTests
 
         contexts.Verify(factory => factory.Create("demo"), Times.Exactly(2));
         runners.Verify(factory => factory.Create(It.Is<IGame>(game => game.Id == "demo"),
-            It.IsAny<IServerThread>(), It.IsAny<Func<bool>>()), Times.Exactly(2));
+            It.IsAny<ICommandTarget>(), It.IsAny<Func<bool>>()), Times.Exactly(2));
         Assert.Equal(2, queues.Count);
         Assert.NotSame(queues[0], queues[1]);
     }

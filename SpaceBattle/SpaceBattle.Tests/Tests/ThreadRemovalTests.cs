@@ -32,9 +32,9 @@ public class ThreadRemovalTests
         ThreadRebalanceTests.Configure(fixture);
         using (fixture.Scope.Enter()) new RegisterIoCDependencyThreadRemoval().Execute();
         var server = (Server)fixture.Runtime.Server;
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => fixture.Runtime.RemoveThread("missing"));
-        await fixture.Runtime.RemoveThread(server.Threads[0].Id);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.Runtime.RemoveThread(server.Threads[0].Id));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => fixture.Resolve<Task>("Server.RemoveThread", "missing"));
+        await fixture.Resolve<Task>("Server.RemoveThread", server.Threads[0].Id);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.Resolve<Task>("Server.RemoveThread", server.Threads[0].Id));
         Assert.Equal(1, server.ThreadCount);
     }
 }

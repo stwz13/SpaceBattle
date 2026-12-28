@@ -11,7 +11,7 @@ public sealed class RegisterIoCDependencyThreadStop : ICommand
         ArgumentNullException.ThrowIfNull(create);
     }
 
-    internal RegisterIoCDependencyThreadStop(string key, Func<IServerThread, IExceptionFactory, ICommand> command)
+    public RegisterIoCDependencyThreadStop(string key, Func<IServerThread, IExceptionFactory, ICommand> command)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         _key = key;

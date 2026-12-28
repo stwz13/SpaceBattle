@@ -55,7 +55,7 @@ public sealed class ServerStopHttpTests
         var lifetime = app.Services.GetRequiredService<IHostApplicationLifetime>();
         var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var registration = lifetime.ApplicationStopped.Register(() => stopped.TrySetResult());
-        var worker = Assert.Single(application.Runtime.Server.Threads).Thread;
+        var worker = Assert.Single(application.Runtime.Server.Targets).Thread;
 
         using var release = new ManualResetEventSlim();
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -152,7 +152,7 @@ public sealed class ServerStopHttpTests
         while (server.IsRunning) await Task.Delay(10, timeout.Token);
     }
 
-    private sealed class StopHost(string? token = Token) : WebApplicationFactory<Program>
+    private sealed class StopHost(string? token = Token) : WebApplicationFactory<HttpFixture>
     {
         public MemorySnapshotStore Snapshots { get; } = new(new ConcurrentDictionary<string, string>());
 
@@ -163,9 +163,9 @@ public sealed class ServerStopHttpTests
                 new Dictionary<string, string?> { ["Server:Shutdown:OperatorToken"] = token }));
             builder.ConfigureServices(services =>
             {
+                services.AddShared(new WorkerSettings(Threads: 1));
                 services.AddShared(new ServerOptions
                 {
-                    Threads = { ThreadCount = 1 },
                     World = { Games = ["demo"] },
                     Snapshots = { SnapshotOnStop = true },
                     ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings()

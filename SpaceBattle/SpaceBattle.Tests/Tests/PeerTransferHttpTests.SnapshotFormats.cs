@@ -37,7 +37,7 @@ public partial class PeerTransferHttpTests
     public void A_Snapshot_Writer_Requires_A_Matching_Reader()
     {
         var options = new ServerOptions { ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings() };
-        Assert.Throws<ArgumentException>("writer", () => ServerComposition.Create(options,
+        Assert.Throws<ArgumentException>("writer", () => TestServerComposition.Create(options,
             snapshots: null, configureCommands: null, log: null, modules: [], input: GameInputFacade.Default,
             snapshotWriter: new AlternateSnapshotFormat()));
     }

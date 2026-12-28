@@ -31,22 +31,20 @@ public sealed partial class ExtensibleServerHostTests
         var removal = new Mock<IServerThreadRemovalExecutor>();
         removal.Setup(value => value.Remove(It.IsAny<IServerThreadMembership>(), It.IsAny<string>(), It.IsAny<Func<IServerThread, Task>>()))
             .Returns(standardRemoval.Remove);
-        var extension = new ConfigureServerExtension(registration =>
-        {
-            registration.UseThreadTopologyFactory(topologies.Object);
-            registration.UseThreadLoopFactory(loopFactory.Object);
-            registration.UseThreadRemovalExecutor(removal.Object);
-        });
-        var app = JwtServerComposition.Create(new ServerOptions
+        var registration = new WorkerFactories();
+        registration.UseThreadTopologyFactory(topologies.Object);
+        registration.UseThreadLoopFactory(loopFactory.Object);
+        registration.UseThreadRemovalExecutor(removal.Object);
+        WorkerAdministration controls = null!;
+        var app = TestJwtComposition.Create(new ServerOptions
         {
             ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
-            Threads = { ThreadCount = 2 },
-            Queues = { PriorityQueues = priorityQueues },
             World = { Games = ["demo"] }
-        }, new MemorySnapshotStore(new()), null, null, [extension]);
+        }, new MemorySnapshotStore(new()), factories: registration, ready: value => controls = value,
+            workers: new WorkerSettings(2, 1024, PriorityQueues: priorityQueues));
 
         await app.Start().WaitAsync(Timeout);
-        var server = app.Runtime.Server;
+        var server = Assert.IsAssignableFrom<IServer>(app.Runtime.Server);
         var worker = server.Threads[0];
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -73,9 +71,9 @@ public sealed partial class ExtensibleServerHostTests
             Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => pendingRemoval.WaitAsync(Timeout)));
             Assert.Equal(2, routing!.Count);
             Assert.Equal(2, server.ThreadCount);
-            await app.Runtime.AddThread().WaitAsync(Timeout);
+            await controls.AddThread().WaitAsync(Timeout);
             Assert.Equal("Worker-2", server.Threads.Last().Id);
-            await app.Runtime.RemoveThread(server.Threads[2].Id).WaitAsync(Timeout);
+            await controls.RemoveThread(server.Threads[2].Id).WaitAsync(Timeout);
             Assert.Equal(2, routing.Count);
             Assert.Equal(2, server.ThreadCount);
             await Assert.Single(app.Runtime.Games).Enqueue(() => { }).WaitAsync(Timeout);

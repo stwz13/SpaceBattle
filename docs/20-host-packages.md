@@ -61,7 +61,7 @@ Server:HostPlugins содержит именованные пути к дове�
 В корне репозитория после сборки решения выполните команды для Kestrel. Выберите пустой каталог вывода.
 
 ~~~powershell
-dotnet publish SpaceBattle/SpaceBattle.Http -c Release --no-build -p:IsTransformWebConfigDisabled=true -o ./published-host
+python scripts/publish_spacebattle.py ./published-host full
 python SpaceBattle/SpaceBattle.PluginTests/check_published_host.py ./published-host
 ~~~
 

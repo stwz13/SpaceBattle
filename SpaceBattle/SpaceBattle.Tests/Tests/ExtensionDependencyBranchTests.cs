@@ -24,11 +24,11 @@ public sealed class ExtensionDependencyBranchTests
         Assert.Throws<ArgumentNullException>("factory", () => extensions.UseGameItemFactory(null!));
         Assert.Throws<ArgumentNullException>("factory", () => extensions.UseGameQueueFactory(null!));
         Assert.Throws<ArgumentNullException>("factory", () => extensions.UseGameRunnerFactory(null!));
-        Assert.Throws<ArgumentNullException>("factory", () => extensions.UseThreadSchedulerFactory(null!));
-        Assert.Throws<ArgumentNullException>("factory", () => extensions.UseThreadInboxFactory(null!));
-        Assert.Throws<ArgumentNullException>("factory", () => extensions.UseThreadTopologyFactory(null!));
-        Assert.Throws<ArgumentNullException>("factory", () => extensions.UseThreadLoopFactory(null!));
-        Assert.Throws<ArgumentNullException>("executor", () => extensions.UseThreadRemovalExecutor(null!));
+        Assert.Throws<ArgumentNullException>("factory", () => new WorkerFactories().UseThreadSchedulerFactory(null!));
+        Assert.Throws<ArgumentNullException>("factory", () => new WorkerFactories().UseThreadInboxFactory(null!));
+        Assert.Throws<ArgumentNullException>("factory", () => new WorkerFactories().UseThreadTopologyFactory(null!));
+        Assert.Throws<ArgumentNullException>("factory", () => new WorkerFactories().UseThreadLoopFactory(null!));
+        Assert.Throws<ArgumentNullException>("executor", () => new WorkerFactories().UseThreadRemovalExecutor(null!));
         Assert.Throws<ArgumentNullException>("decorate", () => extensions.DecorateBattleExecution(null!));
     }
 
@@ -76,7 +76,7 @@ public sealed class ExtensionDependencyBranchTests
     [Fact]
     public void Host_And_Storage_Configuration_Rejects_Missing_Required_Values()
     {
-        var http = typeof(Program).Assembly;
+        var http = typeof(HttpApplication).Assembly;
         VerifyGuards(System.Reflection.Assembly.LoadFrom(Path.Combine(AppContext.BaseDirectory, "OrderFeedbackHost.dll")), "ReceiptProgramSubmission", [Mock.Of<IPlayerProgramGame>()], "game");
         VerifyGuards(http, "ServerConfigurationOptions", [null], "section");
         Assert.Throws<ArgumentNullException>("registration", () => new RegisterIoCDependencyBattleCompletion(null, _ => { }).Configure(null!));
@@ -96,7 +96,7 @@ public sealed class ExtensionDependencyBranchTests
 
     internal static void VerifyGuards(Assembly assembly, string name, object?[] arguments, params string[] guarded)
     {
-        var ns = assembly == typeof(Program).Assembly || name is "ScopedBattleResultReader" or "ReceiptProgramSubmission" ? "SpaceBattle.Http" : "SpaceBattle.Lib";
+        var ns = assembly == typeof(HttpApplication).Assembly || name is "ScopedBattleResultReader" or "ReceiptProgramSubmission" ? "SpaceBattle.Http" : "SpaceBattle.Lib";
         var constructor = Constructor(assembly, ns, name, arguments.Length);
         var parameters = constructor.GetParameters();
         foreach (var parameter in guarded)

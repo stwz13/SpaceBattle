@@ -5,20 +5,20 @@ namespace SpaceBattle.Lib;
 public sealed partial class ManagedGameHost : IManagedGameHost, ITransferGuard
 {
     private IManagedGame _game;
-    private IServerThread _thread;
+    private ICommandTarget _thread;
     private IGameRunner _runner;
     private readonly object _gate;
     private readonly Func<IGameRunner, IMessage, ICommand> _post;
-    private readonly Func<IServerThread, Action, Task> _invoke;
+    private readonly Func<ICommandTarget, Action, Task> _invoke;
     private readonly Func<IGame, Action<string>, ICommand> _snapshot;
-    private readonly Func<IGameRunner, IServerThread, Action, Task> _enqueue;
+    private readonly Func<IGameRunner, ICommandTarget, Action, Task> _enqueue;
     private readonly Action<IGameRunner> _wake;
     private readonly IGameHostLifecycle _lifecycle;
     private readonly GameHostTransferService _transfer;
 
-    public ManagedGameHost(IManagedGame game, IServerThread thread, IGameRunner runner, object gate,
-        Func<IGameRunner, IMessage, ICommand> post, Func<IServerThread, Action, Task> invoke,
-        Func<IGame, Action<string>, ICommand> snapshot, Func<IGameRunner, IServerThread, Action, Task> enqueue,
+    public ManagedGameHost(IManagedGame game, ICommandTarget thread, IGameRunner runner, object gate,
+        Func<IGameRunner, IMessage, ICommand> post, Func<ICommandTarget, Action, Task> invoke,
+        Func<IGame, Action<string>, ICommand> snapshot, Func<IGameRunner, ICommandTarget, Action, Task> enqueue,
         Action<IGameRunner> wake, IGameHostLifecycle lifecycle)
     {
         _game = game ?? throw new ArgumentNullException(nameof(game));
@@ -39,7 +39,7 @@ public sealed partial class ManagedGameHost : IManagedGameHost, ITransferGuard
     public IManagedGame Game => _game;
     public IGameRunner Runner => _runner;
     public string Id => _game.Id;
-    public IServerThread Thread { get { lock (_gate) return _thread; } }
+    public ICommandTarget Thread { get { lock (_gate) return _thread; } }
     public GameHostState State { get { lock (_gate) return _lifecycle.State; } }
 
     public void Send(IMessage message)
@@ -98,7 +98,7 @@ public sealed partial class ManagedGameHost : IManagedGameHost, ITransferGuard
         }
     }
 
-    private Task RunOnThread(IServerThread thread, Action action)
+    private Task RunOnThread(ICommandTarget thread, Action action)
     {
         if (thread.ThreadId != Environment.CurrentManagedThreadId) return _invoke(thread, action);
         action();

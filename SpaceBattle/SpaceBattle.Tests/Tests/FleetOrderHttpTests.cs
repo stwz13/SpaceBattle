@@ -151,7 +151,7 @@ public sealed class FleetOrderHttpTests
         }
     };
 
-    private sealed class Factory : WebApplicationFactory<Program>
+    private sealed class Factory : WebApplicationFactory<HttpFixture>
     {
         public List<string> Inspections { get; } = [];
         public IServerApplication Application => Services.GetRequiredService<IServerApplication>();

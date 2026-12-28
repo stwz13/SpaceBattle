@@ -98,9 +98,8 @@ public sealed class GameWorldContractTests
         public bool Fail { get; set; }
         public IGameItemStorage Storage => Assert.Single(_created).Storage;
         public object Value => Storage.Get("mark").GetProperty("Value");
-        public ServerApplication CreateServer() => ServerComposition.Create(new ServerOptions
+        public ServerApplication CreateServer() => TestServerComposition.Create(new ServerOptions
         {
-            Threads = { ThreadCount = 1 },
             World = { ItemKinds = new() { ["Marker"] = ["Value"] } }
         }, new MemorySnapshotStore(new()), null, null, [this]);
 

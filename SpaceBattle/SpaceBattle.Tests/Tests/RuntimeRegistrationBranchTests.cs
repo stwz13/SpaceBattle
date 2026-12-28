@@ -13,21 +13,21 @@ public sealed class RuntimeRegistrationBranchTests
         var currentId = Environment.CurrentManagedThreadId;
         var current = Mock.Of<IServerThread>(thread => thread.ThreadId == currentId);
         var other = Mock.Of<IServerThread>(thread => thread.ThreadId == currentId + 1);
-        var catalog = new Mock<IServerThreadCatalog>();
-        catalog.SetupGet(value => value.Threads).Returns(new (string, IServerThread, Task?)[] { ("other", other, null), ("current", current, null) });
+        var catalog = new Mock<ITargetCatalog>();
+        catalog.SetupGet(value => value.Targets).Returns(new (string, ICommandTarget, Task?)[] { ("other", other, null), ("current", current, null) });
         var affected = new Mock<IManagedGameHost>();
         affected.SetupGet(game => game.Thread).Returns(current);
         var unaffected = new Mock<IManagedGameHost>();
         unaffected.SetupGet(game => game.Thread).Returns(other);
         var registry = new Mock<IManagedGameRegistry>();
         registry.SetupGet(value => value.Games).Returns([affected.Object, unaffected.Object]);
-        var control = new Mock<IServerThreadControl>(MockBehavior.Strict);
-        control.Setup(value => value.StopThread(current));
+        var control = new Mock<ITargetControl>(MockBehavior.Strict);
+        control.Setup(value => value.StopTarget(current));
 
         Assert.False(new StopCurrentThreadErrorAction(registry.Object, catalog.Object, control.Object).Apply("failed-game"));
         affected.Verify(game => game.StopForError(), Times.Once);
         unaffected.Verify(game => game.StopForError(), Times.Never);
-        control.Verify(value => value.StopThread(current), Times.Once);
+        control.Verify(value => value.StopTarget(current), Times.Once);
     }
 
     [Fact]

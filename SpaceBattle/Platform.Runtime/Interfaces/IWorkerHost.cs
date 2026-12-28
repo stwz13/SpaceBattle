@@ -4,6 +4,7 @@ namespace Platform.Runtime;
 
 public interface IWorkerHost
 {
+    WorkerSettings Settings { get; }
     IWorkPool Workers { get; }
-    IServer Attach(IExceptionHandler errors, IConsistentHashRing<IServerThread> routes);
+    IApplicationBinding Attach(IExceptionHandler errors);
 }

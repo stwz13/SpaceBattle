@@ -53,7 +53,7 @@ def demonstrate(options):
     if options.serve:
         print("Serving http://127.0.0.1:5080 (Ctrl+C to stop)", flush=True)
         subprocess.run(["dotnet", "exec", "--runtimeconfig", "SpaceBattle.Http.runtimeconfig.json",
-                        "UniversalHost.dll", "--serve", "modules/server.json", "--urls", "http://127.0.0.1:5080"],
+                        "--additional-deps", "SpaceBattle.Http.deps.json", "UniversalHost.dll", "--serve", "modules/server.json", "--urls", "http://127.0.0.1:5080"],
                        cwd=directory / "server", check=True)
     elif options.booking:
         report = json.loads((directory / "installation.json").read_text())

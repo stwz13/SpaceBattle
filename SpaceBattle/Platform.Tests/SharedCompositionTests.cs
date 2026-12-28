@@ -126,5 +126,24 @@ public sealed class SharedCompositionTests : IDisposable
         Assert.True(stub.Disposed);
     }
 
+    [Fact]
+    public async Task Non_game_module_uses_the_same_worker_and_owns_only_its_state()
+    {
+        await using var resources = new ResourceGroup();
+        var host = resources.Own(new WorkerHost(1, 8, 8));
+        var composition = new SharedComposition(resources, _data, "operator", host);
+        var counter = new SharedModuleStub();
+        var session = await composition.Attach("counter", counter.Id, Settings, [counter]);
+        Assert.False(session.Stopping.IsCancellationRequested);
+        Assert.Throws<KeyNotFoundException>(() => session.ForInstance("foreign"));
+        Assert.Same(composition.Registry.Control("counter"), session.ForInstance(Settings.Instance));
+        var id = await host.Workers.Run("counter", () => Environment.CurrentManagedThreadId, default);
+        var request = new Request(Guid.NewGuid(), "step", "2");
+        var reply = await composition.Registry.Invoke("counter", request).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Null(reply.Error);
+        Assert.Equal(id, counter.ExecutedOn);
+        Assert.Equal(reply, await composition.Registry.Invoke("counter", request));
+    }
+
     public void Dispose() => Directory.Delete(_data, true);
 }

@@ -6,7 +6,7 @@ using SpaceBattle.Lib;
 
 namespace SpaceBattle.Tests;
 
-internal sealed class ItemKindDefinitionTestHost(string? definitionsPath, params string[] games) : WebApplicationFactory<Program>
+internal sealed class ItemKindDefinitionTestHost(string? definitionsPath, params string[] games) : WebApplicationFactory<HttpFixture>
 {
     public static string SampleKinds => Path.Combine(AppContext.BaseDirectory, "TestData", "ItemKinds");
 

@@ -16,7 +16,7 @@ python SpaceBattle/SpaceBattle.PluginTests/check_universal_battle.py ../universa
 ```powershell
 Set-Location ../universal-battle
 $env:Server__Jwt__Secret = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
-dotnet exec --runtimeconfig SpaceBattle.Http.runtimeconfig.json UniversalHost.dll --serve modules/server.json --urls http://127.0.0.1:5080
+dotnet exec --runtimeconfig SpaceBattle.Http.runtimeconfig.json --additional-deps SpaceBattle.Http.deps.json UniversalHost.dll --serve modules/server.json --urls http://127.0.0.1:5080
 ```
 
 Секрет из примера подходит для одного локального запуска. Настройте у издателя токенов тот же ключ. При смене ключа ранее выпущенные JWT перестанут проходить проверку. Проверить доступность можно запросом GET /rule-library. Для остановки нажмите Ctrl+C.
@@ -33,9 +33,9 @@ dotnet exec --runtimeconfig SpaceBattle.Http.runtimeconfig.json UniversalHost.dl
 
 ## Границы модулей
 
-HostedProfile служит фасадом загрузки. Он открывает профиль, собирает модули через ProfileBuilder и получает IHostedApplication из контейнера. Для нового сервера реализуйте Run, зарегистрируйте реализацию в IApplicationModule с Lifetime.Process и опубликуйте собственный профиль. Run вызывается один раз и возвращает управление при остановке. Затем хост освобождает область процесса и пакеты.
+HostedProfile открывает профиль, создаёт сервер по секции Workers и собирает модули через ProfileBuilder. Модуль регистрирует IApplicationInstance с Lifetime.Process. Хост передаёт в StartAsync сервер и аргументы, ожидает сигнал Stopping и освобождает сессию, область процесса, сервер и пакеты в обратном порядке.
 
-SpaceBattleServer адаптирует штатную точку входа SpaceBattle.Http. Сервер работает в процессе UniversalHost и сохраняет свой жизненный цикл, игровой IoC, правила, снимки и HTTP API. Журнал отдельных команд IApplication в этом режиме не ведётся. Tenant, Instance и Owner из общего формата установки не задают права игроков или владельца партии. Консольный режим Ledger и Tickets остаётся доступен.
+SpaceBattleServer адаптирует штатную точку входа SpaceBattle.Http. Сервер работает в процессе UniversalHost и сохраняет свой жизненный цикл, игровой IoC, правила, снимки и HTTP API. Журнал отдельных команд IApplication в этом режиме не ведётся. Tenant, Instance и Owner из общего формата установки не задают права игроков или владельца партии. Ledger и Tickets поставляются только как тестовые проекты в PluginFixtures.
 
 Используйте доверенный каталог публикации. modules/server.json фиксирует имя, версию и SHA-256 адаптера. Эта проверка не охватывает все DLL сервера и настройки. После изменения сборки повторите публикацию в новый каталог.
 

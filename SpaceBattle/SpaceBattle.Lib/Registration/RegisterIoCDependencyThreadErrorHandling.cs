@@ -6,7 +6,7 @@ public sealed class RegisterIoCDependencyThreadErrorHandling(ILog log) : IComman
 {
     public void Execute()
     {
-        var server = Ioc.Resolve<IServer>(ServerDependencies.Instance);
+        var server = Ioc.Resolve<IExecutionRuntime>(ServerDependencies.Instance);
         var stop = new StopCurrentThreadErrorAction(Ioc.Resolve<IManagedGameRegistry>(RuntimeServiceDependencies.Registry), server, server);
         var actions = new Dictionary<ErrorAction, IErrorAction>
         {

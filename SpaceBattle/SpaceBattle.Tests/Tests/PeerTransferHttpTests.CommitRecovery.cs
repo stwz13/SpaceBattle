@@ -187,8 +187,11 @@ public partial class PeerTransferHttpTests
         await Assert.ThrowsAsync<ServerOverloadedException>(() => original.Resume().WaitAsync(Timeout));
         Assert.Throws<ServerOverloadedException>(() => { _ = original.Execute(() => { }); });
         Assert.Throws<ServerOverloadedException>(() => { _ = original.ActivateAsync([]); });
-        await Assert.ThrowsAsync<ServerOverloadedException>(() => source.Runtime.Rebalance().WaitAsync(Timeout));
-        await Assert.ThrowsAsync<ServerOverloadedException>(() => source.Runtime.AddThread().WaitAsync(Timeout));
+        IWorkerCapacity capacity = source.Services.GetRequiredService<WorkerHost>();
+        var count = source.Runtime.Server.ThreadCount;
+        await Assert.ThrowsAsync<ServerOverloadedException>(() => capacity.Rebalance().WaitAsync(Timeout));
+        Assert.Throws<ServerOverloadedException>(() => capacity.AddWorker());
+        Assert.Equal(count, source.Runtime.Server.ThreadCount);
         await Assert.ThrowsAsync<ServerOverloadedException>(() =>
             source.Runtime.SnapshotAndStop(new MemorySnapshotStore(new())).WaitAsync(Timeout));
         await Assert.ThrowsAsync<InvalidOperationException>(() => original.CancelTransfer().WaitAsync(Timeout));

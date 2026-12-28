@@ -11,13 +11,13 @@ public sealed class ServerOptionsBuilderTests
         ServerOptions? draft = null;
         var builder = new ServerOptionsBuilder(seed)
             .Configure(profile => draft = profile)
-            .Configure(profile => profile.Threads.ThreadCount++);
+            .Configure(profile => profile.Transfers.BufferCapacity++);
         seed.World.Games[0] = "changed";
         var first = builder.Build();
         draft!.World.Games[0] = "leaked";
         Assert.Equal("demo", Assert.Single(first.World.Games));
-        first.Threads.ThreadCount = 99;
-        Assert.Equal(seed.Threads.ThreadCount + 1, builder.Build().Threads.ThreadCount);
+        first.Transfers.BufferCapacity = 99;
+        Assert.Equal(seed.Transfers.BufferCapacity + 1, builder.Build().Transfers.BufferCapacity);
     }
 
     [Fact]
@@ -26,11 +26,11 @@ public sealed class ServerOptionsBuilderTests
         var fail = true;
         var builder = new ServerOptionsBuilder().Configure(profile =>
         {
-            if (fail) profile.Queues.InboxCapacity = 0;
+            if (fail) profile.Transfers.BufferCapacity = 0;
         });
         Assert.Throws<ArgumentOutOfRangeException>(() => builder.Build());
         fail = false;
-        Assert.True(builder.Build().Queues.InboxCapacity > 0);
+        Assert.True(builder.Build().Transfers.BufferCapacity > 0);
         Assert.Throws<ArgumentNullException>(() => builder.Configure(null!));
         Assert.Throws<ArgumentNullException>(() => new ServerOptionsBuilder(null!));
     }

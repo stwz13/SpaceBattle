@@ -1,8 +1,8 @@
 namespace Adapters.Execution;
 
-internal static class ExecutionDeadline
+internal sealed class ExecutionDeadline : IOperationDeadline
 {
-    internal static T Run<T>(TimeSpan limit, TimeProvider clock, Func<CancellationToken, T> prepare)
+    public T Run<T>(TimeSpan limit, TimeProvider clock, Func<CancellationToken, T> prepare)
     {
         if (limit == TimeSpan.Zero) throw new OperationCanceledException();
         var started = clock.GetTimestamp();

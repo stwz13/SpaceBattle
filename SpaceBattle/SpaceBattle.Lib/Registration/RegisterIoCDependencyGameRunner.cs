@@ -11,9 +11,9 @@ public class RegisterIoCDependencyGameRunner : ICommand
     {
         Register(GameDependencies.Runner, args =>
         {
-            if (args is [IGame game, IServerThread thread, Func<bool> canRun])
+            if (args is [IGame game, ICommandTarget thread, Func<bool> canRun])
                 return Factory.Create(game, thread, canRun);
-            return args is [IGame legacyGame, IServerThread legacyThread] ? Factory.Create(legacyGame, legacyThread, null)
+            return args is [IGame legacyGame, ICommandTarget legacyThread] ? Factory.Create(legacyGame, legacyThread, null)
                 : throw new ArgumentException("A game runner requires a game and the server thread it runs on.");
         });
         Register(GameDependencies.Post, args =>

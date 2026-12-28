@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using Adapters.Execution;
-using Applications.Tickets;
+using TicketsFixture;
 using Platform.Contracts;
 using Platform.Loader;
 
@@ -75,7 +75,7 @@ public sealed class UniversalHostEntryTests : IDisposable
         Reject(Pin(typeof(IApplicationModule)));
 
         using var combined = InstallationPackages.Open(_profile, profile with {
-            Application = Pin(typeof(Applications.Ledger.Ledger)),
+            Application = Pin(typeof(LedgerFixture.Ledger)),
             Packages = [Pin(typeof(LedgerPolicyProbe.BranchPolicy))]
         });
         Assert.Equal("ledger", combined.ApplicationId);
@@ -141,7 +141,7 @@ public sealed class UniversalHostEntryTests : IDisposable
             Assert.Contains("credential", error.Message);
             Environment.SetEnvironmentVariable(key, "test-node");
             var output = await Run("", _profile, address, "operator", "assemblies");
-            Assert.Contains("Applications.Tickets", Wire.Read<string[]>(output));
+            Assert.Contains("TicketsFixture", Wire.Read<string[]>(output));
         }
         finally { Environment.SetEnvironmentVariable(key, previous); }
     }

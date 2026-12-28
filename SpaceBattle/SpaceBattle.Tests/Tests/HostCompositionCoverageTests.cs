@@ -12,14 +12,27 @@ namespace SpaceBattle.Tests;
 public class HostCompositionCoverageTests
 {
     [Fact]
-    public void Missing_Server_Section_Uses_Default_Options_And_Requires_Explicit_Secret()
+    public void Http_adapter_requires_an_execution_provider()
     {
         var services = new ServiceCollection();
         services.AddLogging();
         HostComposition.Configure(services, new ConfigurationBuilder().Build());
         using var provider = services.BuildServiceProvider();
+        var error = Assert.Throws<InvalidOperationException>(() => provider.GetRequiredService<ServerApplication>());
+        Assert.Contains(nameof(IExecutionRegistration), error.Message);
+    }
+
+    [Fact]
+    public async Task Missing_Server_Section_Uses_Default_Options_And_Requires_Explicit_Secret()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<IConfiguration>(new ConfigurationManager());
+        HttpFixture.Configure(services);
+        HostComposition.Configure(services, new ConfigurationBuilder().Build());
+        await using var provider = services.BuildServiceProvider();
         var options = provider.GetRequiredService<ServerOptions>();
-        Assert.Equal(2, options.Threads.ThreadCount);
+        Assert.Equal(2, provider.GetRequiredService<WorkerSettings>().Threads);
         Assert.Empty(JwtOptions.Read(options).Secret);
         Assert.Throws<ArgumentException>(() => provider.GetRequiredService<ServerApplication>());
     }
@@ -57,11 +70,10 @@ public class HostCompositionCoverageTests
         var options = new ServerOptions
         {
             ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
-            Queues = { PriorityQueues = false },
             World = { Games = ["a"] }
         };
         var store = new MemorySnapshotStore(new System.Collections.Concurrent.ConcurrentDictionary<string, string>());
-        var application = JwtServerComposition.Create(options, store);
+        var application = TestJwtComposition.Create(options, store);
         await application.Start();
         var host = Assert.Single(application.Runtime.Games);
         Assert.Equal("a", host.Id);
@@ -69,7 +81,7 @@ public class HostCompositionCoverageTests
         await application.Stop();
         Assert.False(application.Runtime.Server.IsRunning);
         Assert.Empty(application.Store.GameIds);
-        var unstarted = JwtServerComposition.Create(options, store);
+        var unstarted = TestJwtComposition.Create(options, store);
         await unstarted.Stop();
         Assert.False(unstarted.Runtime.Server.IsRunning);
         Assert.Equal(0, unstarted.Runtime.Server.ThreadCount);

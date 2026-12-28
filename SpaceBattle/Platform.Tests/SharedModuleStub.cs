@@ -5,6 +5,7 @@ namespace Platform.Tests;
 
 internal sealed class SharedModuleStub : IApplicationModule, IApplication
 {
+    public int? ExecutedOn { get; private set; }
     public string Id => "stub";
     public int SdkVersion => 1;
     public Type StateType => typeof(List<int>);
@@ -16,12 +17,19 @@ internal sealed class SharedModuleStub : IApplicationModule, IApplication
         registration.Provide<IAccess, LocalAccess>(Lifetime.Process);
         registration.Provide<ICheckpointCodec, JsonCheckpoint>(Lifetime.Process);
     }
-    public IReadOnlyDictionary<string, IOperation> Operations { get; } = new Dictionary<string, IOperation>
+
+    public IReadOnlyDictionary<string, IOperation> Operations { get; }
+
+    public SharedModuleStub()
     {
-        ["step"] = new Operation<List<int>, int>((_, _, _) => true, (values, _, n, _) =>
+        Operations = new Dictionary<string, IOperation>
         {
-            values.Add(n);
-            return values.Count;
-        })
-    };
+            ["step"] = new Operation<List<int>, int>((_, _, _) => true, (values, _, n, _) =>
+            {
+                ExecutedOn = Environment.CurrentManagedThreadId;
+                values.Add(n);
+                return values.Count;
+            })
+        };
+    }
 }

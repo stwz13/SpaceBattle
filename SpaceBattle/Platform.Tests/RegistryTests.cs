@@ -87,7 +87,7 @@ public sealed partial class ExecutionTests
     {
         var store = new MemoryStore();
         await using var api = new Instance(_root, Key, "v1", First, store, new LocalAccess(), false, timeout: TimeSpan.Zero);
-        var request = Cmd("OpenAccount", new Applications.Ledger.Open("A", "RUB", "alice"));
+        var request = Cmd("OpenAccount", new LedgerFixture.Open("A", "RUB", "alice"));
         Assert.Equal(Failure.Canceled, (await api.Invoke("admin", request)).Error);
         Assert.Equal(Failure.Overloaded, (await api.Invoke("admin", request with { Id = Guid.NewGuid() })).Error);
         Assert.Throws<Rejection>(() => api.Resume("operator", Guid.NewGuid()));

@@ -208,7 +208,7 @@ public sealed partial class StartingFleetHttpTests
     private static IGameItemStorage Items() => Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage;
 
     private sealed class Factory(IStartingFleetPlanner? planner = null, string spareGame = "source-host", bool probeKind = false,
-        Action<IWebHostBuilder>? configure = null) : WebApplicationFactory<Program>
+        Action<IWebHostBuilder>? configure = null) : WebApplicationFactory<HttpFixture>
     {
         public IServerApplication ServerApplication => Services.GetRequiredService<IServerApplication>();
         public IManagedGameHost Game => Assert.IsAssignableFrom<IManagedGameHost>(ServerApplication.Runtime.Find(GameId));

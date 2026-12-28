@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public sealed class RegisterIoCDependencyServerRuntime(WorldOptions world, QueueOptions queues, PlacementOptions placement) : ICommand
+public sealed class RegisterIoCDependencyServerRuntime(WorldOptions world, GameTransferOptions transfers, PlacementOptions placement) : ICommand
 {
     internal IGameInputFacade Input { get; init; } = GameInputFacade.Default;
     internal IGameSnapshotFormatWriter? SnapshotWriter { get; init; }
@@ -8,7 +8,7 @@ public sealed class RegisterIoCDependencyServerRuntime(WorldOptions world, Queue
 
     private readonly IGameIdAdmission? _admission;
 
-    internal RegisterIoCDependencyServerRuntime(WorldOptions world, QueueOptions queues, PlacementOptions placement, IGameIdAdmission admission) : this(world, queues, placement) =>
+    internal RegisterIoCDependencyServerRuntime(WorldOptions world, GameTransferOptions transfers, PlacementOptions placement, IGameIdAdmission admission) : this(world, transfers, placement) =>
         _admission = admission ?? throw new ArgumentNullException(nameof(admission));
 
     public void Execute()
@@ -23,9 +23,7 @@ public sealed class RegisterIoCDependencyServerRuntime(WorldOptions world, Queue
         world.ItemKinds.ToList().ForEach(kind => new RegisterIoCDependencyItemKind(kind.Key, kind.Value).Execute());
         new RegisterIoCDependencyItemKindDefinitions(world.ItemKindDefinitionsPath, world.ItemKinds).Execute();
         new RegisterIoCDependencyManagedGames { Admission = _admission }.Execute();
-        new RegisterIoCDependencyGameTransfer(queues.InboxCapacity).Execute();
-        new RegisterIoCDependencyRebalancing().Execute();
+        new RegisterIoCDependencyGameTransfer(transfers.BufferCapacity).Execute();
         if (placement.LoadTolerance is { } tolerance) new RegisterIoCDependencyBoundedLoadRouting(tolerance, placement.LoadProbes).Execute();
-        new RegisterIoCDependencyThreadRemoval().Execute();
     }
 }

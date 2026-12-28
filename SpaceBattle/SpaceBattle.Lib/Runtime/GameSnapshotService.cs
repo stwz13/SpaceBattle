@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public sealed class GameSnapshotService(IServer server, IManagedGameRegistry registry, SemaphoreSlim lifecycle,
+public sealed class GameSnapshotService(IExecutionLifetime server, IManagedGameRegistry registry, SemaphoreSlim lifecycle,
     Func<string, IManagedGame> restore, IGameStarter starter) : IServerSnapshots
 {
     private readonly IServerLifecycle _serverLifecycle = server ?? throw new ArgumentNullException(nameof(server));

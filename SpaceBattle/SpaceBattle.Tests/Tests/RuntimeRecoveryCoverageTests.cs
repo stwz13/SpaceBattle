@@ -60,7 +60,7 @@ public sealed class RuntimeRecoveryCoverageTests
     }
 
     private static ManagedGameHost CreateHost(GameHostState state, IServerThread thread,
-        Func<IServerThread, Action, Task> invoke, Action<IGameRunner>? wake = null)
+        Func<ICommandTarget, Action, Task> invoke, Action<IGameRunner>? wake = null)
     {
         var scope = new Mock<IGameScope>();
         scope.Setup(value => value.Enter()).Returns(Mock.Of<IDisposable>());

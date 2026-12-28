@@ -23,7 +23,7 @@ internal static class ServerHostComposition
     private static ServerApplication CreateApplication(IServiceProvider services)
     {
         var options = services.GetRequiredService<ServerOptions>();
-        return ServerComposition.Create(options,
+        return ServerComposition.Create(services.GetRequiredService<IExecutionRegistration>(), options,
             snapshots: services.GetService<ISnapshotStore>(),
             configureCommands: () => GameRuleComposition.Install(services),
             log: new ApplicationLog(services.GetRequiredService<ILogger<ApplicationLog>>()),

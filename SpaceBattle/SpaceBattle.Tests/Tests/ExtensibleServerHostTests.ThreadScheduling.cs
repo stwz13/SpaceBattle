@@ -12,29 +12,27 @@ public sealed partial class ExtensibleServerHostTests
         var options = new ServerOptions
         {
             ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
-            Threads = { ThreadCount = 1 },
-            Queues = { InboxCapacity = 8, PriorityQueues = priorityQueues },
             World = { Games = ["demo"] }
         };
         var inboxes = new List<ICommandQueue>();
         var schedulers = new List<RecordingScheduler>();
-        var module = new ConfigureServerExtension(registration =>
+        var registration = new WorkerFactories();
+        registration.UseThreadInboxFactory(capacity =>
         {
-            registration.UseThreadInboxFactory(capacity =>
-            {
-                Assert.Equal(8, capacity);
-                var inbox = new BlockingCommandQueue(capacity);
-                inboxes.Add(inbox);
-                return inbox;
-            });
-            registration.UseThreadSchedulerFactory(() =>
-            {
-                var scheduler = new RecordingScheduler(new QueueScheduler());
-                schedulers.Add(scheduler);
-                return scheduler;
-            });
+            Assert.Equal(8, capacity);
+            var inbox = new BlockingCommandQueue(capacity);
+            inboxes.Add(inbox);
+            return inbox;
         });
-        var app = JwtServerComposition.Create(options, new MemorySnapshotStore(new()), null, null, [module]);
+        registration.UseThreadSchedulerFactory(() =>
+        {
+            var scheduler = new RecordingScheduler(new QueueScheduler());
+            schedulers.Add(scheduler);
+            return scheduler;
+        });
+        WorkerAdministration controls = null!;
+        var app = TestJwtComposition.Create(options, new MemorySnapshotStore(new()), factories: registration, ready: value => controls = value,
+            workers: new WorkerSettings(1, 8, PriorityQueues: priorityQueues));
         await app.Start().WaitAsync(Timeout);
         try
         {
@@ -42,7 +40,7 @@ public sealed partial class ExtensibleServerHostTests
             await host.Enqueue(() => { }).WaitAsync(Timeout);
             Assert.True(Assert.Single(schedulers).Scheduled > 0);
 
-            await app.Runtime.AddThread().WaitAsync(Timeout);
+            await controls.AddThread().WaitAsync(Timeout);
             Assert.Equal(2, schedulers.Count);
             Assert.Equal(2, inboxes.Count);
             Assert.NotSame(schedulers[0], schedulers[1]);

@@ -15,7 +15,7 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
     {
         Ioc.Resolve<App.ICommand>("IoC.Scope.Current.Set", Ioc.Resolve<object>("IoC.Scope.Create")).Execute();
         var scope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Current"));
-        var server = Ioc.Resolve<IServer>(ServerDependencies.Instance);
+        var server = Ioc.Resolve<IExecutionRuntime>(ServerDependencies.Instance);
         new RegisterIoCDependencyGameTicks().Execute();
         RegisterIoCDependencyGamePlugins.RegisterStateRestore();
         var rebalanceRouting = new RebalanceRouting();
@@ -31,10 +31,10 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
         Func<string, IManagedGame> create =
             id => ScopeExecution.InScope(scope, () => Ioc.Resolve<IManagedGame>(GameDependencies.Create, id));
         Func<string, IManagedGame> restore = json => ScopeExecution.InScope(scope, () => Ioc.Resolve<IManagedGame>(SerializationDependencies.Restore, json));
-        Func<IManagedGame, IServerThread?, IManagedGameHost> hostFactory = (game, target) => ScopeExecution.InScope(scope, () =>
+        Func<IManagedGame, ICommandTarget?, IManagedGameHost> hostFactory = (game, target) => ScopeExecution.InScope(scope, () =>
             {
                 if (Admission?.Denial(game.Id) is { } reason) throw new InvalidOperationException(reason);
-                var thread = target ?? Ioc.Resolve<IServerThread>(RoutingDependencies.Thread, game.Id);
+                var thread = target ?? Ioc.Resolve<ICommandTarget>(RoutingDependencies.Thread, game.Id);
                 var runner = Ioc.Resolve<IGameRunner>(GameDependencies.Runner, game, thread, (Func<bool>)(() => !game.Paused));
                 var gate = new object();
                 var hostState = new GameHostLifecycle(gate);
@@ -143,7 +143,7 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
             Ioc.Resolve<IQuantum>(GameDependencies.Quantum), () => !state.Paused), executionScope, state);
     }
 
-    internal static Task Invoke(IServerThread thread, Action action)
+    internal static Task Invoke(ICommandTarget thread, Action action)
     {
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         thread.Add(new CompletionCommand(action, completion));

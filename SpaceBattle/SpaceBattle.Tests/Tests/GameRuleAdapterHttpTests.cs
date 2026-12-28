@@ -27,7 +27,7 @@ public sealed class GameRuleAdapterHttpTests
             await File.WriteAllTextAsync(schema, """
                 {"charge":{"view":"SpaceBattle.Tests.IExternalCharge","property":"Charge","type":"testCharge"}}
                 """);
-            await using var root = new WebApplicationFactory<Program>();
+            await using var root = new WebApplicationFactory<HttpFixture>();
             await using var host = root.WithWebHostBuilder(builder => builder.WithTestPackage("test-charge", registration =>
                 {
                     const string charge = "Plugins.Tests.Charge";
@@ -69,7 +69,7 @@ public sealed class GameRuleAdapterHttpTests
         Assert.Throws<ArgumentNullException>(() => new GameRuleAdapterModule([registration]).Configure(null!));
 
         var standard = RegisterIoCDependencyGameRuleAdapter.Generate<IRefuelSource>();
-        var error = Assert.Throws<InvalidOperationException>(() => JwtServerComposition.Create(new ServerOptions { ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings() }, null,
+        var error = Assert.Throws<InvalidOperationException>(() => TestJwtComposition.Create(new ServerOptions { ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings() }, null,
             () => App.Ioc.Resolve<App.ICommand>("IoC.Register", GeneratedNames.AdapterDependency(typeof(IRefuelSource)),
                 (Func<object[], object>)(_ => new object())).Execute(), null, [new GameRuleAdapterModule([standard])]));
         Assert.Contains("already registered", error.Message);
@@ -103,7 +103,7 @@ public sealed class GameRuleAdapterHttpTests
             ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
             World = { Games = ["demo"] }
         };
-        var application = JwtServerComposition.Create(options, modules: [module]);
+        var application = TestJwtComposition.Create(options, modules: [module]);
         await application.Start();
         try
         {
@@ -139,7 +139,7 @@ public sealed class GameRuleAdapterHttpTests
         });
     }
 
-    private static async Task Play(WebApplicationFactory<Program> host, string game, int amount)
+    private static async Task Play(WebApplicationFactory<HttpFixture> host, string game, int amount)
     {
         using var first = Player(host, game, "p1");
         using var second = Player(host, game, "p2");
@@ -179,7 +179,7 @@ public sealed class GameRuleAdapterHttpTests
         }).WaitAsync(Timeout);
     }
 
-    private static HttpClient Player(WebApplicationFactory<Program> host, string game, string player)
+    private static HttpClient Player(WebApplicationFactory<HttpFixture> host, string game, string player)
     {
         var client = host.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AuthenticationTests.Token(player, game));

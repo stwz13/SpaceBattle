@@ -2,9 +2,9 @@ namespace SpaceBattle.Lib;
 
 public class StartServerCommand : ICommand
 {
-    private readonly IServer _server;
+    private readonly IExecutionLifetime _server;
 
-    public StartServerCommand(IServer server)
+    public StartServerCommand(IExecutionLifetime server)
     {
         ArgumentNullException.ThrowIfNull(server);
         _server = server;

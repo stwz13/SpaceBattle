@@ -169,11 +169,11 @@ public partial class PeerTransferHttpTests
         Assert.DoesNotContain("battle-b.example", response.GetRawText(), StringComparison.Ordinal);
     }
 
-    private static WebApplicationFactory<Program> WithOperator(Host host, string? token = OperatorToken) =>
+    private static WebApplicationFactory<HttpFixture> WithOperator(Host host, string? token = OperatorToken) =>
         host.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, configuration) =>
             configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["ServerTransfer:OperatorToken"] = token })));
 
-    private static HttpClient AsOperator(WebApplicationFactory<Program> app)
+    private static HttpClient AsOperator(WebApplicationFactory<HttpFixture> app)
     {
         var client = app.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", OperatorToken);

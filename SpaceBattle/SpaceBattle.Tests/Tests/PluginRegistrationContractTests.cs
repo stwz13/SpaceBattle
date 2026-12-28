@@ -27,7 +27,7 @@ public sealed class PluginRegistrationContractTests
         var options = new NamedErrorOptions { Rules = [new NamedErrorRule(site, typeof(IOException).FullName!, "recover")] };
         var module = new NamedErrorActionModule(options, [new NamedErrorActionProbe("recover", _ => true)]);
         NamedErrorActions? actions = null;
-        JwtServerComposition.Create(new ServerOptions
+        TestJwtComposition.Create(new ServerOptions
         {
             ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings()
         }, modules: [module], configureCommands: () =>

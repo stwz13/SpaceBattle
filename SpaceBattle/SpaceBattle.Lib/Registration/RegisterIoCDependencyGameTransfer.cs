@@ -12,7 +12,7 @@ public sealed class RegisterIoCDependencyGameTransfer(int bufferCapacity = 10000
             Ioc.Resolve<IManagedGameRegistry>(RuntimeServiceDependencies.Registry),
             Ioc.Resolve<SemaphoreSlim>(RuntimeServiceDependencies.Lifecycle),
             Ioc.Resolve<Func<string, IManagedGame>>(RuntimeServiceDependencies.Restore),
-            Ioc.Resolve<Func<IManagedGame, IServerThread?, IManagedGameHost>>(RuntimeServiceDependencies.HostFactory),
+            Ioc.Resolve<Func<IManagedGame, ICommandTarget?, IManagedGameHost>>(RuntimeServiceDependencies.HostFactory),
             () => new List<IMessage>(), (commit, abort) => new GameArrival(new object(), commit, abort), bufferCapacity, () => runtime);
         IoCRegistrar.Register(TransferDependencies.BufferCapacity, _ => bufferCapacity);
         IoCRegistrar.Register(TransferDependencies.Transfer, args => args is [string id, IRemoteServer target]

@@ -12,12 +12,26 @@ public sealed partial class ExecutionTests
         var clock = new ElapsedClock();
         var limit = TimeSpan.FromMinutes(1);
 
-        Assert.Throws<OperationCanceledException>(() => ExecutionDeadline.Run(limit, clock, token =>
+        Assert.Throws<OperationCanceledException>(() => new ExecutionDeadline().Run(limit, clock, token =>
         {
             clock.Advance(limit);
             Assert.False(token.IsCancellationRequested);
             return "prepared";
         }));
+    }
+
+    [Fact]
+    public void Shared_worker_rejects_late_candidates_even_before_the_timer_fires()
+    {
+        var deadline = new WorkerDeadline();
+        var clock = new ElapsedClock();
+        Assert.Throws<OperationCanceledException>(() => deadline.Run(TimeSpan.Zero, clock, _ => 0));
+        Assert.Throws<OperationCanceledException>(() => deadline.Run(TimeSpan.FromMinutes(1), clock, _ =>
+        {
+            clock.Advance(TimeSpan.FromMinutes(2));
+            return 1;
+        }));
+        Assert.Equal(2, deadline.Run(Timeout.InfiniteTimeSpan, clock, _ => 2));
     }
 
     private sealed class ElapsedClock : TimeProvider

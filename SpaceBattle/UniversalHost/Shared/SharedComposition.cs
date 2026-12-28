@@ -6,12 +6,15 @@ public sealed class SharedComposition(ResourceGroup lifetime, string data, strin
 {
     public InstanceRegistry Registry { get; } = new();
 
-    public async Task<(IServerSession Session, SharedConsole Console)> Start(IEnumerable<IApplicationModule>? modules, string[] arguments)
+    public async Task<(IServerSession Session, SharedConsole Console)> Start(IEnumerable<IApplicationModule>? modules,
+        string[] arguments, params IApplicationModule[] controls)
     {
-        var scope = await Activate(new ProfileBuilder().Add(new SharedCommandsModule()), modules ?? []);
+        var builder = new ProfileBuilder().Add(new SharedCommandsModule());
+        foreach (var control in controls) builder.Add(control);
+        var scope = await Activate(builder, modules ?? []);
         var commands = scope.GetAll<ISharedCommand>();
         IServerSession session = modules is null
-            ? new ConsoleSession()
+            ? new EmptySession(default)
             : lifetime.Own(await scope.Get<IApplicationInstance>().StartAsync(workers, arguments));
         var access = new InstanceAccess(session, Registry, subject, scope.GetOptional<IAccess>() ?? new LocalAccess());
         return (session, new SharedConsole(commands, access));
@@ -35,23 +38,17 @@ public sealed class SharedComposition(ResourceGroup lifetime, string data, strin
             await Attach(alias, application, settings, modules);
     }
 
-    private async Task Attach(string alias, string application, Installation settings,
+    public async Task<IServerSession> Attach(string alias, string application, Installation settings,
         IEnumerable<IApplicationModule> modules)
     {
         var address = new Address(application, settings.Tenant, settings.Instance);
-        var services = new ProfileBuilder().Add(new JournalStoresModule())
-            .Add(new SharedExecutionModule(workers.Workers, Wire.Write(address)));
-        var scope = await Activate(services, modules);
-        var store = lifetime.Own(scope.Get<JournalStores>().Open(data));
-        var access = scope.GetOptional<IAccess>() ?? new LocalAccess();
-        var instance = lifetime.Own(new Instance(scope, address, settings.Fingerprint(), settings.Owner, store,
-            access, metrics: scope.GetOptional<IMeasurements>()));
-        var snapshots = new ModuleSnapshots(scope.Get<IApplication>(), scope.GetOptional<IStateCodec>());
-        var context = new ManagementContext(instance, subject, snapshots, scope.GetOptional<ICheckpointCodec>() ??
-            new JsonCheckpoint(), access, Console.Out);
-        Registry.Add(alias, address, new JournalMaintenance(context),
-            request => instance.Invoke(subject, request, default));
-        instance.Recover();
+        IApplicationInstance app = new JournalApplication(address, settings, modules, data, subject, (context, session) =>
+        {
+            Registry.Add(alias, address, session.ForInstance(address.Instance),
+                request => context.Instance.Invoke(subject, request, default));
+            return Task.CompletedTask;
+        });
+        return lifetime.Own(await app.StartAsync(workers, []));
     }
 
     private async Task<ProfileScope> Activate(ProfileBuilder builder, IEnumerable<IApplicationModule> modules)

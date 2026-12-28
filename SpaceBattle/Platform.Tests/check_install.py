@@ -17,8 +17,9 @@ store = work / 'data'
 
 
 def publish(name):
-    shutil.copytree(root / name, work / name, ignore=shutil.ignore_patterns('obj', 'bin'))
-    subprocess.run(['dotnet', 'publish', name, '-c', 'Release', '-m:1', '-p:NuGetAudit=false',
+    project = Path('PluginFixtures', name) if name.endswith('Fixture') else Path(name)
+    shutil.copytree(root / project, work / project, ignore=shutil.ignore_patterns('obj', 'bin'))
+    subprocess.run(['dotnet', 'publish', str(project), '-c', 'Release', '-m:1', '-p:NuGetAudit=false',
                     '-o', str(host if name == 'UniversalHost' else work / 'output' / name)], cwd=work, check=True)
 
 
@@ -78,8 +79,8 @@ assert invalid.returncode == 2 and not invalid.stdout and invalid.stderr.startsw
 assert len(invalid.stderr.splitlines()) == 1
 before = inventory()
 packages.mkdir()
-publish('Applications.Ledger')
-ledger = install('Applications.Ledger')
+publish('LedgerFixture')
+ledger = install('LedgerFixture')
 a = profile('source', ledger, 'a', 1)
 b = profile('target', ledger, 'b', 2)
 for account in ['A', 'B']:
@@ -132,9 +133,9 @@ assert send(b, 'alice', transfer) == result
 assert send(b, 'alice', pending)['Version'] == 5
 assert send(b, 'alice', command('GetBalance', Id='A'))['Value'] == '7499'
 assert send(b, 'alice', command('GetBalance', Id='B'))['Value'] == '2501'
-publish('Applications.Tickets')
+publish('TicketsFixture')
 publish('Adapters.Extensions')
-tickets = profile('tickets', install('Applications.Tickets'), 'a', 1, install('Adapters.Extensions'))
+tickets = profile('tickets', install('TicketsFixture'), 'a', 1, install('Adapters.Extensions'))
 request = json.loads(command('Create', Id='A'))
 request['Id'] = result['Id']
 assert send(tickets, 'alice', json.dumps(request))['Version'] == 1
@@ -143,8 +144,8 @@ send(tickets, 'bob', command('Close', Id='A'))
 assert json.loads(send(tickets, 'bob', command('List'))['Value'])[0]['Closed']
 loaded = run(tickets, 'operator', 'assemblies')
 assert not any(item.startswith(('SpaceBattle.', 'Game.', 'Microsoft.AspNetCore.', 'Microsoft.IdentityModel.')) for item in loaded)
-publish('Applications.Booking')
-booking = profile('booking', install('Applications.Booking'), 'a', 1)
+publish('BookingFixture')
+booking = profile('booking', install('BookingFixture'), 'a', 1)
 slot = dict(Room='A', Day='2030-05-07')
 reservation = command('Reserve', **slot)
 assert send(booking, 'alice', reservation)['Version'] == 1

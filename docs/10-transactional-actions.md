@@ -8,7 +8,9 @@
 
 ```powershell
 $env:Transactions__Enabled = 'true'
-dotnet run --project SpaceBattle/SpaceBattle.Http
+python scripts/publish_spacebattle.py artifacts/host full
+Set-Location artifacts/host
+dotnet exec --runtimeconfig SpaceBattle.Http.runtimeconfig.json --additional-deps SpaceBattle.Http.deps.json UniversalHost.dll --serve modules/server.json
 ```
 
 В предложении правил включите `Transactions.Enabled` один раз для всей игры. В `actions` перечислите обычные шаги:

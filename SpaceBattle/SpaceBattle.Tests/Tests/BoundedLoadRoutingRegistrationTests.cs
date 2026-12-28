@@ -18,13 +18,11 @@ public class BoundedLoadRoutingRegistrationTests
         var options = new ServerOptions
         {
             ModuleSettings = new JwtOptions { Secret = "0123456789abcdef0123456789abcdef-test-secret" }.AsSettings(),
-            Queues = { PriorityQueues = false },
-            Threads = { ThreadCount = 3 },
             Scheduling = { QuantumMilliseconds = 0 },
             Placement = { LoadTolerance = 0 }
         };
-        var application = JwtServerComposition.Create(options,
-            new MemorySnapshotStore(new System.Collections.Concurrent.ConcurrentDictionary<string, string>()));
+        var application = TestJwtComposition.Create(options,
+            new MemorySnapshotStore(new System.Collections.Concurrent.ConcurrentDictionary<string, string>()), workers: new WorkerSettings(3));
         await application.Start();
         try
         {
@@ -46,19 +44,18 @@ public class BoundedLoadRoutingRegistrationTests
         var options = new ServerOptions
         {
             ModuleSettings = new JwtOptions { Secret = "0123456789abcdef0123456789abcdef-test-secret" }.AsSettings(),
-            Queues = { PriorityQueues = false },
-            Threads = { ThreadCount = 1 },
             Scheduling = { QuantumMilliseconds = 0 },
             Placement = { LoadTolerance = 0 }
         };
-        var application = JwtServerComposition.Create(options,
-            new MemorySnapshotStore(new System.Collections.Concurrent.ConcurrentDictionary<string, string>()));
+        WorkerAdministration controls = null!;
+        var application = TestJwtComposition.Create(options,
+            new MemorySnapshotStore(new System.Collections.Concurrent.ConcurrentDictionary<string, string>()), ready: value => controls = value);
         await application.Start();
         try
         {
             Enumerable.Range(0, 12).ToList().ForEach(index => application.Runtime.Start($"game-{index}"));
 
-            await application.Runtime.AddThread();
+            await controls.AddThread();
 
             var perThread = application.Runtime.Games.GroupBy(game => game.Thread).Select(group => group.Count()).ToArray();
             Assert.Equal(2, perThread.Length);

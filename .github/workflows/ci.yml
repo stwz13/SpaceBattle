@@ -74,7 +74,7 @@ jobs:
 
       - name: Verify published HTTP packages
         run: |
-          dotnet publish SpaceBattle/SpaceBattle.Http -c Release --no-build -p:IsTransformWebConfigDisabled=true -o "$RUNNER_TEMP/spacebattle-host"
+          python scripts/publish_spacebattle.py "$RUNNER_TEMP/spacebattle-host" full
           python SpaceBattle/SpaceBattle.PluginTests/check_published_host.py "$RUNNER_TEMP/spacebattle-host"
 
       - name: Test with coverage
@@ -89,9 +89,9 @@ jobs:
 
       - name: Verify portable games and combat in clean directories
         run: |
-          dotnet publish SpaceBattle/SpaceBattle.Http -c Release -p:PortableGames=true -p:IsTransformWebConfigDisabled=true -o "$RUNNER_TEMP/portable-games"
+          python scripts/publish_spacebattle.py "$RUNNER_TEMP/portable-games" portable
           dotnet build SpaceBattle/PluginFixtures/SessionProbe -c Release
-          dotnet publish SpaceBattle/SpaceBattle.Http -c Release -p:PortableGames=true -p:JwtAuthentication=false -p:IsTransformWebConfigDisabled=true -o "$RUNNER_TEMP/session-games"
+          python scripts/publish_spacebattle.py "$RUNNER_TEMP/session-games" session
           python SpaceBattle/SpaceBattle.PluginTests/check_game_profiles.py "$RUNNER_TEMP/portable-games" "$RUNNER_TEMP/spacebattle-host" SpaceBattle/SpaceBattle.PluginTests/bin/Release/net10.0 "$RUNNER_TEMP/session-games" SpaceBattle/PluginFixtures/SessionProbe/bin/Release/net10.0/SessionProbe.dll SpaceBattle/PluginFixtures/ScoreProbe/bin/Release/net10.0/profile.json
 
       - name: Merge coverage from all test projects

@@ -1,6 +1,6 @@
 namespace SpaceBattle.Lib;
 
-public sealed class RegisterIoCDependencyServerFoundation(ThreadOptions threads, QueueOptions queues, PlacementOptions placement, SchedulerOptions scheduling) : ICommand
+public sealed class RegisterIoCDependencyServerFoundation(SchedulerOptions scheduling, IExecutionRegistration execution) : ICommand
 {
     internal ServerExtensionRegistration? Extensions { get; init; }
 
@@ -13,33 +13,8 @@ public sealed class RegisterIoCDependencyServerFoundation(ThreadOptions threads,
         new RegisterIoCDependencyGame { CreateQueue = Extensions?.GameQueues ?? (() => new GameQueue()) }.Execute();
         var handler = new DeferredExceptionHandler();
         IoCRegistrar.Register(ServerThreadDependencies.ExceptionHandler, _ => handler);
-        if (queues.PriorityQueues)
-            new RegisterIoCDependencyPriorityThreads(queues.InboxCapacity)
-            {
-                Inbox = Extensions?.ThreadInboxes,
-                Scheduler = Extensions?.ThreadSchedulers,
-                LoopFactory = Extensions?.ThreadLoops
-            }.Execute();
-        else
-            new RegisterIoCDependencyServerThread(queues.InboxCapacity)
-            {
-                Inbox = Extensions?.ThreadInboxes,
-                Scheduler = Extensions?.ThreadSchedulers,
-                LoopFactory = Extensions?.ThreadLoops
-            }.Execute();
         new RegisterIoCDependencyGameRunner { Factory = Extensions?.GameRunners ?? new GameRunnerFactory() }.Execute();
         new RegisterIoCDependencyMessages().Execute();
-        new RegisterIoCDependencyRouting(placement.RingReplicas).Execute();
-        if (Extensions?.Workers is { } workers)
-        {
-            var routes = App.Ioc.Resolve<IConsistentHashRing<IServerThread>>(RoutingDependencies.Ring);
-            RegisterIoCDependencyServer.Bind(workers.Attach(handler, routes));
-            return;
-        }
-        new RegisterIoCDependencyServer(threads.ThreadCount)
-        {
-            TopologyFactory = Extensions?.ThreadTopology,
-            ThreadRemoval = Extensions?.ThreadRemoval
-        }.Execute();
+        execution.Bind(handler);
     }
 }

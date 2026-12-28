@@ -260,7 +260,7 @@ public partial class PeerTransferHttpTests
 
     private sealed class Host(string game, Func<HttpMessageHandler>? handler = null, string key = SharedKey, TimeProvider? clock = null,
         Action<IServiceCollection>? configure = null, string? routesPath = null)
-        : WebApplicationFactory<Program>
+        : WebApplicationFactory<HttpFixture>
     {
         public IGameRuntime Runtime => Services.GetRequiredService<IServerApplication>().Runtime;
 

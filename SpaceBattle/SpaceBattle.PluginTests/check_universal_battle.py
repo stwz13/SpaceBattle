@@ -42,7 +42,7 @@ def play(folder, program_only):
             raise AssertionError((path, failure.code, failure.read()[:500])) from failure
 
     command = ["dotnet", "exec", "--runtimeconfig", "SpaceBattle.Http.runtimeconfig.json",
-               "UniversalHost.dll", "--serve", "modules/server.json", "--urls", url]
+               "--additional-deps", "SpaceBattle.Http.deps.json", "UniversalHost.dll", "--serve", "modules/server.json", "--urls", url]
     host = subprocess.Popen(command, cwd=folder, env=env)
     try:
         deadline = time.monotonic() + 30

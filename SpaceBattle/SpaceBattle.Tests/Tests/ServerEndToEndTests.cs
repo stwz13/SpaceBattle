@@ -134,7 +134,7 @@ public class ServerEndToEndTests
     });
 
     public sealed class ApplicationFactory(string[] games, ISnapshotStore store,
-        IReadOnlyDictionary<string, IRemoteServer>? targets = null, bool restore = false) : WebApplicationFactory<Program>
+        IReadOnlyDictionary<string, IRemoteServer>? targets = null, bool restore = false) : WebApplicationFactory<HttpFixture>
     {
         public MemoryLog Log { get; } = new(new ConcurrentQueue<(string, Exception, ErrorAction, int)>());
         public ServerApplication Application => Services.GetRequiredService<ServerApplication>();
@@ -142,8 +142,7 @@ public class ServerEndToEndTests
         {
             var options = new ServerOptions
             {
-                Threads = { ThreadCount = 1 },
-                Queues = { InboxCapacity = 1 },
+                Transfers = { BufferCapacity = 1 },
                 Scheduling = { QuantumMilliseconds = 0 },
                 World = { Games = games, ItemKinds = new() { ["Ship"] = ["Fuel", "Owner"] } },
                 Authorization =
@@ -160,13 +159,13 @@ public class ServerEndToEndTests
                 Snapshots = { SnapshotOnStop = true, RestoreOnStart = restore }
             };
             services.AddShared(options);
-            services.AddShared(_ => JwtServerComposition.Create(options, store, () =>
+            services.AddShared(_ => TestJwtComposition.Create(options, store, () =>
                 RuntimeFixture.Register("Messages.Command.AddFuel", args => new CallbackCommand(() =>
                 {
                     var payload = ((IMessage)args[0]).Args;
                     var item = Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage.Get(payload.GetProperty("id").GetString()!);
                     item.SetProperty("Fuel", (int)item.GetProperty("Fuel") + payload.GetProperty("amount").GetInt32());
-                })), Log));
+                })), Log, workers: new WorkerSettings(1, 1)));
             services.AddShared(targets ?? new Dictionary<string, IRemoteServer>());
         });
     }

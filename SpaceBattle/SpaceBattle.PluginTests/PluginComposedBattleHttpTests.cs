@@ -26,7 +26,7 @@ public sealed class PluginComposedBattleHttpTests
     [Fact]
     public void The_Host_And_Runtime_Have_No_Assembly_Reference_To_A_Mechanic()
     {
-        var assemblies = new[] { typeof(Program).Assembly, typeof(IGamePlugin).Assembly };
+        var assemblies = new[] { typeof(HttpApplication).Assembly, typeof(IGamePlugin).Assembly };
         var mechanics = Packages.Values.Append("LegacyBattleHost").Append("BattleContracts").Append("BattlePresentationHost").ToHashSet(StringComparer.Ordinal);
         Assert.DoesNotContain(assemblies.SelectMany(assembly => assembly.GetReferencedAssemblies()),
             reference => mechanics.Contains(reference.Name!));
@@ -341,7 +341,7 @@ public sealed class PluginComposedBattleHttpTests
     private sealed class ManualTicks : IServerExtension, IGameRunnerFactory
     {
         public void Configure(ServerExtensionRegistration registration) => registration.UseGameRunnerFactory(this);
-        public IGameRunner Create(IGame game, IServerThread thread, Func<bool>? canRun) =>
+        public IGameRunner Create(IGame game, ICommandTarget thread, Func<bool>? canRun) =>
             new ManualRunner(new GameRunner(game, thread, canRun));
 
         private sealed class ManualRunner(IGameRunner inner) : IGameRunner
@@ -356,7 +356,7 @@ public sealed class PluginComposedBattleHttpTests
         }
     }
 
-    private sealed class Factory(string scaffoldId = "unconfigured", string? collisionCatalog = null, bool manualTicks = false) : WebApplicationFactory<Program>
+    private sealed class Factory(string scaffoldId = "unconfigured", string? collisionCatalog = null, bool manualTicks = false) : WebApplicationFactory<HttpFixture>
     {
         public IServerApplication App => Services.GetRequiredService<IServerApplication>();
 

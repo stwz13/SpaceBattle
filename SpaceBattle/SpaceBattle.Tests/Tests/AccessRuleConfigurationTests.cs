@@ -78,7 +78,6 @@ public class AccessRuleConfigurationTests
         var order = new List<int>();
         var options = new ServerOptions
         {
-            Threads = { ThreadCount = 1 },
             ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
             World = { Games = ["a"] },
             Authorization =
@@ -89,7 +88,7 @@ public class AccessRuleConfigurationTests
                 CommandAccessRules = new() { ["Custom"] = ["first", "second"] }
             }
         };
-        var app = JwtServerComposition.Create(options, configureCommands: () =>
+        var app = TestJwtComposition.Create(options, configureCommands: () =>
         {
             RuntimeFixture.Register(AuthenticationDependencies.AccessRule("first"), _ => new RecordRule(order, 1));
             RuntimeFixture.Register(AuthenticationDependencies.AccessRule("second"), _ => new RecordRule(order, 2));

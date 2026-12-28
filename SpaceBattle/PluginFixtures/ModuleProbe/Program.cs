@@ -14,13 +14,14 @@ async Task Run(bool restore)
 {
     AgreedGameStarter starter = null!;
     var options = new ServerOptions { Snapshots = { RestoreOnStart = restore, SnapshotOnStop = true } };
-    var app = ServerComposition.Create(options, store, () =>
+    await using var workers = new Platform.Runtime.WorkerHost(1, 64, 16);
+    var app = ServerComposition.Create(new SharedWorkerExtension(workers), options, store, () =>
     {
         new RegisterIoCDependencyMacroCommand().Execute();
         new RegisterIoCDependencyActionComposition().Execute();
         starter = GameRulesComposition.CreateStarter(GameRuleParameterCatalog.Empty, library.Prepare);
         RegisterIoCDependencyGamePlugins.RegisterRestore(catalog.Load, library.Prepare);
-    }, null, [new LocalOnly()]);
+    }, null, [new LocalOnly()], GameInputFacade.Default, null, null);
     await app.Start().WaitAsync(limit);
     try
     {

@@ -12,12 +12,12 @@ public sealed class ModularOptionsTests
     {
         var config = new ConfigurationManager
         {
-            ["Server:Threads:ThreadCount"] = "4",
+            ["Workers:Threads"] = "4",
             ["Server:Threads:JwtSecret"] = "ignored",
-            ["Server:Queues:InboxCapacity"] = "5",
+            ["Server:Transfers:BufferCapacity"] = "5",
             ["Server:Scheduling:QuantumMilliseconds"] = "0",
             ["Server:Snapshots:SnapshotPath"] = "checkpoint",
-            ["Server:Placement:RingReplicas"] = "32",
+            ["Workers:Replicas"] = "32",
             ["Server:World:Games:0"] = "new",
             ["Server:Authorization:AllowedCommands:0"] = "Read",
             ["Server:Jwt:Issuer"] = "custom",
@@ -28,11 +28,11 @@ public sealed class ModularOptionsTests
         var options = Resolve(config);
         config["Server:Probe:Limit"] = "99";
         Assert.Equal(7, options.ModuleSettings!.Read<LimitOptions>("Probe")!.Limit);
-        Assert.Equal(4, options.Threads.ThreadCount);
-        Assert.Equal(5, options.Queues.InboxCapacity);
+        Assert.Null(typeof(ServerOptions).GetProperty("Threads"));
+        Assert.Equal(5, options.Transfers.BufferCapacity);
         Assert.Equal(0, options.Scheduling.QuantumMilliseconds);
         Assert.Equal("checkpoint", options.Snapshots.SnapshotPath);
-        Assert.Equal(32, options.Placement.RingReplicas);
+        Assert.Null(typeof(PlacementOptions).GetProperty("RingReplicas"));
         Assert.Equal("new", Assert.Single(options.World.Games));
         Assert.Equal("Read", Assert.Single(options.Authorization.AllowedCommands));
         Assert.Equal("custom", JwtOptions.Read(options).Issuer);
@@ -44,7 +44,7 @@ public sealed class ModularOptionsTests
     public void Module_validates_its_own_section_only_when_registered()
     {
         var config = new ConfigurationManager { ["Server:Probe:Limit"] = "0" };
-        Assert.Equal(2, Resolve(config).Threads.ThreadCount);
+        Assert.Equal(1024, Resolve(config).Transfers.BufferCapacity);
         Assert.Throws<ArgumentOutOfRangeException>(() => Resolve(config, new LimitModule()));
     }
 
@@ -66,7 +66,7 @@ public sealed class ModularOptionsTests
             }
         };
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            ServerComposition.Create(options, null, null, null, [new Mutation()]));
+            TestServerComposition.Create(options, null, null, null, [new Mutation()]));
         Assert.Equal("old", options.World.Games[0]);
         Assert.Equal("old", options.Authorization.Players["TEST"].Items[0]);
         Assert.Equal("old", options.World.ItemKinds["probe"][0]);
@@ -100,7 +100,7 @@ public sealed class ModularOptionsTests
             options.World.ItemKinds["probe"][0] = "changed";
             options.Authorization.CommandAccessRules["Use"][0] = "changed";
             options.World.OptionalItemProperties["probe"][0] = "changed";
-            options.Threads.ThreadCount = 0;
+            options.Transfers.BufferCapacity = 0;
         });
     }
 }

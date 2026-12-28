@@ -109,7 +109,7 @@ public sealed class HostPackageBoundaryTests
     [InlineData("DockerProgramHost")]
     public void Packages_And_Host_Only_Share_Contracts(string package)
     {
-        var host = typeof(Program).Assembly;
+        var host = typeof(HttpApplication).Assembly;
         var contracts = typeof(IHttpHostModule).Assembly;
         Assert.NotSame(host, contracts);
         Assert.DoesNotContain(host.GetReferencedAssemblies(), reference => reference.Name == package);

@@ -1,5 +1,5 @@
 using Adapters.Execution;
-using Applications.Tickets;
+using TicketsFixture;
 using Platform.Contracts;
 
 namespace Platform.Tests;

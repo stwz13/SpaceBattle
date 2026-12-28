@@ -213,7 +213,7 @@ public sealed class PlayerTokenHttpTests
             ValueTask.FromResult<string?>(login == "external" && password == FirstPassword ? "p2" : null);
     }
 
-    private sealed class Factory(bool configureAccounts = true, string? lifetime = null) : WebApplicationFactory<Program>
+    private sealed class Factory(bool configureAccounts = true, string? lifetime = null) : WebApplicationFactory<HttpFixture>
     {
         private static readonly string FirstHash = Hash(FirstPassword);
         private static readonly string SecondHash = Hash(SecondPassword);

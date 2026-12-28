@@ -39,7 +39,7 @@ public class ServerHostTests
         finally { if (File.Exists(path)) File.Delete(path); }
     }
 
-    public sealed class ConfiguredFactory(string path) : WebApplicationFactory<Program>
+    public sealed class ConfiguredFactory(string path) : WebApplicationFactory<HttpFixture>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.ConfigureAppConfiguration((_, configuration) =>
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
@@ -48,7 +48,7 @@ public class ServerHostTests
                 ["Server:Authorization:Players:p:Commands:0"] = "CreateItem",
                 ["Server:Authorization:Players:p:Items:0"] = "s",
                 ["Server:Snapshots:SnapshotPath"] = path,
-                ["Server:Threads:ThreadCount"] = "3",
+                ["Workers:Threads"] = "3",
                 ["Server:World:ItemKinds:Ship:0"] = "Owner",
                 ["Server:World:ItemKinds:Ship:1"] = "Fuel"
             }));

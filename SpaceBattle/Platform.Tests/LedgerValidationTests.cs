@@ -1,5 +1,5 @@
 using Adapters.Execution;
-using Applications.Ledger;
+using LedgerFixture;
 using Platform.Contracts;
 
 namespace Platform.Tests;

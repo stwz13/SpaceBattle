@@ -16,7 +16,7 @@ internal sealed record DashboardSnapshot(string Epoch, int StepSeconds, int Inbo
     string QueueMode, int LogicalProcessors, long StartedAt, string[] Routes, double[] BucketLimitsMs,
     DashboardRuntime? Runtime, DashboardPoint[] Points);
 
-internal sealed class DashboardMetrics(ServerOptions options)
+internal sealed class DashboardMetrics(ServerOptions options, Platform.Runtime.WorkerSettings workers)
 {
     public const int StepSeconds = 2;
     private const int RetainedPoints = 3600 / StepSeconds;
@@ -46,8 +46,8 @@ internal sealed class DashboardMetrics(ServerOptions options)
         lock (_gate)
         {
             var sequence = epoch == _epoch ? after : 0;
-            return new(_epoch, StepSeconds, options.Queues.InboxCapacity, options.Scheduling.QuantumMilliseconds,
-                options.Queues.PriorityQueues ? "priority" : "fifo", Environment.ProcessorCount, _startedAt, Http.Routes,
+            return new(_epoch, StepSeconds, workers.Capacity, options.Scheduling.QuantumMilliseconds,
+                workers.PriorityQueues ? "priority" : "fifo", Environment.ProcessorCount, _startedAt, Http.Routes,
                 HttpMeasurements.BucketLimitsMs, _publishedRuntime,
                 _points.Where(point => point.At >= cutoff && point.At <= end && point.Sequence > sequence).ToArray());
         }

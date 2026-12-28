@@ -211,7 +211,7 @@ public sealed class GameInputFacadeHttpTests
         Assert.Throws<FormatException>(() => GameInputFacade.Default.ReadItemKind("{\"A\":{\"required\":1}}"));
         Assert.Throws<FormatException>(() => GameInputFacade.Default.ReadItemKind("{\"A\":{\"minimum\":1.2}}"));
         Assert.Throws<ArgumentNullException>("content", () => GameInputFacade.Default.ReadSnapshot(null!));
-        Assert.Throws<ArgumentNullException>(() => ServerComposition.Create(new ServerOptions(), null, null, null, null!));
+        Assert.Throws<ArgumentNullException>(() => TestServerComposition.Create(new ServerOptions(), null, null, null, null!));
         Assert.Equal("step", Assert.Single(GameInputFacade.Default.ReadRules("{\"Rotation\":[\"step\"]}").Actions["Rotation"]));
     }
 
@@ -264,7 +264,7 @@ public sealed class GameInputFacadeHttpTests
         Assert.Equal(new Angle(direction), probe.GetProperty("Direction"));
     }
 
-    private static WebApplicationFactory<Program> WithFormats(ItemKindDefinitionTestHost host) => host.WithWebHostBuilder(builder =>
+    private static WebApplicationFactory<HttpFixture> WithFormats(ItemKindDefinitionTestHost host) => host.WithWebHostBuilder(builder =>
         builder.WithTestPackage("test-format", registration =>
         {
             const string turns = "objects.Probe";
@@ -278,7 +278,7 @@ public sealed class GameInputFacadeHttpTests
             registration.RegisterAction(new GamePluginAction("Rotation", [key], [key]));
         }).ConfigureServices(services => services.AddShared<IGameInputFormatReader, TestXmlGameInputReader>()));
 
-    private static HttpClient Player(WebApplicationFactory<Program> host, string player)
+    private static HttpClient Player(WebApplicationFactory<HttpFixture> host, string player)
     {
         var client = host.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AuthenticationTests.Token(player, Match));

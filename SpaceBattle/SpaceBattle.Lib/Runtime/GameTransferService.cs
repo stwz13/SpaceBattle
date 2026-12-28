@@ -2,7 +2,7 @@ namespace SpaceBattle.Lib;
 
 public sealed class GameTransferService(IServerAvailability server, IManagedGameRegistry registry,
     SemaphoreSlim lifecycle, Func<string, IManagedGame> restore,
-    Func<IManagedGame, IServerThread?, IManagedGameHost> hostFactory, Func<List<IMessage>> TransferBuffer,
+    Func<IManagedGame, ICommandTarget?, IManagedGameHost> hostFactory, Func<List<IMessage>> TransferBuffer,
     Func<Action<IReadOnlyCollection<IMessage>>, Action, IGameArrival> ArrivalFactory, int TransferBufferLimit,
     Func<IRemoteServer> Self)
     : IGameTransferService
@@ -11,7 +11,7 @@ public sealed class GameTransferService(IServerAvailability server, IManagedGame
     private readonly IManagedGameRegistry _registry = registry ?? throw new ArgumentNullException(nameof(registry));
     private readonly SemaphoreSlim _lifecycle = lifecycle ?? throw new ArgumentNullException(nameof(lifecycle));
     private readonly Func<string, IManagedGame> _restore = restore ?? throw new ArgumentNullException(nameof(restore));
-    private readonly Func<IManagedGame, IServerThread?, IManagedGameHost> _hostFactory =
+    private readonly Func<IManagedGame, ICommandTarget?, IManagedGameHost> _hostFactory =
         hostFactory ?? throw new ArgumentNullException(nameof(hostFactory));
     private readonly Func<List<IMessage>> _transferBuffer = TransferBuffer ?? throw new ArgumentNullException(nameof(TransferBuffer));
     private readonly Func<Action<IReadOnlyCollection<IMessage>>, Action, IGameArrival> _arrivalFactory =

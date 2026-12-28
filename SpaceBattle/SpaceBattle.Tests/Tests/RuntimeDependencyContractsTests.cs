@@ -14,7 +14,7 @@ public sealed class RuntimeDependencyContractsTests
         ExtensionDependencyBranchTests.VerifyGuards("ManagedGame",
             [Mock.Of<IGame>(), Mock.Of<IGameScope>(), Mock.Of<IGameExecutionState>()], "inner", "scope", "state");
         ExtensionDependencyBranchTests.VerifyGuards("ThreadErrorShutdown",
-            [Mock.Of<IManagedGameRegistry>(), Mock.Of<IServerThreadControl>()], "games", "server");
+            [Mock.Of<IManagedGameRegistry>(), Mock.Of<ITargetControl>()], "games", "server");
         ExtensionDependencyBranchTests.VerifyGuards("GameArrival",
             [new object(), (Action<IReadOnlyCollection<IMessage>>)(_ => { }), (Action)(() => { })], "gate", "commit", "abort");
         ExtensionDependencyBranchTests.VerifyGuards("TransactionalGameItemStorage",
@@ -27,7 +27,7 @@ public sealed class RuntimeDependencyContractsTests
         var catalog = Mock.Of<IManagedGameRegistry>();
         var server = Mock.Of<IServer>();
         Func<string, IManagedGame> create = _ => Mock.Of<IManagedGame>();
-        Func<IManagedGame, IServerThread?, IManagedGameHost> hostFactory = (_, _) => Mock.Of<IManagedGameHost>();
+        Func<IManagedGame, ICommandTarget?, IManagedGameHost> hostFactory = (_, _) => Mock.Of<IManagedGameHost>();
         Func<List<IMessage>> buffer = () => [];
         Func<string, IServerThread> route = _ => Mock.Of<IServerThread>();
         Func<IRemoteServer> self = () => Mock.Of<IRemoteServer>();
@@ -37,18 +37,15 @@ public sealed class RuntimeDependencyContractsTests
             "server", "games", "lifecycle", "create", "hostFactory");
         ExtensionDependencyBranchTests.VerifyGuards(nameof(GameSnapshotService),
             [server, catalog, gate, create, Mock.Of<IGameStarter>()], "server", "registry", "lifecycle", "restore", "starter");
-        ExtensionDependencyBranchTests.VerifyGuards(nameof(GameRebalanceService), [server, catalog, gate, create, hostFactory, route, buffer, 1],
-            "server", "registry", "lifecycle", "restore", "hostFactory", "Route", "TransferBuffer");
         ExtensionDependencyBranchTests.VerifyGuards(nameof(GameTransferService), [server, catalog, gate, create, hostFactory, buffer, arrive, 1, self],
             "server", "registry", "lifecycle", "restore", "hostFactory", "TransferBuffer", "ArrivalFactory", "Self");
-        ExtensionDependencyBranchTests.VerifyGuards(nameof(ThreadRemovalService),
-            [server, Mock.Of<IGameRebalanceService>(), gate], "server", "rebalancing", "lifecycle");
+        Assert.Throws<ArgumentNullException>(() => new WorkerAdministration(null!, () => Mock.Of<IPlacementLease>()));
+        Assert.Throws<ArgumentNullException>(() => new WorkerAdministration(server, null!));
         ExtensionDependencyBranchTests.VerifyGuards(nameof(GameRuntime),
             [server, catalog, Mock.Of<IGameLifecycle>(), Mock.Of<IServerSnapshots>()], "server", "registry", "games", "snapshots");
         ExtensionDependencyBranchTests.VerifyGuards(nameof(GameRuntime),
             [server, catalog, Mock.Of<IGameLifecycle>(), Mock.Of<IServerSnapshots>(),
-                Mock.Of<IGameTransferService>(), Mock.Of<IGameRebalanceService>(), Mock.Of<IThreadRemoval>()],
-            "transfers", "rebalancing", "threadRemoval");
+                Mock.Of<IGameTransferService>()], "transfers");
     }
 
     [Fact]
@@ -56,9 +53,9 @@ public sealed class RuntimeDependencyContractsTests
     {
         var lifecycle = Mock.Of<IGameHostLifecycle>();
         Func<IGameRunner, IMessage, Command> post = (_, _) => new CallbackCommand(() => { });
-        Func<IServerThread, Action, Task> invoke = (_, action) => Task.Run(action);
+        Func<ICommandTarget, Action, Task> invoke = (_, action) => Task.Run(action);
         Func<IGame, Action<string>, Command> snapshot = (_, receive) => new CallbackCommand(() => receive("snapshot"));
-        Func<IGameRunner, IServerThread, Action, Task> enqueue = (_, _, action) => Task.Run(action);
+        Func<IGameRunner, ICommandTarget, Action, Task> enqueue = (_, _, action) => Task.Run(action);
         Action<IGameRunner> wake = _ => { };
         Func<Task<string>> pause = () => Task.FromResult("snapshot");
         Func<IReadOnlyCollection<IMessage>, Task> resume = _ => Task.CompletedTask;
@@ -69,11 +66,12 @@ public sealed class RuntimeDependencyContractsTests
             "game", "thread", "runner", "gate", "post", "invoke", "snapshot", "enqueue", "wake", "lifecycle");
         ExtensionDependencyBranchTests.VerifyGuards(nameof(GameHostTransferService),
             [lifecycle, new object(), pause, resume], "lifecycle", "gate", "pause", "resume");
+        ExtensionDependencyBranchTests.VerifyGuards(nameof(GameSession),
+            [Mock.Of<IGameRuntime>(), Mock.Of<ISnapshotStore>(), new ServerOptions()], "runtime", "store", "options");
         ExtensionDependencyBranchTests.VerifyGuards(nameof(ServerApplication),
-            [Mock.Of<IGameRuntime>(), Mock.Of<IPlayerTokenValidator>(),
-                (Func<PlayerIdentity, IMessageReceiver>)(_ => Mock.Of<IMessageReceiver>()),
-                Mock.Of<ISnapshotStore>(), new ServerOptions(), new object()],
-            "runtime", "tokens", "receiver", "store", "options", "gate");
+            [Mock.Of<IGameSession>(), Mock.Of<IPlayerTokenValidator>(),
+                (Func<PlayerIdentity, IMessageReceiver>)(_ => Mock.Of<IMessageReceiver>())],
+            "session", "tokens", "receiver");
     }
 
     [Theory]
@@ -84,9 +82,9 @@ public sealed class RuntimeDependencyContractsTests
         new InitCommand().Execute();
         using var scope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Create")).Enter();
 
-        var profile = new ServerOptions { Queues = { PriorityQueues = priority } };
-        new RegisterIoCDependencyServerFoundation(profile.Threads, profile.Queues, profile.Placement, profile.Scheduling).Execute();
-        new RegisterIoCDependencyServerRuntime(profile.World, profile.Queues, profile.Placement).Execute();
+        var profile = new ServerOptions();
+        new RegisterIoCDependencyServerFoundation(profile.Scheduling, new TopologyFixture(new WorkerSettings(PriorityQueues: priority))).Execute();
+        new RegisterIoCDependencyServerRuntime(profile.World, profile.Transfers, profile.Placement).Execute();
         new RegisterIoCDependencyServerSecurity(profile.Authorization) { Validator = Mock.Of<IPlayerTokenValidator>() }.Execute();
         new RegisterIoCDependencyServerPolicies(profile.Authorization, Mock.Of<ILog>()).Execute();
 

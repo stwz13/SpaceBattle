@@ -17,7 +17,7 @@ public class RegisterIoCDependencyMessages : ICommand
         Register(RuntimeDependencies.StartRestored, args =>
         {
             if (args is not [IGame game]) throw new ArgumentException("Expected a restored game.");
-            var thread = Ioc.Resolve<IServerThread>(RoutingDependencies.Thread, game.Id);
+            var thread = Ioc.Resolve<ICommandTarget>(RoutingDependencies.Thread, game.Id);
             var runner = Ioc.Resolve<IGameRunner>(GameDependencies.Runner, game, thread);
             var host = new GameHost(runner, thread, interpreter);
             registry.Add(game.Id, host);
@@ -31,7 +31,7 @@ public class RegisterIoCDependencyMessages : ICommand
                 throw new ArgumentException("Starting a game requires its identifier.");
             }
             ArgumentException.ThrowIfNullOrWhiteSpace(gameId);
-            var thread = Ioc.Resolve<IServerThread>(RoutingDependencies.Thread, gameId);
+            var thread = Ioc.Resolve<ICommandTarget>(RoutingDependencies.Thread, gameId);
             var game = Ioc.Resolve<IGame>(GameDependencies.Create, gameId);
             var runner = Ioc.Resolve<IGameRunner>(GameDependencies.Runner, game, thread);
             var host = new GameHost(runner, thread, interpreter);
