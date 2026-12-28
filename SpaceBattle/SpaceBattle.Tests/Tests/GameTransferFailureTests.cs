@@ -22,9 +22,11 @@ public class GameTransferFailureTests
             host.Send(RuntimeFixture.Message("game", 2));
             Assert.Throws<ServerOverloadedException>(() => host.Send(RuntimeFixture.Message("game", 3)));
             await Assert.ThrowsAsync<InvalidOperationException>(() => host.Enqueue(() => { }));
-            Assert.Throws<ServerOverloadedException>(() => source.Runtime.Start("other"));
-            await Assert.ThrowsAsync<ServerOverloadedException>(() => source.Runtime.Transfer("game", remote));
-            await Assert.ThrowsAsync<ServerOverloadedException>(() => source.Runtime.Receive(EmptyGame));
+            // Network latency fences this instance, not the whole worker pool.
+            var other = source.Runtime.Start("other");
+            await other.Enqueue(() => { }).WaitAsync(TimeSpan.FromSeconds(5));
+            await Assert.ThrowsAsync<TransferConflictException>(() => source.Runtime.Transfer("game", remote));
+            await Assert.ThrowsAsync<TransferConflictException>(() => source.Runtime.Receive(EmptyGame));
         }
         finally { remote.Release.TrySetResult(); }
         await Assert.ThrowsAsync<IOException>(() => transferring);
