@@ -8,13 +8,14 @@ public static class HttpLauncher
 {
     public static void Configure(IServiceCollection services)
     {
-        services.AddShared<IWorkerHost>(provider =>
+        services.AddShared<WorkerHost>(provider =>
         {
             var options = provider.GetRequiredService<ServerOptions>();
             return new WorkerHostBuilder(options.Threads.ThreadCount, options.Queues.InboxCapacity,
                 options.Placement.RingReplicas).WithPriority(options.Queues.PriorityQueues).Build();
         });
-        services.AddShared<IExecutionRegistration>(provider =>
-            new SharedWorkerExtension(provider.GetRequiredService<IWorkerHost>()));
+        services.AddShared(provider => new SharedWorkerExtension(new WorkerAccess(provider.GetRequiredService<WorkerHost>())));
+        services.AddShared<IExecutionRegistration>(provider => provider.GetRequiredService<SharedWorkerExtension>());
+        services.AddShared<IServerExtension>(provider => provider.GetRequiredService<SharedWorkerExtension>());
     }
 }

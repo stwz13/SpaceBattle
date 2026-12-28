@@ -22,6 +22,14 @@ public sealed class SharedWorkerExtension(IWorkerHost host) : IExecutionRegistra
         {
             Registry = Ioc.Resolve<IManagedGameRegistry>(RuntimeServiceDependencies.Registry);
             Lifecycle = Ioc.Resolve<SemaphoreSlim>(RuntimeServiceDependencies.Lifecycle);
+            var execution = Ioc.Resolve<IApplicationBinding>(ServerDependencies.Instance);
+            var route = Ioc.Resolve<RebalanceRouting>(RuntimeServiceDependencies.RebalanceRoute);
+            var relocation = new GameRelocation(
+                Ioc.Resolve<Func<string, IManagedGame>>(RuntimeServiceDependencies.Restore),
+                Ioc.Resolve<Func<IManagedGame, ICommandTarget?, IManagedGameHost>>(RuntimeServiceDependencies.HostFactory),
+                route.WithFallback(execution.Find), () => [],
+                Ioc.Resolve<int>(TransferDependencies.BufferCapacity));
+            execution.RegisterPlacement(() => new GamePlacementLease(Lifecycle, Registry, relocation));
         });
     }
 }

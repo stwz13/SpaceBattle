@@ -2,8 +2,9 @@ using Platform.Contracts;
 
 namespace Platform.Runtime;
 
-public sealed class WorkerHost : IWorkerHost, IAsyncDisposable, ICommandReceiver
+public sealed class WorkerHost : IWorkerHost, IWorkerCapacity, IAsyncDisposable, ICommandReceiver
 {
+    private readonly WorkerPlacement _placement = new();
     private readonly IServer _server;
     private readonly IConsistentHashRing<IServerThread> _routes;
     private readonly WorkerFactories _factories;
@@ -29,12 +30,16 @@ public sealed class WorkerHost : IWorkerHost, IAsyncDisposable, ICommandReceiver
         _server.Start();
     }
 
+    public int AddWorker() => _placement.Grow(_server);
+    public Task Rebalance() => _placement.Rebalance();
+
     public IApplicationBinding Attach(IExceptionHandler errors)
     {
         _server.EnsureRunning();
         var lifetime = new WorkLifetime();
         var targets = new ApplicationTargets(_server, _routes.Find, lifetime, new SafeThreadCommandReceiver(errors));
-        return new ExecutionBinding(lifetime, targets, targets.Find, targets.StopTarget);
+        return new ExecutionBinding(lifetime, targets, targets.Find, targets.StopTarget,
+            acquire => _placement.Register(lifetime, acquire));
     }
 
     private IServerThread CreateWorker()

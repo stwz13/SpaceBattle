@@ -1,16 +1,22 @@
+using System.Collections.Concurrent;
+
 namespace Platform.Runtime;
 
 internal sealed class ApplicationTargets(IServerThreadCatalog workers, Func<string, IServerThread> route,
     IWorkAdmission lifetime, ICommandReceiver receiver) : ITargetCatalog, ITargetControl
 {
-    private readonly Dictionary<IServerThread, ApplicationTarget> _targets = workers.Threads.ToDictionary(
-        entry => entry.Thread, entry => new ApplicationTarget(entry.Thread, lifetime, receiver));
+    private readonly ConcurrentDictionary<IServerThread, ApplicationTarget> _targets =
+        new(ReferenceEqualityComparer.Instance);
 
-    public int ThreadCount => _targets.Count;
+    private ApplicationTarget Target(IServerThread worker) =>
+        _targets.GetOrAdd(worker, current => new ApplicationTarget(current, lifetime, receiver));
+
+    public int ThreadCount => workers.Threads.Count;
     public IReadOnlyList<(string Id, ICommandTarget Thread, Task? Completion)> Targets =>
-        workers.Threads.Select(entry => (entry.Id, (ICommandTarget)_targets[entry.Thread], entry.Completion)).ToArray();
+        workers.Threads.Select(entry => (entry.Id, (ICommandTarget)Target(entry.Thread),
+            lifetime.Completion.IsCompleted ? lifetime.Completion : entry.Completion)).ToArray();
 
-    public ICommandTarget Find(string key) => _targets[route(key)];
+    public ICommandTarget Find(string key) => Target(route(key));
     public void StopTarget(ICommandTarget target) =>
         _targets.Values.Single(item => ReferenceEquals(item, target)).Disable();
 }

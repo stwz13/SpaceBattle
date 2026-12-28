@@ -15,7 +15,7 @@ public sealed class SharedGameTests
     public async Task Shared_game_uses_host_workers_without_topology_authority(double? tolerance)
     {
         await using var workers = new WorkerHost(1, 8, 8);
-        var bridge = new SharedWorkerExtension(workers);
+        var bridge = new SharedWorkerExtension(new WorkerAccess(workers));
         var options = new ServerOptions();
         options.Placement.LoadTolerance = tolerance;
         var app = ServerComposition.Create(bridge, options, null, null, null, [bridge],
@@ -34,6 +34,21 @@ public sealed class SharedGameTests
         var actual = 0;
         await game.Enqueue(() => actual = Environment.CurrentManagedThreadId).WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(id, actual);
+        await bridge.Lifecycle.WaitAsync();
+        try { Assert.Throws<ServerOverloadedException>(() => workers.AddWorker()); }
+        finally { bridge.Lifecycle.Release(); }
+        Assert.Equal(2, workers.AddWorker());
+        Assert.Equal(2, app.Runtime.Server.ThreadCount);
+        await game.Enqueue(() => actual = Environment.CurrentManagedThreadId).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(id, actual);
+        var added = app.Runtime.Server.Targets[1].Thread;
+        var routing = workers.Attach(Mock.Of<IExceptionHandler>());
+        var key = Enumerable.Range(0, 4096).Select(i => $"session-{i}")
+            .First(k => routing.Find(k).ThreadId == added.ThreadId);
+        Assert.Same(added, app.Runtime.Start(key).Thread);
+        await routing.SoftStop();
+        await workers.Rebalance().WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(1, bridge.Lifecycle.CurrentCount);
         await app.Runtime.Server.SoftStop().WaitAsync(TimeSpan.FromSeconds(5));
     }
 

@@ -10,6 +10,37 @@ public sealed class SharedServerTests : IExceptionHandler, ICommand
     void ICommand.Execute() => throw new IOException();
 
     [Fact]
+    public async Task Only_the_operator_can_expand_the_pool_and_live_sessions_see_stable_targets()
+    {
+        await using var resources = new ResourceGroup();
+        var owner = resources.Own(new WorkerHost(1, 16, 64));
+        IWorkerHost access = new WorkerAccess(owner);
+        Assert.False(access is IWorkerCapacity);
+        Assert.False(access is IAsyncDisposable);
+        var binding = access.Attach(this);
+        binding.Start();
+        var original = binding.Find("first");
+        binding.RegisterPlacement(() => new TestPlacement());
+        Assert.Throws<InvalidOperationException>(() => binding.RegisterPlacement(() => new TestPlacement()));
+        var host = new SharedComposition(resources, ".", "operator", access);
+        var (_, console) = await host.Start(null, [], new WorkerControlModule(owner));
+        var (_, child) = await host.Start(null, []);
+        var request = Wire.Write(new SharedRequest("server", "add-worker"));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => child.Execute(request));
+        Assert.Equal(1, binding.ThreadCount);
+        Assert.Equal(Wire.Write(new { Threads = 2 }), await console.Execute(request));
+        Assert.Equal(2, binding.ThreadCount);
+        Assert.Equal(Wire.Write(new { Rebalanced = true }), await console.Execute(
+            Wire.Write(new SharedRequest("server", "rebalance"))));
+        Assert.Same(original, binding.Targets[0].Thread);
+        var added = binding.Targets[1].Thread;
+        var key = Enumerable.Range(0, 4096).Select(i => $"key-{i}").First(key => binding.Find(key) == added);
+        Assert.Equal(added.ThreadId, await access.Workers.Run(key, () => Environment.CurrentManagedThreadId, default));
+        Assert.NotEqual(original.ThreadId, added.ThreadId);
+        await binding.SoftStop();
+    }
+
+    [Fact]
     public async Task Empty_host_owns_and_releases_its_workers_without_application_packages()
     {
         var lifetime = new ResourceGroup();

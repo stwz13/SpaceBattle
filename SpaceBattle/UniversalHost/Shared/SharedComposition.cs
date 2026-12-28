@@ -6,9 +6,12 @@ public sealed class SharedComposition(ResourceGroup lifetime, string data, strin
 {
     public InstanceRegistry Registry { get; } = new();
 
-    public async Task<(IServerSession Session, SharedConsole Console)> Start(IEnumerable<IApplicationModule>? modules, string[] arguments)
+    public async Task<(IServerSession Session, SharedConsole Console)> Start(IEnumerable<IApplicationModule>? modules,
+        string[] arguments, params IApplicationModule[] controls)
     {
-        var scope = await Activate(new ProfileBuilder().Add(new SharedCommandsModule()), modules ?? []);
+        var builder = new ProfileBuilder().Add(new SharedCommandsModule());
+        foreach (var control in controls) builder.Add(control);
+        var scope = await Activate(builder, modules ?? []);
         var commands = scope.GetAll<ISharedCommand>();
         IServerSession session = modules is null
             ? new EmptySession(default)

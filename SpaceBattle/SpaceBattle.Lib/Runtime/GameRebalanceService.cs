@@ -7,11 +7,11 @@ public sealed class GameRebalanceService(IServerThreads server, IManagedGameRegi
     private readonly IServerThreads _server = server ?? throw new ArgumentNullException(nameof(server));
     private readonly IManagedGameRegistry _registry = registry ?? throw new ArgumentNullException(nameof(registry));
     private readonly SemaphoreSlim _lifecycle = lifecycle ?? throw new ArgumentNullException(nameof(lifecycle));
-    private readonly Func<string, IManagedGame> _restore = restore ?? throw new ArgumentNullException(nameof(restore));
-    private readonly Func<IManagedGame, ICommandTarget?, IManagedGameHost> _hostFactory =
-        hostFactory ?? throw new ArgumentNullException(nameof(hostFactory));
-    private readonly Func<string, ICommandTarget> _route = Route ?? throw new ArgumentNullException(nameof(Route));
-    private readonly Func<List<IMessage>> _transferBuffer = TransferBuffer ?? throw new ArgumentNullException(nameof(TransferBuffer));
+    private readonly GameRelocation _relocation = new(
+        restore ?? throw new ArgumentNullException(nameof(restore)),
+        hostFactory ?? throw new ArgumentNullException(nameof(hostFactory)),
+        Route ?? throw new ArgumentNullException(nameof(Route)),
+        TransferBuffer ?? throw new ArgumentNullException(nameof(TransferBuffer)), TransferBufferLimit);
 
     public async Task<IServerThread> AddThread()
     {
@@ -20,7 +20,7 @@ public sealed class GameRebalanceService(IServerThreads server, IManagedGameRegi
         {
             var hosts = ITransferGuard.RequireResolved(_registry.Games);
             var thread = _server.AddThread();
-            await RelocateAll(hosts).ConfigureAwait(false);
+            await _relocation.RelocateAll(hosts).ConfigureAwait(false);
             return thread;
         }
         finally { _lifecycle.Release(); }
@@ -33,28 +33,5 @@ public sealed class GameRebalanceService(IServerThreads server, IManagedGameRegi
         finally { _lifecycle.Release(); }
     }
 
-    public Task RebalanceCore() => RelocateAll(ITransferGuard.RequireResolved(_registry.Games));
-
-    private Task RelocateAll(IEnumerable<IManagedGameHost> hosts) =>
-        Task.WhenAll(hosts
-            .Where(host => host.State == GameHostState.Running)
-            .Select(host => (Host: host, Target: _route(host.Id)))
-            .Where(pair => !ReferenceEquals(pair.Host.Thread, pair.Target))
-            .Select(pair => Relocate(pair.Host, pair.Target)));
-
-    private async Task Relocate(IManagedGameHost host, ICommandTarget target)
-    {
-        try
-        {
-            var snapshot = await host.BeginTransfer(_transferBuffer(), TransferBufferLimit).ConfigureAwait(false);
-            var game = _restore(snapshot);
-            game.Paused = true;
-            await host.RelocateAsync(_hostFactory(game, target)).ConfigureAwait(false);
-        }
-        catch
-        {
-            if (host.State == GameHostState.Moving) await host.CancelTransfer().ConfigureAwait(false);
-            throw;
-        }
-    }
+    public Task RebalanceCore() => _relocation.RelocateAll(ITransferGuard.RequireResolved(_registry.Games));
 }

@@ -75,7 +75,7 @@ public sealed class ServerStopHttpTests
 
             if (!savesSnapshot)
             {
-                await WaitUntilUnrouted(Assert.IsAssignableFrom<IServer>(application.Runtime.Server));
+                await WaitUntilUnrouted(application.Runtime.Server);
                 using var repeat = await client.PostAsync($"{StopPath}/soft", null).WaitAsync(Timeout);
                 Assert.Equal(HttpStatusCode.Conflict, repeat.StatusCode);
             }

@@ -8,6 +8,7 @@ internal sealed class WorkLifetime : IExecutionLifetime, IWorkAdmission
     private Exception? _failure;
     private volatile IWorkState _state = new PendingWork();
 
+    public Task Completion => _closed.Task;
     public bool IsRunning => _state.Running;
     public bool Accepting => IsRunning;
     public bool Canceled => _state.Canceled;
