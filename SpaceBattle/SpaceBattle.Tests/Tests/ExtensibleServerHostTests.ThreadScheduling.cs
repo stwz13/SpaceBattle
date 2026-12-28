@@ -12,8 +12,6 @@ public sealed partial class ExtensibleServerHostTests
         var options = new ServerOptions
         {
             ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
-            Threads = { ThreadCount = 1 },
-            Queues = { InboxCapacity = 8, PriorityQueues = priorityQueues },
             World = { Games = ["demo"] }
         };
         var inboxes = new List<ICommandQueue>();
@@ -33,7 +31,8 @@ public sealed partial class ExtensibleServerHostTests
             return scheduler;
         });
         WorkerAdministration controls = null!;
-        var app = TestJwtComposition.Create(options, new MemorySnapshotStore(new()), factories: registration, ready: value => controls = value);
+        var app = TestJwtComposition.Create(options, new MemorySnapshotStore(new()), factories: registration, ready: value => controls = value,
+            workers: new WorkerSettings(1, 8, PriorityQueues: priorityQueues));
         await app.Start().WaitAsync(Timeout);
         try
         {

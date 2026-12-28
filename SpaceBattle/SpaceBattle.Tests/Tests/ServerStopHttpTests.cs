@@ -165,7 +165,6 @@ public sealed class ServerStopHttpTests
             {
                 services.AddShared(new ServerOptions
                 {
-                    Threads = { ThreadCount = 1 },
                     World = { Games = ["demo"] },
                     Snapshots = { SnapshotOnStop = true },
                     ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings()

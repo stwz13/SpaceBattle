@@ -9,7 +9,7 @@ public sealed class SpaceBattleServer(IBattleTransport transport) : IApplication
     public async Task<IServerSession> StartAsync(IWorkerHost host, string[] arguments)
     {
         var bridge = new SharedWorkerExtension(host);
-        var endpoint = await transport.OpenAsync(bridge, bridge, arguments);
+        var endpoint = await transport.OpenAsync(bridge, arguments);
         try
         {
             var checkpoint = new LiveGameCheckpoint(bridge.Registry, bridge.Lifecycle);

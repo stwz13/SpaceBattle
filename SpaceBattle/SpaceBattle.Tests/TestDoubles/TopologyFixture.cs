@@ -3,7 +3,7 @@ using SpaceBattle.Lib;
 namespace SpaceBattle.Tests;
 
 // Low-level topology tests exercise the server directly, including physical thread removal.
-internal sealed class TopologyFixture(ServerOptions options, WorkerFactories? factories = null, Action<WorkerAdministration>? ready = null) : IExecutionRegistration, IServerExtension
+internal sealed class TopologyFixture(WorkerSettings options, WorkerFactories? factories = null, Action<WorkerAdministration>? ready = null) : IExecutionRegistration, IServerExtension
 {
     public void Configure(ServerExtensionRegistration registration)
     {
@@ -17,25 +17,22 @@ internal sealed class TopologyFixture(ServerOptions options, WorkerFactories? fa
 
     public void Bind(IExceptionHandler errors)
     {
-        var queues = options.Queues;
-        var placement = options.Placement;
-        var threads = options.Threads;
-        if (queues.PriorityQueues)
-            new RegisterIoCDependencyPriorityThreads(queues.InboxCapacity)
+        if (options.PriorityQueues)
+            new RegisterIoCDependencyPriorityThreads(options.Capacity)
             {
                 Inbox = factories?.ThreadInboxes,
                 Scheduler = factories?.ThreadSchedulers,
                 LoopFactory = factories?.ThreadLoops
             }.Execute();
         else
-            new RegisterIoCDependencyServerThread(queues.InboxCapacity)
+            new RegisterIoCDependencyServerThread(options.Capacity)
             {
                 Inbox = factories?.ThreadInboxes,
                 Scheduler = factories?.ThreadSchedulers,
                 LoopFactory = factories?.ThreadLoops
             }.Execute();
-        new RegisterIoCDependencyRouting(placement.RingReplicas).Execute();
-        new RegisterIoCDependencyServer(threads.ThreadCount)
+        new RegisterIoCDependencyRouting(options.Replicas).Execute();
+        new RegisterIoCDependencyServer(options.Threads)
         {
             TopologyFactory = factories?.ThreadTopology,
             ThreadRemoval = factories?.ThreadRemoval

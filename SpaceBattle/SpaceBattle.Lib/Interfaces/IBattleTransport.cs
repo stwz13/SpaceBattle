@@ -2,5 +2,5 @@ namespace SpaceBattle.Lib;
 
 public interface IBattleTransport
 {
-    Task<IBattleEndpoint> OpenAsync(IExecutionRegistration execution, IServerExtension module, string[] arguments);
+    Task<IBattleEndpoint> OpenAsync(IBattleBinding binding, string[] arguments);
 }

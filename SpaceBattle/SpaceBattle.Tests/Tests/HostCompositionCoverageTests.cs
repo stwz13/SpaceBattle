@@ -27,11 +27,12 @@ public class HostCompositionCoverageTests
     {
         var services = new ServiceCollection();
         services.AddLogging();
+        services.AddSingleton<IConfiguration>(new ConfigurationManager());
         HttpFixture.Configure(services);
         HostComposition.Configure(services, new ConfigurationBuilder().Build());
         await using var provider = services.BuildServiceProvider();
         var options = provider.GetRequiredService<ServerOptions>();
-        Assert.Equal(2, options.Threads.ThreadCount);
+        Assert.Equal(2, provider.GetRequiredService<WorkerSettings>().Threads);
         Assert.Empty(JwtOptions.Read(options).Secret);
         Assert.Throws<ArgumentException>(() => provider.GetRequiredService<ServerApplication>());
     }
@@ -69,7 +70,6 @@ public class HostCompositionCoverageTests
         var options = new ServerOptions
         {
             ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
-            Queues = { PriorityQueues = false },
             World = { Games = ["a"] }
         };
         var store = new MemorySnapshotStore(new System.Collections.Concurrent.ConcurrentDictionary<string, string>());

@@ -184,7 +184,7 @@ public sealed class DashboardMeasurementTests
     [Fact]
     public void Dashboard_Retains_One_Hour_And_Rejects_Points_Older_Than_The_Requested_Window()
     {
-        var metrics = new DashboardMetrics(new ServerOptions { Queues = new QueueOptions { PriorityQueues = false } });
+        var metrics = new DashboardMetrics(new ServerOptions(), new WorkerSettings());
         var current = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var point = new DashboardPoint(0, current - 120_000, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, []);
         var retention = 3600 / DashboardMetrics.StepSeconds;

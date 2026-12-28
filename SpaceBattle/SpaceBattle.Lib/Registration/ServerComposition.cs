@@ -25,7 +25,7 @@ public static class ServerComposition
         {
             var output = log ?? new MemoryLog(new System.Collections.Concurrent.ConcurrentQueue<(string, Exception, ErrorAction, int)>());
             new RegisterIoCDependencyServerFoundation(options.Scheduling, execution) { Extensions = extensions }.Execute();
-            new RegisterIoCDependencyServerRuntime(options.World, options.Queues, options.Placement, admission)
+            new RegisterIoCDependencyServerRuntime(options.World, options.Transfers, options.Placement, admission)
             {
                 Input = input,
                 SnapshotWriter = snapshotWriter,
@@ -47,11 +47,11 @@ public static class ServerComposition
             var whitelist = Ioc.Resolve<ICommandWhitelist>(MessagePipelineDependencies.Whitelist);
             IMessage Authenticate(IMessage message, PlayerIdentity identity) => ScopeExecution.InScope(scope,
                 () => Ioc.Resolve<IMessage>(AuthenticationDependencies.Authenticate, message, identity));
-            return new ServerApplication(runtime, validator,
+            var store = snapshots ?? new FileSnapshotStore(options.Snapshots.SnapshotPath, new object());
+            var session = new GameSession(runtime, store, options) { GameIds = admission };
+            return new ServerApplication(session, validator,
                 player => extensions.Receiver(new AuthenticatedReceiverContext(player,
-                    authenticate => new AuthenticatedMessageReceiver(parser, runtime, whitelist, player, authenticate), Authenticate)),
-                snapshots ?? new FileSnapshotStore(options.Snapshots.SnapshotPath, new object()), options, new object())
-            { GameIds = admission };
+                    authenticate => new AuthenticatedMessageReceiver(parser, runtime, whitelist, player, authenticate), Authenticate)));
         }
         finally { Ioc.Resolve<App.ICommand>("IoC.Scope.Current.Set", previous).Execute(); }
     }

@@ -21,7 +21,11 @@ public sealed class RegistrationBoundaryCoverageTests
         await using var fixture = new RuntimeFixture();
         using (fixture.Scope.Enter())
         {
-            Assert.Throws<InvalidOperationException>(() => new RegisterIoCDependencyThreadRemoval().Execute());
+            using (new GameScope(Ioc.Resolve<object>("IoC.Scope.Create")).Enter())
+            {
+                RuntimeFixture.Register("Host.Administration", _ => throw new KeyNotFoundException());
+                Assert.Throws<InvalidOperationException>(() => new RegisterIoCDependencyThreadRemoval().Execute());
+            }
             new RegisterIoCDependencyGameTransfer().Execute();
             new RegisterIoCDependencyRebalancing().Execute();
         }
@@ -66,8 +70,7 @@ public sealed class RegistrationBoundaryCoverageTests
         runtime.SetupGet(r => r.Server).Returns(Mock.Of<IServer>());
         runtime.SetupGet(r => r.Games).Returns([Mock.Of<IManagedGameHost>(g => g.Id == "existing")]);
         var options = new ServerOptions { World = { Games = ["existing", "new"] } };
-        var application = new ServerApplication(runtime.Object, Mock.Of<IPlayerTokenValidator>(),
-            _ => Mock.Of<IMessageReceiver>(), new MemorySnapshotStore(new()), options, new object());
+        var application = new GameSession(runtime.Object, new MemorySnapshotStore(new()), options);
         Assert.Null(application.Denial("new"));
         await application.Start();
         runtime.Verify(r => r.Start("existing"), Times.Never);
@@ -91,7 +94,7 @@ public sealed class RegistrationBoundaryCoverageTests
         ExtensionDependencyBranchTests.VerifyGuards("RegisterIoCDependencyErrorPolicy",
             [new Dictionary<Type, (ErrorAction, int)>(), Mock.Of<ILog>(), (Func<IMessage, IErrorRecovery, IErrorRecovery>)((_, recovery) => recovery)], "decorate");
         ExtensionDependencyBranchTests.VerifyGuards("RegisterIoCDependencyServerRuntime",
-            [new WorldOptions(), new QueueOptions(), new PlacementOptions(), Mock.Of<IGameIdAdmission>()], "admission");
+            [new WorldOptions(), new GameTransferOptions(), new PlacementOptions(), Mock.Of<IGameIdAdmission>()], "admission");
         ExtensionDependencyBranchTests.VerifyGuards("RegisterIoCDependencyServerPolicies",
             [new AuthorizationOptions(), Mock.Of<ILog>(), (Func<IMessage, IErrorRecovery, IErrorRecovery>)((_, recovery) => recovery)], "recovery");
     }
@@ -148,8 +151,7 @@ public sealed class RegistrationBoundaryCoverageTests
         runtime.SetupGet(value => value.Server).Returns(server.Object);
         var store = new MemorySnapshotStore(new());
         runtime.Setup(value => value.Restore(store)).ThrowsAsync(failure);
-        var application = new ServerApplication(runtime.Object, Mock.Of<IPlayerTokenValidator>(),
-            _ => Mock.Of<IMessageReceiver>(), store, new ServerOptions { Snapshots = { RestoreOnStart = true } }, new object());
+        var application = new GameSession(runtime.Object, store, new ServerOptions { Snapshots = { RestoreOnStart = true } });
 
         Assert.Same(failure, await Assert.ThrowsAsync<FormatException>(application.Start));
 

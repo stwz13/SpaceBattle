@@ -2,9 +2,10 @@ using App;
 
 namespace SpaceBattle.Lib;
 
-public sealed class SharedWorkerExtension(IWorkerHost host) : IExecutionRegistration, IServerExtension
+public sealed class SharedWorkerExtension(IWorkerHost host) : IBattleBinding
 {
     private readonly IWorkerHost _host = host ?? throw new ArgumentNullException(nameof(host));
+    public WorkerSettings Settings => _host.Settings;
     public IManagedGameRegistry Registry { get; private set; } = null!;
     public SemaphoreSlim Lifecycle { get; private set; } = null!;
 

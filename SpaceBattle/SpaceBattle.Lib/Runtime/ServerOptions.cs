@@ -2,8 +2,7 @@ namespace SpaceBattle.Lib;
 
 public sealed class ServerOptions
 {
-    public ThreadOptions Threads { get; init; } = new();
-    public QueueOptions Queues { get; init; } = new();
+    public GameTransferOptions Transfers { get; init; } = new();
     public SchedulerOptions Scheduling { get; init; } = new();
     public PlacementOptions Placement { get; init; } = new();
     public AuthorizationOptions Authorization { get; init; } = new();

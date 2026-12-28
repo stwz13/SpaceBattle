@@ -148,7 +148,6 @@ public sealed class AdditiveTransactionHttpTests
             """);
         var server = TestJwtComposition.Create(new ServerOptions
         {
-            Threads = { ThreadCount = 1 },
             Snapshots = { RestoreOnStart = true },
             ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
             World =

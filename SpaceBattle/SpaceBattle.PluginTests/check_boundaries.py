@@ -7,6 +7,8 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 ALLOWED = {
+    "Applications.SpaceBattle": {"Platform.Contracts", "SpaceBattle.Lib"},
+    "Transports.SpaceBattleHttp": {"SpaceBattle.Http"},
     "Game.Contracts": set(),
     "Game.ModuleRuntime": {"Game.Contracts"},
     "SpaceBattle.GameIntegration": {"Game.ModuleRuntime", "SpaceBattle.Lib", "Platform.Loader"},
@@ -42,6 +44,11 @@ def inventory(root):
     graph, packages, sites = {}, {}, []
     for project in sorted(root.rglob("*.csproj")):
         tree = ET.parse(project)
+        if project.stem in {"SpaceBattle.Http", "Applications.SpaceBattle", "SpaceBattle.Lib"}:
+            if tree.findtext(".//OutputType", "Library") != "Library":
+                raise ValueError(f"{project.stem} must be a library")
+            if project.stem != "SpaceBattle.Http" and tree.getroot().get("Sdk") == "Microsoft.NET.Sdk.Web":
+                raise ValueError(f"{project.stem} cannot require the web SDK")
         graph[project.stem] = sorted(
             Path(item.attrib["Include"].replace("\\", "/")).stem if item.tag == "ProjectReference"
             else item.tag + "/" + item.attrib["Include"]
@@ -62,6 +69,10 @@ def inventory(root):
 if __name__ == "__main__":
     report = inventory(ROOT)
     validate(report["graph"])
+    for name in ("SpaceBattle.Lib", "Applications.SpaceBattle"):
+        for dependency in report["graph"][name]:
+            if "AspNetCore" in dependency or dependency.startswith("SpaceBattle.Http"):
+                raise ValueError(f"Transport dependency in {name}: {dependency}")
     try:
         validate({"Game.Contracts": ["SpaceBattle.Lib"]})
     except ValueError as error:

@@ -4,11 +4,12 @@ namespace SpaceBattle.Http;
 
 public sealed class HttpBattleTransport : IBattleTransport
 {
-    public async Task<IBattleEndpoint> OpenAsync(IExecutionRegistration execution, IServerExtension module, string[] arguments)
+    public async Task<IBattleEndpoint> OpenAsync(IBattleBinding binding, string[] arguments)
     {
         var app = HttpApplication.Build(WebApplication.CreateBuilder(
             ["--applicationName", typeof(HttpApplication).Assembly.GetName().Name!, .. arguments]),
-            services => services.AddShared(execution).AddShared(module));
+            services => services.AddShared<IExecutionRegistration>(binding).AddShared<IServerExtension>(binding)
+                .AddShared(binding.Settings));
         try
         {
             await app.StartAsync();

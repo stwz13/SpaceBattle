@@ -18,13 +18,11 @@ public class BoundedLoadRoutingRegistrationTests
         var options = new ServerOptions
         {
             ModuleSettings = new JwtOptions { Secret = "0123456789abcdef0123456789abcdef-test-secret" }.AsSettings(),
-            Queues = { PriorityQueues = false },
-            Threads = { ThreadCount = 3 },
             Scheduling = { QuantumMilliseconds = 0 },
             Placement = { LoadTolerance = 0 }
         };
         var application = TestJwtComposition.Create(options,
-            new MemorySnapshotStore(new System.Collections.Concurrent.ConcurrentDictionary<string, string>()));
+            new MemorySnapshotStore(new System.Collections.Concurrent.ConcurrentDictionary<string, string>()), workers: new WorkerSettings(3));
         await application.Start();
         try
         {
@@ -46,8 +44,6 @@ public class BoundedLoadRoutingRegistrationTests
         var options = new ServerOptions
         {
             ModuleSettings = new JwtOptions { Secret = "0123456789abcdef0123456789abcdef-test-secret" }.AsSettings(),
-            Queues = { PriorityQueues = false },
-            Threads = { ThreadCount = 1 },
             Scheduling = { QuantumMilliseconds = 0 },
             Placement = { LoadTolerance = 0 }
         };

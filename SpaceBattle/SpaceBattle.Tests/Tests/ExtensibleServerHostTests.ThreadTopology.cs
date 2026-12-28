@@ -39,10 +39,9 @@ public sealed partial class ExtensibleServerHostTests
         var app = TestJwtComposition.Create(new ServerOptions
         {
             ModuleSettings = new JwtOptions { Secret = AuthenticationTests.Secret }.AsSettings(),
-            Threads = { ThreadCount = 2 },
-            Queues = { PriorityQueues = priorityQueues },
             World = { Games = ["demo"] }
-        }, new MemorySnapshotStore(new()), factories: registration, ready: value => controls = value);
+        }, new MemorySnapshotStore(new()), factories: registration, ready: value => controls = value,
+            workers: new WorkerSettings(2, 1024, PriorityQueues: priorityQueues));
 
         await app.Start().WaitAsync(Timeout);
         var server = Assert.IsAssignableFrom<IServer>(app.Runtime.Server);

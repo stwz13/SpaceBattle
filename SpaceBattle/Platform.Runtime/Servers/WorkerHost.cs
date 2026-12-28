@@ -9,13 +9,16 @@ public sealed class WorkerHost : IWorkerHost, IWorkerCapacity, IAsyncDisposable,
     private readonly IConsistentHashRing<IServerThread> _routes;
     private readonly WorkerFactories _factories;
     private readonly Func<ICommandQueue> _inbox;
+    public WorkerSettings Settings { get; }
     public IWorkPool Workers { get; }
 
     public WorkerHost(int threads, int capacity, int replicas)
-        : this(threads, capacity, replicas, size => new BlockingCommandQueue(size), new WorkerFactories()) { }
+        : this(new WorkerSettings(threads, capacity, replicas), size => new BlockingCommandQueue(size), new WorkerFactories()) { }
 
-    internal WorkerHost(int threads, int capacity, int replicas, Func<int, ICommandQueue> inbox, WorkerFactories factories)
+    internal WorkerHost(WorkerSettings settings, Func<int, ICommandQueue> inbox, WorkerFactories factories)
     {
+        Settings = settings;
+        var (threads, capacity, replicas, _) = settings;
         ArgumentOutOfRangeException.ThrowIfLessThan(capacity, 1);
         _factories = factories;
         _inbox = () => inbox(capacity);

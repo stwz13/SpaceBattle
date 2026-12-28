@@ -48,7 +48,7 @@ public class ServerHostTests
                 ["Server:Authorization:Players:p:Commands:0"] = "CreateItem",
                 ["Server:Authorization:Players:p:Items:0"] = "s",
                 ["Server:Snapshots:SnapshotPath"] = path,
-                ["Server:Threads:ThreadCount"] = "3",
+                ["Workers:Threads"] = "3",
                 ["Server:World:ItemKinds:Ship:0"] = "Owner",
                 ["Server:World:ItemKinds:Ship:1"] = "Fuel"
             }));

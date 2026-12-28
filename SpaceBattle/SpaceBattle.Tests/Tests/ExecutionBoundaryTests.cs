@@ -1,0 +1,42 @@
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
+using SpaceBattle.Http;
+using SpaceBattle.Lib;
+
+namespace SpaceBattle.Tests;
+
+public sealed class ExecutionBoundaryTests
+{
+    [Theory]
+    [InlineData(typeof(GameRuntime))]
+    [InlineData(typeof(HttpApplication))]
+    public void Application_and_transport_cannot_construct_workers(Type marker)
+    {
+        Assert.Null(marker.Assembly.EntryPoint);
+        using var stream = File.OpenRead(marker.Assembly.Location);
+        using var image = new PEReader(stream);
+        var metadata = image.GetMetadataReader();
+        foreach (var handle in metadata.MemberReferences)
+        {
+            var member = metadata.GetMemberReference(handle);
+            if (member.Parent.Kind != HandleKind.TypeReference || metadata.GetString(member.Name) != ".ctor") continue;
+            var type = metadata.GetTypeReference((TypeReferenceHandle)member.Parent);
+            var name = metadata.GetString(type.Namespace) + "." + metadata.GetString(type.Name);
+            Assert.DoesNotContain(name, new[]
+            {
+                typeof(Thread).FullName, typeof(WorkerHost).FullName, typeof(WorkerHostBuilder).FullName,
+                typeof(Server).FullName, typeof(ServerThread).FullName, typeof(ServerThreadTopology).FullName
+            });
+        }
+    }
+
+    [Fact]
+    public void Game_contract_does_not_offer_physical_thread_controls()
+    {
+        var contracts = typeof(IGameRuntime).GetInterfaces().Append(typeof(IGameRuntime));
+        var methods = contracts.SelectMany(contract => contract.GetMethods());
+        Assert.DoesNotContain(methods, method => method.Name is "AddThread" or "RemoveThread" or "Rebalance");
+        Assert.DoesNotContain(typeof(GameRuntime).Assembly.GetReferencedAssemblies(),
+            assembly => assembly.Name!.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal));
+    }
+}

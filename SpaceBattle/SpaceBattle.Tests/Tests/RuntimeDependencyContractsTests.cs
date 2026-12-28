@@ -66,11 +66,12 @@ public sealed class RuntimeDependencyContractsTests
             "game", "thread", "runner", "gate", "post", "invoke", "snapshot", "enqueue", "wake", "lifecycle");
         ExtensionDependencyBranchTests.VerifyGuards(nameof(GameHostTransferService),
             [lifecycle, new object(), pause, resume], "lifecycle", "gate", "pause", "resume");
+        ExtensionDependencyBranchTests.VerifyGuards(nameof(GameSession),
+            [Mock.Of<IGameRuntime>(), Mock.Of<ISnapshotStore>(), new ServerOptions()], "runtime", "store", "options");
         ExtensionDependencyBranchTests.VerifyGuards(nameof(ServerApplication),
-            [Mock.Of<IGameRuntime>(), Mock.Of<IPlayerTokenValidator>(),
-                (Func<PlayerIdentity, IMessageReceiver>)(_ => Mock.Of<IMessageReceiver>()),
-                Mock.Of<ISnapshotStore>(), new ServerOptions(), new object()],
-            "runtime", "tokens", "receiver", "store", "options", "gate");
+            [Mock.Of<IGameSession>(), Mock.Of<IPlayerTokenValidator>(),
+                (Func<PlayerIdentity, IMessageReceiver>)(_ => Mock.Of<IMessageReceiver>())],
+            "session", "tokens", "receiver");
     }
 
     [Theory]
@@ -81,9 +82,9 @@ public sealed class RuntimeDependencyContractsTests
         new InitCommand().Execute();
         using var scope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Create")).Enter();
 
-        var profile = new ServerOptions { Queues = { PriorityQueues = priority } };
-        new RegisterIoCDependencyServerFoundation(profile.Scheduling, new TopologyFixture(profile)).Execute();
-        new RegisterIoCDependencyServerRuntime(profile.World, profile.Queues, profile.Placement).Execute();
+        var profile = new ServerOptions();
+        new RegisterIoCDependencyServerFoundation(profile.Scheduling, new TopologyFixture(new WorkerSettings(PriorityQueues: priority))).Execute();
+        new RegisterIoCDependencyServerRuntime(profile.World, profile.Transfers, profile.Placement).Execute();
         new RegisterIoCDependencyServerSecurity(profile.Authorization) { Validator = Mock.Of<IPlayerTokenValidator>() }.Execute();
         new RegisterIoCDependencyServerPolicies(profile.Authorization, Mock.Of<ILog>()).Execute();
 

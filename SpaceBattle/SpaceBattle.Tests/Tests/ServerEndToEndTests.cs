@@ -142,8 +142,7 @@ public class ServerEndToEndTests
         {
             var options = new ServerOptions
             {
-                Threads = { ThreadCount = 1 },
-                Queues = { InboxCapacity = 1 },
+                Transfers = { BufferCapacity = 1 },
                 Scheduling = { QuantumMilliseconds = 0 },
                 World = { Games = games, ItemKinds = new() { ["Ship"] = ["Fuel", "Owner"] } },
                 Authorization =
@@ -166,7 +165,7 @@ public class ServerEndToEndTests
                     var payload = ((IMessage)args[0]).Args;
                     var item = Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage.Get(payload.GetProperty("id").GetString()!);
                     item.SetProperty("Fuel", (int)item.GetProperty("Fuel") + payload.GetProperty("amount").GetInt32());
-                })), Log));
+                })), Log, workers: new WorkerSettings(1, 1)));
             services.AddShared(targets ?? new Dictionary<string, IRemoteServer>());
         });
     }
