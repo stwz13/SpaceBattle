@@ -170,7 +170,7 @@ public sealed class SnapshotCompatibilityCoverageTests
 
             var blocked = directory.CreateSubdirectory("blocked");
             store = new FileSnapshotStore(blocked.FullName, new object());
-            var error = Record.Exception(() => store.SaveAll(new Dictionary<string, string> { ["demo"] = "{}" }));
+            var error = Record.Exception(() => store.ReplaceAll(new Dictionary<string, string> { ["demo"] = "{}" }));
             Assert.True(error is IOException or UnauthorizedAccessException, error?.ToString());
             Assert.Empty(directory.GetFiles("*.tmp"));
         }

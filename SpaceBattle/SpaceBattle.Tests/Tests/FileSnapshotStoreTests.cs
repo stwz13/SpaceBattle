@@ -12,12 +12,12 @@ public class FileSnapshotStoreTests
         {
             var store = new FileSnapshotStore(path, new object());
             store.Save("../../old", "old");
-            store.SaveAll(new Dictionary<string, string> { ["../current"] = "{\"items\":[]}" });
+            store.ReplaceAll(new Dictionary<string, string> { ["../current"] = "{\"items\":[]}" });
             var reopened = new FileSnapshotStore(path, new object());
             Assert.Equal(new[] { "../current" }, reopened.GameIds);
             Assert.Equal("{\"items\":[]}", reopened.Load("../current"));
             Assert.Throws<KeyNotFoundException>(() => reopened.Load("../../old"));
-            reopened.SaveAll(new Dictionary<string, string>());
+            reopened.ReplaceAll(new Dictionary<string, string>());
             Assert.Empty(reopened.GameIds);
         }
         finally { if (File.Exists(path)) File.Delete(path); }

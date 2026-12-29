@@ -154,7 +154,7 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 | `GameTicks.Create` | `ICommandReceiver receiver` | `LongOperationCommands` с командами `Start` и `Stop` |
 | `Tick.Config` | – | Список ключей фаз из `Tick.config` в порядке выполнения |
 | `World.CheckCollisions` | `IReadOnlyCollection<IGameItem> items` | `ICommand` проверки столкновений для текущего тика |
-| `World.State.MovementSegments` | – | `WorldMovementSegments`, штатный журнал одиночных отрезков в скоупе боя |
+| `Plugins.Movement.SingleStepPaths` | – | `WorldMovementSegments`, журнал одиночных отрезков в скоупе боя, регистрируется `SingleStepPathsPlugin` |
 | `World.Movement.WritePosition` | `IGameItem`, запрошенный `Vector`, команда записи | `ICommand` записи позиции по правилам движения боя |
 | `World.Movement.RecordPath` | `IGameItem`, `MovementSegment` | `ICommand` записи отрезка для переиспользующих его механик |
 | `World.State.HasPendingPath` | – | `Func<IGameItem, bool>`, которую штатное автоматическое движение использует для пропуска уже перемещённых объектов |

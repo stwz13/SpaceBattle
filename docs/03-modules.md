@@ -21,7 +21,7 @@ BattlePresentationPlugin публикует проекции штатного б
 | Значения | `ValueObjects/{Vector,Angle,VelocityCalculation}.cs` |
 | Команды | `Commands/{MacroCommand,SetPropertyCommand}.cs` |
 | Кодогенерация | `Builders/*`, `Compilers/RoslynSourceCompiler.cs`, `Finders/CommandFinder.cs`, `Inspectors/InterfaceInspector.cs`, `Utilities/{GeneratedNames,CSharpTypeName}.cs`, `Registration/GeneratedStrategyRegistration.cs`, `Dependencies/Dependency.cs` |
-| Действия | `Strategies/{ActionCompositionStrategy,ActionConfigurationStrategy}.cs` и регистрации `…ActionComposition`, `…ContextActionComposition`, `…ActionConfigurations`, `…ContextCommand`, `…MacroCommand` |
+| Действия | `Strategies/{ActionCompositionStrategy,DirectoryActionConfigurationSource}.cs` и регистрации `…ActionComposition`, `…ContextActionComposition`, `…ActionConfigurations`, `…ContextCommand`, `…MacroCommand` |
 
 Тесты: `GameItemFactoryTests`, `GameItemStorageTests`, `BattleContextTests`, `CodeGeneratorTests`, `ActionCompositionTests`, `ContextActionCompositionTests`, `MacroCommandTest`, `VectorTest`, `AngleTest`.
 
@@ -298,7 +298,7 @@ HTTP-обработчики пакета `GameLobbyHost` получают `IGame
 
 GameSnapshotService координирует паузу, сохранение и остановку партии. Выбор формата отдельной партии остаётся за IGameSnapshotFormatWriter и IGameInputFacade. Версии разделов модулей описаны в [справочнике IoC](04-ioc-keys.md#версионные-разделы-снимка).
 
-FileSnapshotStore принимает третьим аргументом ISnapshotSetFormat для кодирования всего словаря документов. Два аргумента сохраняют прежний JSON через JsonSnapshotSetFormat. Передайте настроенное хранилище в BattleComposition.Create через snapshots или зарегистрируйте ISnapshotStore в модуле хоста. При замене формата нужен читатель предыдущего файла или перенос данных до запуска. Ошибка кодирования не заменяет прошлую версию файла. MemorySnapshotStore хранит отдельные документы без дополнительной сериализации словаря.
+FileSnapshotStore реализует ISnapshotReplacementStore.ReplaceAll для атомарной замены набора снимков. Третий аргумент конструктора задаёт ISnapshotSetFormat для кодирования всего словаря документов. Два аргумента сохраняют прежний JSON через JsonSnapshotSetFormat. Передайте настроенное хранилище в BattleComposition.Create через snapshots или зарегистрируйте ISnapshotStore в модуле хоста. При замене формата нужен читатель предыдущего файла или перенос данных до запуска. Ошибка кодирования не заменяет прошлую версию файла. MemorySnapshotStore хранит отдельные документы без дополнительной сериализации словаря.
 
 
 ## Граница между механиками и SpaceBattle.Lib
