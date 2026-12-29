@@ -9,8 +9,11 @@ public sealed class ApplicationProfile
     private readonly IReadOnlyDictionary<Provider, ActivationPlan> _plans;
     internal ActivationPlan Plan(Provider entry) => _plans[entry];
 
-    internal ApplicationProfile(Provider[] providers, IServiceActivator activator)
+    internal ILifetimePolicy Lifetimes { get; }
+
+    internal ApplicationProfile(Provider[] providers, IServiceActivator activator, ILifetimePolicy lifetimes)
     {
+        Lifetimes = lifetimes;
         _catalog = providers.ToLookup(p => (p.Contract, p.Version));
         foreach (var group in _catalog)
             if (group.Count() > 1 && (group.Any(p => !p.Multiple) || group.Distinct().Count() != group.Count()))
@@ -41,7 +44,7 @@ public sealed class ApplicationProfile
     {
         var path = string.Join(" -> ", parents.Append(item).Select(p => p.Module + "/" + p.Implementation.Name));
         if (parents.Contains(item)) throw new InvalidOperationException($"Dependency cycle {path}.");
-        if (parents.Length > 0 && !parents[^1].Lifetime.CanDependOn(item.Lifetime))
+        if (parents.Length > 0 && !Lifetimes.CanDependOn(parents[^1].Lifetime, item.Lifetime))
             throw new InvalidOperationException($"Captive dependency {path}.");
         if (item.Factory is not null) return;
         foreach (var parameter in item.Constructor.GetParameters())

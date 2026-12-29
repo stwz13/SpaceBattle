@@ -41,6 +41,6 @@ internal sealed class JournalApplication(Address address, string fingerprint, Ow
             access, metrics: scope.GetOptional<IMeasurements>()));
         var snapshots = new ModuleSnapshots(scope.Get<IApplication>(), scope.GetOptional<IStateCodec>());
         return new ManagementContext(instance, subject, snapshots, scope.GetOptional<ICheckpointCodec>() ??
-            new JsonCheckpoint(), access, Console.Out);
+            new JsonCheckpoint(), instance.Access, Console.Out);
     }
 }

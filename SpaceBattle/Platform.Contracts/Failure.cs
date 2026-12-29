@@ -24,9 +24,6 @@ public readonly record struct Failure(int Code) : IWireCode<Failure>
         [Internal] = nameof(Internal),
     };
 
-    public bool IsValid => Names.ContainsKey(this);
-    public bool RequiresQuarantine => this == Internal || this == Canceled;
-
     public static explicit operator Failure(int code) => new(code);
     public override string ToString() => Names.GetValueOrDefault(this) ?? Code.ToString();
 }

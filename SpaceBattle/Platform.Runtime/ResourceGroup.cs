@@ -7,7 +7,6 @@ public sealed class ResourceGroup : IAsyncDisposable
 
     public T Own<T>(T resource) where T : class
     {
-        ObjectDisposedException.ThrowIf(_resources.Closing, this);
         _resources.Own(resource);
         return resource;
     }

@@ -21,7 +21,7 @@ public sealed class SharedComposition(ResourceGroup lifetime, string data, strin
             foreach (var module in modules ?? []) builder.Add(module);
             var scope = resources.Own(await builder.Build().StartAsync());
             var commands = scope.GetAll<ISharedCommand>();
-            var policy = scope.GetOptional<IAccess>() ?? new LocalAccess();
+            var policy = AuthorizationProxy.From(scope);
             var active = modules is null
                 ? new EmptySession(default)
                 : await ApplicationLauncher.Start(scope.Get<IApplicationInstance>(), new WorkerAccess(workers), arguments, resources);
