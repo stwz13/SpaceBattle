@@ -14,7 +14,7 @@ internal static class JournalInvariants
         var request = entry.Request;
         if (request.Id == Guid.Empty || request.Expected < 0 || string.IsNullOrWhiteSpace(entry.Subject) ||
             string.IsNullOrWhiteSpace(request.Name) ||
-            entry.Result is { Error: { } error } && (!Enum.IsDefined(error) || entry.Result.Value != null))
+            entry.Result is { Error: { } error } && (!error.IsValid || entry.Result.Value != null))
             throw new InvalidDataException("Invalid journal entry.");
         try
         {
@@ -44,7 +44,7 @@ internal static class JournalInvariants
             if (entry.Result != null) last = entry.Result;
         }
 
-        if (journal.Quarantined && last?.Error is not (Failure.Internal or Failure.Canceled))
+        if (journal.Quarantined && last?.Error?.RequiresQuarantine != true)
             throw new InvalidDataException("Quarantine requires a failed operation.");
     }
 }

@@ -61,7 +61,7 @@ internal sealed class OperationExecutor
         catch (Exception error)
         {
             var failure = Error(error);
-            if (failure is Failure.Internal or Failure.Canceled) journal.Quarantined = true;
+            if (failure.RequiresQuarantine) journal.Quarantined = true;
             return new(request.Id, journal.Version, Error: failure);
         }
     }

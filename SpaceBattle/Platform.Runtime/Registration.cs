@@ -21,7 +21,7 @@ internal sealed class Registration(string module, List<Provider> providers) : IM
     private void Add(Type contract, Type implementation, Lifetime lifetime, int version, bool multiple, Func<object>? factory)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(version);
-        if (!Enum.IsDefined(lifetime)) throw new ArgumentOutOfRangeException(nameof(lifetime));
+        if (!lifetime.IsValid) throw new ArgumentOutOfRangeException(nameof(lifetime));
         providers.Add(new Provider(module, contract, implementation, lifetime, version, multiple, factory));
     }
 }

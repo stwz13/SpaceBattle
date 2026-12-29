@@ -71,7 +71,7 @@ public sealed class ProfileScope : IDisposable, IAsyncDisposable
     private void Validate(Lifetime next)
     {
         Check();
-        if ((int)next != (int)_lifetime + 1) throw new InvalidOperationException("Invalid scope order.");
+        if (!_lifetime.CanOpen(next)) throw new InvalidOperationException("Invalid scope order.");
     }
 
     private void Check()
