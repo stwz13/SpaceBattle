@@ -6,7 +6,7 @@ using Platform.Contracts;
 
 namespace Adapters.Execution;
 
-public sealed record Address(string Application, string Tenant, string Instance);
+public sealed record Address(string Application, string Tenant, string Instance) : IInstanceAddress;
 public sealed record Owner(string Node, long Generation);
 public sealed record Move(Guid Id, Owner Source, string Target, long Position, string Digest);
 public sealed record Message(string Subject, Request Request, string Fingerprint, Reply? Result = null, bool Delivered = false);

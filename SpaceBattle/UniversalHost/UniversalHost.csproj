@@ -6,6 +6,7 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../Adapters.Console/Adapters.Console.csproj" />
     <ProjectReference Include="../Platform.Loader/Platform.Loader.csproj" />
     <ProjectReference Include="../Platform.Runtime/Platform.Runtime.csproj" />
     <ProjectReference Include="../Adapters.Execution/Adapters.Execution.csproj" />

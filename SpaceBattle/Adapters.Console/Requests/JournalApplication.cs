@@ -3,7 +3,7 @@ using Platform.Contracts;
 using Platform.Runtime;
 
 /// <summary>Adapts a state model and its named operations to the host lifecycle.</summary>
-internal sealed class JournalApplication(Address address, Installation settings,
+internal sealed class JournalApplication(Address address, string fingerprint, Owner owner,
     string data, string subject, Func<ManagementContext, Task> ready)
 {
     public async Task<IRequestSession> StartAsync(ProfileScope scope, IWorkerHost host, string[] arguments)
@@ -37,7 +37,7 @@ internal sealed class JournalApplication(Address address, Installation settings,
     {
         var store = resources.Own(scope.Get<JournalStores>().Open(data));
         var access = scope.GetOptional<IAccess>() ?? new LocalAccess();
-        var instance = resources.Own(new Instance(scope, address, settings.Fingerprint(), settings.Owner, store,
+        var instance = resources.Own(new Instance(scope, address, fingerprint, owner, store,
             access, metrics: scope.GetOptional<IMeasurements>()));
         var snapshots = new ModuleSnapshots(scope.Get<IApplication>(), scope.GetOptional<IStateCodec>());
         return new ManagementContext(instance, subject, snapshots, scope.GetOptional<ICheckpointCodec>() ??
