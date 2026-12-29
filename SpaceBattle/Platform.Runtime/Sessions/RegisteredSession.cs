@@ -1,7 +1,8 @@
 using Platform.Contracts;
-using Platform.Runtime;
 
-internal sealed class RegisteredSession : IServerSession
+namespace Platform.Runtime;
+
+public sealed class RegisteredSession : IServerSession
 {
     private readonly IServerSession _session;
     private readonly ResourceGroup _resources;
@@ -17,6 +18,12 @@ internal sealed class RegisteredSession : IServerSession
         Stopping = session.Stopping;
         // The group caches completion and any failure. The host joins it on final disposal.
         _shutdown = Stopping.Register(() => { _ = _resources.DisposeAsync(); });
+    }
+
+    public T Capability<T>(string id) where T : class
+    {
+        Stopping.ThrowIfCancellationRequested();
+        return _session.Capability<T>(id);
     }
 
     public IInstanceMaintenance ForInstance(string id)

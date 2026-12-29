@@ -8,6 +8,6 @@ public sealed class TransferInstance : ISharedCommand
     {
         if (input.Id is not Guid id || id == Guid.Empty || string.IsNullOrWhiteSpace(input.Destination))
             throw new ArgumentException("Transfer requires Id and Destination.");
-        return new { Receipt = await instances.Maintenance(input).TransferAsync(id, input.Destination) };
+        return new { Receipt = await instances.Transfer(input).TransferAsync(id, input.Destination) };
     }
 }

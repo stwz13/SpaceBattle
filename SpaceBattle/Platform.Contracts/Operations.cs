@@ -1,6 +1,5 @@
 namespace Platform.Contracts;
 
-public enum Permission { Execute, View, Result, Manage, Export, Transfer }
 public sealed record Request(Guid Id, string Name, string Arguments, int Schema = 1, long? Expected = null);
 public sealed record Reply(Guid Id, long Version, string? Value = null, Failure? Error = null, bool Pending = false);
 public interface IEndpoint

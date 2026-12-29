@@ -21,10 +21,10 @@ public sealed class SharedComposition(ResourceGroup lifetime, string data, strin
             foreach (var module in modules ?? []) builder.Add(module);
             var scope = resources.Own(await builder.Build().StartAsync());
             var commands = scope.GetAll<ISharedCommand>();
-            var policy = scope.GetOptional<IAccess>() ?? new LocalAccess();
+            var policy = AuthorizationProxy.From(scope);
             var active = modules is null
                 ? new EmptySession(default)
-                : await StartSession(scope, resources, arguments);
+                : await ApplicationLauncher.Start(scope.Get<IApplicationInstance>(), new WorkerAccess(workers), arguments, resources);
             await _bindings.Open(name, active, resources);
             var session = lifetime.Own(new RegisteredSession(active, resources));
             var access = new InstanceAccess(session, Registry, subject, policy);
@@ -63,9 +63,8 @@ public sealed class SharedComposition(ResourceGroup lifetime, string data, strin
         var resources = new ResourceGroup();
         try
         {
-            var scope = resources.Own(await RequestProfile.Open(address, settings, modules, data, subject, access,
-                _ => Task.CompletedTask));
-            var session = resources.Own(await scope.Get<StartRequestSession>()(scope, access, []));
+            var session = await RequestProfile.Start(address, settings.Fingerprint(), settings.Owner,
+                modules, data, subject, access, _ => Task.CompletedTask, resources, []);
             await _bindings.Open(alias, session, resources);
             resources.Own(Registry.Publish(alias, address, session));
             return lifetime.Own(new RegisteredSession(session, resources));
@@ -77,11 +76,4 @@ public sealed class SharedComposition(ResourceGroup lifetime, string data, strin
         }
     }
 
-    private async Task<IServerSession> StartSession(ProfileScope scope, ResourceGroup resources, string[] arguments)
-    {
-        var app = scope.Get<IApplicationInstance>();
-        var session = await app.StartAsync(new WorkerAccess(workers), arguments);
-        // Process providers are already owned by their scope.
-        return ReferenceEquals(app, session) ? session : resources.Own(session);
-    }
 }

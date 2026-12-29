@@ -7,7 +7,7 @@ public sealed class SaveInstance : ISharedCommand
     public async Task<object> Execute(SharedRequest input, IInstanceAccess instances)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(input.Path);
-        await instances.Maintenance(input).SaveAsync(input.Path);
+        await instances.Snapshot(input).SaveAsync(input.Path);
         return new { Saved = true };
     }
 }

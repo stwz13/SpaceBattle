@@ -71,7 +71,7 @@ def send(config, subject, request):
     return reply
 
 
-for project in ['Platform.Contracts', 'Platform.Runtime', 'Platform.Loader', 'Adapters.Execution']:
+for project in ['Platform.Contracts', 'Platform.Runtime', 'Platform.Loader', 'Adapters.Execution', 'Adapters.Console']:
     shutil.copytree(root / project, work / project, ignore=shutil.ignore_patterns('obj', 'bin'))
 publish('UniversalHost')
 invalid = subprocess.run(['dotnet', str(host / 'UniversalHost.dll')], capture_output=True, text=True, timeout=30)

@@ -3,7 +3,9 @@ using Platform.Contracts;
 namespace Platform.Runtime;
 
 /// <summary>The host owns the pool and lends execution access for the session.</summary>
-public interface IApplicationInstance
+public interface IApplicationInstance : IApplicationInstance<IServerSession>;
+
+public interface IApplicationInstance<TSession> where TSession : IServerSession
 {
-    Task<IServerSession> StartAsync(IWorkerHost host, string[] arguments);
+    Task<TSession> StartAsync(IWorkerHost host, string[] arguments);
 }

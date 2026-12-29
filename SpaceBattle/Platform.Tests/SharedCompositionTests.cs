@@ -266,6 +266,21 @@ public sealed class SharedCompositionTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task Disposing_an_old_registration_twice_does_not_remove_its_replacement()
+    {
+        var registry = new InstanceRegistry();
+        var address = new Address("app", "tenant", "one");
+        await using var first = new NativeSession();
+        await using var second = new NativeSession();
+        var old = registry.Publish("one", address, first);
+        old.Dispose();
+        Assert.Throws<KeyNotFoundException>(() => registry.Control("one"));
+        using var current = registry.Publish("one", address, second);
+        old.Dispose();
+        Assert.Same(second.ForInstance("one"), registry.Control("one"));
+    }
+
     private sealed class NativeSession : IRequestSession
     {
         private readonly SessionStub _control = new();

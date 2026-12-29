@@ -9,14 +9,16 @@ internal sealed class OperationExecutor
     private readonly TimeSpan _executionTimeout;
     private readonly IOperationDeadline _deadline;
 
+    internal FailurePolicies Failures { get; }
     private readonly OperationCatalog _operations;
 
     public OperationExecutor(JournalAccess journalAccess, TimeSpan executionTimeout, OperationCatalog operations,
-        IEnumerable<IErrorMapper<Failure>> extensions, IOperationDeadline deadline)
+        IEnumerable<IErrorMapper<Failure>> extensions, IOperationDeadline deadline, FailurePolicies failures)
     {
         ArgumentNullException.ThrowIfNull(journalAccess);
         _operations = operations;
         _deadline = deadline;
+        Failures = failures;
         _errors = new ErrorChain<Failure>([
             new ErrorMapping<Rejection, Failure>(failure => failure.Reason),
             new ErrorMapping<JsonException, Failure>(_ => Failure.InvalidInput),
@@ -33,7 +35,11 @@ internal sealed class OperationExecutor
         new(_journalAccess.Address.Application, _journalAccess.Address.Instance, request.Id, subject, request.Schema, request.Expected, token);
     public IOperation Resolve(Request request) => _operations.Resolve(request);
     private readonly IErrorMapper<Failure> _errors;
-    public Failure Error(Exception error) => _errors.Map(error) ?? Failure.Internal;
+    public Failure Error(Exception error)
+    {
+        var failure = _errors.Map(error) ?? Failure.Internal;
+        return Failures.Supports(failure) ? failure : Failure.Internal;
+    }
 
     public Reply Apply(Journal journal, Message entry, bool replay)
     {
@@ -61,7 +67,7 @@ internal sealed class OperationExecutor
         catch (Exception error)
         {
             var failure = Error(error);
-            if (failure is Failure.Internal or Failure.Canceled) journal.Quarantined = true;
+            if (Failures.RequiresQuarantine(failure, request)) journal.Quarantined = true;
             return new(request.Id, journal.Version, Error: failure);
         }
     }

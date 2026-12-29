@@ -20,13 +20,18 @@ public sealed partial class ExecutionTests
         }
     }
 
+    public static TheoryData<Permission, bool> AccessCases => new()
+    {
+        { Permission.View, true },
+        { Permission.Execute, true },
+        { Permission.Result, true },
+        { Permission.Manage, false },
+        { Permission.Transfer, false },
+        { Permission.Export, false },
+    };
+
     [Theory]
-    [InlineData(Permission.View, true)]
-    [InlineData(Permission.Execute, true)]
-    [InlineData(Permission.Result, true)]
-    [InlineData(Permission.Manage, false)]
-    [InlineData(Permission.Transfer, false)]
-    [InlineData(Permission.Export, false)]
+    [MemberData(nameof(AccessCases))]
     public void Local_permissions_distinguish_operator_from_caller(Permission permission, bool allowed)
     {
         var access = new LocalAccess();
@@ -52,16 +57,21 @@ public sealed partial class ExecutionTests
 
     private static ClaimsIdentity User(string name) => new([new Claim(ClaimTypes.Name, name)], "test");
 
+    public static TheoryData<Failure?, bool, int> ResponseCases => new()
+    {
+        { null, false, 200 },
+        { null, true, 202 },
+        { Failure.Forbidden, false, 403 },
+        { Failure.Conflict, false, 409 },
+        { Failure.Overloaded, false, 429 },
+        { Failure.Internal, false, 500 },
+        { Failure.InvalidInput, false, 400 },
+        { Failure.UnknownCommand, false, 400 },
+        { Failure.Canceled, false, 400 },
+    };
+
     [Theory]
-    [InlineData(null, false, 200)]
-    [InlineData(null, true, 202)]
-    [InlineData(Failure.Forbidden, false, 403)]
-    [InlineData(Failure.Conflict, false, 409)]
-    [InlineData(Failure.Overloaded, false, 429)]
-    [InlineData(Failure.Internal, false, 500)]
-    [InlineData(Failure.InvalidInput, false, 400)]
-    [InlineData(Failure.UnknownCommand, false, 400)]
-    [InlineData(Failure.Canceled, false, 400)]
+    [MemberData(nameof(ResponseCases))]
     public async Task Http_preserves_result_and_correlation_id(Failure? error, bool pending, int status)
     {
         var request = Pay(1);

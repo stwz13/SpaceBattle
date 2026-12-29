@@ -53,7 +53,7 @@ public sealed class ProfileScope : IDisposable, IAsyncDisposable
 
     public ValueTask<ProfileScope> OpenInstanceAsync() => OpenAsync(Lifetime.Instance);
     public ValueTask<ProfileScope> OpenCallAsync() => OpenAsync(Lifetime.Call);
-    private ValueTask<ProfileScope> OpenAsync(Lifetime next)
+    public ValueTask<ProfileScope> OpenAsync(Lifetime next)
     {
         Validate(next);
         return CreateAsync(_profile, next, this);
@@ -62,7 +62,7 @@ public sealed class ProfileScope : IDisposable, IAsyncDisposable
     public ProfileScope OpenInstance() => Open(Lifetime.Instance);
     public ProfileScope OpenCall() => Open(Lifetime.Call);
 
-    private ProfileScope Open(Lifetime next)
+    public ProfileScope Open(Lifetime next)
     {
         Validate(next);
         return Create(_profile, next, this);
@@ -71,12 +71,12 @@ public sealed class ProfileScope : IDisposable, IAsyncDisposable
     private void Validate(Lifetime next)
     {
         Check();
-        if ((int)next != (int)_lifetime + 1) throw new InvalidOperationException("Invalid scope order.");
+        if (!_profile.Lifetimes.CanOpen(_lifetime, next)) throw new InvalidOperationException("Invalid scope order.");
     }
 
     private void Check()
     {
-        ObjectDisposedException.ThrowIf(_resources.Closing, this);
+        _resources.Check(this);
         _parent?.Check();
     }
 
