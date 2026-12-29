@@ -54,6 +54,27 @@ public sealed class RegisteredPolicyTests
     }
 
     [Fact]
+    public async Task Unknown_failure_is_normalized_on_execution_and_rejected_in_a_quarantined_snapshot()
+    {
+        await using var root = await new ProfileBuilder().Add(new ExecutionModule()).Add(new BookingModule())
+            .Build().StartAsync();
+        var unknown = new Failure(999);
+        var operations = Assert.IsType<Dictionary<string, IOperation>>(root.Get<IApplication>().Operations);
+        operations.Add("Fault", new Operation<Schedule, string>((_, _, _) => true,
+            (_, _, _, _) => throw new Rejection(unknown)));
+        await using var api = new Instance(root, new Address("booking", "demo", "one"), "v2",
+            new Owner("a", 1), new MemoryStore(), new LocalAccess(), false);
+        var request = new Request(Guid.NewGuid(), "Fault", Wire.Write("A"));
+        Assert.Equal(Failure.Internal, (await api.Invoke("alice", request)).Error);
+        var snapshot = api.Export("operator");
+        Assert.True(snapshot.Quarantined);
+        var entry = Assert.Single(snapshot.Entries);
+        snapshot.Entries[0] = entry with { Result = entry.Result! with { Error = unknown } };
+        Assert.Throws<InvalidDataException>(() => api.ValidateSnapshot("operator", snapshot));
+        Assert.Equal(Failure.Internal, Assert.Single(api.Export("operator").Entries).Result!.Error);
+    }
+
+    [Fact]
     public async Task Profile_policies_guard_export_and_validate_quarantine_after_restart()
     {
         await using var root = await new ProfileBuilder().Add(new ExecutionModule()).Add(new BookingModule())

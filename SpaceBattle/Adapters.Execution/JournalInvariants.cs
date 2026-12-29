@@ -44,7 +44,7 @@ internal static class JournalInvariants
             if (entry.Result != null) last = entry;
         }
 
-        if (journal.Quarantined && (last?.Result?.Error is not { } reason || !failures.RequiresQuarantine(reason, last.Request)))
+        if (journal.Quarantined && (last?.Result!.Error is not { } reason || !failures.RequiresQuarantine(reason, last.Request)))
             throw new InvalidDataException("Quarantine requires a failed operation.");
     }
 }
