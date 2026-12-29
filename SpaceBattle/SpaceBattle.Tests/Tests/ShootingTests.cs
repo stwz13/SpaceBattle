@@ -1,28 +1,23 @@
 using App;
-using App.Scopes;
 using Moq;
 using SpaceBattle.Lib;
 
 namespace SpaceBattle.Tests;
 
-public class ShootingTests
+public class ShootingTests : BattlePluginTest
 {
     private readonly IGameItemStorage _storage = new GameItemStorage();
 
     public ShootingTests()
     {
-        new InitCommand().Execute();
-        SetScope(Ioc.Resolve<object>("IoC.Scope.Create"));
         new RegisterIoCDependencyExceptionFactory().Execute();
         new RegisterIoCDependencyGameItemFactory().Execute();
-        new RegisterIoCDependencyComputedVelocity().Execute();
-        new RegisterIoCDependencyProjectileFactory().Execute();
         new RegisterIoCDependencyGameItemStorage(_storage).Execute();
         new RegisterIoCDependencyCodeGeneration().Execute();
-        new RegisterIoCDependencyGeneratedStrategies(typeof(ShootCommand).Assembly, ShootingDependencies.All).Execute();
         new RegisterIoCDependencyMacroCommand().Execute();
         new RegisterIoCDependencyActionComposition().Execute();
         new RegisterIoCDependencyActionConfigurations(Path.Combine(AppContext.BaseDirectory, "Config")).Execute();
+        BattleTestPlugins.Install();
     }
 
     private static void SetScope(object scope) =>
@@ -45,6 +40,7 @@ public class ShootingTests
     private static IGameItem Ship(int ammo = 2) => new GameItemFactory().Create(new Dictionary<string, object>
     {
         ["Position"] = new Vector(12, 5),
+        ["Owner"] = "player",
         ["Direction"] = new Angle(0),
         ["ProjectileSpeed"] = 10,
         ["ProjectileDamage"] = 25,
@@ -78,7 +74,8 @@ public class ShootingTests
 
         var projectile = Assert.Single(_storage.GetSnapshot());
         var id = Assert.IsType<string>(projectile.GetProperty("Id"));
-        Assert.True(Guid.TryParseExact(id, "N", out _));
+        Assert.Equal("00000000000000010000000000000001", id);
+        Assert.Equal("player", projectile.GetProperty("Owner"));
         Assert.Same(projectile, _storage.Get(id));
         Assert.Equal(new Vector(12, 5), projectile.GetProperty("Position"));
         Assert.Equal(new Angle(direction), projectile.GetProperty("Direction"));
@@ -209,6 +206,7 @@ public class ShootingTests
     {
         var ship = Ship();
         var storage = new Mock<IGameItemStorage>(MockBehavior.Strict);
+        storage.Setup(value => value.GetSnapshot()).Returns(Array.Empty<IGameItem>());
         storage.Setup(value => value.Add(It.IsAny<string>(), It.IsAny<IGameItem>()))
             .Throws(new InvalidOperationException("Storage failed."));
         var action = Shooting(ship);

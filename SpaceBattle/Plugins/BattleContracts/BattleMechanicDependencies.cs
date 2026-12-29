@@ -19,5 +19,4 @@ public static class BattleMechanicDependencies
     public const string Draw = "World.Battle.Draw";
     public const string ProjectileLifecycle = "World.State.ProjectileLifecycle";
     public const string Ships = "World.State.ShipClassifier";
-    public const string CollisionDetector = "World.State.ProjectileCollisionDetector";
 }

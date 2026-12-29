@@ -210,8 +210,8 @@ await app.Stop();
 ## 5. Команда над двумя предметами (по образцу дозаправки / урона)
 
 1. Два интерфейса (`IXxxTarget`, `IXxxSource`), команда `XxxCommand(target, source)`.
-2. Адаптеры: `RegisterIoCDependencyGeneratedStrategiesWithAdapters([asm], [typeof(IXxxTarget), typeof(IXxxSource)], deps)`.
-3. `RegisterIoCDependencyXxxContextCommand(depKey, targetRole, sourceRole)` по образцу `RegisterIoCDependencyRefuelContextCommand`.
+2. В `IGamePlugin.Configure` объявите адаптеры ролей через `RegisterGeneratedAdapters`.
+3. Вызовите `RegisterCommand`. Получите предметы из `ICommandContext` и соберите команду по примеру `RefuelPlugin`.
 4. `Config/Xxx.config` = `Context.Xxx`, вызов — `Commands.ContextAction`.
 
 Для собственной команды достаточно создать регистрацию в пакете и выполнить её в нужной области IoC после подключения адаптеров.

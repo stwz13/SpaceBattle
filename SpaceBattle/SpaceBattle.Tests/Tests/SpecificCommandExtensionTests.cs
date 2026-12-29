@@ -1,23 +1,20 @@
 using App;
-using App.Scopes;
 using Moq;
 using SpaceBattle.Lib;
 using SpaceBattle.Tests.VelocityExtensions;
 
 namespace SpaceBattle.Tests;
 
-public class SpecificCommandExtensionTests
+public class SpecificCommandExtensionTests : BattlePluginTest
 {
     public SpecificCommandExtensionTests()
     {
-        new InitCommand().Execute();
-        SetScope(Ioc.Resolve<object>("IoC.Scope.Create"));
         new RegisterIoCDependencyCodeGeneration().Execute();
         new RegisterIoCDependencyGeneratedStrategiesWithAdapters([typeof(CapturePairVelocityCommand).Assembly],
             [typeof(IVelocitySnapshot)],
             [new Dependency(typeof(IVelocitySnapshot), nameof(IVelocitySnapshot.Velocity),
-                ComputedVelocityDependencies.Velocity)]).Execute();
-        new RegisterIoCDependencyComputedVelocity().Execute();
+                BattleTestPlugins.MovementVelocity)]).Execute();
+        BattleTestPlugins.InstallMovement();
         new RegisterIoCDependencyMacroCommand().Execute();
         new RegisterIoCDependencyContextActionComposition().Execute();
         Register("Context.CapturePair", args =>
@@ -86,7 +83,7 @@ public class SpecificCommandExtensionTests
         SetScope(Ioc.Resolve<object>("IoC.Scope.Create"));
         try
         {
-            Register(ComputedVelocityDependencies.Velocity, args =>
+            Register(BattleTestPlugins.MovementVelocity, args =>
             {
                 received.Add(args[0]);
                 return new Vector(8, 9);

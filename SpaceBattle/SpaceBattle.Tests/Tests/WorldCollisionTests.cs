@@ -1,5 +1,4 @@
 using App;
-using App.Scopes;
 using Moq;
 using SpaceBattle.Lib;
 using SpaceBattle.Plugins;
@@ -8,14 +7,13 @@ using LibCommand = Platform.Runtime.ICommand;
 
 namespace SpaceBattle.Tests;
 
-public sealed class WorldCollisionTests
+public sealed class WorldCollisionTests : BattlePluginTest
 {
     private readonly GameScope _scope;
     private readonly GameItemStorage _storage = new();
 
     public WorldCollisionTests()
     {
-        new InitCommand().Execute();
         _scope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Create"));
     }
 
@@ -23,14 +21,8 @@ public sealed class WorldCollisionTests
     public void Configured_Tick_Applies_Hit_On_A_Crossing_And_Does_Not_Replay_The_Path()
     {
         using var scope = _scope.Enter();
-        Configure();
-        new RegisterIoCDependencyContextActionComposition().Execute();
         new RegisterIoCDependencyCodeGeneration().Execute();
-        new RegisterIoCDependencyGeneratedStrategiesWithAdapters([typeof(DestroyIfDeadCommand).Assembly],
-            [typeof(IDamageTarget), typeof(IDamageSource)], []).Execute();
-        new RegisterIoCDependencyDamageContextCommand("Context.ApplyDamage", "Target", "Source").Execute();
-        new RegisterIoCDependencyContextCommand("Context.DestroyIfDead",
-            GeneratedNames.CommandDependency(typeof(DestroyIfDeadCommand)), "Target").Execute();
+        Configure(applyDamage: true);
         var ship = AddItem("ship", "target", 5, 0);
         ship.SetProperty("Health", 10);
         ship.SetProperty("Destroyed", false);
@@ -220,7 +212,7 @@ public sealed class WorldCollisionTests
         Assert.Throws<InvalidOperationException>(() => segments.Record(item, start, end));
     }
 
-    private void Configure(IProjectileCollisionDetector? detector = null, GameScope? game = null)
+    private void Configure(IProjectileCollisionDetector? detector = null, GameScope? game = null, bool applyDamage = false)
     {
         new RegisterIoCDependencyGameWorld(new GameWorld("battle", _storage)).Execute();
         new RegisterIoCDependencyMacroCommand().Execute();
@@ -228,24 +220,22 @@ public sealed class WorldCollisionTests
         new RegisterIoCDependencyGameTicks(
             () => Ioc.Resolve<string[]>("Tick.Config").Where(phase => phase == WorldCollisionDependencies.Check).ToArray(),
             () => [_storage.GetSnapshot()]).Execute();
-        InstallCollisionPlugins(game ?? _scope, registration => RegisterHits(registration, detector));
+        InstallCollisionPlugins(game ?? _scope, registration => RegisterHits(registration, detector, applyDamage), applyDamage);
     }
 
-    private static void InstallCollisionPlugins(GameScope scope, Action<IGamePluginRegistration> configureFrame)
+    private static void InstallCollisionPlugins(GameScope scope, Action<IGamePluginRegistration> configureFrame, bool applyDamage = false)
     {
         var package = GamePluginPackage.Prepare("collision-test", [new SingleStepPathsPlugin(), new CollisionPlugin(),
+            .. (applyDamage ? new IGamePlugin[] { new DamagePlugin() } : []),
             new GameMechanic(registration =>
             {
                 registration.RegisterMacro(BattleMechanicDependencies.CollisionsMacro);
                 configureFrame(registration);
             })]);
-        var plugins = ExtensionDependencyBranchTests.CreateLib(typeof(GameScope).Assembly, "GamePluginScope", [scope]);
-        var restore = plugins.GetType().GetMethod("Restore")!
-            .CreateDelegate<Action<GamePluginPackage[], GameRulePlan?, bool>>(plugins);
-        restore([package], null, false);
+        BattleTestPlugins.Restore(scope, package);
     }
 
-    private static void RegisterHits(IGamePluginRegistration registration, IProjectileCollisionDetector? detector)
+    private static void RegisterHits(IGamePluginRegistration registration, IProjectileCollisionDetector? detector, bool applyDamage)
     {
         var ships = new Mock<IBattleShipClassifier>();
         ships.Setup(value => value.IsShip(It.IsAny<IGameItem>()))
@@ -254,8 +244,11 @@ public sealed class WorldCollisionTests
         projectiles.Setup(value => value.IsFlying(It.IsAny<IGameItem>()))
             .Returns((IGameItem item) => item.GetProperty("Role") is "source" or "both");
         Func<IGameItem, IGameItem, LibCommand> hit = (source, target) =>
-            Ioc.Resolve<LibCommand>(CommandContextDependencies.Action, "Hit", new CommandContext(
-                new Dictionary<string, IGameItem> { ["Target"] = target, ["Source"] = source }));
+            {
+                var context = new CommandContext(new Dictionary<string, IGameItem> { ["Target"] = target, ["Source"] = source });
+                return applyDamage ? Ioc.Resolve<LibCommand>("Context.Hit", context)
+                    : Ioc.Resolve<LibCommand>(CommandContextDependencies.Action, "Hit", context);
+            };
         registration.RegisterMacroStep(BattleMechanicDependencies.CollisionFrameMacro, "Plugins.Test.ApplyHit",
             (services, args) => Assert.IsAssignableFrom<LibCommand>(ExtensionDependencyBranchTests.CreateLib(
                 typeof(ProjectileLifetimeFactory).Assembly, "CheckProjectileHitsCommand",

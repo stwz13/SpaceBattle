@@ -1,6 +1,5 @@
 using Moq;
 using SpaceBattle.Lib;
-using Command = Platform.Runtime.ICommand;
 
 namespace SpaceBattle.Tests;
 
@@ -22,7 +21,6 @@ public sealed class BattleBoundaryCoverageTests
         Assert.Throws<ArgumentNullException>("moving", () => new MoveCommand(null!));
         Assert.Throws<ArgumentNullException>("target", () => new RefuelCommand(null!, Mock.Of<IRefuelSource>()));
         Assert.Throws<ArgumentNullException>("source", () => new RefuelCommand(Mock.Of<IRefuelTarget>(), null!));
-        Assert.Throws<ArgumentNullException>("index", () => new CollisionCommand((ICollisionIndex)null!, () => new Vector(0, 0), Mock.Of<Command>()));
         ExtensionDependencyBranchTests.VerifyGuards(typeof(StartingFleetPlanner).Assembly, "CreateStartingFleetsCommand",
             [Mock.Of<IItemCreator>(), Array.Empty<StartingFleetItem>()], "creator", "items");
     }

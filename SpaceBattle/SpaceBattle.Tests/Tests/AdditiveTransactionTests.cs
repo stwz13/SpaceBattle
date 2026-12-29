@@ -65,6 +65,7 @@ public sealed class AdditiveTransactionTests
         var game = fixture.Runtime.Start("match");
         await game.Execute(() =>
         {
+            BattleTestPlugins.InstallInManagedGame();
             RegisterRules(("Atomic", [Key<BurnFuelCommand>(), Key<MoveCommand>()]));
             EnableTransactions();
             var ship = new GameItem(new Dictionary<string, object>
@@ -92,11 +93,12 @@ public sealed class AdditiveTransactionTests
         Configure(fixture);
         await fixture.Runtime.Start("match").Execute(() =>
         {
+            BattleTestPlugins.InstallInManagedGame();
             RegisterRules(("Atomic", [Key<ShootCommand>(), Failure]), ("Shoot", [Key<ShootCommand>()]));
             EnableTransactions(new ProjectileInsertionEffect());
             var ship = new GameItem(new Dictionary<string, object>
             {
-                ["Ammo"] = 2, ["Position"] = new Vector(0, 0), ["Direction"] = new Angle(0),
+                ["Id"] = "ship", ["Ammo"] = 2, ["Position"] = new Vector(0, 0), ["Direction"] = new Angle(0),
                 ["ProjectileSpeed"] = 3, ["ProjectileDamage"] = 1
             });
             var storage = Context().Storage;
@@ -119,6 +121,7 @@ public sealed class AdditiveTransactionTests
         Configure(fixture);
         await fixture.Runtime.Start("match").Execute(() =>
         {
+            BattleTestPlugins.InstallInManagedGame();
             RegisterRules(("Atomic", ["Context.Refuel", Failure]), ("Refuel", ["Context.Refuel"]));
             EnableTransactions();
             var target = new GameItem(new Dictionary<string, object> { ["Fuel"] = 5 });
@@ -225,6 +228,7 @@ public sealed class AdditiveTransactionTests
         var game = fixture.Runtime.Start("match");
         await game.Execute(() =>
         {
+            BattleTestPlugins.InstallInManagedGame();
             RegisterRules(("Outer", [Key<BurnFuelCommand>(), nested]), ("Inner", [Failure]));
             EnableTransactions(effect);
             var ship = new GameItem(new Dictionary<string, object> { ["Fuel"] = 10, ["FuelConsumption"] = 3 });
@@ -255,6 +259,7 @@ public sealed class AdditiveTransactionTests
 
         await fixture.Runtime.Start("match").Execute(() =>
         {
+            BattleTestPlugins.InstallInManagedGame();
             RegisterRules(("Outer", [nested, Failure]), ("Inner", [Key<BurnFuelCommand>()]));
             EnableTransactions();
             var ship = new GameItem(new Dictionary<string, object> { ["Fuel"] = 10, ["FuelConsumption"] = 3 });
@@ -274,6 +279,7 @@ public sealed class AdditiveTransactionTests
         Configure(fixture);
         await fixture.Runtime.Start("match").Execute(() =>
         {
+            BattleTestPlugins.InstallInManagedGame();
             RegisterRules(("Hit", ["Context.ApplyDamage", "Context.DestroyIfDead"]));
             EnableTransactions();
             var ship = new GameItem(new Dictionary<string, object> { ["Health"] = 3, ["Destroyed"] = false });
@@ -290,14 +296,6 @@ public sealed class AdditiveTransactionTests
     {
         using var scope = fixture.Scope.Enter();
         new RegisterIoCDependencyCodeGeneration().Execute();
-        new RegisterIoCDependencyComputedVelocity().Execute();
-        new RegisterIoCDependencyProjectileFactory().Execute();
-        new RegisterIoCDependencyGeneratedStrategiesWithAdapters([typeof(MoveCommand).Assembly, typeof(ShootCommand).Assembly, typeof(DestroyIfDeadCommand).Assembly],
-            [typeof(IRefuelTarget), typeof(IRefuelSource), typeof(IDamageTarget), typeof(IDamageSource)],
-            ShootingDependencies.All).Execute();
-        new RegisterIoCDependencyRefuelContextCommand("Context.Refuel", "Target", "Source").Execute();
-        new RegisterIoCDependencyDamageContextCommand("Context.ApplyDamage", "Target", "Source").Execute();
-        new RegisterIoCDependencyContextCommand("Context.DestroyIfDead", Key<DestroyIfDeadCommand>(), "Target").Execute();
         new RegisterIoCDependencyMacroCommand().Execute();
         new RegisterIoCDependencyActionComposition().Execute();
         new RegisterIoCDependencyContextActionComposition().Execute();
@@ -347,11 +345,12 @@ public sealed class AdditiveTransactionTests
         Configure(fixture);
         await fixture.Runtime.Start("match").Execute(() =>
         {
+            BattleTestPlugins.InstallInManagedGame();
             RegisterRules(("Shoot", [Key<ShootCommand>()]));
             EnableTransactions();
             var ship = new FailingAmmoItem(new GameItem(new Dictionary<string, object>
             {
-                ["Ammo"] = 2, ["Position"] = new Vector(0, 0), ["Direction"] = new Angle(0),
+                ["Id"] = "ship", ["Ammo"] = 2, ["Position"] = new Vector(0, 0), ["Direction"] = new Angle(0),
                 ["ProjectileSpeed"] = 3, ["ProjectileDamage"] = 1
             }));
             var storage = Context().Storage;

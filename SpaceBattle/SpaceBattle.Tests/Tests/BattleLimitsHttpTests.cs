@@ -52,7 +52,7 @@ public sealed class BattleLimitsHttpTests
             Tick();
             Assert.DoesNotContain(Items().GetSnapshot(), IsProjectile);
             CurrentBattleTestConfiguration.AdvanceRounds(14);
-            Assert.False(BattleState.ReadProgress()!.IsFinished);
+            Assert.False(App.Ioc.Resolve<Func<BattleProgress?>>(BattleServices.CurrentProgress.Key)()!.IsFinished);
             clock.Advance(1);
             Tick();
         }).WaitAsync(Timeout);

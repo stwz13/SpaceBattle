@@ -29,7 +29,7 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 | `Factories.GameWorld` | – | `IGameWorldFactory` в области сервера | `RegisterIoCDependencyGameWorldFactory` |
 | `Contexts.GameWorld` | – | `IGameWorld` в области партии | `RegisterIoCDependencyGameWorld` |
 | `Storages.GameItem` | – | `IGameItemStorage` (текущей игры) | `…GameItemStorage(storage)`, `…BattleContext` |
-| `Properties.ComputedVelocity` | `IGameItem` | `Vector` | `…ComputedVelocity` |
+| `Plugins.Movement.Velocity` | `IGameItem` | `Vector` | `MovementPlugin` |
 | `Factories.Projectile` | – | `IProjectileFactory` | `…ProjectileFactory` (стрельба) |
 
 ## C. Кодогенерация
@@ -71,12 +71,10 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 
 | Ключ | Аргументы | Результат |
 |---|---|---|
-| `Collisions.<путь>` | – | `ICollisionIndex`; файловая регистрация лениво создаёт `CollisionTree`. Путь — к `*.collisions` без расширения, разделители → `.` (например `Collisions.Ship-Ship.0-0`) |
-| `Commands.Collision` | `string treeKey, IGameItem a, IGameItem b, Platform.Runtime.ICommand onCollision` | `CollisionCommand` |
 | `Plugins.Collisions.PairDetector` | – | `ICollisionPairDetector` для двух объектов и их путей |
 | `Plugins.Collisions.FrameDetector` | – | `IFrameCollisionDetector` для отбора кандидатов и контактов кадра |
 
-Файловые ключи `Collisions.*` и `Commands.Collision` регистрирует `…Collisions(directory)`. Детекторы для кадра и пары регистрирует `CollisionPlugin`.
+Детекторы для кадра и пары регистрирует `CollisionPlugin`.
 
 ## F. Игра, сообщения, маршрутизация, сервер
 
