@@ -37,7 +37,7 @@
 | Лобби и применение согласованных правил | В HTTP DI можно подставить фабрику `Func<string, IEnumerable<string>, IGameRulesRoom>`, `IGameRuleValidation` или `IGameRuleInstallation`. Штатный каталог передаёт объектные параметры зарегистрированному `IGameObjectRuleSchema`. |
 | Планирование стартовых флотилий | Зарегистрируйте `IStartingFleetPlanner` в HTTP DI. Планировщик проверяет выбор и состав, описывает свойства для снимка и возвращает объекты для создания при старте. Штатный планировщик читает каталог `GameRules:FleetCatalog` и использует тот же список `Server:BattleShipKinds`, что и штатная симуляция. |
 | Прогресс и итог боя | Игровой пакет публикует функцию чтения результата в скоупе партии. `BattlePresentationPlugin` читает `BattleMechanicDependencies.Outcome` и регистрирует HTTP-проекцию через `GameProjections.Result`. |
-| Индекс столкновений | Зарегистрируйте `ICollisionIndex` под ключом, указанным при сборке команды столкновения. Штатный `CollisionTree` реализует тот же контракт. |
+| Проверка столкновений | Подготовьте каталог форм для `CollisionPlugin` или предоставьте детектор по контракту `ICollisionPairDetector` либо `IFrameCollisionDetector`. |
 | Разбор ответа программы игрока | Зарегистрируйте `IProgramOrderReader` в HTTP DI. Сервис сначала проверяет лимит UTF-8, затем вызывает читатель. Читатель возвращает приказ или `null` и сообщает о неправильном ответе через `PlayerProgramException`. |
 
 Описание вида и схемы снимка, регистрация ролей, а также работа с форматами разобраны в [описаниях видов](11-item-kind-definitions.md), [расширениях правил](15-game-rule-extensions.md) и [документации фасада](18-game-input-facade.md).

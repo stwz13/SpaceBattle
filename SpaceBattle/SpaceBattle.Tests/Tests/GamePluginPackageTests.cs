@@ -7,7 +7,7 @@ public sealed class GamePluginPackageTests
     [Theory]
     [InlineData(GameTickDependencies.Step)]
     [InlineData(GameTickDependencies.Create)]
-    [InlineData(WorldCollisionDependencies.MovementSegments)]
+    [InlineData("World.State.Test")]
     [InlineData("IoC.Register")]
     public void Runtime_Infrastructure_Cannot_Be_Replaced_As_A_Game_Command(string key)
     {

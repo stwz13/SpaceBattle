@@ -35,21 +35,20 @@ public sealed class BattlePluginContractTests
     }
 
     [Fact]
-    public void Without_An_Index_Only_Pairs_With_Movement_Are_Checked()
+    public void Frame_Detector_Skips_Pairs_That_Are_Both_Stationary()
     {
         var target = new TestGameItem();
         target.SetProperty("Position", new Vector(1, 0));
         var still = new TestGameItem();
-        still.SetProperty("Position", new Vector(0, 0));
+        still.SetProperty("Position", new Vector(1, 0));
         var moving = new TestGameItem();
         var frame = new WorldCollisionFrame([target, still, moving], new Dictionary<IGameItem, MovementSegment>
         {
             [moving] = new(new Vector(0, 0), new Vector(1, 0))
         });
-        var checkedSources = new List<IGameItem>();
-        new CheckWorldCollisionsCommand(frame, item => item == target, item => item != target,
-            (_, source, _) => new CallbackCommand(() => checkedSources.Add(source)), null).Execute();
-        Assert.Same(moving, Assert.Single(checkedSources));
+        var detector = new IndexedFrameCollisionDetector(new SegmentProjectileCollisionDetector());
+        var contacts = detector.FindContacts(frame, item => item != target, item => item == target, (_, _) => true);
+        Assert.Same(moving, Assert.Single(contacts).Source);
     }
 
     [Fact]

@@ -58,8 +58,8 @@ public sealed class MeteorsPlugin : IVersionedGamePlugin
         var settings = MeteorRule.Read(services.Resolve<JsonElement>(GamePluginRule.SettingsKey(Parameter)), region);
         var policy = new MeteorSpawnPolicy(settings.Speed, settings.MaxActive, region);
         var objects = new MeteorObjects(policy, services.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage),
-            (id, properties) => services.Resolve<IGameItem>(ItemDependencies.Create, Meteor.Kind, id, properties))
-        { NextId = services.Resolve<IGameObjectIds>(Ids.Key).Next };
+            (id, properties) => services.Resolve<IGameItem>(ItemDependencies.Create, Meteor.Kind, id, properties),
+            services.Resolve<IGameObjectIds>(Ids.Key).Next);
         var motion = new MeteorMotion(region,
             (item, position) => services.Resolve<ICommand>(PositionSetter, item, position).Execute())
         {

@@ -17,15 +17,15 @@ public sealed class ProgramMapperCompatibilityTests
             Assert.Equal("FleetOrder", new JsonMessageParser().Parse(text).Command);
             return (Guid?)null;
         });
-        var adapter = new ReceiptPlayerProgramGame(Mock.Of<IPlayerProgramGame>(), _ => receiver.Object,
-            new FleetProgramOrderMapper());
+        var adapter = new PlayerProgramGame(Mock.Of<IProgramTurnReader>(),
+            new ProgramOrderSender(_ => receiver.Object, new FleetProgramOrderMapper()));
         Assert.Throws<ArgumentNullException>(() => new ProgramOrderSender(_ => receiver.Object, null!));
         Assert.Null(adapter.SendOrderWithReceipt(Player, Order));
         receiver.Verify(r => r.ReceiveWithReceipt(It.IsAny<string>()), Times.Once);
     }
 
     [Fact]
-    public async Task Configured_Receipt_Adapter_Uses_The_Same_Mapper_Even_Without_Receipt_Support()
+    public async Task Compatibility_Adapter_Preserves_The_Program_Game_Contract()
     {
         var reader = new Mock<IPlayerProgramGame>(MockBehavior.Strict);
         var turn = new ProgramTurn(Player.GameId, Player.PlayerId);

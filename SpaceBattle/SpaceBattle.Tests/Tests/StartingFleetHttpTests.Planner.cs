@@ -14,9 +14,6 @@ public sealed partial class StartingFleetHttpTests
     {
         var planner = new Mock<IStartingFleetPlanner>(MockBehavior.Strict);
         planner.Setup(value => value.Validate(It.Is<JsonElement>(input => input.ValueKind == JsonValueKind.True)));
-        planner.Setup(value => value.ValidateRoster(It.IsAny<JsonElement>(), It.IsAny<IReadOnlyList<string>>()));
-        planner.Setup(value => value.Schemas(It.IsAny<JsonElement>()))
-            .Returns(new[] { KeyValuePair.Create<string, IEnumerable<string>>("Ship", ["Owner", "Fuel"]) });
         planner.Setup(value => value.Build(It.Is<JsonElement>(input => input.ValueKind == JsonValueKind.True),
                 It.Is<IReadOnlyList<string>>(participants => participants.SequenceEqual(new[] { "p1", "p2" })), It.IsAny<IValueCodec>()))
             .Returns(new[]

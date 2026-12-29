@@ -1,5 +1,4 @@
 using App;
-using App.Scopes;
 using Moq;
 using SpaceBattle.Lib;
 using SpaceBattle.Tests.Extensions;
@@ -8,13 +7,12 @@ using SpaceBattle.Tests.VelocityExtensions;
 
 namespace SpaceBattle.Tests;
 
-public class GameItemFactoryRegistrationTests
+public class GameItemFactoryRegistrationTests : BattlePluginTest
 {
     public GameItemFactoryRegistrationTests()
     {
-        new InitCommand().Execute();
-        SetScope(Ioc.Resolve<object>("IoC.Scope.Create"));
         new RegisterIoCDependencyGameItemFactory().Execute();
+        new RegisterIoCDependencyCodeGeneration().Execute();
     }
 
     private static void SetScope(object scope) =>
@@ -25,7 +23,6 @@ public class GameItemFactoryRegistrationTests
 
     private static void Generate(params Dependency[] dependencies)
     {
-        new RegisterIoCDependencyCodeGeneration().Execute();
         new RegisterIoCDependencyGeneratedStrategies(typeof(CreateGameItemCommand).Assembly,
             dependencies.Prepend(new Dependency(typeof(IGameItemCreation), nameof(IGameItemCreation.Factory),
                 GameItemFactoryDependencies.Factory))).Execute();
@@ -79,9 +76,9 @@ public class GameItemFactoryRegistrationTests
     [Fact]
     public void Created_Items_Support_Computed_Properties_Without_Storing_Them()
     {
-        new RegisterIoCDependencyComputedVelocity().Execute();
+        BattleTestPlugins.InstallMovement();
         Generate(new Dependency(typeof(IVelocitySnapshot), nameof(IVelocitySnapshot.Velocity),
-            ComputedVelocityDependencies.Velocity));
+            BattleTestPlugins.MovementVelocity));
         var item = Factory().Create(new Dictionary<string, object> { ["Speed"] = 10, ["Direction"] = new Angle(1) });
 
         Ioc.Resolve<global::Platform.Runtime.ICommand>(GeneratedNames.CommandDependency(typeof(CaptureVelocityCommand)), item).Execute();

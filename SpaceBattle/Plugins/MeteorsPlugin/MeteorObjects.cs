@@ -3,13 +3,13 @@ using SpaceBattle.Lib;
 namespace SpaceBattle.Meteors;
 
 internal sealed class MeteorObjects(MeteorSpawnPolicy policy, IGameItemStorage storage,
-    Action<string, IReadOnlyDictionary<string, object>> create) : IMeteorObjects
+    Action<string, IReadOnlyDictionary<string, object>> create, Func<string> nextId) : IMeteorObjects
 {
-    public Func<string> NextId { private get; init; } = () => Guid.NewGuid().ToString("N");
-
     private readonly MeteorSpawnPolicy _policy = policy ?? throw new ArgumentNullException(nameof(policy));
     private readonly IGameItemStorage _storage = storage ?? throw new ArgumentNullException(nameof(storage));
     private readonly Action<string, IReadOnlyDictionary<string, object>> _create = create ?? throw new ArgumentNullException(nameof(create));
+
+    private readonly Func<string> _nextId = nextId ?? throw new ArgumentNullException(nameof(nextId));
 
     public void Spawn(long timestamp, long index)
     {
@@ -18,7 +18,7 @@ internal sealed class MeteorObjects(MeteorSpawnPolicy policy, IGameItemStorage s
         var x = fromLeft ? region.LeftX : region.RightX;
         var lanes = (long)region.MaxY - region.MinY + 1;
         var y = (int)(region.MinY + index % lanes);
-        _create(NextId(), new Dictionary<string, object>
+        _create(_nextId(), new Dictionary<string, object>
         {
             [nameof(IMoving.Position)] = new Vector(x, y),
             [nameof(IMoving.Velocity)] = new Vector(fromLeft ? _policy.Speed : -_policy.Speed, 0),

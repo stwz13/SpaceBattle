@@ -35,7 +35,7 @@ public sealed class BattleServiceLifetimeTests
                     App.Ioc.Resolve<IProjectileCollisionDetector>(BattleServices.Detector.Key));
                 var read = App.Ioc.Resolve<Func<BattleProgress?>>(BattleServices.CurrentProgress.Key);
                 progress = new BattleProgress(true, true, id);
-                Assert.Same(progress, BattleState.ReadProgress());
+                Assert.Same(progress, App.Ioc.Resolve<Func<BattleProgress?>>(BattleServices.CurrentProgress.Key)());
                 Assert.Same(progress, read());
             }).WaitAsync(TimeSpan.FromSeconds(10));
         }
@@ -46,7 +46,6 @@ public sealed class BattleServiceLifetimeTests
     [Fact]
     public void Wrong_Type_Lifetime_And_Duplicate_Exports_Are_Rejected_Before_Activation()
     {
-        Assert.Throws<ArgumentException>(() => GamePluginService<string>.DeclareTransient(BattleMechanicDependencies.Ships));
         Assert.Throws<ArgumentException>(() => GamePluginService<IBattleShipClassifier>.Declare(BattleServices.Ships.Key));
         Assert.Throws<ArgumentException>(() => GamePluginService<IProjectileLifecycle>.Declare("IoC.Register"));
         var duplicate = GamePluginService<IBattleShipClassifier>.DeclareTransient(BattleServices.Ships.Key);

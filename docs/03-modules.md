@@ -21,14 +21,14 @@ BattlePresentationPlugin публикует проекции штатного б
 | Значения | `ValueObjects/{Vector,Angle,VelocityCalculation}.cs` |
 | Команды | `Commands/{MacroCommand,SetPropertyCommand}.cs` |
 | Кодогенерация | `Builders/*`, `Compilers/RoslynSourceCompiler.cs`, `Finders/CommandFinder.cs`, `Inspectors/InterfaceInspector.cs`, `Utilities/{GeneratedNames,CSharpTypeName}.cs`, `Registration/GeneratedStrategyRegistration.cs`, `Dependencies/Dependency.cs` |
-| Действия | `Strategies/{ActionCompositionStrategy,ActionConfigurationStrategy}.cs` и регистрации `…ActionComposition`, `…ContextActionComposition`, `…ActionConfigurations`, `…ContextCommand`, `…MacroCommand` |
+| Действия | `Strategies/{ActionCompositionStrategy,DirectoryActionConfigurationSource}.cs` и регистрации `…ActionComposition`, `…ContextActionComposition`, `…ActionConfigurations`, `…ContextCommand`, `…MacroCommand` |
 
 Тесты: `GameItemFactoryTests`, `GameItemStorageTests`, `BattleContextTests`, `CodeGeneratorTests`, `ActionCompositionTests`, `ContextActionCompositionTests`, `MacroCommandTest`, `VectorTest`, `AngleTest`.
 
 Нюансы:
 - `GameItemStorage.Add` с повторным ключом → `ArgumentException`; `Get` несуществующего → `KeyNotFoundException`; `GetSnapshot()` возвращает копию.
 - `GameItemFactory.Create(props)` копирует словарь.
-- `RegisterIoCDependencyComputedVelocity`: `Vector(round(speed·cos θ), round(speed·sin θ))`, округление от нуля; `speed < 0` → `ArgumentOutOfRangeException`; переполнение → `OverflowException`. Для `Angle(1)` и `speed = 10` получается `(7, 7)`.
+- `MovementPlugin` читает сохранённый `Velocity` или вычисляет его из скорости и направления. Для `Angle(1)` и скорости 10 получается `(7, 7)`.
 - `RegisterIoCDependencyContextCommand(depKey, commandKey, role)` регистрирует ключ, который берёт из `ICommandContext` предмет роли и резолвит `commandKey` с ним; `depKey` и `commandKey` должны различаться.
 - `Vector.operator +` с разной размерностью → `ArgumentException`.
 - `IMessageCommand` открывает сообщение штатным сериализаторам. Для квитанций `ITrackedOrderMessage` дополнительно предоставляет идентификатор приказа.
@@ -41,12 +41,12 @@ BattlePresentationPlugin публикует проекции штатного б
 | Интерфейсы | `IMoving{Position get/set, Velocity get}`, `IFuelCheckable{Fuel, FuelConsumption}`, `IFuelBurnable{Fuel get/set, FuelConsumption}` |
 | Действие | `Config/Movement.config`: Check → Move → Burn (порядок важен) |
 | Вызов | `Ioc.Resolve<Platform.Runtime.ICommand>("Commands.Action", "Movement", ship)` |
-| Свойства предмета | `Position`, `Velocity` либо (`Speed` + `Direction` при `MovementDependencies.ComputedVelocity`), `Fuel`, `FuelConsumption` |
+| Свойства предмета | `Position`, `Velocity` либо (`Speed` + `Direction`), `Fuel`, `FuelConsumption` |
 | Тесты | `MovementTests`, `MoveCommandTests`, `FuelCommandTests`, `MovementComputedVelocityTests` |
 
 Если топлива не хватает, проверка прерывает макрокоманду до записи позиции. Переполнение координаты тоже прерывает шаг до записи позиции. Если поздний шаг настраиваемой макрокоманды падает, откат уже выполненных шагов требует включённых транзакций.
 
-В бою `WorldMovement` выбирает, какие объекты двигаются на общем тике. Приказы `StartMovement` и `StopMovement` используют одну пару команд на объект из `Movement.CreateOperation`. Разовый приказ и длительный шаг выполняют одну композицию `Movement`. `RegisterIoCDependencyMovementTracking` подключает запись траектории к генерируемому сеттеру `IMoving.Position`. Тесты `BattleResultHttpTests` проверяют старт, возобновление после снимка, остановку и фактические участки.
+В бою `WorldMovement` выбирает, какие объекты двигаются на общем тике. `MovementPlugin` регистрирует действия `StartMovement` и `StopMovement` через команды `Movement.Start` и `Movement.Stop` в области партии. Разовый приказ и длительный шаг выполняют одну композицию `Movement`. Механика путей записывает траекторию через генерируемый сеттер `IMoving.Position`. Тесты `BattleResultHttpTests` проверяют старт, возобновление после снимка, остановку и фактические участки.
 
 ### 3.3 Вращение
 
@@ -56,7 +56,7 @@ BattlePresentationPlugin публикует проекции штатного б
 
 `RefuelCommand(IRefuelTarget target, IRefuelSource source)`: `amount = min(source.RefuelAmount, source.FuelReserve)`; `target.Fuel += amount`; `source.FuelReserve -= amount` (отдаёт остаток, а не падает).
 `IRefuelTarget{Fuel get/set}`, `IRefuelSource{FuelReserve get/set, RefuelAmount get}`.
-`RegisterIoCDependencyRefuelContextCommand(depKey, targetRole, sourceRole)` (роли должны различаться). `Config/Refuel.config` = одна строка `Context.Refuel`; вызов — `Commands.ContextAction` с `CommandContext({Target: ship, Source: tanker})`. Для адаптеров нужен `GeneratedStrategiesWithAdapters([asm], [typeof(IRefuelTarget), typeof(IRefuelSource)], [])`.
+`RefuelPlugin` регистрирует `Context.Refuel` и адаптеры для ролей `Target` и `Source`. Действие `Refuel` получает предметы из `ICommandContext`.
 
 Дозаправка и урон используют [публичную регистрацию парных команд](07-playbook.md#5-команда-над-двумя-предметами-по-образцу-дозаправки--урона). Пакет передаёт типы адаптеров, имена ролей и функцию создания команды. Внутренний класс регистрации остаётся в библиотеке. Расширять `InternalsVisibleTo` для такой команды не требуется.
 
@@ -77,18 +77,13 @@ BattlePresentationPlugin публикует проекции штатного б
 
 Штатная композиция использует `GeneratedCollisionCatalog` плагина коллизий. Каталог выбирает дерево по видам и ориентациям объектов, а дерево возвращает время первого контакта двух отрезков. Формы и запуск генератора описаны в [руководстве по плагинам](19-plugin-composed-battle.md#формы-объектов-и-подготовка-коллизий).
 
-Для файлов формата `*.collisions` в плагине также сохранены `CollisionFile`, `CollisionTree` и `RegisterIoCDependencyCollisions`.
-- Ошибка формата строки → `FormatException("Line N: expected 4 integers …")`. Каталог без таблиц → `DirectoryNotFoundException`. Несуществующее дерево → исключение IoC «not found».
-- Дерево строится лениво и кэшируется: повторный `Resolve` возвращает тот же объект.
-- Контекстная команда: двое по ролям + дерево + имя последствия (`ContextAction`).
 - `CollisionCandidateIndex` строит две сетки из областей перемещения кадра и возвращает пары с фактическим смещением хотя бы одного участника. Он сохраняет порядок целей и источников и исключает повтор одного кандидата из нескольких ячеек.
-- `CollisionTree` при построении вычисляет запас для пространственного отбора. Для произвольного `ICollisionIndex` без известных границ используется перебор движущихся пар. Для пользовательского `IProjectileCollisionDetector` сохраняется штатный путь передачи целей, предусмотренный его контрактом.
-- Тесты (в ветках collisions/damage): `CollisionFileTests`, `CollisionTreeTests`, `CollisionCommandTests`, `CollisionRegistrationTests`, `CollisionContextCommandTests`.
+- Каталог вычисляет запас для пространственного отбора по границам деревьев контакта.
+- Рабочий путь проверяют `WorldCollisionTests` и `BattlePluginContractTests`.
 
 ### 3.7 Урон
 
-`ApplyDamageCommand(IDamageTarget{Health get/set}, IDamageSource{Damage})`, `DestroyIfDeadCommand(IDestructible{Health, Destroyed get/set})`, `RegisterIoCDependencyDamageContextCommand(depKey, targetRole, sourceRole)`. `Config/Hit.config` = `Context.ApplyDamage`, `Context.DestroyIfDead`.
-Полная сборка попадания: `RegisterIoCDependencyCollisionContextCommand("Commands.Hit.Collision", "Collisions.Ship-Torpedo", "Target", "Source", "Hit")`.
+`DamagePlugin` публикует `Context.Hit`. Команда берёт `Target` и `Source` из контекста и выполняет `Context.ApplyDamage`, затем `Context.DestroyIfDead`.
 
 ### 3.8 Тики и шаг мира
 
@@ -98,7 +93,7 @@ BattlePresentationPlugin публикует проекции штатного б
 | `RegisterIoCDependencyGameTicks` | Подключает команду одного тика и длительную операцию для её повтора. |
 
 | `WorldMovementSegments` | Хранит фактические начальные и конечные позиции для одного интервала тика в скоупе игры. |
-| `CheckWorldCollisionsCommand` | Выбирает активные цели и источники из снимка объектов. Для каждой пары вызывает существующий `CollisionCommand` с относительным вектором пройденного участка. |
+| `IndexedFrameCollisionDetector` | Отбирает пары по траекториям и передаёт их детектору точного контакта. |
 | `CollisionPlugin` | Подключает кадр путей объектов и предоставляет общий детектор контактов и отбор пар двумя сетками. |
 
 Фаза `World.AdvanceMovement` выполняет длительные шаги и полёт. Механика путей передаёт правилам `WorldCollisionFrame`. Правило из плагина стрельбы запрашивает контакты через `IFrameCollisionDetector`, проверяет актуальность кандидата и разрешает одну попытку применения `Hit` на снаряд за подшаг. Контакты одного источника идут по времени с сохранением порядка целей при равенстве. Штатный `Hit` уничтожает цель при нулевом здоровье.
@@ -257,7 +252,7 @@ BattlePresentationPlugin публикует проекции штатного б
 
 ### 3.20 Правила партии и подстановка команд
 
-`IFleetRoster` предоставляет согласованный список участников при старте. `FleetOrderCommand` получает идентификатор игрока из аутентифицированного сообщения и передаёт запрос в `IFleetOrderActionFactory`. Для одного предмета используется прежняя `IAuthorizedActionFactory`. Для контекстного действия `FleetContextOrder` описывает роль основного предмета и остальные роли. Адаптер `IObjectAccessAreas` определяет области по `Owner` для существующего `InheritedGrantRule`. Снимок содержит список участников. При восстановлении области и права строятся заново.
+`IGameParticipants` предоставляет согласованный список участников при старте. `FleetOrderCommand` получает идентификатор игрока из аутентифицированного сообщения и передаёт запрос в `IFleetOrderActionFactory`. Для одного предмета используется прежняя `IAuthorizedActionFactory`. Для контекстного действия `FleetContextOrder` описывает роль основного предмета и остальные роли. Адаптер `IObjectAccessAreas` определяет области по `Owner` для существующего `InheritedGrantRule`. Снимок содержит список участников. При восстановлении области и права строятся заново.
 
 Параметры адресуются публичным именам. `objects.<вид>` относится к предметам с данным `Kind`, а `commands.<шаг>` — к фабрике шага с данным именем. Сопоставление учитывает регистр. Имена и JSON согласуются в лобби и восстанавливаются из снимка.
 
@@ -298,12 +293,12 @@ HTTP-обработчики пакета `GameLobbyHost` получают `IGame
 
 GameSnapshotService координирует паузу, сохранение и остановку партии. Выбор формата отдельной партии остаётся за IGameSnapshotFormatWriter и IGameInputFacade. Версии разделов модулей описаны в [справочнике IoC](04-ioc-keys.md#версионные-разделы-снимка).
 
-FileSnapshotStore принимает третьим аргументом ISnapshotSetFormat для кодирования всего словаря документов. Два аргумента сохраняют прежний JSON через JsonSnapshotSetFormat. Передайте настроенное хранилище в BattleComposition.Create через snapshots или зарегистрируйте ISnapshotStore в модуле хоста. При замене формата нужен читатель предыдущего файла или перенос данных до запуска. Ошибка кодирования не заменяет прошлую версию файла. MemorySnapshotStore хранит отдельные документы без дополнительной сериализации словаря.
+FileSnapshotStore реализует ISnapshotReplacementStore.ReplaceAll для атомарной замены набора снимков. Третий аргумент конструктора задаёт ISnapshotSetFormat для кодирования всего словаря документов. Два аргумента сохраняют прежний JSON через JsonSnapshotSetFormat. Передайте настроенное хранилище в BattleComposition.Create через snapshots или зарегистрируйте ISnapshotStore в модуле хоста. При замене формата нужен читатель предыдущего файла или перенос данных до запуска. Ошибка кодирования не заменяет прошлую версию файла. MemorySnapshotStore хранит отдельные документы без дополнительной сериализации словаря.
 
 
 ## Граница между механиками и SpaceBattle.Lib
 
-Все десять ранее привилегированных пакетов собираются без доступа к внутренним типам библиотеки. Для DamagePlugin и RefuelPlugin используется `ContextCommandRegistration.ForPair`, для StartingFleetPlugin — `IGameInputFacade` с расширением `ReadDocumentFile`. RotationPlugin и SingleStepPathsPlugin изначально обходились публичными типами. При обновлении разверните пересобранные пакеты вместе с библиотекой. Старые DLL, обращавшиеся к внутренним типам, несовместимы с новой границей доступа. Ключи команд, формат данных и маршруты остаются прежними.
+Все десять ранее привилегированных пакетов собираются без доступа к внутренним типам библиотеки. DamagePlugin и RefuelPlugin объявляют свои контекстные команды через `IPluginCommandRegistration`. Для чтения входных данных доступен `IGameInputFacade` с расширением `ReadDocumentFile`. RotationPlugin и SingleStepPathsPlugin изначально обходились публичными типами. При обновлении разверните пересобранные пакеты вместе с библиотекой. Старые DLL, обращавшиеся к внутренним типам, несовместимы с новой границей доступа. Ключи команд, формат данных и маршруты остаются прежними.
 
 BattleRulesPlugin управляет часами через адаптер `BattleClockLifecycle` контракта `IGameMechanicLifecycle`. При каждой активации он заново проверяет состояние боя и режим времени. Во время паузы прошедшее время не растёт. BattleLimitsPlugin читает параметр из текущей области игры через `ReadParameter` и `IGameParameterReader<T>`. Значение по умолчанию вычисляется только при отсутствии параметра. Ошибка чтения передаётся вызывающему коду.
 
@@ -311,7 +306,7 @@ MovementPlugin и ShootingPlugin используют именованные п�
 
 ## Длительные действия и откат вставок
 
-В штатном пути движения команды получают журнал из `IGamePluginServices.Undo`. Для прежней регистрации парных команд `ScopedOperationCommands.Create` создаёт команды запуска и остановки. Пара может храниться у объекта между действиями. Журнал разрешается при выполнении каждой команды в текущей области IoC. При выполнении вне транзакции обработчику передаётся null.
+Команды движения получают журнал из `IGamePluginServices.Undo`. Пакеты с собственной парной операцией могут использовать `ScopedOperationCommands.Create`. Пара может храниться у объекта между действиями. Журнал разрешается при выполнении каждой команды в текущей области IoC. При выполнении вне транзакции обработчику передаётся null.
 
 Хранилище с собственным откатом вставок может реализовать `IInsertionJournal`. Метод `RecordsInsertionsFor` возвращает true, только если вставки регистрируются в переданном журнале. В этом случае декоратор `ProjectileInsertionEffect` возвращает исходную команду. Если хранилище не подтверждает участие в этой транзакции, декоратор сохраняет компенсацию, которая сравнивает набор объектов до и после исполнения, в том числе при исключении. При обновлении разверните пересобранные MovementPlugin и ShootingPlugin вместе с библиотекой.
 
@@ -319,7 +314,6 @@ MovementPlugin и ShootingPlugin используют именованные п�
 
 Для нового сервиса выберите ключ в пространстве `Plugins.`. Метод `GamePluginService<T>.Declare` сохраняет результат фабрики для одной игры. Метод `DeclareTransient` вызывает фабрику при каждом разрешении. Оба варианта регистрируются через `RegisterService` и проверяются на конфликт ключей.
 
-Для совместимости `LegacyServiceExports` сохраняет четыре старых имени. Сервисы `Battle.Progress`, `World.State.ShipClassifier` и `World.State.ProjectileCollisionDetector` создаются при каждом запросе. Сервис `World.State.ProjectileLifecycle` хранит состояние в пределах партии. Новые имена в список добавлять не требуется. До переноса этих соответствий в слой совместимости ядро ещё знает четыре имени конкретной игры.
 
 `RuntimeBoundaryTests` проверяет отсутствие разрешений `InternalsVisibleTo` у SpaceBattle.Lib. Отдельные разрешения в BattleContracts не дают доступа к внутренним типам ядра.
 

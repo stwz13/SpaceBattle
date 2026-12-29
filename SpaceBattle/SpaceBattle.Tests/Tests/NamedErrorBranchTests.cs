@@ -1,3 +1,4 @@
+using Moq;
 using SpaceBattle.Lib;
 
 namespace SpaceBattle.Tests;
@@ -6,24 +7,43 @@ public sealed class NamedErrorBranchTests
 {
     private static readonly NamedErrorRule Rule = new(FailureSite.Order, typeof(IOException).FullName!, "recover");
 
-    [Fact]
-    public void Protection_Wraps_Only_Receivers_With_A_Configured_Failure_Action()
+    [Theory]
+    [InlineData(FailureSite.Order, true)]
+    [InlineData(FailureSite.Tick, false)]
+    public void Configured_Order_Recovery_Wraps_The_Standard_Recovery(FailureSite site, bool handled)
     {
-        var actions = new NamedErrorActions([Rule], [new NamedErrorActionProbe("recover", _ => true)]);
-        var method = typeof(NamedErrorActions).GetMethod("Protect", System.Reflection.BindingFlags.Instance |
-            System.Reflection.BindingFlags.NonPublic)!;
-        var protect = method.CreateDelegate<Func<ICommandReceiver, string, FailureSite, Action?, ICommandReceiver>>(actions);
-        var receiver = new CommandReceiver(command => command.Execute());
-        var callbacks = 0;
-        var protectedReceiver = protect(receiver, "demo", FailureSite.Order, () => callbacks++);
-        var unchanged = protect(receiver, "demo", FailureSite.Tick, null);
-        var command = new CallbackCommand(() => throw new IOException("order failed"));
+        var failure = new IOException("order failed");
+        var observed = new List<NamedErrorContext>();
+        var registration = new BattleExtensionRegistration();
+        var options = new NamedErrorOptions { Rules = [Rule with { Site = site }] };
+        new NamedErrorActionModule(options, [new NamedErrorActionProbe("recover", context =>
+        {
+            observed.Add(context);
+            return true;
+        })]).Configure(registration);
+        var standard = new Mock<IErrorRecovery>(MockBehavior.Strict);
+        standard.Setup(value => value.Execute(It.IsAny<Action>())).Callback<Action>(execute => execute());
+        var recovery = typeof(BattleExtensionRegistration).GetMethod("Recovery",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .CreateDelegate<Func<IMessage, IErrorRecovery, IErrorRecovery>>(registration);
+        var message = new Message("demo", "Move", default);
 
-        protectedReceiver.Receive(command);
+        var thrown = Record.Exception(() => recovery(message, standard.Object).Execute(() => throw failure));
 
-        Assert.Equal(1, callbacks);
-        Assert.Same(receiver, unchanged);
-        Assert.Throws<IOException>(() => unchanged.Receive(command));
+        if (handled)
+        {
+            Assert.Null(thrown);
+            var context = Assert.Single(observed);
+            Assert.Equal("demo", context.GameId);
+            Assert.Same(failure, context.Error);
+        }
+        else
+        {
+            Assert.Same(failure, thrown);
+            Assert.Empty(observed);
+        }
+
+        standard.Verify(value => value.Execute(It.IsAny<Action>()), Times.Once);
     }
 
     [Fact]

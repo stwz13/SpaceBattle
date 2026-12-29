@@ -1,7 +1,5 @@
-using App;
 using Moq;
 using SpaceBattle.Lib;
-using Command = Platform.Runtime.ICommand;
 
 namespace SpaceBattle.Tests;
 
@@ -16,30 +14,6 @@ public sealed class BattleBoundaryCoverageTests
     }
 
     [Fact]
-    public async Task Movement_Registrations_Require_Exactly_One_Game_Item()
-    {
-        await using var fixture = new RuntimeFixture(1);
-        var host = fixture.Runtime.Start("demo");
-        var movement = ExtensionDependencyBranchTests.CreateLib(typeof(MoveCommand).Assembly, "WorldMovement",
-            [Array.Empty<WorldMovementRule>(), (Func<string, IGameItem, Command>)((_, _) => new CallbackCommand(() => { })),
-                (Action<Action>)(run => run())]);
-        var registration = Assert.IsAssignableFrom<Command>(
-            ExtensionDependencyBranchTests.CreateLib(typeof(MoveCommand).Assembly, "RegisterIoCDependencyBattleMovementControls", [movement]));
-
-        await host.Enqueue(() =>
-        {
-            registration.Execute();
-            var ship = new GameItem(new Dictionary<string, object>());
-            var operation = Ioc.Resolve<LongOperationCommands>(MovementDependencies.CreateOperation, ship);
-            Assert.Same(operation.Start, Ioc.Resolve<Command>(MovementDependencies.Start, ship));
-            Assert.Same(operation.Stop, Ioc.Resolve<Command>(MovementDependencies.Stop, ship));
-            Assert.Throws<ArgumentException>(() => Ioc.Resolve<LongOperationCommands>(MovementDependencies.CreateOperation));
-            Assert.Throws<ArgumentException>(() => Ioc.Resolve<LongOperationCommands>(MovementDependencies.CreateOperation, "not an item"));
-            Assert.Throws<ArgumentException>(() => Ioc.Resolve<LongOperationCommands>(MovementDependencies.CreateOperation, ship, ship));
-        }).WaitAsync(TimeSpan.FromSeconds(10));
-    }
-
-    [Fact]
     public void Commands_Reject_Missing_Required_Participants_Before_Executing()
     {
         Assert.Throws<ArgumentNullException>("obj", () => new BurnFuelCommand(null!));
@@ -47,7 +21,6 @@ public sealed class BattleBoundaryCoverageTests
         Assert.Throws<ArgumentNullException>("moving", () => new MoveCommand(null!));
         Assert.Throws<ArgumentNullException>("target", () => new RefuelCommand(null!, Mock.Of<IRefuelSource>()));
         Assert.Throws<ArgumentNullException>("source", () => new RefuelCommand(Mock.Of<IRefuelTarget>(), null!));
-        Assert.Throws<ArgumentNullException>("index", () => new CollisionCommand((ICollisionIndex)null!, () => new Vector(0, 0), Mock.Of<Command>()));
         ExtensionDependencyBranchTests.VerifyGuards(typeof(StartingFleetPlanner).Assembly, "CreateStartingFleetsCommand",
             [Mock.Of<IItemCreator>(), Array.Empty<StartingFleetItem>()], "creator", "items");
     }

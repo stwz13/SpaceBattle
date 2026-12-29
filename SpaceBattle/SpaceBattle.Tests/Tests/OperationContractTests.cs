@@ -67,10 +67,9 @@ public sealed class OperationContractTests
     }
 
     [Fact]
-    public void Lifecycle_And_Transient_Legacy_Names_Cannot_Change_Lifetime()
+    public void Declared_Projectile_Lifecycle_Cannot_Be_Registered_As_Transient()
     {
         Assert.Throws<ArgumentException>(() =>
-            GamePluginService<object>.DeclareTransient(BattleMechanicDependencies.ProjectileLifecycle));
-        Assert.Throws<ArgumentException>(() => GamePluginService<object>.Declare(BattleMechanicDependencies.Ships));
+            GamePluginService<IProjectileLifecycle>.DeclareTransient(BattleServices.Projectiles.Key));
     }
 }

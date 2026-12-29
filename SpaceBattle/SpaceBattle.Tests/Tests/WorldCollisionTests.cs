@@ -1,19 +1,19 @@
 using App;
-using App.Scopes;
+using Moq;
 using SpaceBattle.Lib;
+using SpaceBattle.Plugins;
+using System.Text.Json;
 using LibCommand = Platform.Runtime.ICommand;
 
 namespace SpaceBattle.Tests;
 
-public sealed class WorldCollisionTests
+public sealed class WorldCollisionTests : BattlePluginTest
 {
-    private const string TreeKey = "Collisions.Test";
     private readonly GameScope _scope;
     private readonly GameItemStorage _storage = new();
 
     public WorldCollisionTests()
     {
-        new InitCommand().Execute();
         _scope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Create"));
     }
 
@@ -21,14 +21,8 @@ public sealed class WorldCollisionTests
     public void Configured_Tick_Applies_Hit_On_A_Crossing_And_Does_Not_Replay_The_Path()
     {
         using var scope = _scope.Enter();
-        Configure([5, 0, -10, 0]);
-        new RegisterIoCDependencyContextActionComposition().Execute();
         new RegisterIoCDependencyCodeGeneration().Execute();
-        new RegisterIoCDependencyGeneratedStrategiesWithAdapters([typeof(DestroyIfDeadCommand).Assembly],
-            [typeof(IDamageTarget), typeof(IDamageSource)], []).Execute();
-        new RegisterIoCDependencyDamageContextCommand("Context.ApplyDamage", "Target", "Source").Execute();
-        new RegisterIoCDependencyContextCommand("Context.DestroyIfDead",
-            GeneratedNames.CommandDependency(typeof(DestroyIfDeadCommand)), "Target").Execute();
+        Configure(applyDamage: true);
         var ship = AddItem("ship", "target", 5, 0);
         ship.SetProperty("Health", 10);
         ship.SetProperty("Destroyed", false);
@@ -52,7 +46,7 @@ public sealed class WorldCollisionTests
     public void Tick_Uses_Relative_Movement_Of_Both_Objects_And_Preserves_Their_Roles()
     {
         using var scope = _scope.Enter();
-        Configure([6, 3, -10, -5]);
+        Configure();
         var hits = CaptureHits();
         var target = AddItem("target", "target", 4, 2);
         var source = AddItem("source", "source", 0, 0);
@@ -85,37 +79,37 @@ public sealed class WorldCollisionTests
     public void Tick_Skips_The_Same_Object_And_Objects_Destroyed_By_Earlier_Hits()
     {
         using var scope = _scope.Enter();
-        Configure([0, 0, -1, 0], [0, 0, 1, 0]);
-        var hits = CaptureHits(context => context.GetItem("Source").SetProperty("Destroyed", true));
-        var both = AddItem("both", "both", 1, 0);
-        Segments().Record(both, new Vector(0, 0), new Vector(1, 0));
-        var other = AddItem("other", "source", 0, 0);
-        _storage.Add("alias", other);
-        var secondTarget = AddItem("second", "target", 0, 0);
-        var destroyed = new TestGameItem();
-        destroyed.SetProperty("Destroyed", true);
-        _storage.Add("destroyed", destroyed);
+        Configure();
+        var hits = CaptureHits(context => context.GetItem("Target").SetProperty("Destroyed", true));
+        var both = AddItem("both", "both", 10, 0, owner: "p1");
+        var other = AddItem("other", "source", 10, 0, owner: "p1");
+        var firstTarget = AddItem("first", "target", 5, 0, owner: "p2");
+        var secondTarget = AddItem("second", "target", 8, 0, owner: "p2");
+        Segments().Record(both, new Vector(0, 0), new Vector(10, 0));
+        Segments().Record(other, new Vector(0, 0), new Vector(10, 0));
 
         Tick().Execute();
 
         Assert.Collection(hits,
             hit =>
             {
-                Assert.Same(both, hit.GetItem("Target"));
-                Assert.Same(other, hit.GetItem("Source"));
+                Assert.Same(firstTarget, hit.GetItem("Target"));
+                Assert.Same(both, hit.GetItem("Source"));
             },
             hit =>
             {
                 Assert.Same(secondTarget, hit.GetItem("Target"));
-                Assert.Same(both, hit.GetItem("Source"));
+                Assert.Same(other, hit.GetItem("Source"));
             });
     }
 
     [Fact]
-    public void Grid_Preserves_Table_Hits_When_The_Figures_Centers_Never_Touch()
+    public void Grid_Preserves_Shape_Contacts_When_The_Figures_Centers_Never_Touch()
     {
         using var scope = _scope.Enter();
-        Configure([5, 3, -2, 0], [0, 0, 0, 0]);
+        var box = GeneratedContactTree.Read(JsonSerializer.SerializeToElement(new[] { -6, -6, 6, 6 }));
+        var catalog = new GeneratedCollisionCatalog(new Dictionary<string, int[]>(), [[box]]);
+        Configure(new SegmentProjectileCollisionDetector(catalog));
         var hits = CaptureHits();
         var target = AddItem("target", "target", -1, -2);
         var source = AddItem("moving", "source", 2, 1);
@@ -131,37 +125,20 @@ public sealed class WorldCollisionTests
     }
 
     [Fact]
-    public void Custom_Indexes_Still_Receive_Moving_Pairs_Without_Known_Bounds()
-    {
-        using var scope = _scope.Enter();
-        var index = new Moq.Mock<ICollisionIndex>();
-        index.Setup(value => value.Contains(Moq.It.IsAny<IEnumerable<int>>())).Returns(true);
-        Configure(index.Object);
-        var hits = CaptureHits();
-        var target = AddItem("target", "target", 10_000, -10_000);
-        var source = AddItem("source", "source", 0, 0);
-        Segments().Record(target, new Vector(9_999, -10_000), new Vector(10_000, -10_000));
-
-        Tick().Execute();
-
-        Assert.Same(source, Assert.Single(hits).GetItem("Source"));
-        index.Verify(value => value.Contains(Moq.It.IsAny<IEnumerable<int>>()), Moq.Times.Once);
-    }
-
-    [Fact]
     public void Each_Game_Consumes_Its_Own_Segments()
     {
+        var otherGame = new GameScope(Ioc.Resolve<object>("IoC.Scope.Create"));
         using var scope = _scope.Enter();
-        Configure([5, 0, -10, 0]);
+        Configure();
         var hits = CaptureHits();
         AddItem("target", "target", 5, 0);
         var source = AddItem("source", "source", 0, 0);
         var firstGameSegments = Segments();
         firstGameSegments.Record(source, new Vector(10, 0), new Vector(0, 0));
 
-        using (new GameScope(Ioc.Resolve<object>("IoC.Scope.Create")).Enter())
+        using (otherGame.Enter())
         {
-            RegisterPhase();
+            Configure(game: otherGame);
             Assert.NotSame(firstGameSegments, Segments());
             Tick().Execute();
         }
@@ -183,17 +160,13 @@ public sealed class WorldCollisionTests
     }
 
     [Fact]
-    public void Collision_Keys_Validate_Their_Arguments()
+    public void Collision_Frame_Macro_Requires_A_Frame()
     {
         using var scope = _scope.Enter();
-        RegisterPhase();
+        Configure();
 
-        Assert.Throws<ArgumentException>(() => Ioc.Resolve<LibCommand>(WorldCollisionDependencies.Check));
-        Assert.Throws<ArgumentException>(() => Ioc.Resolve<LibCommand>(WorldCollisionDependencies.Check, new object()));
         Assert.Throws<ArgumentException>(() => Ioc.Resolve<LibCommand>(WorldCollisionDependencies.CheckFrame));
         Assert.Throws<ArgumentException>(() => Ioc.Resolve<LibCommand>(WorldCollisionDependencies.CheckFrame, new object()));
-        Assert.Throws<ArgumentException>(() =>
-            Ioc.Resolve<WorldMovementSegments>(WorldCollisionDependencies.MovementSegments, "unexpected"));
     }
 
     [Fact]
@@ -202,16 +175,20 @@ public sealed class WorldCollisionTests
         using var scope = _scope.Enter();
         var frames = new List<WorldCollisionFrame>();
         var item = AddItem("item", "source", 8, 0);
-        new RegisterIoCDependencyWorldCollisionRules([
-            frame => new DelegateStep(() => frames.Add(frame)),
-            frame => new DelegateStep(() => frames.Add(frame))
-        ]).Execute();
+        InstallCollisionPlugins(_scope, registration =>
+        {
+            registration.RegisterMacroStep(BattleMechanicDependencies.CollisionFrameMacro, "Plugins.Test.FirstFrame",
+                (_, args) => new DelegateStep(() => frames.Add((WorldCollisionFrame)args[0])));
+            registration.RegisterMacroStep(BattleMechanicDependencies.CollisionFrameMacro, "Plugins.Test.SecondFrame",
+                (_, args) => new DelegateStep(() => frames.Add((WorldCollisionFrame)args[0])));
+        });
         Segments().Record(item, new Vector(0, 0), new Vector(8, 0));
         var phase = Ioc.Resolve<LibCommand>(WorldCollisionDependencies.Check, _storage.GetSnapshot());
 
         phase.Execute();
         phase.Execute();
 
+        Assert.Equal(4, frames.Count);
         Assert.Same(frames[0], frames[1]);
         Assert.Equal(8, frames[0].PathFor(item).DeltaX);
         Assert.Same(frames[2], frames[3]);
@@ -235,9 +212,7 @@ public sealed class WorldCollisionTests
         Assert.Throws<InvalidOperationException>(() => segments.Record(item, start, end));
     }
 
-    private void Configure(params int[][] vectors) => Configure(new CollisionTree(vectors));
-
-    private void Configure(ICollisionIndex index)
+    private void Configure(IProjectileCollisionDetector? detector = null, GameScope? game = null, bool applyDamage = false)
     {
         new RegisterIoCDependencyGameWorld(new GameWorld("battle", _storage)).Execute();
         new RegisterIoCDependencyMacroCommand().Execute();
@@ -245,30 +220,48 @@ public sealed class WorldCollisionTests
         new RegisterIoCDependencyGameTicks(
             () => Ioc.Resolve<string[]>("Tick.Config").Where(phase => phase == WorldCollisionDependencies.Check).ToArray(),
             () => [_storage.GetSnapshot()]).Execute();
-        RegisterPhase();
-        Register(TreeKey, _ => index);
+        InstallCollisionPlugins(game ?? _scope, registration => RegisterHits(registration, detector, applyDamage), applyDamage);
     }
 
-    private static void RegisterPhase() =>
-        new RegisterIoCDependencyWorldCollisionRules([frame =>
-        {
-            var index = Ioc.Resolve<ICollisionIndex>(TreeKey);
-            Func<IGameItem, bool> targets = item => item.GetProperty("Role") is "target" or "both";
-            Func<IGameItem, bool> sources = item => item.GetProperty("Role") is "source" or "both";
-            Func<IGameItem, IGameItem, Func<Vector>, global::Platform.Runtime.ICommand> hit = (target, source, offset) =>
-                new CollisionCommand(index, offset, new CallbackCommand(() =>
-                    Ioc.Resolve<global::Platform.Runtime.ICommand>(CommandContextDependencies.Action, "Hit", new CommandContext(
-                        new Dictionary<string, IGameItem> { ["Target"] = target, ["Source"] = source })).Execute()));
-            var padding = typeof(CollisionTree).GetProperty("SweepPadding",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-            return Assert.IsAssignableFrom<global::Platform.Runtime.ICommand>(ExtensionDependencyBranchTests.CreateLib(typeof(CollisionTree).Assembly,
-                "CheckWorldCollisionsCommand", [frame, targets, sources, hit, index is CollisionTree ? padding!.GetValue(index) : null]));
-        }]).Execute();
+    private static void InstallCollisionPlugins(GameScope scope, Action<IGamePluginRegistration> configureFrame, bool applyDamage = false)
+    {
+        var package = GamePluginPackage.Prepare("collision-test", [new SingleStepPathsPlugin(), new CollisionPlugin(),
+            .. (applyDamage ? new IGamePlugin[] { new DamagePlugin() } : []),
+            new GameMechanic(registration =>
+            {
+                registration.RegisterMacro(BattleMechanicDependencies.CollisionsMacro);
+                configureFrame(registration);
+            })]);
+        BattleTestPlugins.Restore(scope, package);
+    }
 
-    private TestGameItem AddItem(string id, string role, int x, int y)
+    private static void RegisterHits(IGamePluginRegistration registration, IProjectileCollisionDetector? detector, bool applyDamage)
+    {
+        var ships = new Mock<IBattleShipClassifier>();
+        ships.Setup(value => value.IsShip(It.IsAny<IGameItem>()))
+            .Returns((IGameItem item) => item.GetProperty("Role") is "target" or "both");
+        var projectiles = new Mock<IProjectileLifecycle>();
+        projectiles.Setup(value => value.IsFlying(It.IsAny<IGameItem>()))
+            .Returns((IGameItem item) => item.GetProperty("Role") is "source" or "both");
+        Func<IGameItem, IGameItem, LibCommand> hit = (source, target) =>
+            {
+                var context = new CommandContext(new Dictionary<string, IGameItem> { ["Target"] = target, ["Source"] = source });
+                return applyDamage ? Ioc.Resolve<LibCommand>("Context.Hit", context)
+                    : Ioc.Resolve<LibCommand>(CommandContextDependencies.Action, "Hit", context);
+            };
+        registration.RegisterMacroStep(BattleMechanicDependencies.CollisionFrameMacro, "Plugins.Test.ApplyHit",
+            (services, args) => Assert.IsAssignableFrom<LibCommand>(ExtensionDependencyBranchTests.CreateLib(
+                typeof(ProjectileLifetimeFactory).Assembly, "CheckProjectileHitsCommand",
+                [args[0], projectiles.Object, ships.Object, detector is null
+                    ? services.Resolve<IFrameCollisionDetector>(CollisionDependencies.FrameDetector.Key)
+                    : new IndexedFrameCollisionDetector(detector), hit])));
+    }
+
+    private TestGameItem AddItem(string id, string role, int x, int y, string? owner = null)
     {
         var item = new TestGameItem();
         item.SetProperty("Role", role);
+        item.SetProperty("Owner", owner ?? id);
         item.SetProperty("Position", new Vector(x, y));
         _storage.Add(id, item);
         return item;
@@ -291,7 +284,7 @@ public sealed class WorldCollisionTests
     }
 
     private static WorldMovementSegments Segments() =>
-        Ioc.Resolve<WorldMovementSegments>(WorldCollisionDependencies.MovementSegments);
+        Ioc.Resolve<WorldMovementSegments>("Plugins.Movement.SingleStepPaths");
 
     private static LibCommand Tick() => Ioc.Resolve<LibCommand>(GameTickDependencies.Step);
 

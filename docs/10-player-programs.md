@@ -114,7 +114,7 @@ Invoke-RestMethod -Method Post -Uri 'http://localhost:5000/games/match/program/r
 
 ### Расширение исполнителя
 
-Штатная композиция подключает `SessionContainerLanguage` и `DockerSessionProgramSandbox`. Ручной ход этот исполнитель передаёт `DockerPlayerProgramSandbox`. Сеансы используют тот же пул слотов, а чтение ограниченного stderr при создании контейнера реализует дополнительный интерфейс `IProgramProcessDiagnostics`.
+Штатная композиция подключает `SessionContainerLanguage` и `DockerSessionProgramSandbox`. Ручной ход этот исполнитель передаёт `DockerPlayerProgramSandbox`. Сеансы используют тот же пул слотов. `ProgramProcess` управляет запуском, потоками и отменой в обоих режимах. При создании контейнера дополнительный интерфейс `IProgramProcessDiagnostics` позволяет получить первые 256 байт stderr.
 
 Для переиспользования контейнера язык реализует `IPlayerProgramSessionLanguage`. Сервер вызывает `Open(game, player)` и освобождает полученный `IPlayerProgramSession` при приостановке или завершении. Зарегистрированные реализации `IPlayerProgramLanguage` по-прежнему могут исполнять каждый ход самостоятельно.
 

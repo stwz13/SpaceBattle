@@ -29,7 +29,7 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 | `Factories.GameWorld` | – | `IGameWorldFactory` в области сервера | `RegisterIoCDependencyGameWorldFactory` |
 | `Contexts.GameWorld` | – | `IGameWorld` в области партии | `RegisterIoCDependencyGameWorld` |
 | `Storages.GameItem` | – | `IGameItemStorage` (текущей игры) | `…GameItemStorage(storage)`, `…BattleContext` |
-| `Properties.ComputedVelocity` | `IGameItem` | `Vector` | `…ComputedVelocity` |
+| `Plugins.Movement.Velocity` | `IGameItem` | `Vector` | `MovementPlugin` |
 | `Factories.Projectile` | – | `IProjectileFactory` | `…ProjectileFactory` (стрельба) |
 
 ## C. Кодогенерация
@@ -71,12 +71,10 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 
 | Ключ | Аргументы | Результат |
 |---|---|---|
-| `Collisions.<путь>` | – | `ICollisionIndex`; файловая регистрация лениво создаёт `CollisionTree`. Путь — к `*.collisions` без расширения, разделители → `.` (например `Collisions.Ship-Ship.0-0`) |
-| `Commands.Collision` | `string treeKey, IGameItem a, IGameItem b, Platform.Runtime.ICommand onCollision` | `CollisionCommand` |
 | `Plugins.Collisions.PairDetector` | – | `ICollisionPairDetector` для двух объектов и их путей |
 | `Plugins.Collisions.FrameDetector` | – | `IFrameCollisionDetector` для отбора кандидатов и контактов кадра |
 
-Файловые ключи `Collisions.*` и `Commands.Collision` регистрирует `…Collisions(directory)`. Детекторы для кадра и пары регистрирует `CollisionPlugin`.
+Детекторы для кадра и пары регистрирует `CollisionPlugin`.
 
 ## F. Игра, сообщения, маршрутизация, сервер
 
@@ -154,7 +152,7 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 | `GameTicks.Create` | `ICommandReceiver receiver` | `LongOperationCommands` с командами `Start` и `Stop` |
 | `Tick.Config` | – | Список ключей фаз из `Tick.config` в порядке выполнения |
 | `World.CheckCollisions` | `IReadOnlyCollection<IGameItem> items` | `ICommand` проверки столкновений для текущего тика |
-| `World.State.MovementSegments` | – | `WorldMovementSegments`, штатный журнал одиночных отрезков в скоупе боя |
+| `Plugins.Movement.SingleStepPaths` | – | `WorldMovementSegments`, журнал одиночных отрезков в скоупе боя, регистрируется `SingleStepPathsPlugin` |
 | `World.Movement.WritePosition` | `IGameItem`, запрошенный `Vector`, команда записи | `ICommand` записи позиции по правилам движения боя |
 | `World.Movement.RecordPath` | `IGameItem`, `MovementSegment` | `ICommand` записи отрезка для переиспользующих его механик |
 | `World.State.HasPendingPath` | – | `Func<IGameItem, bool>`, которую штатное автоматическое движение использует для пропуска уже перемещённых объектов |
@@ -192,7 +190,7 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 
 `Auth.ItemPermissions` возвращает `IPlayerItemPermissions`, используемый также в конвейере авторизации сообщений. Для дополнительных ролей `FleetOrder` фабрика проверяет допуск к идентификаторам через этот контракт. Дерево прав проверяется для каждого объекта команды до вызова `Commands.ContextAction`.
 
-`Games.Activate` возвращает фабрику запуска и приостановки тика. `World.BeforeCollisions`, `World.AdvanceMovement` и `World.AfterCollisions` получают `IReadOnlyCollection<IGameItem>`. В партии двух участников они обновляют состояние боя, выполняют автоматические шаги и определяют результат. `Battle.Progress` возвращает функцию чтения результата на потоке игры.
+`Games.Activate` возвращает фабрику запуска и приостановки тика. Боевые пакеты подключают шаги к макрокомандам `Battle.BeforeMovement`, `Battle.Movement`, `Battle.Collisions` и `Battle.AfterCollisions`. Они получают `IReadOnlyCollection<IGameItem>`. `BattleServices.CurrentProgress` возвращает функцию чтения текущего состояния боя на потоке игры.
 
 | Ключ | Аргументы | Результат | Регистрация |
 |---|---|---|---|
@@ -214,7 +212,7 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 
 | Ключ | Аргументы | Результат | Регистрация |
 |---|---|---|---|
-| `World.Movement.Start`, `World.Movement.Stop` | `IGameItem item` | `ICommand`, изменяющая активность движения | `MovementPlugin`, скоуп партии |
+| `Movement.Start`, `Movement.Stop` | `IGameItem item` | `ICommand`, изменяющая активность движения | `MovementPlugin`, скоуп партии |
 | `Error.Recovery` | `string gameId` | `IErrorRecovery` с политикой сервера для указанной игры | `RegisterIoCDependencyErrorPolicy` |
 
 Команды управления выполняются в скоупе игры на её потоке. Активные движения сохраняются в `extensions.pluginState.activeMovement`. Траектории записывает скоуп боя через сгенерированный сеттер `IMoving.Position`.

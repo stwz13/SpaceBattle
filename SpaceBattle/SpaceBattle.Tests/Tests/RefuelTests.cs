@@ -1,22 +1,19 @@
 using App;
-using App.Scopes;
 using SpaceBattle.Lib;
+using SpaceBattle.Plugins;
 
 namespace SpaceBattle.Tests;
 
-public class RefuelTests
+public class RefuelTests : BattlePluginTest
 {
     public RefuelTests()
     {
-        new InitCommand().Execute();
-        SetScope(Ioc.Resolve<object>("IoC.Scope.Create"));
         new RegisterIoCDependencyCodeGeneration().Execute();
-        new RegisterIoCDependencyGeneratedStrategiesWithAdapters([typeof(RefuelCommand).Assembly],
-            [typeof(IRefuelTarget), typeof(IRefuelSource)], []).Execute();
         new RegisterIoCDependencyMacroCommand().Execute();
         new RegisterIoCDependencyContextActionComposition().Execute();
         new RegisterIoCDependencyActionConfigurations(Path.Combine(AppContext.BaseDirectory, "Config")).Execute();
-        new RegisterIoCDependencyRefuelContextCommand("Context.Refuel", "Target", "Source").Execute();
+        new RegisterIoCDependencyGameItemStorage(new GameItemStorage()).Execute();
+        BattleTestPlugins.Install(new RefuelPlugin());
     }
 
     private static void SetScope(object scope) =>
@@ -234,22 +231,5 @@ public class RefuelTests
         var context = new CommandContext(new Dictionary<string, IGameItem> { ["Target"] = Ship(1) });
 
         Assert.Throws<KeyNotFoundException>(() => Refuel(context));
-    }
-
-    [Fact]
-    public void Anything_But_A_Context_Is_Rejected()
-    {
-        Assert.Throws<ArgumentException>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>("Context.Refuel", Ship(1)));
-        Assert.Throws<ArgumentException>(() => Ioc.Resolve<global::Platform.Runtime.ICommand>("Context.Refuel"));
-    }
-
-    [Theory]
-    [InlineData("", "Target", "Source")]
-    [InlineData("Context.X", " ", "Source")]
-    [InlineData("Context.X", "Target", "")]
-    [InlineData("Context.X", "Target", "Target")]
-    public void Registration_Rejects_Invalid_Arguments(string key, string target, string source)
-    {
-        Assert.Throws<ArgumentException>(() => new RegisterIoCDependencyRefuelContextCommand(key, target, source));
     }
 }

@@ -1,13 +1,7 @@
 namespace SpaceBattle.Lib;
 
-public interface ISnapshotBatchStore : ISnapshotReplacementStore
-{
-    void SaveAll(IReadOnlyDictionary<string, string> snapshots);
-    void ISnapshotReplacementStore.ReplaceAll(IReadOnlyDictionary<string, string> snapshots) => SaveAll(snapshots);
-}
-
 /// <summary>One atomic file replacement publishes the complete server snapshot, removing stale games.</summary>
-public sealed class FileSnapshotStore : ISnapshotBatchStore
+public sealed class FileSnapshotStore : ISnapshotReplacementStore
 {
     private readonly string _path;
     private readonly object _gate;
@@ -31,10 +25,10 @@ public sealed class FileSnapshotStore : ISnapshotBatchStore
         {
             var snapshots = Read();
             snapshots[gameId] = json;
-            SaveAll(snapshots);
+            ReplaceAll(snapshots);
         }
     }
-    public void SaveAll(IReadOnlyDictionary<string, string> snapshots)
+    public void ReplaceAll(IReadOnlyDictionary<string, string> snapshots)
     {
         ArgumentNullException.ThrowIfNull(snapshots);
         lock (_gate)

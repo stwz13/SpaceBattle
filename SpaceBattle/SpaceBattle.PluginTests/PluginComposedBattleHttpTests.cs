@@ -51,7 +51,7 @@ public sealed class PluginComposedBattleHttpTests
         var bare = host.App.Runtime.Games.Single(game => game.Id == "unconfigured");
         await bare.Enqueue(() =>
         {
-            Assert.Null(BattleState.ReadProgress());
+            Assert.Null((ScopeExecution.TryResolve<Func<BattleProgress?>>(BattleServices.CurrentProgress.Key, out var read) ? read() : null));
             Assert.ThrowsAny<Exception>(() => App.Ioc.Resolve<global::Platform.Runtime.ICommand>(MovementDependencies.Move, new GameItem(new Dictionary<string, object>())));
         }).WaitAsync(Timeout);
         var first = host.App.Runtime.Games.Single(game => game.Id == "single");
@@ -117,7 +117,7 @@ public sealed class PluginComposedBattleHttpTests
         {
             App.Ioc.Resolve<global::Platform.Runtime.ICommand>(GameTickDependencies.Step).Execute();
             Assert.Equal(true, Items().Get("target").GetProperty("Destroyed"));
-            Assert.Equal("p1", BattleState.ReadOutcome()?.Winner);
+            Assert.Equal("p1", App.Ioc.Resolve<Func<BattleOutcome?>>(BattleMechanicDependencies.Outcome.Key)()?.Winner);
         }).WaitAsync(Timeout);
         await Assert.ThrowsAsync<InvalidOperationException>(() => programTurns.ReadTurn(playerIdentity, CancellationToken.None));
         var state = await player.GetFromJsonAsync<JsonElement>("/games/combat/state");
@@ -185,7 +185,7 @@ public sealed class PluginComposedBattleHttpTests
         while (outcome?.IsFinished != true)
         {
             await Task.Delay(TimeSpan.FromMilliseconds(20), timeout.Token);
-            await game.Enqueue(() => outcome = BattleState.ReadOutcome()).WaitAsync(timeout.Token);
+            await game.Enqueue(() => outcome = App.Ioc.Resolve<Func<BattleOutcome?>>(BattleMechanicDependencies.Outcome.Key)()).WaitAsync(timeout.Token);
         }
         Assert.True(outcome.HasStarted);
         Assert.Null(outcome.Winner);
@@ -318,7 +318,7 @@ public sealed class PluginComposedBattleHttpTests
             Assert.Equal(0, target.GetProperty("Health"));
             Assert.Equal(true, target.GetProperty("Destroyed"));
             Assert.Equal(2, Items().GetSnapshot().Count);
-            Assert.Equal("p1", BattleState.ReadOutcome()?.Winner);
+            Assert.Equal("p1", App.Ioc.Resolve<Func<BattleOutcome?>>(BattleMechanicDependencies.Outcome.Key)()?.Winner);
         }).WaitAsync(Timeout);
         var client = mode == "live" ? player : viewer;
         var result = await client.GetFromJsonAsync<JsonElement>("/games/duel/result");

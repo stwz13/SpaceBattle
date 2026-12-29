@@ -36,7 +36,7 @@ public sealed class PluginServiceLifetimeTests
 
     [Theory]
     [InlineData("IoC.Register")]
-    [InlineData("World.State.MovementSegments")]
+    [InlineData("World.State.Test")]
     [InlineData("Plugins.")]
     [InlineData("Plugins.Key ")]
     public void Reserved_And_Invalid_Names_Are_Rejected(string key) =>

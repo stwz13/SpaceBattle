@@ -32,12 +32,6 @@ public sealed class ApplicationPackage : IDisposable
 
     public static ApplicationPackage Open(string path, PackageIdentity expected) => Open(path, expected, null);
 
-    public ApplicationPackage OpenExtension(string path, PackageIdentity expected)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        return Open(path, expected, new ApplicationReference(_entry).Resolve);
-    }
-
     public static ApplicationPackage OpenWithContracts(string path, PackageIdentity expected, IContractResolver contracts)
         => Open(path, expected, contracts.Resolve);
 

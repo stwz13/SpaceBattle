@@ -1,5 +1,4 @@
 using App;
-using App.Scopes;
 using Moq;
 using SpaceBattle.Lib;
 using SpaceBattle.Tests.ContextExtensions;
@@ -8,12 +7,10 @@ using SpaceBattle.Tests.VelocityExtensions;
 
 namespace SpaceBattle.Tests;
 
-public class ExplicitAdapterRegistrationTests
+public class ExplicitAdapterRegistrationTests : BattlePluginTest
 {
     public ExplicitAdapterRegistrationTests()
     {
-        new InitCommand().Execute();
-        Ioc.Resolve<App.ICommand>("IoC.Scope.Current.Set", Ioc.Resolve<object>("IoC.Scope.Create")).Execute();
         new RegisterIoCDependencyCodeGeneration().Execute();
     }
 
@@ -111,9 +108,9 @@ public class ExplicitAdapterRegistrationTests
     [Fact]
     public void Explicit_Adapter_Uses_Current_Computed_Properties_Without_Storing_Them()
     {
-        new RegisterIoCDependencyComputedVelocity().Execute();
+        BattleTestPlugins.InstallMovement();
         new RegisterIoCDependencyGeneratedAdapters([typeof(IVelocitySnapshot)],
-            [new Dependency(typeof(IVelocitySnapshot), "Velocity", ComputedVelocityDependencies.Velocity)]).Execute();
+            [new Dependency(typeof(IVelocitySnapshot), "Velocity", BattleTestPlugins.MovementVelocity)]).Execute();
         var item = new TestGameItem();
         item.SetProperty("Speed", 10);
         item.SetProperty("Direction", new Angle(1));

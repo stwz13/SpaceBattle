@@ -52,25 +52,6 @@ public sealed class RuntimeRegistrationBranchTests
     }
 
     [Fact]
-    public async Task The_Projectile_Factory_Uses_The_Unowned_Strategy_Without_A_Shooter()
-    {
-        await using var fixture = new RuntimeFixture();
-        using (fixture.Scope.Enter())
-        {
-            RuntimeFixture.Register(ComputedVelocityDependencies.Velocity, _ => new Vector(0, 0));
-            new RegisterIoCDependencyProjectileFactory().Execute();
-            var standard = Ioc.Resolve<IProjectileFactory>(ShootingDependencies.Factory);
-            Assert.Equal(string.Empty, standard.Create(new Vector(0, 0), new Angle(0), 1, 1).GetProperty("Owner"));
-            Assert.IsType<ProjectileFactory>(Ioc.Resolve<IProjectileFactory>(ShootingDependencies.Factory, "not a shooter"));
-            Assert.IsType<ProjectileFactory>(Ioc.Resolve<IProjectileFactory>(ShootingDependencies.Factory, [null!]));
-            var shooter = new TestGameItem();
-            shooter.SetProperty("Owner", "player");
-            var owned = Ioc.Resolve<IProjectileFactory>(ShootingDependencies.Factory, shooter);
-            Assert.Equal("player", owned.Create(new Vector(0, 0), new Angle(0), 1, 1).GetProperty("Owner"));
-        }
-    }
-
-    [Fact]
     public async Task Cancelling_A_Local_Move_With_No_Transfer_Buffer_Resumes_With_No_Messages()
     {
         var gate = new object();

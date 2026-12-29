@@ -8,5 +8,11 @@ public sealed class DirectoryActionConfigurationSource(string directory) : IActi
 
     public IEnumerable<ActionConfiguration> Read() => Directory.EnumerateFiles(_directory, "*.config")
         .OrderBy(path => path, StringComparer.Ordinal)
-        .Select(path => new ActionConfiguration(Path.GetFileNameWithoutExtension(path), () => ActionConfigurationStrategy.Read(path)));
+        .Select(path => new ActionConfiguration(Path.GetFileNameWithoutExtension(path), () => Read(path)));
+
+    private static string[] Read(string path) =>
+        File.ReadAllLines(path)
+            .Select(line => line.Split('#')[0])
+            .SelectMany(line => line.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            .ToArray();
 }

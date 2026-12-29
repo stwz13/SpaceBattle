@@ -10,8 +10,3 @@ internal sealed class CreateStartingFleetsCommand(IItemCreator creator, IReadOnl
         foreach (var item in _items) _creator.Create(item.Kind, item.Id, item.Properties);
     }
 }
-
-internal sealed class RejectStartingFleetCreationCommand : ICommand
-{
-    public void Execute() => throw new UnauthorizedAccessException("The server manages this party's starting fleets.");
-}

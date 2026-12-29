@@ -31,9 +31,10 @@ public sealed class MeteorRuleBranchTests
         var storage = new Mock<IGameItemStorage>(MockBehavior.Strict);
         Action<string, IReadOnlyDictionary<string, object>> create = (_, _) => throw new InvalidOperationException("Unexpected spawn");
         Action<IGameItem, Vector> writePosition = (_, _) => throw new InvalidOperationException("Unexpected movement");
-        VerifyPluginGuards("MeteorObjects", [policy, storage.Object, create], "policy", "storage", "create");
+        Func<string> nextId = () => throw new InvalidOperationException("Unexpected identifier allocation");
+        VerifyPluginGuards("MeteorObjects", [policy, storage.Object, create, nextId], "policy", "storage", "create", "nextId");
         VerifyPluginGuards("MeteorMotion", [region, writePosition], "region", "writePosition");
-        var objects = CreatePlugin("MeteorObjects", [policy, storage.Object, create]);
+        var objects = CreatePlugin("MeteorObjects", [policy, storage.Object, create, nextId]);
         var motion = CreatePlugin("MeteorMotion", [region, writePosition]);
         VerifyPluginGuards("MeteorField", [policy, objects, motion,
             Mock.Of<IBattleShipClassifier>(), Mock.Of<IProjectileCollisionDetector>(), new RoundMeteorSchedule(Mock.Of<IBattleRounds>(), 2)], "policy", "objects", "motion", "ships", "detector", "schedule");
@@ -47,7 +48,7 @@ public sealed class MeteorRuleBranchTests
         var policy = CreatePlugin("MeteorSpawnPolicy", [2, 2, region]);
         var storage = new Mock<IGameItemStorage>(MockBehavior.Strict);
         var objects = CreatePlugin("MeteorObjects",
-            [policy, storage.Object, (Action<string, IReadOnlyDictionary<string, object>>)((_, _) => { })]);
+            [policy, storage.Object, (Action<string, IReadOnlyDictionary<string, object>>)((_, _) => { }), (Func<string>)(() => "meteor")]);
         var motion = CreatePlugin("MeteorMotion", [region, (Action<IGameItem, Vector>)((_, _) => { })]);
         var mine = Item("Meteor", new Vector(0, 0));
         var swept = Item("Ship", null);
