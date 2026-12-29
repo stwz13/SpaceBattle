@@ -63,7 +63,7 @@ public sealed class GameRuleLibraryTests
     {
         var document = JsonSerializer.SerializeToElement(new { plugins = new[] { "sample@1" },
             availableActions = Array.Empty<string>(), actions = new Dictionary<string, string[]>() });
-        var rules = GameRulesJson.Read(document);
+        var rules = GameInputCompatibility.ToRules(GameInputFacade.Default.ReadRules(document.GetRawText()));
         Assert.Equal("sample@1", Assert.Single(rules.Plugins));
         Assert.Empty(rules.AvailableActions!);
     }

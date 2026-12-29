@@ -127,11 +127,11 @@ public class GameRuleParameterTests
 
     [Theory]
     [InlineData("""{"actions":{"Rotation":["Mods.Rotate"]},"unknown":{}}""", "Unknown field")]
-    [InlineData("""{"actions":[],"parameters":{}}""", "Expected objects")]
-    [InlineData("""{"actions":{},"parameters":null}""", "Expected objects")]
+    [InlineData("""{"actions":[],"parameters":{}}""", "Expected an input object")]
+    [InlineData("""{"actions":{},"parameters":null}""", "Expected an input object")]
     public void Structured_Rules_Reject_Unknown_Fields_And_Invalid_Section_Types(string json, string error)
     {
-        var exception = Assert.Throws<JsonException>(() => Read(json));
+        var exception = Assert.Throws<FormatException>(() => Read(json));
         Assert.Contains(error, exception.Message);
     }
 
@@ -150,11 +150,8 @@ public class GameRuleParameterTests
         int Speed { set; }
     }
 
-    private static GameActionRules Read(string json)
-    {
-        using var document = JsonDocument.Parse(json);
-        return GameRulesJson.Read(document.RootElement);
-    }
+    private static GameActionRules Read(string json) =>
+        GameInputCompatibility.ToRules(GameInputFacade.Default.ReadRules(json));
 
     private sealed class FuelCapacityRule : IGameRuleParameter
     {

@@ -26,8 +26,19 @@ public sealed class VersionedRulesTests
     {
         var flat = GameInputFacade.Default.ReadRules("""{"schemaVersion":["Move"]}""");
         Assert.Equal("Move", Assert.Single(flat.Actions["schemaVersion"]));
-        var input = JsonSerializer.Deserialize<JsonElement>("""{"schemaVersion":1,"parameters":{"size":1e100}}""");
-        Assert.Equal("1e100", GameRulesJson.Read(input).Parameters["size"].GetRawText());
+        var input = GameInputFacade.Default.ReadRules("""{"schemaVersion":1,"parameters":{"size":1e100}}""");
+        Assert.Equal("1e100", GameInputCompatibility.ToRules(input).Parameters["size"].GetRawText());
+    }
+
+    [Theory]
+    [InlineData("""{"schemaVersion":[false]}""", typeof(JsonException))]
+    [InlineData("""{"Move":[false]}""", typeof(JsonException))]
+    [InlineData("""{"plugins":[42]}""", typeof(FormatException))]
+    [InlineData("""{"availableActions":[false]}""", typeof(FormatException))]
+    public void Compatibility_Reader_Preserves_The_Error_Type(string document, Type exceptionType)
+    {
+        var body = JsonSerializer.Deserialize<JsonElement>(document);
+        Assert.IsType(exceptionType, Record.Exception(() => GameRulesJson.Read(body)));
     }
 
     [Fact]

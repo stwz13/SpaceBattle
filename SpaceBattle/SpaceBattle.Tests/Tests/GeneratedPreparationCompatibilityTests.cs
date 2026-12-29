@@ -1,16 +1,13 @@
 using App;
-using App.Scopes;
 using SpaceBattle.Lib;
 using SpaceBattle.Tests.Extensions;
 
 namespace SpaceBattle.Tests;
 
-public class GeneratedPreparationCompatibilityTests
+public class GeneratedPreparationCompatibilityTests : BattlePluginTest
 {
     public GeneratedPreparationCompatibilityTests()
     {
-        new InitCommand().Execute();
-        Ioc.Resolve<App.ICommand>("IoC.Scope.Current.Set", Ioc.Resolve<object>("IoC.Scope.Create")).Execute();
         new RegisterIoCDependencyCodeGeneration().Execute();
     }
 
@@ -19,7 +16,8 @@ public class GeneratedPreparationCompatibilityTests
         var assembly = typeof(ReadHiddenCommand).Assembly;
         Action[] prepare =
         [
-            () => new RegisterIoCDependencyGeneratedStrategies(assembly, dependencies).Execute(),
+            () => BattleTestPlugins.Install(new GameMechanic(registration =>
+                registration.RegisterGeneratedAdapters(interfaces, dependencies))),
             () => new RegisterIoCDependencyGeneratedStrategiesWithAdapters([assembly], interfaces, dependencies).Execute(),
             () => new RegisterIoCDependencyGeneratedAdapters(interfaces, dependencies).Execute()
         ];

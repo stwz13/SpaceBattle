@@ -9,7 +9,7 @@ public sealed class ProgramOrderRoutingTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void Sender_And_Receipt_Adapter_Use_The_Configured_Command_Once(bool adapt)
+    public void Sender_And_Game_Use_The_Configured_Command_Once(bool composeGame)
     {
         var player = new PlayerIdentity("p1", "board", false);
         var order = new ProgramOrder("piece", "Advance", null);
@@ -26,8 +26,8 @@ public sealed class ProgramOrderRoutingTests
             Assert.Equal("piece", message.Args.GetProperty("piece").GetString());
             return (Guid?)receipt;
         });
-        ITrackedProgramOrderSender sender = adapt
-            ? new ReceiptPlayerProgramGame(Mock.Of<IPlayerProgramGame>(), _ => receiver.Object, mapper.Object)
+        ITrackedProgramOrderSender sender = composeGame
+            ? new PlayerProgramGame(Mock.Of<IProgramTurnReader>(), new ProgramOrderSender(_ => receiver.Object, mapper.Object))
             : new ProgramOrderSender(_ => receiver.Object, mapper.Object);
         Assert.Equal(receipt, sender.SendOrderWithReceipt(player, order));
         mapper.Verify(m => m.Map(player, order), Times.Once);
@@ -52,7 +52,5 @@ public sealed class ProgramOrderRoutingTests
     public void Missing_Mappers_Are_Rejected_Before_Receiving_Orders()
     {
         Assert.Throws<ArgumentNullException>("mapper", () => new ProgramOrderSender(_ => Mock.Of<IMessageReceiver>(), null!));
-        Assert.Throws<ArgumentNullException>("mapper", () => new ReceiptPlayerProgramGame(
-            Mock.Of<IPlayerProgramGame>(), _ => Mock.Of<IMessageReceiver>(), null!));
     }
 }

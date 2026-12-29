@@ -190,7 +190,7 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 
 `Auth.ItemPermissions` возвращает `IPlayerItemPermissions`, используемый также в конвейере авторизации сообщений. Для дополнительных ролей `FleetOrder` фабрика проверяет допуск к идентификаторам через этот контракт. Дерево прав проверяется для каждого объекта команды до вызова `Commands.ContextAction`.
 
-`Games.Activate` возвращает фабрику запуска и приостановки тика. `World.BeforeCollisions`, `World.AdvanceMovement` и `World.AfterCollisions` получают `IReadOnlyCollection<IGameItem>`. В партии двух участников они обновляют состояние боя, выполняют автоматические шаги и определяют результат. `Battle.Progress` возвращает функцию чтения результата на потоке игры.
+`Games.Activate` возвращает фабрику запуска и приостановки тика. Боевые пакеты подключают шаги к макрокомандам `Battle.BeforeMovement`, `Battle.Movement`, `Battle.Collisions` и `Battle.AfterCollisions`. Они получают `IReadOnlyCollection<IGameItem>`. `BattleServices.CurrentProgress` возвращает функцию чтения текущего состояния боя на потоке игры.
 
 | Ключ | Аргументы | Результат | Регистрация |
 |---|---|---|---|

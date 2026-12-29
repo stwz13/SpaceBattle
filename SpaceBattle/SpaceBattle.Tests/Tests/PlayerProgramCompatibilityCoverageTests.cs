@@ -99,7 +99,7 @@ public sealed class PlayerProgramCompatibilityCoverageTests
     }
 
     [Fact]
-    public void Legacy_Game_And_Direct_Sender_Preserve_A_Tracked_Order_Receipt()
+    public void The_Game_Preserves_A_Tracked_Order_Receipt()
     {
         var player = new PlayerIdentity("p", "game", false);
         var order = new ProgramOrder("ship-1", "Rotation", null);
@@ -122,13 +122,13 @@ public sealed class PlayerProgramCompatibilityCoverageTests
     }
 
     [Fact]
-    public void Receipt_Decorator_Dispatches_Orders_Through_An_Untracked_Receiver()
+    public void The_Game_Dispatches_Orders_Through_An_Untracked_Receiver()
     {
         var player = new PlayerIdentity("p", "game", false);
         var order = new ProgramOrder("ship-1", "Rotation", null);
-        var inner = new Mock<IPlayerProgramGame>(MockBehavior.Strict);
+        var reader = new Mock<IProgramTurnReader>(MockBehavior.Strict);
         var receiver = new Mock<IMessageReceiver>();
-        var receipts = new ReceiptPlayerProgramGame(inner.Object, _ => receiver.Object, new FleetProgramOrderMapper());
+        var receipts = new PlayerProgramGame(reader.Object, new ProgramOrderSender(_ => receiver.Object, new FleetProgramOrderMapper()));
 
         receipts.SendOrder(player, order);
         Assert.Null(receipts.SendOrderWithReceipt(player, order));

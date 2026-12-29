@@ -88,8 +88,8 @@ public sealed class RuntimeBoundaryTests
             "PlayerProgramService", "ProgramTurnReader", "SessionProgramOrderFlow", "MemoryPlayerProgramStore"];
         Assert.DoesNotContain(assembly.DefinedTypes, t => moved.Contains(t.Name));
         var binary = File.ReadAllBytes(assembly.Location);
-        foreach (var literal in new[] { "World.State.ProjectileLifecycle", "World.State.ShipClassifier",
-                     "Plugins.Battle.ProjectileCollisionDetector", "Battle.Progress", "JwtPlayerAdapter", "FleetOrder" })
+        foreach (var literal in new[] { "Plugins.Battle.ProjectileLifecycle", "Plugins.Battle.ShipClassifier",
+                     "Plugins.Battle.ProjectileCollisionDetector", "Plugins.Battle.Progress", "JwtPlayerAdapter", "FleetOrder" })
         {
             Assert.False(binary.AsSpan().IndexOf(System.Text.Encoding.Unicode.GetBytes(literal)) >= 0,
                 $"Unexpected UTF-16 literal in {assembly.GetName().Name}: {literal}");

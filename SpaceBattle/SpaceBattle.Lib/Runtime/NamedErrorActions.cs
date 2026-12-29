@@ -37,10 +37,6 @@ public sealed class NamedErrorActions
         }
     }
 
-    internal ICommandReceiver Protect(ICommandReceiver receiver, string gameId, FailureSite site, Action? onHandled = null) =>
-        Handles(site) ? new CommandReceiver(command => receiver.Receive(
-            new CallbackCommand(() => Execute(gameId, site, command.Execute, onHandled)))) : receiver;
-
     private static string ValidName(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);

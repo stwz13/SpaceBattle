@@ -17,6 +17,4 @@ public static class BattleMechanicDependencies
     public static GamePluginService<Func<BattleOutcome?>> Outcome { get; } =
         GamePluginService<Func<BattleOutcome?>>.Declare("Plugins.Battle.Outcome");
     public const string Draw = "World.Battle.Draw";
-    public const string ProjectileLifecycle = "World.State.ProjectileLifecycle";
-    public const string Ships = "World.State.ShipClassifier";
 }

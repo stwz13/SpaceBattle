@@ -46,7 +46,6 @@ public sealed class BattleServiceLifetimeTests
     [Fact]
     public void Wrong_Type_Lifetime_And_Duplicate_Exports_Are_Rejected_Before_Activation()
     {
-        Assert.Throws<ArgumentException>(() => GamePluginService<string>.DeclareTransient(BattleMechanicDependencies.Ships));
         Assert.Throws<ArgumentException>(() => GamePluginService<IBattleShipClassifier>.Declare(BattleServices.Ships.Key));
         Assert.Throws<ArgumentException>(() => GamePluginService<IProjectileLifecycle>.Declare("IoC.Register"));
         var duplicate = GamePluginService<IBattleShipClassifier>.DeclareTransient(BattleServices.Ships.Key);
