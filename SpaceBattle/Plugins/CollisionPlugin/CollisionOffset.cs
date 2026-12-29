@@ -18,12 +18,6 @@ public static class CollisionOffset
     private static IEnumerable<long> RelativeCoordinates(IGameItem first, IGameItem second) =>
         Difference(first, second, PositionProperty).Concat(Difference(first, second, VelocityProperty));
 
-    internal static Vector Between(MovementSegment first, MovementSegment second) => new Vector(
-        checked(second.StartX - first.StartX),
-        checked(second.StartY - first.StartY),
-        checked((int)(second.DeltaX - first.DeltaX)),
-        checked((int)(second.DeltaY - first.DeltaY)));
-
     private static IEnumerable<long> Difference(IGameItem first, IGameItem second, string property) =>
         ((Vector)second.GetProperty(property)).Coordinates
             .Zip(((Vector)first.GetProperty(property)).Coordinates, (b, a) => (long)b - a);

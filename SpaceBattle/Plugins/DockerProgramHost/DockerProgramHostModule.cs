@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using SpaceBattle.Lib;
 
 namespace SpaceBattle.Http;
@@ -16,7 +17,7 @@ public sealed class DockerProgramHostModule : IHttpHostModule
                 provider.GetRequiredService<IPlayerProgramSandbox>()));
         }
         services.TryAddShared<IProgramProcess>(provider =>
-            new DiagnosticProgramProcess(provider.GetRequiredService<DockerProgramSettings>().StreamDrainTimeout));
+            new ProgramProcess(provider.GetRequiredService<DockerProgramSettings>().StreamDrainTimeout, Process.Start));
         services.TryAddShared<DockerProgramSessionHost>();
         services.AddHostedService(provider => provider.GetRequiredService<DockerProgramSessionHost>());
         services.TryAddShared<IPlayerProgramSandbox, DockerSessionProgramSandbox>();

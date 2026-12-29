@@ -214,7 +214,7 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 
 | Ключ | Аргументы | Результат | Регистрация |
 |---|---|---|---|
-| `World.Movement.Start`, `World.Movement.Stop` | `IGameItem item` | `ICommand`, изменяющая активность движения | `MovementPlugin`, скоуп партии |
+| `Movement.Start`, `Movement.Stop` | `IGameItem item` | `ICommand`, изменяющая активность движения | `MovementPlugin`, скоуп партии |
 | `Error.Recovery` | `string gameId` | `IErrorRecovery` с политикой сервера для указанной игры | `RegisterIoCDependencyErrorPolicy` |
 
 Команды управления выполняются в скоупе игры на её потоке. Активные движения сохраняются в `extensions.pluginState.activeMovement`. Траектории записывает скоуп боя через сгенерированный сеттер `IMoving.Position`.
