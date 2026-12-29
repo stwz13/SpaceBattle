@@ -203,3 +203,17 @@ WorkerFactories задаёт заменяемые фабрики потоков,
 При переходе со старой конфигурации перенесите Server.Threads.ThreadCount в Workers.Threads, Server.Queues.InboxCapacity в Workers.Capacity, Server.Placement.RingReplicas в Workers.Replicas и Server.Queues.PriorityQueues в Workers.PriorityQueues. Чтобы сохранить прежний приоритетный режим, задайте true явно. Если буфер переноса тоже должен иметь прежний размер, задайте его отдельно в appsettings.json через Server.Transfers.BufferCapacity.
 
 WorkerHost использует WorkerPlacement для добавления потоков и перераспределения работы. WorkerAdministration существует только в тестах низкоуровневой топологии. Игра предоставляет аренду размещения через GamePlacement для согласования переноса. IBattleBinding передаёт профилю настройки пула и регистрацию исполнения. BattleApplication делегирует запуск и остановку игровой сессии, восстановление и сохранение снимков реализации IGameSession. GameRuntime обслуживает партии без команд управления потоками.
+
+## Границы хоста
+
+ApplicationHost владеет пулом и освобождает ресурсы в обратном порядке. ApplicationLauncher запускает
+приложение через IApplicationInstance<TSession>. Если поставщик сам является сессией, его освобождает
+область регистрации ровно один раз. RequestApplication подключает фабрики StartRequestSession.
+
+Platform.Runtime/Sessions управляет реестром адресов и остановкой сессий. Adapters.Console отвечает за
+консоль и команды оператора. Adapters.Execution/Storage выбирает файловое или сетевое хранилище.
+В режиме --serve хост ожидает Stopping. Режим --shared поддерживает именованные приложения.
+Позиционные аргументы сохраняют пакетный запуск и чтение до EOF.
+
+Сессия может предоставлять IInstanceSnapshot, IInstanceRecovery и IInstanceTransfer через Capability<T>.
+Существующие поставщики ForInstance продолжают обслуживать свои экземпляры.

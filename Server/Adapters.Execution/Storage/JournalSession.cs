@@ -1,6 +1,6 @@
 using Platform.Contracts;
 
-internal sealed class JournalSession(string instance, IInstanceMaintenance maintenance, IAsyncDisposable resources,
+public sealed class JournalSession(string instance, IInstanceMaintenance maintenance, IAsyncDisposable resources,
     Func<Request, Task<Reply>> invoke) : IRequestSession
 {
     public Task<Reply> Invoke(Request request) => invoke(request);

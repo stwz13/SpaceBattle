@@ -7,8 +7,14 @@ public static class SharedHost
     {
         var path = Path.GetFullPath(manifest);
         var profile = Wire.Read<SharedProfile>(File.ReadAllText(path));
-        await using var lifetime = new ResourceGroup();
-        var workers = lifetime.Own(new WorkerSettings(profile.Threads, profile.Capacity, profile.Replicas, profile.PriorityQueues).Create());
+        var settings = new WorkerSettings(profile.Threads, profile.Capacity, profile.Replicas, profile.PriorityQueues);
+        await new ApplicationHost(settings, (workers, lifetime, args) =>
+            Start(path, profile, data, subject, workers, lifetime, args)).RunAsync(arguments);
+    }
+
+    private static async Task Start(string path, SharedProfile profile, string data, string subject,
+        WorkerHost workers, ResourceGroup lifetime, string[] arguments)
+    {
         var host = new SharedComposition(lifetime, data, subject, new WorkerAccess(workers),
             new TransportBindings(profile, file => Load(file).Packages.Modules));
         var (session, console) = await host.Start(profile.Hosted is { } hosted ? Hosted(hosted) : null,

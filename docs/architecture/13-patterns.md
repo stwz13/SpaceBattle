@@ -53,7 +53,7 @@ classDiagram
 
 В универсальном исполнении самостоятельная операция объявляет имя, тип входа, проверку доступа и действие. Регистрация нескольких `INamedOperation` позволяет дополнить приложение без изменения его словаря вручную. Консольные действия обслуживания реализуют `IManagementCommand` и также выбираются по имени.
 
-[NamedOperation.cs](../../Server/Platform.Contracts/NamedOperation.cs) · [команды Ledger](../../Server/PluginFixtures/LedgerFixture) · [команды Tickets](../../Server/PluginFixtures/TicketsFixture) · [ManagementCommands.cs](../../Server/UniversalHost/ManagementCommands.cs).
+[NamedOperation.cs](../../Server/Platform.Contracts/NamedOperation.cs) · [команды Ledger](../../Server/PluginFixtures/LedgerFixture) · [команды Tickets](../../Server/PluginFixtures/TicketsFixture) · [ManagementCommands.cs](../../Server/Adapters.Console/Requests/ManagementCommands.cs).
 
 **Что проверять:** последовательность шагов, отказ на промежуточном шаге, изменение только разрешённого состояния, отсутствие двойного исполнения при повторе поручения. Для атомарности требуется соответствующая транзакционная стратегия. Сам по себе простой `MacroCommand` только последовательно исполняет шаги.
 
@@ -150,7 +150,7 @@ await using var root = await profile.StartAsync();
 
 Пример использует существующие модули. Их пространства имён — Platform.Runtime, Adapters.Execution, TicketsFixture и Adapters.Extensions. Композиция проходит проверку уникальности ID, версий и зависимостей до запуска профиля. Такой же подход используют `ManagementProfile` для команд оператора и `InstallationPackages` для загрузки произвольного числа DLL.
 
-[ProfileBuilder.cs](../../Server/Platform.Runtime/ProfileBuilder.cs) · [ModuleGroup.cs](../../Server/Platform.Runtime/ModuleGroup.cs) · [ManagementProfile.cs](../../Server/UniversalHost/ManagementProfile.cs).
+[ProfileBuilder.cs](../../Server/Platform.Runtime/ProfileBuilder.cs) · [ModuleGroup.cs](../../Server/Platform.Runtime/ModuleGroup.cs) · [ManagementProfile.cs](../../Server/Adapters.Console/Requests/ManagementProfile.cs).
 
 В игровой стороне `BattleOptionsBuilder` строит и сверяет настройки сервера перед созданием runtime. Согласованная конфигурация пакетов игры строится отдельным планом через `GameRulePlan` и валидируется перед публикацией.
 

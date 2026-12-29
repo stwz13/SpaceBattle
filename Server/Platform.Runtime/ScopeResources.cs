@@ -4,12 +4,17 @@ internal sealed class ScopeResources
 {
     private readonly Stack<object> _owned = [];
     private readonly object _gate = new();
-    private TaskCompletionSource? _closed;
-    public bool Closing => Volatile.Read(ref _closed) is not null;
+    private volatile IResourceState _state = new ActiveResources();
+
+    public void Check(object owner) => _state.Check(owner);
 
     public void Own(object value)
     {
-        if (value is IDisposable or IAsyncDisposable) _owned.Push(value);
+        lock (_gate)
+        {
+            _state.Check(this);
+            if (value is IDisposable or IAsyncDisposable) _owned.Push(value);
+        }
     }
 
     public Task Close(bool asynchronous)
@@ -17,12 +22,9 @@ internal sealed class ScopeResources
         TaskCompletionSource completion;
         lock (_gate)
         {
-            if (!asynchronous && _closed is { Task.IsCompleted: false })
-                throw new InvalidOperationException("Await DisposeAsync to finish closing.");
-            if (_closed is not null) return _closed.Task;
-            if (!asynchronous && _owned.Any(item => item is not IDisposable))
-                throw new InvalidOperationException("Async resources require DisposeAsync.");
-            completion = _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (_state.Close(asynchronous, _owned) is { } existing) return existing;
+            completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            _state = new ReleasedResources(completion.Task);
         }
         _ = Release(asynchronous, completion);
         return completion.Task;

@@ -24,7 +24,7 @@ SpaceBattle — игровой сервер для сетевой игры «К�
 ├── Server/
 │   ├── Server.slnx           решение серверной платформы
 │   ├── Platform.*            контракты, Runtime, загрузка, тесты
-│   ├── Adapters.*            исполнение, HTTP, расширения
+│   ├── Adapters.*            исполнение, консоль, HTTP, расширения
 │   ├── UniversalHost, RegistryHost
 │   └── Game.*                нейтральные контракты и runtime модулей игр
 └── SpaceBattle/

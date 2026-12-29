@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/Server/">
+    <Project Path="Server/Adapters.Console/Adapters.Console.csproj" />
     <Project Path="Server/Adapters.Execution/Adapters.Execution.csproj" />
     <Project Path="Server/Adapters.Extensions/Adapters.Extensions.csproj" />
     <Project Path="Server/Adapters.Http/Adapters.Http.csproj" />

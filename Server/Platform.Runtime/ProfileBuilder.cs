@@ -5,6 +5,13 @@ namespace Platform.Runtime;
 
 public sealed class ProfileBuilder
 {
+    private readonly ILifetimePolicy _lifetimes;
+
+    public ProfileBuilder() : this(new ScopeHierarchy()) { }
+
+    public ProfileBuilder(ILifetimePolicy lifetimes) =>
+        _lifetimes = lifetimes ?? throw new ArgumentNullException(nameof(lifetimes));
+
     private readonly List<IApplicationModule> _modules = [];
 
     private readonly List<(Type Contract, IApplicationModule Module)> _conditional = [];
@@ -47,11 +54,11 @@ public sealed class ProfileBuilder
                 path.Pop();
                 return;
             }
-            module.Configure(new Registration(module.Id, providers));
+            module.Configure(new Registration(module.Id, providers, _lifetimes));
         }
         foreach (var module in _modules) Visit(module);
         var contracts = providers.Select(provider => provider.Contract).ToHashSet();
         foreach (var entry in _conditional.Where(entry => contracts.Contains(entry.Contract))) Visit(entry.Module);
-        return new ApplicationProfile(providers.ToArray(), activator);
+        return new ApplicationProfile(providers.ToArray(), activator, _lifetimes);
     }
 }

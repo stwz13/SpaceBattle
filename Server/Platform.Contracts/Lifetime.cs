@@ -1,3 +1,21 @@
+using System.Text.Json.Serialization;
+
 namespace Platform.Contracts;
 
-public enum Lifetime { Process, Instance, Call }
+[JsonConverter(typeof(WireCodeConverter<Lifetime>))]
+public readonly record struct Lifetime(int Code) : IWireCode<Lifetime>
+{
+    public static readonly Lifetime Process = new(0);
+    public static readonly Lifetime Instance = new(1);
+    public static readonly Lifetime Call = new(2);
+
+    private static readonly Dictionary<Lifetime, string> Names = new()
+    {
+        [Process] = nameof(Process),
+        [Instance] = nameof(Instance),
+        [Call] = nameof(Call),
+    };
+
+    public static explicit operator Lifetime(int code) => new(code);
+    public override string ToString() => Names.GetValueOrDefault(this) ?? Code.ToString();
+}

@@ -41,7 +41,7 @@ internal sealed class JournalRecovery
     {
         if (journal.Address != _journalAccess.Address || journal.Package != _journalAccess.Package || journal.Version < 0)
             throw new InvalidDataException();
-        JournalInvariants.Validate(journal);
+        JournalInvariants.Validate(journal, _executor.Failures);
         var history = new TransferHistory(journal, prefix);
         var replay = _journalAccess.New();
         if (prefix != null)
@@ -58,7 +58,7 @@ internal sealed class JournalRecovery
         foreach (var item in journal.Entries.Skip(skip))
         {
             if (!ids.Add(item.Request.Id) || item.Fingerprint != Wire.Hash(item.Request)) throw new InvalidDataException();
-            JournalInvariants.ValidateCommand(item, _executor.Resolve, _journalAccess.Arguments);
+            JournalInvariants.ValidateCommand(item, _executor.Resolve, _journalAccess.Arguments, _executor.Failures);
             if (item.Result == null) { pending = true; continue; }
             if (pending || item.Result.Id != item.Request.Id || item.Result.Pending) throw new InvalidDataException();
             if (item.Result.Error == null && _executor.Apply(replay, item, true) != item.Result) throw new InvalidDataException();

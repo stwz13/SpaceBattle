@@ -29,6 +29,7 @@ public sealed class ExecutionModule : IApplicationModule
 
 public sealed class Instance : IEndpoint, IAsyncDisposable
 {
+    public IAccess Access { get; }
     private readonly RequestDispatcher _dispatcher;
     private readonly JournalRecovery _recovery;
     private readonly InstanceLifecycle _lifecycle;
@@ -39,7 +40,8 @@ public sealed class Instance : IEndpoint, IAsyncDisposable
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(store);
         if (durable && !store.Durable) throw new InvalidOperationException("Durable journal required.");
-        var journal = new JournalAccess(root.Get<IApplication>(), address, package, owner, store, access,
+        Access = new AuthorizationProxy(access, root.GetAll<IAuthorizationPolicy>());
+        var journal = new JournalAccess(root.Get<IApplication>(), address, package, owner, store, Access,
             root.GetOptional<IStateCodec>() ?? new CanonicalPayload(),
             root.GetOptional<IStoredArgumentCodec>() ?? new CanonicalPayload());
         var queries = root.Get<ReceiptQueries>();
@@ -47,7 +49,8 @@ public sealed class Instance : IEndpoint, IAsyncDisposable
         var observer = new ExecutionObserver(metrics);
         var executor = new OperationExecutor(journal, timeout ?? TimeSpan.FromSeconds(30),
             new OperationCatalog(journal.Application, root.GetAll<OperationVersion>()), root.GetAll<IErrorMapper<Failure>>(),
-            root.GetOptional<IOperationDeadline>() ?? new ExecutionDeadline());
+            root.GetOptional<IOperationDeadline>() ?? new ExecutionDeadline(),
+            new FailurePolicies(root.GetAll<IFailurePolicy>()));
         _recovery = new JournalRecovery(journal, executor, observer);
         _lifecycle = new InstanceLifecycle(journal, _recovery, observer);
         _dispatcher = new RequestDispatcher(root, journal, executor, _recovery, observer, capacity,
