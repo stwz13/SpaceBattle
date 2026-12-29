@@ -5,7 +5,8 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
+SOURCE_TREES = ("Server", "SpaceBattle")
 ALLOWED = {
     "Applications.SpaceBattle": {"Platform.Contracts", "SpaceBattle.Lib"},
     "Transports.SpaceBattleHttp": {"SpaceBattle.Http"},
@@ -53,10 +54,26 @@ def validate_source(project, source):
             raise ValueError(f"Game dependency in {project}")
 
 
+def source_files(root, pattern):
+    for name in SOURCE_TREES:
+        yield from sorted((root / name).rglob(pattern))
+
+
+def validate_server_references(root, project, tree):
+    server = root / "Server"
+    if not project.is_relative_to(server):
+        return
+    for reference in tree.iter("ProjectReference"):
+        path = reference.attrib["Include"].replace("\\", "/")
+        if not (project.parent / path).resolve().is_relative_to(server):
+            raise ValueError(f"Server project {project.relative_to(root)} references {path} outside Server/")
+
+
 def inventory(root):
     graph, packages, sites = {}, {}, []
-    for project in sorted(root.rglob("*.csproj")):
+    for project in source_files(root, "*.csproj"):
         tree = ET.parse(project)
+        validate_server_references(root, project, tree)
         if project.stem in {"SpaceBattle.Http", "Applications.SpaceBattle", "SpaceBattle.Lib"}:
             if tree.findtext(".//OutputType", "Library") != "Library":
                 raise ValueError(f"{project.stem} must be a library")
@@ -70,11 +87,11 @@ def inventory(root):
         assets = project.parent / "obj/project.assets.json"
         if assets.exists():
             packages[project.stem] = sorted(json.loads(assets.read_text(encoding="utf-8-sig"))["libraries"])
-    for file in sorted(root.rglob("*.cs")):
+    for file in source_files(root, "*.cs"):
         if {"obj", "bin"}.intersection(file.parts):
             continue
         source = file.read_text(encoding="utf-8-sig")
-        validate_source(file.relative_to(root).parts[0], source)
+        validate_source(file.relative_to(root).parts[1], source)
         for number, line in enumerate(source.splitlines(), 1):
             if re.search(r"Io[Cc]\w*\.|\.RegisterService|\.RequireDependency|Assembly\.Load|GetExportedTypes|static readonly", line):
                 sites.append([file.relative_to(root).as_posix(), number, line.strip()])

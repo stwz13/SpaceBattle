@@ -16,7 +16,7 @@ CounterHttpTests сохраняет запущенную партию и про�
 ```powershell
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
-dotnet test SpaceBattle/SpaceBattle.slnx -c Release --collect:"XPlat Code Coverage"
+dotnet test SpaceBattle.slnx -c Release --collect:"XPlat Code Coverage"
 dotnet publish SpaceBattle/PluginFixtures/CoreProbe -c Release -o artifacts/core
 python SpaceBattle/SpaceBattle.PluginTests/check_core.py artifacts/core
 dotnet artifacts/core/CoreProbe.dll

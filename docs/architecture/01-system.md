@@ -2,6 +2,10 @@
 
 ## Из чего состоит проект
 
+Серверное ядро находится в [`Server/`](../../Server). В нём можно собрать очереди, планировщик, загрузчик пакетов, универсальные хосты, SDK и тесты платформы командой `dotnet test Server/Server.slnx -c Release` из корня репозитория.
+
+Игра находится в [`SpaceBattle/`](../../SpaceBattle). Игровое приложение использует серверные контракты, рабочие потоки и загрузку модулей. Оно собирает партию, подключает правила конкретного боя и предоставляет игровой HTTP API. Аудит границ проверяет, что ссылки проектов из `Server/` остаются внутри этого дерева.
+
 | Часть | Назначение | Примеры |
 | --- | --- | --- |
 | `Platform.Contracts` | Нейтральный SDK, контракты модулей и прикладных операций | `IApplicationModule`, `IHandler`, `IApplication` |
@@ -16,11 +20,11 @@
 | `SpaceBattle.Tests` | Контрактные и модульные тесты, интеграция через HTTP, восстановление, многопоточность и расширения | Тесты очередей, флотов, снимков, переноса, автоматических боёв |
 | `SpaceBattle/Assemblies` | Подключаемые сборки IoC и областей видимости | `core.dll` и `scopes.dll` |
 | `SpaceBattle/Plugins` и `SpaceBattle/Examples` | Механики и внешние HTTP-модули с отдельной сборкой | Штатный состав боя, метеориты, ремонт, несколько движений за тик |
-| `SpaceBattle.PluginTests` и `SpaceBattle/PluginFixtures` | Проверка загрузки и композиции отдельных DLL | Бой со сменным движением, шахматная проекция, ProfileLampProbe |
-| `Platform.Tests` | Проверки платформы, прикладных операций, журналов, жизненного цикла, переноса | Ledger, Tickets, регистрация стратегий и модулей |
+| `SpaceBattle.PluginTests` и `SpaceBattle/PluginFixtures` | Проверка загрузки и композиции отдельных игровых DLL | Бой со сменным движением, шахматная проекция, ProfileLampProbe |
+| `Server/Platform.Tests` и `Server/PluginFixtures` | Проверки платформы, прикладных операций, журналов, жизненного цикла, переноса | Ledger, Tickets, регистрация стратегий и модулей |
 | Внешний веб-клиент | Использует серверное API для игры, наблюдения и запросов оператора | Вход, лобби, состояние, итог и перенос |
 
-[Решение .NET](../../SpaceBattle/SpaceBattle.slnx) · [Проект библиотеки](../../SpaceBattle/SpaceBattle.Lib/SpaceBattle.Lib.csproj) · [Проект HTTP](../../SpaceBattle/SpaceBattle.Http/SpaceBattle.Http.csproj) · [Решение пакетов](../../SpaceBattle/Plugins/PluginLibraries.slnx) · [Подробная карта универсальной платформы](12-platform.md)
+[Общее решение](../../SpaceBattle.slnx) · [Решение серверного ядра](../../Server/Server.slnx) · [Проект библиотеки](../../SpaceBattle/SpaceBattle.Lib/SpaceBattle.Lib.csproj) · [Проект HTTP](../../SpaceBattle/SpaceBattle.Http/SpaceBattle.Http.csproj) · [Решение пакетов](../../SpaceBattle/Plugins/PluginLibraries.slnx) · [Подробная карта универсальной платформы](12-platform.md)
 
 ```mermaid
 flowchart LR

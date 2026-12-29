@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Game.Contracts/Game.Contracts.csproj" />
+    <ProjectReference Include="../../../Server/Game.Contracts/Game.Contracts.csproj" />
     <None Update="profile.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

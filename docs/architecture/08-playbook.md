@@ -6,7 +6,7 @@
 
 ```powershell
 dotnet --list-sdks
-dotnet build SpaceBattle/SpaceBattle.slnx -c Release
+dotnet build SpaceBattle.slnx -c Release
 dotnet build SpaceBattle/Plugins/PluginLibraries.slnx -c Release
 ```
 
@@ -147,8 +147,8 @@ Invoke-RestMethod -Uri "$api/games/duel/result" -Headers $p1 | ConvertTo-Json -D
 CI объединяет OpenCover полного прогона на Linux с проверкой записи файла учётной записи на Windows. Тест исполняет обе реализационные ветки создания файла в их штатных средах. Перед объединением пути к исходникам Windows приводятся к путям Linux-копии, а данные посещения веток сохраняются. [Конфигурация CI](../../.github/workflows/ci.yml)
 
 ```powershell
-dotnet test SpaceBattle/SpaceBattle.slnx -c Release
-dotnet test SpaceBattle/SpaceBattle.slnx -c Release --collect:"XPlat Code Coverage"
+dotnet test SpaceBattle.slnx -c Release
+dotnet test SpaceBattle.slnx -c Release --collect:"XPlat Code Coverage"
 ```
 
 Основной набор — `SpaceBattle.Tests`. `SpaceBattle.PluginTests` собирает плагины в отдельные DLL и проверяет их подключение к хосту, взаимодействие и восстановление. CI собирает решение, проверяет оба тестовых проекта, объединяет OpenCover и публикует Cobertura-сводку. Процент из отчёта относится к конкретному запуску CI и зависит от измеряемого набора. [CI](../../.github/workflows/ci.yml) · [PluginTests](../../SpaceBattle/SpaceBattle.PluginTests/PluginComposedBattleHttpTests.cs)

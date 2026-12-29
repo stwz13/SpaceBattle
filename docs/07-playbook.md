@@ -461,7 +461,7 @@ Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:5000/games/demo/transfer' 
 Из корня репозитория выберите два новых каталога. В PowerShell выполните
 
 ~~~powershell
-dotnet build SpaceBattle/SpaceBattle.slnx -c Release
+dotnet build SpaceBattle.slnx -c Release
 python scripts/publish_spacebattle.py artifacts/full full
 python scripts/publish_spacebattle.py artifacts/portable portable
 python SpaceBattle/SpaceBattle.PluginTests/check_game_profiles.py artifacts/portable artifacts/full SpaceBattle/SpaceBattle.PluginTests/bin/Release/net10.0

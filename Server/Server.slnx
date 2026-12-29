@@ -1,0 +1,13 @@
+<Solution>
+  <Project Path="Adapters.Execution/Adapters.Execution.csproj" />
+  <Project Path="Adapters.Extensions/Adapters.Extensions.csproj" />
+  <Project Path="Adapters.Http/Adapters.Http.csproj" />
+  <Project Path="Game.Contracts/Game.Contracts.csproj" />
+  <Project Path="Game.ModuleRuntime/Game.ModuleRuntime.csproj" />
+  <Project Path="Platform.Contracts/Platform.Contracts.csproj" />
+  <Project Path="Platform.Loader/Platform.Loader.csproj" />
+  <Project Path="Platform.Runtime/Platform.Runtime.csproj" />
+  <Project Path="Platform.Tests/Platform.Tests.csproj" />
+  <Project Path="RegistryHost/RegistryHost.csproj" />
+  <Project Path="UniversalHost/UniversalHost.csproj" />
+</Solution>

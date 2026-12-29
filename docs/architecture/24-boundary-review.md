@@ -35,7 +35,7 @@ UniversalHost
 python SpaceBattle/SpaceBattle.PluginTests/check_boundaries.py edges.json
 python scripts/publish_spacebattle.py artifacts/profile-check full
 python SpaceBattle/SpaceBattle.PluginTests/check_session_isolation.py artifacts/profile-check
-dotnet test SpaceBattle/SpaceBattle.slnx -c Release --collect:"XPlat Code Coverage"
+dotnet test SpaceBattle.slnx -c Release --collect:"XPlat Code Coverage"
 ```
 
 ## Ограничения

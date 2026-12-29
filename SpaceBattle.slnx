@@ -1,0 +1,42 @@
+<Solution>
+  <Folder Name="/Server/">
+    <Project Path="Server/Adapters.Execution/Adapters.Execution.csproj" />
+    <Project Path="Server/Adapters.Extensions/Adapters.Extensions.csproj" />
+    <Project Path="Server/Adapters.Http/Adapters.Http.csproj" />
+    <Project Path="Server/Game.Contracts/Game.Contracts.csproj" />
+    <Project Path="Server/Game.ModuleRuntime/Game.ModuleRuntime.csproj" />
+    <Project Path="Server/Platform.Contracts/Platform.Contracts.csproj" />
+    <Project Path="Server/Platform.Loader/Platform.Loader.csproj" />
+    <Project Path="Server/Platform.Runtime/Platform.Runtime.csproj" />
+    <Project Path="Server/Platform.Tests/Platform.Tests.csproj" />
+    <Project Path="Server/RegistryHost/RegistryHost.csproj" />
+    <Project Path="Server/UniversalHost/UniversalHost.csproj" />
+  </Folder>
+  <Folder Name="/SpaceBattle/">
+    <Project Path="SpaceBattle/Applications.SpaceBattle/Applications.SpaceBattle.csproj" />
+    <Project Path="SpaceBattle/PluginFixtures/HttpFixture/HttpFixture.csproj" />
+    <Project Path="SpaceBattle/Plugins/DockerProgramHost/DockerProgramHost.csproj" />
+    <Project Path="SpaceBattle/Plugins/FleetContracts/FleetContracts.csproj" />
+    <Project Path="SpaceBattle/Plugins/FleetOrdersHost/FleetOrdersHost.csproj" />
+    <Project Path="SpaceBattle/Plugins/GameLobbyHost/GameLobbyHost.csproj" />
+    <Project Path="SpaceBattle/Plugins/GameLobbyPlugin/GameLobbyPlugin.csproj" />
+    <Project Path="SpaceBattle/Plugins/GameProjectionHost/GameProjectionHost.csproj" />
+    <Project Path="SpaceBattle/Plugins/JwtPlayerAdapter/JwtPlayerAdapter.csproj" />
+    <Project Path="SpaceBattle/Plugins/JwtValidationHost/JwtValidationHost.csproj" />
+    <Project Path="SpaceBattle/Plugins/OrderFeedbackHost/OrderFeedbackHost.csproj" />
+    <Project Path="SpaceBattle/Plugins/PeerTransferHost/PeerTransferHost.csproj" />
+    <Project Path="SpaceBattle/Plugins/PlayerMatchmakingHost/PlayerMatchmakingHost.csproj" />
+    <Project Path="SpaceBattle/Plugins/PlayerProgramHost/PlayerProgramHost.csproj" />
+    <Project Path="SpaceBattle/Plugins/PlayerPrograms/PlayerPrograms.csproj" />
+    <Project Path="SpaceBattle/Plugins/PlayerTokenHost/PlayerTokenHost.csproj" />
+    <Project Path="SpaceBattle/Plugins/RuleLibraryHost/RuleLibraryHost.csproj" />
+    <Project Path="SpaceBattle/Plugins/ServerStopHost/ServerStopHost.csproj" />
+    <Project Path="SpaceBattle/SpaceBattle.GameIntegration/SpaceBattle.GameIntegration.csproj" />
+    <Project Path="SpaceBattle/SpaceBattle.Http.Contracts/SpaceBattle.Http.Contracts.csproj" />
+    <Project Path="SpaceBattle/SpaceBattle.Http/SpaceBattle.Http.csproj" />
+    <Project Path="SpaceBattle/SpaceBattle.Lib/SpaceBattle.Lib.csproj" />
+    <Project Path="SpaceBattle/SpaceBattle.PluginTests/SpaceBattle.PluginTests.csproj" />
+    <Project Path="SpaceBattle/SpaceBattle.Tests/SpaceBattle.Tests.csproj" />
+    <Project Path="SpaceBattle/Transports.SpaceBattleHttp/Transports.SpaceBattleHttp.csproj" />
+  </Folder>
+</Solution>

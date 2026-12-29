@@ -20,16 +20,21 @@ SpaceBattle — игровой сервер для сетевой игры «К�
 
 ```
 <корень репозитория>/
-├── AGENTS.md, CLAUDE.md, docs/
+├── SpaceBattle.slnx          общее решение
+├── Server/
+│   ├── Server.slnx           решение серверной платформы
+│   ├── Platform.*            контракты, Runtime, загрузка, тесты
+│   ├── Adapters.*            исполнение, HTTP, расширения
+│   ├── UniversalHost, RegistryHost
+│   └── Game.*                нейтральные контракты и runtime модулей игр
 └── SpaceBattle/
-    ├── SpaceBattle.slnx
     ├── Assemblies/            core.dll, scopes.dll (готовые, исходников нет)
-    ├── SpaceBattle.Lib/       вся логика
-    ├── SpaceBattle.Tests/     тесты (Tests/) и тестовые заглушки (TestDoubles/)
-    └── SpaceBattle.Http/      HTTP-слой (ASP.NET Core)
+    ├── SpaceBattle.Lib/       исполнение партии, предметные контракты
+    ├── Plugins/, Examples/   механики, модули хоста, игровые примеры
+    └── SpaceBattle.*          интеграция, HTTP-контракты и игровые тесты
 ```
 
-В `main` серверный стек и игровые команды входят в одно решение. История веток описана в `docs/01-branches.md`.
+Серверное ядро собирается отдельно. Исходные зависимости между каталогами направлены от `SpaceBattle/` к `Server/`. История веток описана в `docs/01-branches.md`.
 
 ## Правила работы
 
@@ -75,10 +80,10 @@ SpaceBattle — игровой сервер для сетевой игры «К�
 ## Команды
 
 ```bash
-cd SpaceBattle                                   # папка с SpaceBattle.slnx
 dotnet restore SpaceBattle.slnx
 dotnet build   SpaceBattle.slnx -c Release
-dotnet test    SpaceBattle.Tests/SpaceBattle.Tests.csproj --collect:"XPlat Code Coverage"
+dotnet test    SpaceBattle.slnx -c Release --collect:"XPlat Code Coverage"
+dotnet test    Server/Server.slnx -c Release
 ```
 
 ## Как устроено — в двух абзацах

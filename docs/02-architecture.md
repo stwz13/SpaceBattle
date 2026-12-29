@@ -9,16 +9,12 @@
 
 ## 1. Сборки и проекты
 
-```
-SpaceBattle.slnx
-├── Assemblies/core.dll      App.Ioc, App.ICommand, UpdateIocResolveDependencyStrategyCommand (готовая, исходников нет)
-├── Assemblies/scopes.dll    App.Scopes.InitCommand, DependencyResolver (готовая, исходников нет)
-├── SpaceBattle.Lib          вся логика
-├── SpaceBattle.Http         ASP.NET Core: точка входа и два HTTP-эндпоинта
-└── SpaceBattle.Tests        xUnit; ссылается на Lib, Http и обе DLL
-```
+[Общее решение](../SpaceBattle.slnx) объединяет два дерева исходников.
 
-`core.dll` и `scopes.dll` менять нельзя.
+- [`Server/`](../Server) содержит универсальный Runtime, загрузчик, хосты, адаптеры и SDK игровых модулей. [`Server.slnx`](../Server/Server.slnx) собирает и тестирует эту часть отдельно.
+- [`SpaceBattle/`](../SpaceBattle) содержит модель партии и её исполнение в `SpaceBattle.Lib`, правила и механики в `Plugins/`, а также сборку приложения, HTTP-транспорт и игровые тесты. Готовые DLL игрового IoC находятся в `SpaceBattle/Assemblies/`.
+
+Ссылки на платформенные проекты идут из игры в серверное дерево. Актуальная карта сборок и порядок запуска описаны в [границах системы](architecture/01-system.md).
 
 ### Два разных `ICommand`
 

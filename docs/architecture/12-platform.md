@@ -1,6 +1,6 @@
 # 12. Универсальная платформа и исполнение приложений
 
-Актуально для дерева `main` после слияния [PR #202–209](https://github.com/stwz13/SpaceBattle/pull/209), ревизия [f9b0531](https://github.com/stwz13/SpaceBattle/tree/f9b0531421ef41c05606900ddfabff17ca57ef83).
+Проекты универсальной платформы собраны в [`Server/Server.slnx`](../../Server/Server.slnx). Игровой runtime и адаптеры SpaceBattle находятся в соседнем каталоге [`SpaceBattle/`](../../SpaceBattle). [Общее решение](../../SpaceBattle.slnx) находится в корне репозитория.
 
 ## 12.1. Назначение и границы
 
@@ -35,29 +35,29 @@ flowchart TB
 
 | Сборка | Ответственность | Основные контракты и реализации |
 | --- | --- | --- |
-| [Platform.Contracts](../../SpaceBattle/Platform.Contracts/Platform.Contracts.csproj) | SDK модулей, прикладные вызовы, результаты, операции, версии и времена жизни | `IApplicationModule`, `IModuleRegistration`, `IHandler`, `IApplication`, `IEndpoint`, `IOperation` |
-| [Platform.Runtime](../../SpaceBattle/Platform.Runtime/Platform.Runtime.csproj) | Сборка графа зависимостей, области жизни, последовательные вызовы, очереди, серверные потоки, хэширование | `ProfileBuilder`, `ApplicationProfile`, `ProfileScope`, `SerialInstance`, `Server`, `ICommand` |
-| [Platform.Loader](../../SpaceBattle/Platform.Loader/Platform.Loader.csproj) | Поиск точек входа и загрузка сборок через контекст пакета | `ApplicationModuleDiscovery`, `ApplicationPackage`, `PackageLoadContext` |
-| [Adapters.Execution](../../SpaceBattle/Adapters.Execution/Adapters.Execution.csproj) | Исполнение прикладных операций, журнал, восстановление, переезд владельца, доставка событий | `Instance`, `RequestDispatcher`, `OperationExecutor`, `JournalRecovery`, `InstanceLifecycle` |
-| [Adapters.Http](../../SpaceBattle/Adapters.Http/Adapters.Http.csproj) | HTTP-адаптер вызова и реестр для удалённого хранения | `HttpBridge`, маршруты реестра |
-| [UniversalHost](../../SpaceBattle/UniversalHost/UniversalHost.csproj) | Консольный хост прикладных DLL, конфигурация установки и команды оператора | `InstallationPackages`, `ManagementProfile`, `ManagementCommands` |
-| [RegistryHost](../../SpaceBattle/RegistryHost/RegistryHost.csproj) | Отдельный ASP.NET Core процесс реестра хранения | API реестра, проверка токена узла |
-| [Game.Contracts](../../SpaceBattle/Game.Contracts/Game.Contracts.csproj) | Независимый от игрового движка API для описания игры | `IGameModule`, `IDataGameModule`, `IGameModuleBuilder`, `IMatchRules` |
-| [Game.ModuleRuntime](../../SpaceBattle/Game.ModuleRuntime/Game.ModuleRuntime.csproj) | Адаптация типизированных деклараций и возможностей SDK игры | `JsonModuleAdapter`, возможности правил и расписаний |
+| [Platform.Contracts](../../Server/Platform.Contracts/Platform.Contracts.csproj) | SDK модулей, прикладные вызовы, результаты, операции, версии и времена жизни | `IApplicationModule`, `IModuleRegistration`, `IHandler`, `IApplication`, `IEndpoint`, `IOperation` |
+| [Platform.Runtime](../../Server/Platform.Runtime/Platform.Runtime.csproj) | Сборка графа зависимостей, области жизни, последовательные вызовы, очереди, серверные потоки, хэширование | `ProfileBuilder`, `ApplicationProfile`, `ProfileScope`, `SerialInstance`, `Server`, `ICommand` |
+| [Platform.Loader](../../Server/Platform.Loader/Platform.Loader.csproj) | Поиск точек входа и загрузка сборок через контекст пакета | `ApplicationModuleDiscovery`, `ApplicationPackage`, `PackageLoadContext` |
+| [Adapters.Execution](../../Server/Adapters.Execution/Adapters.Execution.csproj) | Исполнение прикладных операций, журнал, восстановление, переезд владельца, доставка событий | `Instance`, `RequestDispatcher`, `OperationExecutor`, `JournalRecovery`, `InstanceLifecycle` |
+| [Adapters.Http](../../Server/Adapters.Http/Adapters.Http.csproj) | HTTP-адаптер вызова и реестр для удалённого хранения | `HttpBridge`, маршруты реестра |
+| [UniversalHost](../../Server/UniversalHost/UniversalHost.csproj) | Консольный хост прикладных DLL, конфигурация установки и команды оператора | `InstallationPackages`, `ManagementProfile`, `ManagementCommands` |
+| [RegistryHost](../../Server/RegistryHost/RegistryHost.csproj) | Отдельный ASP.NET Core процесс реестра хранения | API реестра, проверка токена узла |
+| [Game.Contracts](../../Server/Game.Contracts/Game.Contracts.csproj) | Независимый от игрового движка API для описания игры | `IGameModule`, `IDataGameModule`, `IGameModuleBuilder`, `IMatchRules` |
+| [Game.ModuleRuntime](../../Server/Game.ModuleRuntime/Game.ModuleRuntime.csproj) | Адаптация типизированных деклараций и возможностей SDK игры | `JsonModuleAdapter`, возможности правил и расписаний |
 | [SpaceBattle.GameIntegration](../../SpaceBattle/SpaceBattle.GameIntegration/SpaceBattle.GameIntegration.csproj) | Преобразование игровых экспортов в декларации игровых пакетов через общий модульный профиль | `GamePackageReader`, `GameApplicationModule`, `GameModuleSource`, `IGamePluginSource` |
 | [SpaceBattle.Lib](../../SpaceBattle/SpaceBattle.Lib/SpaceBattle.Lib.csproj) | Предметное ядро игровых партий | `GameRuntime`, `GamePluginPackage`, `GamePluginScope`, `IGameItem`, игровые IoC-регистрации |
 
 Нейтральные сборки не требуют игровых типов. Это позволяет опубликовать `UniversalHost` и выполнить Ledger в отдельном каталоге без SpaceBattle, Game.Contracts и ASP.NET Core. Сборки игр с собственным SDK могут зависеть только от Game.Contracts. Для расширения существующего боя через низкоуровневые ключи используется SpaceBattle.Lib.
 
-Исходники проверок и правила разрешённых прямых ссылок находятся в [check_boundaries.py](../../SpaceBattle/SpaceBattle.PluginTests/check_boundaries.py), [RuntimeBoundaryTests.cs](../../SpaceBattle/SpaceBattle.PluginTests/RuntimeBoundaryTests.cs) и [check_install.py](../../SpaceBattle/Platform.Tests/check_install.py).
+Исходники проверок и правила разрешённых прямых ссылок находятся в [check_boundaries.py](../../SpaceBattle/SpaceBattle.PluginTests/check_boundaries.py), [RuntimeBoundaryTests.cs](../../SpaceBattle/SpaceBattle.PluginTests/RuntimeBoundaryTests.cs) и [check_install.py](../../Server/Platform.Tests/check_install.py).
 
 ## 12.2. Профиль модулей и области жизни
 
-Модуль реализует [IApplicationModule](../../SpaceBattle/Platform.Contracts/IApplicationModule.cs), указывает уникальный `Id`, поддерживаемый `SdkVersion = 1` и объявляет поставщиков через `Configure(IModuleRegistration)`.
+Модуль реализует [IApplicationModule](../../Server/Platform.Contracts/IApplicationModule.cs), указывает уникальный `Id`, поддерживаемый `SdkVersion = 1` и объявляет поставщиков через `Configure(IModuleRegistration)`.
 
-[ProfileBuilder](../../SpaceBattle/Platform.Runtime/ProfileBuilder.cs) обходит модули и вложенные группы в порядке добавления. Группа `IModuleGroup` позволяет собирать состав из произвольного количества подмодулей. Дубли ID, циклы групп и несовместимые версии SDK останавливают сборку.
+[ProfileBuilder](../../Server/Platform.Runtime/ProfileBuilder.cs) обходит модули и вложенные группы в порядке добавления. Группа `IModuleGroup` позволяет собирать состав из произвольного количества подмодулей. Дубли ID, циклы групп и несовместимые версии SDK останавливают сборку.
 
-[ApplicationProfile](../../SpaceBattle/Platform.Runtime/ApplicationProfile.cs) собирает каталог по паре (тип контракта, версия). Граф конструкторных зависимостей проверяется до активации. Для одной версии и одного контракта по умолчанию необходим единственный поставщик. Коллекция разрешена, когда регистрации объявлены с `multiple: true`. Необязательная конструкторная зависимость может иметь значение по умолчанию. Атрибут `[Requires(2)]` выбирает конкретную версию зависимости.
+[ApplicationProfile](../../Server/Platform.Runtime/ApplicationProfile.cs) собирает каталог по паре (тип контракта, версия). Граф конструкторных зависимостей проверяется до активации. Для одной версии и одного контракта по умолчанию необходим единственный поставщик. Коллекция разрешена, когда регистрации объявлены с `multiple: true`. Необязательная конструкторная зависимость может иметь значение по умолчанию. Атрибут `[Requires(2)]` выбирает конкретную версию зависимости.
 
 | API регистрации | Когда применять |
 | --- | --- |
@@ -76,7 +76,7 @@ flowchart LR
     instance --> call["Call"]
 ~~~
 
-[ProfileScope](../../SpaceBattle/Platform.Runtime/ProfileScope.cs) активирует зарегистрированные сервисы своего уровня, кэширует полученные экземпляры и освобождает принадлежащие уровню ресурсы при закрытии. Закрытие выполняется в обратном порядке владения, для асинхронных ресурсов используется `StartAsync` и `DisposeAsync`.
+[ProfileScope](../../Server/Platform.Runtime/ProfileScope.cs) активирует зарегистрированные сервисы своего уровня, кэширует полученные экземпляры и освобождает принадлежащие уровню ресурсы при закрытии. Закрытие выполняется в обратном порядке владения, для асинхронных ресурсов используется `StartAsync` и `DisposeAsync`.
 
 | Lifetime | Время жизни | Пример |
 | --- | --- | --- |
@@ -86,13 +86,13 @@ flowchart LR
 
 Объект с длинным временем жизни не может иметь конструкторную зависимость от более короткого времени жизни. Синхронный запуск отклоняет сервисы, объявленные только с `IAsyncDisposable`. Для игрового IoC действуют собственные границы областей партии, см. [главу 2](02-runtime.md).
 
-Проверки профиля и жизненного цикла находятся в [ProfileTests.cs](../../SpaceBattle/Platform.Tests/ProfileTests.cs), [FactoryRegistrationTests.cs](../../SpaceBattle/Platform.Tests/FactoryRegistrationTests.cs), [ResourceTests.cs](../../SpaceBattle/Platform.Tests/ResourceTests.cs) и [VersionTests.cs](../../SpaceBattle/Platform.Tests/VersionTests.cs).
+Проверки профиля и жизненного цикла находятся в [ProfileTests.cs](../../Server/Platform.Tests/ProfileTests.cs), [FactoryRegistrationTests.cs](../../Server/Platform.Tests/FactoryRegistrationTests.cs), [ResourceTests.cs](../../Server/Platform.Tests/ResourceTests.cs) и [VersionTests.cs](../../Server/Platform.Tests/VersionTests.cs).
 
 ## 12.3. Как UniversalHost подключает DLL
 
-1. Хост читает документ [Installation](../../SpaceBattle/UniversalHost/Installation.cs). Поля `Tenant`, `Instance` и `Owner` задают принадлежность экземпляра.
-2. [InstallationPackages](../../SpaceBattle/UniversalHost/InstallationPackages.cs) открывает основной пакет `Application`, прежний необязательный `Extensions` и любое количество дополнительных пакетов из `Packages`. Каждый задаётся идентификатором сборки, версией и SHA-256. Путь вычисляется от каталога файла профиля.
-3. [ApplicationPackage](../../SpaceBattle/Platform.Loader/ApplicationPackage.cs) проверяет контрольную сумму и идентичность сборки, загружает её в контекст пакета и обнаруживает публичные классы `IApplicationModule` с конструктором без параметров.
+1. Хост читает документ [Installation](../../Server/UniversalHost/Installation.cs). Поля `Tenant`, `Instance` и `Owner` задают принадлежность экземпляра.
+2. [InstallationPackages](../../Server/UniversalHost/InstallationPackages.cs) открывает основной пакет `Application`, прежний необязательный `Extensions` и любое количество дополнительных пакетов из `Packages`. Каждый задаётся идентификатором сборки, версией и SHA-256. Путь вычисляется от каталога файла профиля.
+3. [ApplicationPackage](../../Server/Platform.Loader/ApplicationPackage.cs) проверяет контрольную сумму и идентичность сборки, загружает её в контекст пакета и обнаруживает публичные классы `IApplicationModule` с конструктором без параметров.
 4. Если основной пакет экспортирует несколько модулей, `ApplicationModule` явно задаёт ID модуля, который входит в адрес приложения. Возможность зарегистрировать несколько пакетов означает композицию зависимостей одного профиля. Для `UniversalHost` профиль должен разрешать единственный `IApplication`.
 5. Хост добавляет `ExecutionModule` и `ManagementProfile`, собирает профиль всех пакетов и открывает корневую область. Независимо разрешаются `IAccess`, `ICheckpointCodec`, `IMeasurements` и `IArgumentDecoder`.
 6. При штатном завершении закрываются экземпляр, профиль и загруженные пакеты. Ошибка открытия одного из пакетов освобождает ранее открытые контексты.
@@ -114,7 +114,7 @@ flowchart LR
 
 При отсутствии соответствующих поставщиков используются `LocalAccess`, `JsonCheckpoint`, `JsonArgumentDecoder` и отсутствие наблюдателя метрик. Состав и порядок пакетов включаются в отпечаток установки. Установка в прежнем формате сохраняет прежний алгоритм отпечатка. Смена состава или отпечатка в уже заведённом журнале требует осознанной миграции данных.
 
-[Program.cs](../../SpaceBattle/UniversalHost/Program.cs) · [InstallationTests.cs](../../SpaceBattle/Platform.Tests/InstallationTests.cs) · [CapabilityTests.cs](../../SpaceBattle/Platform.Tests/CapabilityTests.cs).
+[Program.cs](../../Server/UniversalHost/Program.cs) · [InstallationTests.cs](../../Server/Platform.Tests/InstallationTests.cs) · [CapabilityTests.cs](../../Server/Platform.Tests/CapabilityTests.cs).
 
 ## 12.4. Как прикладной вызов доходит до состояния
 
@@ -153,11 +153,11 @@ sequenceDiagram
 
 Успешная команда фиксирует новое состояние, версию и ответ вместе. При ошибке над переданной копией состояние журнала остаётся прежним. Ошибки `Internal` и `Canceled` переводят журнал в карантин, который оператор может снять через `resume` после проверки. При восстановлении из записи аргументы читаются из канонического JSON, независимо от внешнего декодера.
 
-[RequestDispatcher](../../SpaceBattle/Adapters.Execution/RequestDispatcher.cs) · [OperationExecutor](../../SpaceBattle/Adapters.Execution/OperationExecutor.cs) · [JournalRecovery](../../SpaceBattle/Adapters.Execution/JournalRecovery.cs) · [NamedOperation](../../SpaceBattle/Platform.Contracts/NamedOperation.cs).
+[RequestDispatcher](../../Server/Adapters.Execution/RequestDispatcher.cs) · [OperationExecutor](../../Server/Adapters.Execution/OperationExecutor.cs) · [JournalRecovery](../../Server/Adapters.Execution/JournalRecovery.cs) · [NamedOperation](../../Server/Platform.Contracts/NamedOperation.cs).
 
 ## 12.5. Хранение и жизненный цикл экземпляра
 
-[Instance](../../SpaceBattle/Adapters.Execution/Instance.cs) является входным фасадом, а его компоненты разделены по обязанностям.
+[Instance](../../Server/Adapters.Execution/Instance.cs) является входным фасадом, а его компоненты разделены по обязанностям.
 
 | Компонент | За что отвечает |
 | --- | --- |
@@ -174,7 +174,7 @@ sequenceDiagram
 
 Снимки секционированного приложения описываются `ISectionedApplication.Sections`. При записи каждая секция узнаваема по модулю, имени и версии схемы. Перед публикацией восстановленные данные проверяются приложением и сверяются с журналом. Формат JSON является штатным, XML применяется как сменный контейнер кодирования документа через `ICheckpointCodec`.
 
-[Journal.cs](../../SpaceBattle/Adapters.Execution/Journal.cs) · [RemoteStore.cs](../../SpaceBattle/Adapters.Execution/RemoteStore.cs) · [ModuleSnapshots.cs](../../SpaceBattle/Adapters.Execution/ModuleSnapshots.cs) · [InstanceLifecycle.cs](../../SpaceBattle/Adapters.Execution/Lifecycle.cs). Подробности форматов, команд оператора и гарантий приведены в [universal-execution.md](../universal-execution.md), [prepared-transfer.md](../prepared-transfer.md) и [section-checkpoints.md](../section-checkpoints.md).
+[Journal.cs](../../Server/Adapters.Execution/Journal.cs) · [RemoteStore.cs](../../Server/Adapters.Execution/RemoteStore.cs) · [ModuleSnapshots.cs](../../Server/Adapters.Execution/ModuleSnapshots.cs) · [InstanceLifecycle.cs](../../Server/Adapters.Execution/Lifecycle.cs). Продолжение в разделах про [установку и восстановление](14-plugin-guide.md#146-прикладные-dll-для-universalhost), [подготовленный перенос](../prepared-transfer.md) и [формат снимков](../section-checkpoints.md).
 
 ## 12.6. Как эта платформа связана с игровыми пакетами
 
