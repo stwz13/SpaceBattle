@@ -31,7 +31,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Game.Contracts/Game.Contracts.csproj" />
+    <ProjectReference Include="../../../Server/Game.Contracts/Game.Contracts.csproj" />
   </ItemGroup>
 </Project>
 ~~~
@@ -359,7 +359,7 @@ public sealed class GameProjectionHostModule : IHttpHostModule
 
 ## 14.6. Прикладные DLL для UniversalHost
 
-Самостоятельное приложение имеет собственный тип сериализуемого состояния и операции. Создайте библиотеку net10.0 с единственной ссылкой на Platform.Contracts. Реальный [TicketsModule](../../SpaceBattle/PluginFixtures/TicketsFixture/Tickets.cs) регистрирует приложение и четыре независимые операции.
+Самостоятельное приложение имеет собственный тип сериализуемого состояния и операции. Создайте библиотеку net10.0 с единственной ссылкой на Platform.Contracts. Реальный [TicketsModule](../../Server/PluginFixtures/TicketsFixture/Tickets.cs) регистрирует приложение и четыре независимые операции.
 
 ~~~csharp
 public sealed class TicketsModule : IApplicationModule
@@ -380,7 +380,7 @@ public sealed class TicketsModule : IApplicationModule
 
 `NamedOperation<TState, TInput>` позволяет объявлять имя, политику `Allows` и метод `Apply` на типизированном состоянии. Признак `Query` включает режим чтения. Тип `Tickets` формирует набор операций, создаёт Board и проверяет инварианты карточек. Поставщик новой команды с уникальным именем может быть зарегистрирован дополнительным модулем.
 
-[CreateOperation.cs](../../SpaceBattle/PluginFixtures/TicketsFixture/CreateOperation.cs) · [ListOperation.cs](../../SpaceBattle/PluginFixtures/TicketsFixture/ListOperation.cs) · [NamedOperationTests.cs](../../SpaceBattle/Platform.Tests/NamedOperationTests.cs).
+[CreateOperation.cs](../../Server/PluginFixtures/TicketsFixture/CreateOperation.cs) · [ListOperation.cs](../../Server/PluginFixtures/TicketsFixture/ListOperation.cs) · [NamedOperationTests.cs](../../Server/Platform.Tests/NamedOperationTests.cs).
 
 ### Собрать хост и установить прикладные модули
 
@@ -390,17 +390,17 @@ public sealed class TicketsModule : IApplicationModule
 $ErrorActionPreference = 'Stop'
 $work = Join-Path (Get-Location) ("artifacts/tickets-" + [Guid]::NewGuid().ToString('N'))
 $hostDir = Join-Path $work 'host'
-dotnet publish SpaceBattle/UniversalHost -c Release -o $hostDir
+dotnet publish Server/UniversalHost -c Release -o $hostDir
 if ($LASTEXITCODE -ne 0) { throw 'UniversalHost publish failed' }
-dotnet build SpaceBattle/PluginFixtures/TicketsFixture -c Release
+dotnet build Server/PluginFixtures/TicketsFixture -c Release
 if ($LASTEXITCODE -ne 0) { throw 'Tickets build failed' }
-dotnet build SpaceBattle/Adapters.Extensions -c Release
+dotnet build Server/Adapters.Extensions -c Release
 if ($LASTEXITCODE -ne 0) { throw 'Extensions build failed' }
 
 $modules = Join-Path $hostDir 'modules'
 New-Item -ItemType Directory -Path $modules | Out-Null
-Copy-Item SpaceBattle/PluginFixtures/TicketsFixture/bin/Release/net10.0/TicketsFixture.dll $modules
-Copy-Item SpaceBattle/Adapters.Extensions/bin/Release/net10.0/Adapters.Extensions.dll $modules
+Copy-Item Server/PluginFixtures/TicketsFixture/bin/Release/net10.0/TicketsFixture.dll $modules
+Copy-Item Server/Adapters.Extensions/bin/Release/net10.0/Adapters.Extensions.dll $modules
 
 function Get-PackagePin([string]$path) {
     $resolved = (Resolve-Path -LiteralPath $path).Path
@@ -457,16 +457,16 @@ dotnet $hostDll $profilePath $restored operator restore $snapshot
 $request | dotnet $hostDll $profilePath $restored alice
 ~~~
 
-Квитанция ранее выполненной операции сохраняется при восстановлении. Для подключения дополнительной стратегии используйте `IAccess`, `ICheckpointCodec`, `IMeasurements` или `IArgumentDecoder`. Проверки совместимости и повторного исполнения есть в [CapabilityTests.cs](../../SpaceBattle/Platform.Tests/CapabilityTests.cs), [ArgumentDecoderTests.cs](../../SpaceBattle/Platform.Tests/ArgumentDecoderTests.cs) и [InstallationTests.cs](../../SpaceBattle/Platform.Tests/InstallationTests.cs).
+Квитанция ранее выполненной операции сохраняется при восстановлении. Для подключения дополнительной стратегии используйте `IAccess`, `ICheckpointCodec`, `IMeasurements` или `IArgumentDecoder`. Проверки совместимости и повторного исполнения есть в [CapabilityTests.cs](../../Server/Platform.Tests/CapabilityTests.cs), [ArgumentDecoderTests.cs](../../Server/Platform.Tests/ArgumentDecoderTests.cs) и [InstallationTests.cs](../../Server/Platform.Tests/InstallationTests.cs).
 
 Автономную сборку с проверкой восстановления, запретов доступа и переноса можно запустить штатным сценарным тестом:
 
 ~~~powershell
-python SpaceBattle/Platform.Tests/check_install.py artifacts/installation.json
-python SpaceBattle/Platform.Tests/check_crash.py artifacts/installation.json
+python Server/Platform.Tests/check_install.py artifacts/installation.json
+python Server/Platform.Tests/check_crash.py artifacts/installation.json
 ~~~
 
-Перед повтором создайте новую установку через первый скрипт. Дополнительные команды управления и запуск RegistryHost описаны в [universal-execution.md](../universal-execution.md).
+Перед повтором создайте новую установку через первый скрипт. Команды для переноса владельца и преобразования снимков приведены в [руководстве по переносу](../prepared-transfer.md) и [руководстве по снимкам](../section-checkpoints.md). Проект отдельного HTTP-реестра находится в [`Server/RegistryHost/`](../../Server/RegistryHost).
 
 ## 14.7. Проверка перед публикацией нового пакета
 
@@ -476,7 +476,7 @@ python SpaceBattle/Platform.Tests/check_crash.py artifacts/installation.json
 | Совместимость | Прежняя конфигурация и партия с новым пакетом запускаются независимо | Два профиля, два экземпляра в одном процессе |
 | Безопасность | Чужой игрок, неразрешённая команда или предмет не изменяют состояние | HTTP-тест с несколькими субъектами и чтением проекции |
 | Порядок команд | Шаги и их типы соответствуют макрокоманде; результат измеряется после выполнения очереди | Интеграционный тест через реальную точку входа |
-| Дубль и отказ при загрузке | Неверная DLL, повторный ID и конфликтующие ключи отклоняются | [PackageReaderTests](../../SpaceBattle/SpaceBattle.PluginTests/PackageReaderTests.cs), [AdapterTests](../../SpaceBattle/SpaceBattle.PluginTests/AdapterTests.cs), [LoaderTests](../../SpaceBattle/Platform.Tests/LoaderTests.cs) |
+| Дубль и отказ при загрузке | Неверная DLL, повторный ID и конфликтующие ключи отклоняются | [PackageReaderTests](../../SpaceBattle/SpaceBattle.PluginTests/PackageReaderTests.cs), [AdapterTests](../../SpaceBattle/SpaceBattle.PluginTests/AdapterTests.cs), [LoaderTests](../../Server/Platform.Tests/LoaderTests.cs) |
 | Снимок | Сохранённый экземпляр восстанавливает состояние, секции и версии модулей | Снимок/остановка, новый экземпляр, продолжение команд |
 | Внешняя поставка | Хост запускается из изолированного каталога с установленным набором DLL | [check_game_profiles.py](../../SpaceBattle/SpaceBattle.PluginTests/check_game_profiles.py), standalone install |
 | Обновление | Новая версия доступна по новому идентификатору, прежний снимок может найти исходную версию | Версионные пакеты и отдельный тест миграции |

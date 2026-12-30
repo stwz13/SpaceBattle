@@ -43,12 +43,11 @@
 - Покрытие веток (branch rate) по объединённому отчёту всего решения должно составлять **100 %**. Сначала устраняйте лишние ветвления, включая `if`, `switch`, тернарные выражения и аналогичные способы выбора поведения. Применяйте SOLID и подходящие паттерны GoF, например «Стратегия», «Состояние» или «Команда». Если устранить условие без ущерба для корректности и ясности нельзя, покройте тестами каждый его исход. Добавление тестов ради процента — запасной вариант после пересмотра реализации. Сохраняйте регрессионные проверки и проверяйте наблюдаемое поведение. Исключать код из измерения ради достижения порога запрещено.
 - Покрытие строк каждого изменения должно быть выше 90 %.
 
-Запуск:
+Команды запуска выполняются из корня репозитория.
 ```bash
-cd SpaceBattle
 dotnet restore SpaceBattle.slnx
 dotnet build   SpaceBattle.slnx -c Release --no-restore
-dotnet test    SpaceBattle.Tests/SpaceBattle.Tests.csproj -c Release --no-build \
+dotnet test    SpaceBattle.slnx -c Release --no-build \
                --collect:"XPlat Code Coverage" --results-directory ./coverage
 # английский вывод на русской Windows:
 DOTNET_CLI_UI_LANGUAGE=en VSLANG=1033 dotnet test ...
@@ -57,11 +56,11 @@ DOTNET_CLI_UI_LANGUAGE=en VSLANG=1033 dotnet test ...
 ## 5. CI (`.github/workflows/ci.yml`)
 
 - Запускается **только на `pull_request`** (для любых веток). На `push` CI не запускается.
-- `ubuntu-latest`, `actions/setup-dotnet@v4` (`10.0.x`), кэш NuGet, `dotnet restore` / `build -c Release` по `SpaceBattle/SpaceBattle.slnx`, `dotnet test … --collect:"XPlat Code Coverage"`.
+- На Linux CI собирает `Server/Server.slnx` и `SpaceBattle.slnx`, проверяет границы проектов и запускает все тесты с OpenCover. Windows дополнительно проверяет файловое хранилище учётных записей.
 - Coverlet пишет отдельный отчёт OpenCover для каждого тестового проекта. ReportGenerator объединяет попадания по одним и тем же строкам и ветвям в общий Cobertura, чтобы CI учитывал каждую сборку один раз.
 - `irongut/CodeCoverageSummary` строит комментарий к PR по единому отчёту. Пороги «70 90» влияют на цвет отчёта, **сборку не валят**, требование к покрытию веток — 100 %.
 - Права: `contents: read`, `pull-requests: write`.
-- Бинарные `Assemblies/*.dll` лежат в репозитории (без них CI не соберётся).
+- Две DLL игрового IoC хранятся в `SpaceBattle/Assemblies/` и входят в сборку игры.
 
 ## 6. Частые ловушки
 

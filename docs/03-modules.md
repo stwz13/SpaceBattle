@@ -5,7 +5,7 @@ BattlePresentationPlugin публикует проекции штатного б
 Движение, поворот, стрельба, заправка, столкновения, урон и исход боя подключаются из выбранных DLL. [Сборка партии из DLL](19-plugin-composed-battle.md).
 
 Для каждого модуля: файлы → контракт → обязательные свойства → исключения → тесты.
-Пути — от `SpaceBattle/SpaceBattle.Lib/`, тесты — от `SpaceBattle/SpaceBattle.Tests/Tests/`. Общая картина — [02-architecture.md](02-architecture.md), ключи — [04-ioc-keys.md](04-ioc-keys.md). Где модуль лежит по веткам — [01-branches.md](01-branches.md).
+Игровые пути отсчитываются от `SpaceBattle/SpaceBattle.Lib/`, тесты от `SpaceBattle/SpaceBattle.Tests/Tests/`. Серверные очереди, потоки и маршрутизация находятся в `Server/Platform.Runtime/`, универсальные контракты и другие сборки платформы перечислены в [карте платформы](architecture/12-platform.md). Ключи игры собраны в [справочнике IoC](04-ioc-keys.md).
 
 Имена команд определяют ключи `Commands.<M(тип)>` (точки в имени типа → `_`).
 

@@ -5,9 +5,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../Game.ModuleRuntime/Game.ModuleRuntime.csproj" />
+    <ProjectReference Include="../../Server/Game.ModuleRuntime/Game.ModuleRuntime.csproj" />
     <ProjectReference Include="../SpaceBattle.Lib/SpaceBattle.Lib.csproj" />
-    <ProjectReference Include="../Platform.Loader/Platform.Loader.csproj" />
+    <ProjectReference Include="../../Server/Platform.Loader/Platform.Loader.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="SpaceBattle.Tests" />

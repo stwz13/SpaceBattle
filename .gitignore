@@ -341,5 +341,4 @@ ASALocalRun/
 !/README.md
 /docs/*
 !/docs/architecture/
-!/docs/universal-execution.md
 **/data/player-accounts/

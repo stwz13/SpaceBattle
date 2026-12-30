@@ -25,7 +25,7 @@ IoC и Dependency Injection являются механизмами композ
 
 ## 13.2. Command и Composite
 
-Игровые действия реализуют [Platform.Runtime.ICommand](../../SpaceBattle/Platform.Runtime/Interfaces/ICommand.cs) с методом `void Execute()`. Команда получает через конструктор данные операции, адаптеры и зависимости. Фабрика в регистрационном слое связывает их с игровым скоупом. Поэтому очередь может одинаково исполнять перемещение, запись свойства, остановку потока и составное действие.
+Игровые действия реализуют [Platform.Runtime.ICommand](../../Server/Platform.Runtime/Interfaces/ICommand.cs) с методом `void Execute()`. Команда получает через конструктор данные операции, адаптеры и зависимости. Фабрика в регистрационном слое связывает их с игровым скоупом. Поэтому очередь может одинаково исполнять перемещение, запись свойства, остановку потока и составное действие.
 
 Команда перемещения в пакете MovementPlugin получает интерфейс возможностей `IMoving`, изменяет позицию на значение вектора `Velocity`. Конкретный игровой объект и способ его хранения скрыты адаптером. Пакет объявляет типы команд и регистрирует их через `RegisterGeneratedCommands`.
 
@@ -53,7 +53,7 @@ classDiagram
 
 В универсальном исполнении самостоятельная операция объявляет имя, тип входа, проверку доступа и действие. Регистрация нескольких `INamedOperation` позволяет дополнить приложение без изменения его словаря вручную. Консольные действия обслуживания реализуют `IManagementCommand` и также выбираются по имени.
 
-[NamedOperation.cs](../../SpaceBattle/Platform.Contracts/NamedOperation.cs) · [команды Ledger](../../SpaceBattle/PluginFixtures/LedgerFixture) · [команды Tickets](../../SpaceBattle/PluginFixtures/TicketsFixture) · [ManagementCommands.cs](../../SpaceBattle/Adapters.Console/Requests/ManagementCommands.cs).
+[NamedOperation.cs](../../Server/Platform.Contracts/NamedOperation.cs) · [команды Ledger](../../Server/PluginFixtures/LedgerFixture) · [команды Tickets](../../Server/PluginFixtures/TicketsFixture) · [ManagementCommands.cs](../../Server/Adapters.Console/Requests/ManagementCommands.cs).
 
 **Что проверять:** последовательность шагов, отказ на промежуточном шаге, изменение только разрешённого состояния, отсутствие двойного исполнения при повторе поручения. Для атомарности требуется соответствующая транзакционная стратегия. Сам по себе простой `MacroCommand` только последовательно исполняет шаги.
 
@@ -67,7 +67,7 @@ classDiagram
 
 В универсальном профиле `Provide<T,TImplementation>` связывает контракты и классы, а `ConstructorActivator` создаёт объект по проверенному плану. `ProvideFactory` предназначен для фабрик без зависимостей профиля. Область жизни явно управляет созданным экземпляром.
 
-[Registration.cs](../../SpaceBattle/Platform.Runtime/Registration.cs) · [ActivationPlan.cs](../../SpaceBattle/Platform.Runtime/ActivationPlan.cs) · [BattleComposition.cs](../../SpaceBattle/SpaceBattle.Lib/Registration/BattleComposition.cs).
+[Registration.cs](../../Server/Platform.Runtime/Registration.cs) · [ActivationPlan.cs](../../Server/Platform.Runtime/ActivationPlan.cs) · [BattleComposition.cs](../../SpaceBattle/SpaceBattle.Lib/Registration/BattleComposition.cs).
 
 **Что проверять:** фабрика создаёт объект с правильными инвариантами в правильной области жизни. Два экземпляра игры имеют раздельное изменяемое состояние. Ошибка активации освобождает уже созданные ресурсы. Подстановку реализации можно провести через регистрацию, сохранив прежние контракты потребителя.
 
@@ -89,7 +89,7 @@ flowchart LR
 
 На границе транспорта `HttpBridge` связывает формат HTTP, аутентифицированного субъекта и `IEndpoint`. Предметная операция получает `CallContext`, аргументы и состояние. Такое распределение устраняет зависимость приложения от транспорта.
 
-[HttpBridge.cs](../../SpaceBattle/Adapters.Http/HttpBridge.cs).
+[HttpBridge.cs](../../Server/Adapters.Http/HttpBridge.cs).
 
 **Что проверять:** адаптер соблюдает поведение исходного контракта для ошибок и граничных значений. Разные представления дают эквивалентный результат. При выборе адаптера по приоритету равнозначные кандидаты отклоняются. Контракты сборок разделяются в контекстах загрузки.
 
@@ -97,7 +97,7 @@ flowchart LR
 
 Стратегия помещает заменяемый алгоритм за интерфейсом. Например, `ConsistentHashRing<TNode>` получает `IHashFunction`; хэш-функцию можно выбрать при создании кольца, сохраняя карту виртуальных узлов.
 
-[ConsistentHashRing.cs](../../SpaceBattle/Platform.Runtime/Routing/ConsistentHashRing.cs) · [FnvHashFunction.cs](../../SpaceBattle/Platform.Runtime/Routing/FnvHashFunction.cs) · [Sha256HashFunction.cs](../../SpaceBattle/Platform.Runtime/Routing/Sha256HashFunction.cs).
+[ConsistentHashRing.cs](../../Server/Platform.Runtime/Routing/ConsistentHashRing.cs) · [FnvHashFunction.cs](../../Server/Platform.Runtime/Routing/FnvHashFunction.cs) · [Sha256HashFunction.cs](../../Server/Platform.Runtime/Routing/Sha256HashFunction.cs).
 
 В игровом ядре `IErrorPolicy` решает, повторять ли действие, пропустить его или запустить соответствующую реакцию. Конкретные реакции подключаются как `INamedErrorAction`. В универсальной платформе `IAccess`, `ICheckpointCodec`, `IMeasurements` и `IArgumentDecoder` разрешаются независимо. Пакет может предоставлять только нужную возможность, например XML-кодек. Штатный JSON-декодер берётся при отсутствии другого.
 
@@ -112,13 +112,13 @@ flowchart LR
 
 Входной контракт `Request.Arguments` связан с `IArgumentDecoder`, а канонический журнал хранит типизированный вход как JSON. Смена внешнего декодера сохраняет контрольную сумму повторного обращения при эквивалентном значении. `GameInputFacade` отделяет чтение форматов игровых правил и предметов от проверок схемы и построения предметных моделей.
 
-[ExceptionErrorPolicy.cs](../../SpaceBattle/SpaceBattle.Lib/Runtime/ExceptionErrorPolicy.cs) · [Extensions.cs](../../SpaceBattle/Adapters.Extensions/Extensions.cs) · [IArgumentDecoder.cs](../../SpaceBattle/Platform.Contracts/IArgumentDecoder.cs) · [ArgumentDecoderTests.cs](../../SpaceBattle/Platform.Tests/ArgumentDecoderTests.cs) · [GameInputFacade.cs](../../SpaceBattle/SpaceBattle.Lib/Serialization/GameInputFacade.cs).
+[ExceptionErrorPolicy.cs](../../SpaceBattle/SpaceBattle.Lib/Runtime/ExceptionErrorPolicy.cs) · [Extensions.cs](../../Server/Adapters.Extensions/Extensions.cs) · [IArgumentDecoder.cs](../../Server/Platform.Contracts/IArgumentDecoder.cs) · [ArgumentDecoderTests.cs](../../Server/Platform.Tests/ArgumentDecoderTests.cs) · [GameInputFacade.cs](../../SpaceBattle/SpaceBattle.Lib/Serialization/GameInputFacade.cs).
 
 **Что проверять:** обе стратегии соблюдают один контракт. Ошибка преобразования даёт отказ до изменения состояния. Смена внешнего формата сохраняет возможность чтения существующего журнала.
 
 ## 13.6. State
 
-[Server](../../SpaceBattle/Platform.Runtime/Servers/Server.cs) имеет состояния, представленные отдельными реализациями `IServerState`. Например, в Created доступен старт, в Running — операции работающего сервера, Closed фиксирует завершение. Сервер делегирует состояние и команды жизненного цикла соответствующей реализации, а владение топологией и блокировкой остаётся у сервера.
+[Server](../../Server/Platform.Runtime/Servers/Server.cs) имеет состояния, представленные отдельными реализациями `IServerState`. Например, в Created доступен старт, в Running — операции работающего сервера, Closed фиксирует завершение. Сервер делегирует состояние и команды жизненного цикла соответствующей реализации, а владение топологией и блокировкой остаётся у сервера.
 
 ~~~mermaid
 stateDiagram-v2
@@ -127,7 +127,7 @@ stateDiagram-v2
     Running --> Closed : SoftStop / HardStop
 ~~~
 
-Схема показывает основной жизненный цикл сервера, особенности отказов и повторных вызовов определяются [классами состояний](../../SpaceBattle/Platform.Runtime/Servers/States). Жизненный цикл управляемой партии описывается отдельно значениями `GameHostState` (`Running`, `Moving`, `Moved`, `Stopped`) и возможностью паузы через `GameExecutionState`. Это явное представление состояния партии, которому соответствуют проверки переходов в ManagedGameHost.
+Схема показывает основной жизненный цикл сервера, особенности отказов и повторных вызовов определяются [классами состояний](../../Server/Platform.Runtime/Servers/States). Жизненный цикл управляемой партии описывается отдельно значениями `GameHostState` (`Running`, `Moving`, `Moved`, `Stopped`) и возможностью паузы через `GameExecutionState`. Это явное представление состояния партии, которому соответствуют проверки переходов в ManagedGameHost.
 
 [GameHostState.cs](../../SpaceBattle/SpaceBattle.Lib/Runtime/GameHostState.cs) · [ManagedGameHost.cs](../../SpaceBattle/SpaceBattle.Lib/Runtime/ManagedGameHost.cs).
 
@@ -150,7 +150,7 @@ await using var root = await profile.StartAsync();
 
 Пример использует существующие модули. Их пространства имён — Platform.Runtime, Adapters.Execution, TicketsFixture и Adapters.Extensions. Композиция проходит проверку уникальности ID, версий и зависимостей до запуска профиля. Такой же подход используют `ManagementProfile` для команд оператора и `InstallationPackages` для загрузки произвольного числа DLL.
 
-[ProfileBuilder.cs](../../SpaceBattle/Platform.Runtime/ProfileBuilder.cs) · [ModuleGroup.cs](../../SpaceBattle/Platform.Runtime/ModuleGroup.cs) · [ManagementProfile.cs](../../SpaceBattle/Adapters.Console/Requests/ManagementProfile.cs).
+[ProfileBuilder.cs](../../Server/Platform.Runtime/ProfileBuilder.cs) · [ModuleGroup.cs](../../Server/Platform.Runtime/ModuleGroup.cs) · [ManagementProfile.cs](../../Server/Adapters.Console/Requests/ManagementProfile.cs).
 
 В игровой стороне `BattleOptionsBuilder` строит и сверяет настройки сервера перед созданием runtime. Согласованная конфигурация пакетов игры строится отдельным планом через `GameRulePlan` и валидируется перед публикацией.
 
@@ -160,7 +160,7 @@ await using var root = await profile.StartAsync();
 
 ## 13.8. Facade и обёртки исполнителя
 
-Фасад предоставляет клиенту целостный API подсистемы. Для прикладной платформы [Instance](../../SpaceBattle/Adapters.Execution/Instance.cs) реализует `IEndpoint` и делегирует вызовы специализированным компонентам.
+Фасад предоставляет клиенту целостный API подсистемы. Для прикладной платформы [Instance](../../Server/Adapters.Execution/Instance.cs) реализует `IEndpoint` и делегирует вызовы специализированным компонентам.
 
 ~~~mermaid
 flowchart LR
@@ -190,15 +190,15 @@ flowchart LR
 
 Снимок сохраняет необходимое состояние партии или приложения. Игровой `SnapshotGameCommand` записывает предметы, очередь и расширения по зарегистрированным схемам. `ModuleSnapshots` сохраняет прикладной журнал и секции приложения с версиями и проверками. Этот подход реализует замысел Memento через сериализуемый контракт состояния. Проверяемые данные позволяют восстановить экземпляр и подтвердить целостность истории.
 
-[SnapshotGameCommand.cs](../../SpaceBattle/SpaceBattle.Lib/Serialization/SnapshotGameCommand.cs) · [ModuleSnapshots.cs](../../SpaceBattle/Adapters.Execution/ModuleSnapshots.cs).
+[SnapshotGameCommand.cs](../../SpaceBattle/SpaceBattle.Lib/Serialization/SnapshotGameCommand.cs) · [ModuleSnapshots.cs](../../Server/Adapters.Execution/ModuleSnapshots.cs).
 
-`ICommittedTickListener` даёт игровым механикам уведомление о завершённом тике. Измерения через `IMeasurements` независимы от результата команды: [ExecutionObserver](../../SpaceBattle/Adapters.Execution/ExecutionObserver.cs) изолирует исключения наблюдателя. Прикладные события публикуются через `IEventSink` с сохранением статуса доставки в журнале и возможными повторными вызовами.
+`ICommittedTickListener` даёт игровым механикам уведомление о завершённом тике. Измерения через `IMeasurements` независимы от результата команды: [ExecutionObserver](../../Server/Adapters.Execution/ExecutionObserver.cs) изолирует исключения наблюдателя. Прикладные события публикуются через `IEventSink` с сохранением статуса доставки в журнале и возможными повторными вызовами.
 
-[GamePluginScope.cs](../../SpaceBattle/SpaceBattle.Lib/Registration/GamePluginScope.cs) · [EventOutbox.cs](../../SpaceBattle/Adapters.Execution/EventOutbox.cs).
+[GamePluginScope.cs](../../SpaceBattle/SpaceBattle.Lib/Registration/GamePluginScope.cs) · [EventOutbox.cs](../../Server/Adapters.Execution/EventOutbox.cs).
 
 `RemoteStore` реализует интерфейс хранения посредством сетевого обращения к реестру, а `Router` разрешает текущего владельца экземпляра и при конфликте повторяет обращение к сменившемуся владельцу. В игровом сервере реализация `IRemoteServer` обслуживает перенос между узлами. Сетевая ошибка не всегда позволяет заключить, что удалённая операция отсутствует; повтор должен учитывать сохранённое решение о переносе.
 
-[RemoteStore.cs](../../SpaceBattle/Adapters.Execution/RemoteStore.cs) · [Routing.cs](../../SpaceBattle/Adapters.Execution/Routing.cs) · [Перенос игровых партий](06-persistence.md).
+[RemoteStore.cs](../../Server/Adapters.Execution/RemoteStore.cs) · [Routing.cs](../../Server/Adapters.Execution/Routing.cs) · [Перенос игровых партий](06-persistence.md).
 
 Пакет ObjectPoolHost уменьшает затраты на повторное создание игровых предметов. Переиспользуемый объект перед повторной выдачей проходит сброс определённого состояния. Отбор видов и стратегия возврата описаны его контрактами и конфигурацией.
 
@@ -216,6 +216,6 @@ flowchart LR
 
 Паттерн выбирается по существующей ответственности. При добавлении нового поведения предпочтительный путь — зарегистрировать новую команду, стратегию, адаптер или модуль. Проверяйте через штатную точку входа вместе с негативным сценарием, а для изменений игрового состояния — также через снимок и восстановление.
 
-Практические проверки: [SubstitutionTests](../../SpaceBattle/Platform.Tests/SubstitutionTests.cs), [NamedOperationTests](../../SpaceBattle/Platform.Tests/NamedOperationTests.cs), [ProfileTests](../../SpaceBattle/Platform.Tests/ProfileTests.cs), [RuntimeBoundaryTests](../../SpaceBattle/SpaceBattle.PluginTests/RuntimeBoundaryTests.cs), [CounterHttpTests](../../SpaceBattle/SpaceBattle.PluginTests/CounterHttpTests.cs).
+Практические проверки: [SubstitutionTests](../../Server/Platform.Tests/SubstitutionTests.cs), [NamedOperationTests](../../Server/Platform.Tests/NamedOperationTests.cs), [ProfileTests](../../Server/Platform.Tests/ProfileTests.cs), [RuntimeBoundaryTests](../../SpaceBattle/SpaceBattle.PluginTests/RuntimeBoundaryTests.cs), [CounterHttpTests](../../SpaceBattle/SpaceBattle.PluginTests/CounterHttpTests.cs).
 
 Продолжение — [как подключить плагин к ядру](14-plugin-guide.md).

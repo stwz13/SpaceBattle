@@ -15,7 +15,7 @@
         <Using Include="Xunit" />
         <Reference Include="scopes"><HintPath>../Assemblies/scopes.dll</HintPath></Reference>
         <Reference Include="core"><HintPath>../Assemblies/core.dll</HintPath></Reference>
-        <ProjectReference Include="../Game.ModuleRuntime/Game.ModuleRuntime.csproj" />
+        <ProjectReference Include="../../Server/Game.ModuleRuntime/Game.ModuleRuntime.csproj" />
         <ProjectReference Include="../SpaceBattle.Http/SpaceBattle.Http.csproj" />
         <ProjectReference Include="../PluginFixtures/HttpFixture/HttpFixture.csproj" />
         <ProjectReference Include="../Plugins/BattleContracts/BattleContracts.csproj" />

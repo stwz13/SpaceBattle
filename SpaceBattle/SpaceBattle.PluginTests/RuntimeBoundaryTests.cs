@@ -42,7 +42,7 @@ public sealed class RuntimeBoundaryTests
     {
         var library = typeof(IGamePlugin).Assembly;
         var project = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "../../../../SpaceBattle.Lib/SpaceBattle.Lib.csproj"));
-        Assert.Equal("../Platform.Runtime/Platform.Runtime.csproj",
+        Assert.Equal("../../Server/Platform.Runtime/Platform.Runtime.csproj",
             (string?)Assert.Single(project.Descendants("ProjectReference")).Attribute("Include"));
         Check(typeof(Server).Assembly.Location, ["netstandard", "Platform.Contracts"]);
         Check(typeof(Platform.Contracts.CallContext).Assembly.Location, ["netstandard"]);

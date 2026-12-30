@@ -20,7 +20,7 @@ jobs:
       - name: Cover Windows account file creation
         shell: pwsh
         run: |
-          dotnet build SpaceBattle/SpaceBattle.slnx -c Release
+          dotnet build SpaceBattle.slnx -c Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet test SpaceBattle/SpaceBattle.Tests/SpaceBattle.Tests.csproj -c Release --no-build `
             --filter "FullyQualifiedName~Store_Reports_A_Corrupt_Account_And_Keeps_A_Previous_Registration" `
@@ -64,16 +64,19 @@ jobs:
           python-version: "3.12"
 
       - name: Restore dependencies
-        run: dotnet restore SpaceBattle/SpaceBattle.slnx
+        run: dotnet restore SpaceBattle.slnx
+
+      - name: Build the standalone server
+        run: dotnet build Server/Server.slnx --configuration Release --no-restore
 
       - name: Build
-        run: dotnet build SpaceBattle/SpaceBattle.slnx --configuration Release --no-restore
+        run: dotnet build SpaceBattle.slnx --configuration Release --no-restore
 
       - name: Run trusted application without game or HTTP assemblies
         run: |
-          dotnet publish SpaceBattle/PluginFixtures/PlatformProbe -c Release -o "$RUNNER_TEMP/platform"
-          dotnet build SpaceBattle/PluginFixtures/EchoModule -c Release
-          dll="$PWD/SpaceBattle/PluginFixtures/EchoModule/bin/Release/net10.0/EchoModule.dll"
+          dotnet publish Server/PluginFixtures/PlatformProbe -c Release -o "$RUNNER_TEMP/platform"
+          dotnet build Server/PluginFixtures/EchoModule -c Release
+          dll="$PWD/Server/PluginFixtures/EchoModule/bin/Release/net10.0/EchoModule.dll"
           cd "$RUNNER_TEMP/platform"
           test -z "$(find . -name 'SpaceBattle*.dll' -o -name 'Game.*.dll' -o -name 'EchoModule.dll')"
           dotnet PlatformProbe.dll "$dll" EchoModule 1.0.0.0 "$(sha256sum "$dll" | cut -d' ' -f1)"
@@ -110,7 +113,7 @@ jobs:
 
       - name: Test with coverage
         run: |
-          dotnet test ./SpaceBattle/SpaceBattle.slnx \
+          dotnet test ./SpaceBattle.slnx \
             --configuration Release \
             --no-build \
             --collect:"XPlat Code Coverage" \

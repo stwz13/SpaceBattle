@@ -7,7 +7,7 @@
 Из корня репозитория с .NET SDK 10 выполните команды ниже. Пустой профиль запускает сервер без приложений. Завершение ввода останавливает сервер.
 
 ~~~powershell
-dotnet publish SpaceBattle/UniversalHost -c Release -o ./shared-host
+dotnet publish Server/UniversalHost -c Release -o ./shared-host
 Set-Location ./shared-host
 '{"Applications":{},"Threads":2,"Capacity":1024,"Replicas":64}' | Set-Content shared.json -Encoding utf8
 dotnet UniversalHost.dll --shared shared.json ./data operator
@@ -149,7 +149,7 @@ dotnet exec --runtimeconfig SpaceBattle.Http.runtimeconfig.json --additional-dep
 
 Для операций с журналом SharedExecutionModule выбирает стратегию WorkerDeadline. Она вызывает обработчик на назначенном потоке. Обработчик должен учитывать CancellationToken. Просроченный результат отбрасывается, но блокирующий обработчик занимает поток до возврата.
 
-Проверку назначения потока и повторной доставки см. в [SharedCompositionTests](../SpaceBattle/Platform.Tests/SharedCompositionTests.cs). BookingFixture, TicketsFixture и LedgerFixture нужны только тестам и находятся в PluginFixtures.
+Проверку назначения потока и повторной доставки см. в [SharedCompositionTests](../Server/Platform.Tests/SharedCompositionTests.cs). BookingFixture, TicketsFixture и LedgerFixture нужны только тестам и находятся в PluginFixtures.
 ## Увеличение числа потоков
 
 В профиле --serve начальное количество задаёт Workers.Threads. Для --shared используется Threads на верхнем уровне. Изменение файла применяется при следующем запуске.
@@ -192,7 +192,7 @@ WorkerFactories задаёт заменяемые фабрики потоков,
 
 ## Граница сервера и игры
 
-[Инструкция запуска](universal-spacebattle.md) описывает публикацию в новый каталог. Единственная точка входа для SpaceBattle — UniversalHost. В профиле modules/server.json поле Application указывает на Applications.SpaceBattle, а Packages подключает Transports.SpaceBattleHttp. Модуль HTTP регистрирует IBattleProfile, который подключает адаптер к игровой сессии. Библиотека SpaceBattle.Http предоставляет маршруты и управление HTTP. При замене пакетов обновите их версии и контрольные суммы в профиле.
+[Инструкция запуска](architecture/21-host-migration.md#запуск) описывает публикацию в новый каталог. Штатная точка входа SpaceBattle — UniversalHost из `Server/`. В профиле `modules/server.json` поле `Application` указывает на `Applications.SpaceBattle`, а `Packages` подключает `Transports.SpaceBattleHttp`. Оба модуля находятся в `SpaceBattle/`. Модуль HTTP регистрирует `IBattleProfile`, который подключает адаптер к игровой сессии. Библиотека `SpaceBattle.Http` предоставляет маршруты и управление HTTP. При замене пакетов обновите их версии и контрольные суммы в профиле.
 
 В режиме --serve профиль публикации задаёт следующий пул.
 

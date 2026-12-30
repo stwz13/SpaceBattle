@@ -217,7 +217,7 @@ GameHostLifecycle хранит текущую фазу под общей бло�
 Из корня репозитория запустите команду с .NET 10 SDK и Python в PATH для штатного генератора коллизий.
 
 ```powershell
-dotnet test SpaceBattle/SpaceBattle.slnx -c Release --filter "FullyQualifiedName~StartingFleetHttpTests.Replay"
+dotnet test SpaceBattle.slnx -c Release --filter "FullyQualifiedName~StartingFleetHttpTests.Replay"
 ```
 
 [Сценарий](../SpaceBattle/SpaceBattle.Tests/Tests/StartingFleetHttpTests.Replay.cs) использует два экземпляра HTTP-хоста в одном процессе. Игроки загружают программы через HTTP и согласуют одинаковые правила. Тестовый язык выдаёт ответы из фиксированного журнала. Docker и доступ к сети между физическими устройствами для этого теста не нужны.

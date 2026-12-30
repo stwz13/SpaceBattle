@@ -21,8 +21,8 @@ class DemoBuilder:
 
     def applications(self):
         report = self.directory / "installation.json"
-        return (self.add("Ledger, Tickets, Booking", "SpaceBattle/Platform.Tests/check_install.py", report)
-                .add("Journal recovery", "SpaceBattle/Platform.Tests/check_crash.py", report))
+        return (self.add("Ledger, Tickets, Booking", "Server/Platform.Tests/check_install.py", report)
+                .add("Journal recovery", "Server/Platform.Tests/check_crash.py", report))
 
     def battle(self):
         server = self.directory / "server"
