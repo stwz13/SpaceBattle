@@ -10,6 +10,26 @@ namespace SpaceBattle.Tests;
 public sealed partial class MeteorFieldHttpTests
 {
     [Theory]
+    [InlineData("movement-v1", "Ship.Speed", "null")]
+    [InlineData("shooting-v1", "Shooting.Projectile", "null")]
+    [InlineData("battle-limits-v1", "Battle.Limits", """{"battleRounds":600,"projectileRounds":30}""")]
+    public async Task Catalog_Returns_Json_With_The_Declared_Rule_Default(string package, string ruleName, string expectedDefaults)
+    {
+        await using var host = new Factory(new TestClock());
+        using var caller = host.CreateClient();
+
+        using var response = await caller.GetAsync($"/rule-library/plugins/{package}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
+        var plugin = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var rule = Assert.Single(plugin.GetProperty("rules").EnumerateArray(),
+            entry => entry.GetProperty("name").GetString() == ruleName);
+        using var expected = JsonDocument.Parse(expectedDefaults);
+        Assert.True(JsonElement.DeepEquals(expected.RootElement, rule.GetProperty("defaults")));
+    }
+
+    [Theory]
     [InlineData("invalid~name")]
     [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
     public async Task Publishing_Rejects_Invalid_Package_Identifiers(string name)
