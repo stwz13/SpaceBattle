@@ -25,7 +25,7 @@ public sealed class GameLifecycle(IServerAvailability server, IManagedGameRegist
     public async Task<IManagedGameHost> StartCoreAsync(IManagedGame game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        _server.EnsureRunning();
+        if (!_server.IsRunning) throw new InvalidOperationException("Application is not running.");
         var host = _hostFactory(game, null);
         await _games.RegisterAfterActivation(game.Id, host, () =>
         {

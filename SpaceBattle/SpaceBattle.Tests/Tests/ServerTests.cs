@@ -238,16 +238,16 @@ public class ServerTests
     }
 
     [Fact]
-    public async Task Ensure_Running_Passes_Only_While_The_Server_Is_Running()
+    public async Task Availability_Reflects_Start_And_Stop()
     {
         var server = NewServer(1);
-        Assert.Throws<InvalidOperationException>(() => server.EnsureRunning());
+        Assert.False(server.IsRunning);
         server.Start();
 
-        server.EnsureRunning();
+        Assert.True(server.IsRunning);
 
         await server.SoftStop().WaitAsync(Timeout);
-        Assert.Throws<InvalidOperationException>(() => server.EnsureRunning());
+        Assert.False(server.IsRunning);
     }
 
     [Fact]

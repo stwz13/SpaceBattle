@@ -39,7 +39,7 @@ public sealed class GameTransferService(IServerAvailability server, IManagedGame
         if (!await _lifecycle.WaitAsync(0).ConfigureAwait(false)) throw Busy();
         try
         {
-            _server.EnsureRunning();
+            if (!_server.IsRunning) throw new InvalidOperationException("Application is not running.");
             var game = _restore(snapshot);
             if (_registry.Contains(game.Id)) throw new TransferConflictException();
             game.Paused = true;
@@ -53,7 +53,7 @@ public sealed class GameTransferService(IServerAvailability server, IManagedGame
         if (!_lifecycle.Wait(0)) throw Busy();
         try
         {
-            _server.EnsureRunning();
+            if (!_server.IsRunning) throw new InvalidOperationException("Application is not running.");
             // Topology and admission may have changed while the sender waited.
             if (_registry.Contains(game.Id)) throw new TransferConflictException();
             var host = _hostFactory(game, null);

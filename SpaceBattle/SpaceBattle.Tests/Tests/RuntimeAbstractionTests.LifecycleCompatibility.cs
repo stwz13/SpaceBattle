@@ -11,7 +11,7 @@ public partial class RuntimeAbstractionTests
     public async Task Legacy_Catalog_Receives_Only_An_Activated_Game(bool activationFails)
     {
         var catalog = new Mock<IManagedGameRegistry> { CallBase = true };
-        var available = Mock.Of<IServer>();
+        var available = Mock.Of<IServer>(server => server.IsRunning);
         var game = Mock.Of<IManagedGame>(value => value.Id == "game");
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
