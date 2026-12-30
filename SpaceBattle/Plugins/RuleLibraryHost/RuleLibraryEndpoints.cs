@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using SpaceBattle.Lib;
 
@@ -5,6 +6,8 @@ namespace SpaceBattle.Http;
 
 internal sealed class RuleLibraryEndpoints : IHttpRouteModule
 {
+    private static readonly JsonElement NullDefaults = JsonSerializer.SerializeToElement<object?>(null);
+
     public void Map(WebApplication app)
     {
         var routes = app.MapGroup("/rule-library");
@@ -20,7 +23,11 @@ internal sealed class RuleLibraryEndpoints : IHttpRouteModule
                     plugin.Dependencies,
                     actions = plugin.Actions,
                     itemKinds = plugin.ItemKinds.Select(kind => new { kind.Name, kind.ServerManaged }),
-                    rules = plugin.Rules.Select(rule => new { rule.Name, rule.Defaults }),
+                    rules = plugin.Rules.Select(rule => new
+                    {
+                        rule.Name,
+                        Defaults = rule.Defaults.ValueKind == JsonValueKind.Undefined ? NullDefaults : rule.Defaults,
+                    }),
                 }));
             }));
         routes.MapPut("/plugins/{package}", Publish);
