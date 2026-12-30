@@ -15,6 +15,9 @@ public sealed class RuntimeFixture : IAsyncDisposable
     public RuntimeFixture(int threads = 2, int capacity = 1000, Func<IManagedGameHost, IGameActivation>? activation = null)
     {
         new InitCommand().Execute();
+        // A reused test thread can still point at another game's plugin scope.
+        using var restoreCaller = new GameScope(Ioc.Resolve<object>("IoC.Scope.Current")).Enter();
+        Ioc.Resolve<App.ICommand>("IoC.Scope.Current.Clear").Execute();
         Ioc.Resolve<App.ICommand>("IoC.Scope.Current.Set", Ioc.Resolve<object>("IoC.Scope.Create")).Execute();
         new RegisterIoCDependencyExceptionFactory().Execute();
         Register(ServerThreadDependencies.ExceptionHandler, _ => Errors);

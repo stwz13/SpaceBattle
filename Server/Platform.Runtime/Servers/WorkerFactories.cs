@@ -8,6 +8,11 @@ public sealed class WorkerFactories
     public IServerThreadRemovalExecutor? ThreadRemoval { get; private set; }
     public IServerThreadLoopFactory? ThreadLoops { get; private set; }
 
+    internal WorkerThreadFactory CreateThreadFactory(int capacity, Func<int, ICommandQueue> defaultInbox,
+        ICommandReceiver receiver) =>
+        new(capacity, ThreadInboxes ?? defaultInbox, ThreadSchedulers ?? (() => new QueueScheduler()),
+            ThreadLoops, receiver);
+
     public void UseThreadSchedulerFactory(Func<IScheduler> factory) =>
         ThreadSchedulers = factory ?? throw new ArgumentNullException(nameof(factory));
     public void UseThreadInboxFactory(Func<int, ICommandQueue> factory) =>

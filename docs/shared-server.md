@@ -15,6 +15,26 @@ dotnet UniversalHost.dll --shared shared.json ./data operator
 
 Threads задаёт число потоков, Capacity ограничивает очередь каждой привязки на потоке, Replicas задаёт число виртуальных узлов на поток. По умолчанию используется BlockingCommandQueue. Для приоритетных очередей задайте PriorityQueues равным true.
 
+## Сборка пула
+
+[WorkerHostBuilder](../Server/Platform.Runtime/Servers/WorkerHostBuilder.cs) задаёт настройки пула и выбирает фабрики. Прямой конструктор WorkerHost с тремя числами использует тот же путь. [WorkerComposition](../Server/Platform.Runtime/Servers/WorkerComposition.cs) связывает сервер, топологию, пул и подключение сессий. Пул и привязки приложений используют одно кольцо маршрутизации в пределах хоста.
+
+[WorkerThreadFactory](../Server/Platform.Runtime/Servers/WorkerThreadFactory.cs) создаёт отдельную очередь, планировщик и цикл для каждого работника, включая добавленные позднее потоки. Настройте WorkerFactories до Build. Выбранные фабрики фиксируются при сборке. Изменение регистраций после Build влияет только на последующие сборки. Явная фабрика входной очереди имеет приоритет перед WithPriority.
+
+~~~csharp
+var builder = new WorkerHostBuilder(2, 1024, 64)
+{
+    RouteFactory = replicas =>
+        new ConsistentHashRing<IServerThread>(new Sha256HashFunction(), replicas)
+};
+builder.Factories.UseThreadSchedulerFactory(() => new QueueScheduler());
+await using var host = builder.Build();
+~~~
+
+Для замены координации задайте PlacementFactory в инициализаторе строителя. Каждый вызов должен возвращать отдельный [IWorkerPlacement](../Server/Platform.Runtime/Interfaces/IWorkerPlacement.cs). Register получает состояние сессии и функцию получения разрешения. Grow вызывает переданное добавление один раз под защитой разрешений. Rebalance ожидает переноса работы. В обоих случаях координатор освобождает полученные разрешения и при ошибке. Ошибка эвакуации должна дойти до сервера, чтобы он мог вернуть работника в маршрутизацию.
+
+Пример подмены с отказом и повторной попыткой см. в [WorkerCompositionTests](../Server/Platform.Tests/WorkerCompositionTests.cs).
+
 ## Путь запроса
 
 ~~~text
