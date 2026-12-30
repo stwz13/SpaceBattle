@@ -10,6 +10,14 @@ public sealed class SharedServerTests : IExceptionHandler, ICommand
     void ICommand.Execute() => throw new IOException();
 
     [Fact]
+    public async Task Stopped_host_rejects_new_bindings()
+    {
+        var host = new WorkerHost(1, 16, 64);
+        await host.DisposeAsync();
+        Assert.Throws<InvalidOperationException>(() => host.Attach(this));
+    }
+
+    [Fact]
     public async Task Only_the_operator_can_expand_the_pool_and_live_sessions_see_stable_targets()
     {
         await using var resources = new ResourceGroup();
@@ -75,7 +83,7 @@ public sealed class SharedServerTests : IExceptionHandler, ICommand
         var other = new SharedServerTests();
         var first = host.Attach(this);
         var second = host.Attach(other);
-        Assert.Throws<InvalidOperationException>(first.EnsureRunning);
+        Assert.False(first.IsRunning);
         first.Start();
         second.Start();
         Assert.Throws<InvalidOperationException>(first.Start);
@@ -95,7 +103,7 @@ public sealed class SharedServerTests : IExceptionHandler, ICommand
         await first.HardStop().WaitAsync(TimeSpan.FromSeconds(5));
         Assert.True(a.IsStopping);
         Assert.Throws<InvalidOperationException>(() => a.Add(this));
-        second.EnsureRunning();
+        Assert.True(second.IsRunning);
         b.Schedule(other);
         Assert.IsType<IOException>(await other._error.Task.WaitAsync(TimeSpan.FromSeconds(5)));
         await second.SoftStop().WaitAsync(TimeSpan.FromSeconds(5));

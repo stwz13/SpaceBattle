@@ -9,7 +9,6 @@ internal sealed class ExecutionBinding(IExecutionLifetime lifetime, ITargetCatal
     public int ThreadCount => catalog.ThreadCount;
     public IReadOnlyList<(string Id, ICommandTarget Thread, Task? Completion)> Targets => catalog.Targets;
     public bool IsRunning => lifetime.IsRunning;
-    public void EnsureRunning() => lifetime.EnsureRunning();
     public void Start() => lifetime.Start();
     public Task SoftStop() => lifetime.SoftStop();
     public Task HardStop() => lifetime.HardStop();

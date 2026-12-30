@@ -14,6 +14,7 @@ public sealed class SnapshotRestoreRecoveryTests
         using var gate = new SemaphoreSlim(1);
         var registry = new ManagedGameRegistry(new());
         var available = new Mock<IServer>();
+        available.SetupGet(server => server.IsRunning).Returns(true);
         var attempts = 0;
         var hooks = new Mock<IGameActivation>();
         var cleanup = hooks.As<IGameSuspensionCleanup>();

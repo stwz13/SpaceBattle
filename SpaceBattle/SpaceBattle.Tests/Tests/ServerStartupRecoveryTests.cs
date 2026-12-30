@@ -14,7 +14,7 @@ public sealed class ServerStartupRecoveryTests
         var server = Create(new(new Sha256HashFunction(), 32), () => throw new IOException(), 1);
         Assert.Throws<IOException>(server.Start);
         Assert.False(server.IsRunning);
-        Assert.Throws<InvalidOperationException>(server.EnsureRunning);
+        Assert.Throws<InvalidOperationException>(() => server.AddThread());
         Assert.Throws<InvalidOperationException>(server.Start);
     }
 

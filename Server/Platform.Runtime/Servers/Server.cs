@@ -80,14 +80,6 @@ public class Server : IServer, IServerContext, IServerThreadMembership
         }
     }
 
-    public void EnsureRunning()
-    {
-        lock (_gate)
-        {
-            _state.EnsureRunning();
-        }
-    }
-
     public void Start()
     {
         Exception failure;

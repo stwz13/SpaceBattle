@@ -18,11 +18,6 @@ internal sealed class WorkLifetime : IExecutionLifetime, IWorkAdmission, IPlacem
         lock (_gate) _state = _state.Start();
     }
 
-    public void EnsureRunning()
-    {
-        if (!IsRunning) throw new InvalidOperationException("Application is not running.");
-    }
-
     public bool Enter(bool continuation)
     {
         lock (_gate)

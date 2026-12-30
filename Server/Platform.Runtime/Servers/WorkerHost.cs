@@ -4,6 +4,7 @@ namespace Platform.Runtime;
 
 public sealed class WorkerHost : IWorkerHost, IWorkerCapacity, IAsyncDisposable, ICommandReceiver
 {
+    private readonly object _lifecycle = new();
     private readonly WorkerRuntime _runtime;
     public WorkerSettings Settings => _runtime.Settings;
     public IWorkPool Workers => _runtime.Workers;
@@ -34,11 +35,17 @@ public sealed class WorkerHost : IWorkerHost, IWorkerCapacity, IAsyncDisposable,
 
     public IApplicationBinding Attach(IExceptionHandler errors)
     {
-        _runtime.Server.EnsureRunning();
-        return _runtime.Bind(errors);
+        lock (_lifecycle)
+        {
+            if (!_runtime.Server.IsRunning) throw new InvalidOperationException("The server is not running.");
+            return _runtime.Bind(errors);
+        }
     }
 
     void ICommandReceiver.Receive(ICommand command) => command.Execute();
 
-    public ValueTask DisposeAsync() => new(_runtime.Server.SoftStop());
+    public ValueTask DisposeAsync()
+    {
+        lock (_lifecycle) return new(_runtime.Server.SoftStop());
+    }
 }
