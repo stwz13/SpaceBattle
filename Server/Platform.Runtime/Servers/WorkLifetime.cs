@@ -1,6 +1,6 @@
 namespace Platform.Runtime;
 
-internal sealed class WorkLifetime : IExecutionLifetime, IWorkAdmission
+internal sealed class WorkLifetime : IExecutionLifetime, IWorkAdmission, IPlacementSession
 {
     private readonly object _gate = new();
     private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);

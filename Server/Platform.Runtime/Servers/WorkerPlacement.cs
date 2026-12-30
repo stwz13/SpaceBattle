@@ -2,26 +2,25 @@ using System.Collections.Concurrent;
 
 namespace Platform.Runtime;
 
-internal sealed class WorkerPlacement
+internal sealed class WorkerPlacement : IWorkerPlacement
 {
-    private readonly ConcurrentDictionary<WorkLifetime, Func<IPlacementLease>> _sessions = new();
+    private readonly ConcurrentDictionary<IPlacementSession, Func<IPlacementLease>> _sessions = new();
 
-    public void Register(WorkLifetime lifetime, Func<IPlacementLease> acquire)
+    public void Register(IPlacementSession session, Func<IPlacementLease> acquire)
     {
-        if (!_sessions.TryAdd(lifetime, acquire))
+        if (!_sessions.TryAdd(session, acquire))
             throw new InvalidOperationException("Placement already registered.");
-        _ = lifetime.Completion.ContinueWith(task => _sessions.TryRemove(lifetime, out _),
+        _ = session.Completion.ContinueWith(task => _sessions.TryRemove(session, out _),
             CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
     }
 
-    public int Grow(IServer server)
+    public int Grow(Func<int> addWorker)
     {
         var leases = new Stack<IPlacementLease>();
         try
         {
             Acquire(leases);
-            server.AddThread();
-            return server.ThreadCount;
+            return addWorker();
         }
         finally { Release(leases); }
     }
