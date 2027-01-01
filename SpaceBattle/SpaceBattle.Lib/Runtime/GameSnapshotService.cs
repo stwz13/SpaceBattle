@@ -80,13 +80,13 @@ public sealed class GameSnapshotService(IExecutionLifetime server, IManagedGameR
         host.MarkStopped();
         try
         {
+            Task cleanup = Task.CompletedTask;
             await host.Execute(() =>
             {
                 game.Paused = true;
-                host.Activation.Suspend();
+                cleanup = host.Activation.SuspendAsync();
             }).ConfigureAwait(false);
-            if (host.Activation is IGameSuspensionCleanup cleanup)
-                await cleanup.SuspensionCleanup.ConfigureAwait(false);
+            await cleanup.ConfigureAwait(false);
         }
         finally { _registry.Remove(game.Id); }
     }

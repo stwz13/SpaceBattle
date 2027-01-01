@@ -17,8 +17,7 @@ public sealed class SnapshotRestoreRecoveryTests
         available.SetupGet(server => server.IsRunning).Returns(true);
         var attempts = 0;
         var hooks = new Mock<IGameActivation>();
-        var cleanup = hooks.As<IGameSuspensionCleanup>();
-        cleanup.SetupGet(x => x.SuspensionCleanup).Returns(cancelCleanup
+        hooks.Setup(x => x.SuspendAsync()).Returns(cancelCleanup
             ? Task.FromCanceled(new CancellationToken(true)) : failCleanup
             ? Task.FromException(new IOException("cleanup failed")) : Task.CompletedTask);
         var life = new GameLifecycle(available.Object, registry, gate, _ => throw new NotSupportedException(), (game, _) =>
@@ -45,7 +44,7 @@ public sealed class SnapshotRestoreRecoveryTests
             else Assert.Contains("cleanup failed", failure.ToString());
         }
         else await Assert.ThrowsAsync<IOException>(() => service.Restore(store));
-        hooks.Verify(x => x.Suspend(), Times.Once);
+        hooks.Verify(x => x.SuspendAsync(), Times.Once);
         var left = registry.Games.Count;
         var retry = await Record.ExceptionAsync(() => service.Restore(store));
         Assert.Equal((0, 2, true), (left, registry.Games.Count, retry == null));
