@@ -53,6 +53,7 @@ public sealed partial class BattleResultHttpTests
     [InlineData(null, null, 10, true, 0)]
     [InlineData("collision-damage-v1", "CollisionDamagePlugin", 9, false, 0)]
     [InlineData("collision-knockback-v1", "CollisionKnockbackPlugin", 10, false, 1)]
+    [InlineData(MutualDestructionPackage, "CollisionMutualDestroyPlugin", 10, true, 0)]
     public async Task The_Selected_Profile_Also_Applies_To_Meteors(
         string? package, string? assembly, int health, bool destroyed, int x)
     {
