@@ -45,6 +45,7 @@
         <ProjectReference Include="../Plugins/CollisionDamagePlugin/CollisionDamagePlugin.csproj" />
         <ProjectReference Include="../Plugins/CollisionDestroyPlugin/CollisionDestroyPlugin.csproj" />
         <ProjectReference Include="../Plugins/CollisionKnockbackPlugin/CollisionKnockbackPlugin.csproj" />
+        <ProjectReference Include="../Plugins/ShipCollisionsPlugin/ShipCollisionsPlugin.csproj" />
         <ProjectReference Include="../Plugins/DamagePlugin/DamagePlugin.csproj" />
         <ProjectReference Include="../Plugins/MovementPlugin/MovementPlugin.csproj" />
         <ProjectReference Include="../Plugins/ObjectPoolHost/ObjectPoolHost.csproj" />

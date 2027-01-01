@@ -80,6 +80,8 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 
 Выбранный пакет реакции регистрирует свой сервис и порядок в области партии через `RegisterOrder`. При каждом контакте обработчик разрешает цепочку и выполняет первую команду, которую она вернёт.
 
+`ShipCollisionsPlugin` добавляет в `Battle.CollisionFrame` шаг `Plugins.Collisions.ShipContacts`. Шаг принимает `WorldCollisionFrame`, использует `IFrameCollisionDetector` и применяет реакцию партии к каждой паре кораблей один раз за кадр.
+
 ## F. Игра, сообщения, маршрутизация, сервер
 
 | Ключ | Аргументы | Результат | Кто |
