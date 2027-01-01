@@ -20,14 +20,17 @@ public class RestoreItemsCommand : ICommand
             .Select(node => (node["id"]!.GetValue<string>(), (IEnumerable<KeyValuePair<string, object>>)serializer.Read(node)));
     }
 
-    internal RestoreItemsCommand(IReadOnlyList<GameItemInput> items, Func<IGameItemStorage> storage, IGameItemFactory factory,
-        Func<GameItemInput, IEnumerable<KeyValuePair<string, object>>> decode)
+    internal RestoreItemsCommand(IReadOnlyList<GameItemInput> items, Func<IGameItemStorage> storage,
+        IGameItemFactory factory, IItemSerializer serializer)
     {
         _storage = storage;
         _factory = factory;
-        _read = () => items.Select(item => (item.Id, decode(item)
-            .Append(KeyValuePair.Create(SerializationDependencies.IdProperty, (object)item.Id))
-            .Append(KeyValuePair.Create(SerializationDependencies.KindProperty, (object)item.Kind))));
+        _read = () => items.Select(item => (item.Id, (IEnumerable<KeyValuePair<string, object>>)serializer.Read(new JsonObject
+        {
+            ["id"] = item.Id,
+            ["kind"] = item.Kind,
+            ["properties"] = GameInputCompatibility.ToNode(item.Properties)
+        })));
     }
 
     public void Execute()

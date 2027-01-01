@@ -115,6 +115,54 @@ public class GameSnapshotTests
         ids.ToList().ForEach(id => Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context).Storage.Add(id, Ship(id)))));
 
     [Fact]
+    public void Scoped_serializer_handles_both_snapshot_and_restore_without_replacing_the_parent()
+    {
+        var original = Ioc.Resolve<IItemSerializer>(SerializationDependencies.ItemSerializer);
+        var custom = new Mock<IItemSerializer>(MockBehavior.Strict);
+        custom.Setup(x => x.Write(It.IsAny<IGameItem>())).Returns((IGameItem item) =>
+        {
+            var node = original.Write(item);
+            node["properties"]!["Name"]!["value"] = "encoded";
+            return node;
+        });
+        custom.Setup(x => x.Read(It.IsAny<JsonObject>())).Returns((JsonObject node) =>
+        {
+            Assert.Equal("encoded", node["properties"]!["Name"]!["value"]!.GetValue<string>());
+            node["properties"]!["Name"]!["value"] = "decoded";
+            return original.Read(node);
+        });
+        using (new GameScope(Ioc.Resolve<object>("IoC.Scope.Create")).Enter())
+        {
+            Register(SerializationDependencies.ItemSerializer, _ => custom.Object);
+            new RegisterIoCDependencyItemSerializer().Execute();
+            var game = Create("Battle");
+            Fill(game, "s1");
+            game.Execute();
+            var restored = Ioc.Resolve<IGame>(SerializationDependencies.Restore, Snapshot(game));
+            object? name = null;
+            restored.Post(new DelegateStep(() => name = Ioc.Resolve<IGameWorld>(GameWorldDependencies.Context)
+                .Storage.Get("s1").GetProperty("Name")));
+            restored.Execute();
+            Assert.Equal("decoded", name);
+            custom.Verify(x => x.Write(It.IsAny<IGameItem>()), Times.Once);
+            custom.Verify(x => x.Read(It.IsAny<JsonObject>()), Times.Once);
+        }
+        Assert.IsType<ItemSerializer>(Ioc.Resolve<IItemSerializer>(SerializationDependencies.ItemSerializer));
+    }
+
+    [Fact]
+    public void Default_serializer_uses_scoped_schema_and_rejects_unexpected_arguments()
+    {
+        Assert.Throws<ArgumentException>(() => Ioc.Resolve<IItemSerializer>(SerializationDependencies.ItemSerializer, 1));
+        using var entered = new GameScope(Ioc.Resolve<object>("IoC.Scope.Create")).Enter();
+        var schema = new Mock<IItemSchema>();
+        schema.Setup(s => s.PropertiesOf("Ship")).Returns(new[] { "Name" });
+        Register(SerializationDependencies.ItemSchema, _ => schema.Object);
+        var serializer = Ioc.Resolve<IItemSerializer>(SerializationDependencies.ItemSerializer);
+        Assert.Equal("Name", Assert.Single(serializer.Write(Ship("s"))["properties"]!.AsObject()).Key);
+    }
+
+    [Fact]
     public void Snapshot_Contains_Id_Kind_And_Only_Scheme_Properties_Of_Every_Item()
     {
         var game = Create("Battle");

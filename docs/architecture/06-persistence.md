@@ -27,6 +27,16 @@
 
 Значения свойств различаются по типу. Регистрации кодека включают `int`, `long`, `double`, `bool`, `string`, `angle` и `vector`. Угол хранится как числитель, вектор — как массив координат. Схема указывает, какие поля обязательны и какие можно пропустить. Если новый вид должен пережить перенос, включите в его схему значения, от которых зависят команды и проекции. [Регистрация сериализации](../../SpaceBattle/SpaceBattle.Lib/Registration/RegisterIoCDependencyGameSnapshot.cs) · [Сериализация предмета](../../SpaceBattle/SpaceBattle.Lib/Serialization/ItemSerializer.cs)
 
+### Замена сериализатора объектов
+
+При создании команд записи и восстановления контейнер разрешает `SerializationDependencies.ItemSerializer` в текущем скоупе. Команда `RegisterIoCDependencyItemSerializer` добавляет штатные стратегии только для отсутствующих ключей. Для замены в отдельном скоупе зарегистрируйте фабрику до создания обеих команд.
+
+```csharp
+IoCRegistrar.Register(SerializationDependencies.ItemSerializer, _ => customSerializer);
+```
+
+Реализация `IItemSerializer` записывает `id`, `kind` и `properties`. Значения свойств проходят проверку зарегистрированных типов до восстановления. Метод `Read` возвращает свойства вместе с `Id` и `Kind`. Для изменения только списка свойств достаточно заменить `SerializationDependencies.ItemSchema` реализацией `IItemSchema`. Штатный сериализатор дополнительно сохраняет настроенные необязательные свойства. Формат всего документа выбирается отдельно через `IGameSnapshotFormatWriter`.
+
 ## Как восстанавливается документ
 
 1. `IGameInputFacade` читает документ. Сервер получает `gameId` и создаёт игровую область.
