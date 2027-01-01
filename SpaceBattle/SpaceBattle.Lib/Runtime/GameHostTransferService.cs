@@ -27,13 +27,13 @@ public sealed class GameHostTransferService(IGameHostLifecycle lifecycle, object
         ArgumentNullException.ThrowIfNull(message);
         lock (_gate)
         {
-            if (_lifecycle.State == GameHostState.Moved)
+            if (_lifecycle.State.ForwardsMessages)
             {
                 var remote = _remote ?? throw new InvalidOperationException("The moved game has no destination.");
                 remote.Send(message);
                 return true;
             }
-            if (_lifecycle.State != GameHostState.Moving || _buffer is null) return false;
+            if (!_lifecycle.State.TransferPending || _buffer is null) return false;
             if (_uncertain is not null || _confirming || _recovering) throw new ServerOverloadedException("The game transfer is being committed.");
             if (_buffer.Count >= _limit) throw new ServerOverloadedException("The transfer buffer is full.");
             _buffer.Add(message);
@@ -46,7 +46,7 @@ public sealed class GameHostTransferService(IGameHostLifecycle lifecycle, object
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
         lock (_gate)
         {
-            if (_lifecycle.State != GameHostState.Running) throw new InvalidOperationException("The game is not running.");
+            if (!_lifecycle.State.CanBeginMove) throw new InvalidOperationException("The game is not running.");
             _buffer = buffer;
             _limit = limit;
             return _pause();
@@ -88,7 +88,7 @@ public sealed class GameHostTransferService(IGameHostLifecycle lifecycle, object
         lock (_gate)
         {
             EnsureNotConfirming();
-            if (_uncertain is not null || _recovering || _lifecycle.State != GameHostState.Moving) throw new InvalidOperationException("No relocation in progress.");
+            if (_uncertain is not null || _recovering || !_lifecycle.State.TransferPending) throw new InvalidOperationException("No relocation in progress.");
             _buffer = null;
             _lifecycle.Resume();
         }
@@ -123,7 +123,7 @@ public sealed class GameHostTransferService(IGameHostLifecycle lifecycle, object
             EnsureNotConfirming();
             if (_uncertain is not null && !ReferenceEquals(retry, _uncertain))
                 throw new InvalidOperationException("The original commit must be resolved first.");
-            if ((_recovering && !recovering) || _lifecycle.State != GameHostState.Moving || (requireBuffer && _buffer is null))
+            if ((_recovering && !recovering) || !_lifecycle.State.TransferPending || (requireBuffer && _buffer is null))
                 throw new InvalidOperationException("The game has no active transfer.");
             buffered = _buffer?.ToArray() ?? [];
             _recovering = recovering;

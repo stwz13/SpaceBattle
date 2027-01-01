@@ -59,7 +59,7 @@ public sealed class PlayerProgramCompatibilityCoverageTests
     public async Task Program_Turn_Uses_Trusted_Identifiers_And_Removes_Reserved_Projection_Fields()
     {
         var host = new Mock<IManagedGameHost>();
-        host.SetupGet(value => value.State).Returns(GameHostState.Running);
+        host.SetupGet(value => value.State).Returns(RunningHostPhase.Instance);
         host.Setup(value => value.Execute(It.IsAny<Action>())).Returns((Action action) =>
         {
             action();

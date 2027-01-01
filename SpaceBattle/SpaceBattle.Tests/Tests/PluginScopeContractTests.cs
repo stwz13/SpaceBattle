@@ -183,7 +183,7 @@ public sealed class PluginScopeContractTests
         using var scope = fixture.Scope.Enter();
         using var child = new GameScope(Ioc.Resolve<object>("IoC.Scope.Create")).Enter();
         var stopped = new Mock<IManagedGameHost>(MockBehavior.Strict);
-        stopped.SetupGet(host => host.State).Returns(GameHostState.Stopped);
+        stopped.SetupGet(host => host.State).Returns(StoppedHostPhase.Instance);
         var registry = new Mock<IManagedGameRegistry>();
         registry.SetupGet(value => value.Games).Returns([stopped.Object]);
         RuntimeFixture.Register(RuntimeServiceDependencies.Registry, _ => registry.Object);

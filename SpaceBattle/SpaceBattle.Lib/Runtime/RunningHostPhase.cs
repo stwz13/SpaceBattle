@@ -1,8 +1,13 @@
 namespace SpaceBattle.Lib;
 
-internal sealed class RunningHostPhase : IHostPhase
+public sealed class RunningHostPhase : IHostPhase
 {
-    public GameHostState State => GameHostState.Running;
-    public IHostPhase BeginMove() => new MovingHostPhase();
+    public static IHostPhase Instance { get; } = new RunningHostPhase();
+    private RunningHostPhase() { }
+    public string Name => "Running";
+    public bool CanExecute => true;
+    public bool CanBeginMove => true;
+    public bool HasLocalOwner => true;
+    public IHostPhase BeginMove() => MovingHostPhase.Instance;
     public IHostPhase Resume() => this;
 }

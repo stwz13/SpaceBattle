@@ -69,7 +69,7 @@ public sealed class GameWorldContractTests
             await Assert.ThrowsAsync<IOException>(() => target.Runtime.Restore(target.Store).WaitAsync(Timeout));
             await Assert.ThrowsAsync<IOException>(() => source.Runtime.Transfer("board", target.Runtime).WaitAsync(Timeout));
             Assert.Empty(target.Runtime.Games);
-            Assert.Equal(GameHostState.Running, original.State);
+            Assert.Equal(RunningHostPhase.Instance, original.State);
             failed.Fail = false;
             await source.Runtime.Transfer("board", target.Runtime).WaitAsync(Timeout);
             Assert.Equal("board", Assert.Single(target.Runtime.Games).Id);

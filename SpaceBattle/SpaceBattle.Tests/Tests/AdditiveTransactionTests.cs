@@ -197,8 +197,8 @@ public sealed class AdditiveTransactionTests
         }).WaitAsync(Timeout);
 
         Assert.Equal(1, attempts);
-        Assert.Equal(GameHostState.Stopped, game.State);
-        Assert.Equal(GameHostState.Running, other.State);
+        Assert.Equal(StoppedHostPhase.Instance, game.State);
+        Assert.Equal(RunningHostPhase.Instance, other.State);
     }
 
     [Theory]
@@ -238,7 +238,7 @@ public sealed class AdditiveTransactionTests
             Assert.Contains(errors, inner => inner.Message.Contains("cannot start another transaction", StringComparison.Ordinal));
             Assert.Equal(throwAfterCatching, errors.Contains(outsideError));
         }).WaitAsync(Timeout);
-        Assert.Equal(GameHostState.Stopped, game.State);
+        Assert.Equal(StoppedHostPhase.Instance, game.State);
     }
 
     [Fact]

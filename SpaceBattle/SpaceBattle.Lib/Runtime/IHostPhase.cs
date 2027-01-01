@@ -1,8 +1,15 @@
 namespace SpaceBattle.Lib;
 
-internal interface IHostPhase
+public interface IHostPhase
 {
-    GameHostState State { get; }
+    string Name { get; }
+    bool CanExecute => false;
+    bool CanBeginMove => false;
+    bool HasLocalOwner => false;
+    bool TransferPending => false;
+    bool ForwardsMessages => false;
+    IHostPhase Stop() => StoppedHostPhase.Instance;
+
     IHostPhase BeginMove() => throw new InvalidOperationException("The game is not running.");
     IHostPhase Resume() => throw new InvalidOperationException("The game no longer belongs to this host.");
     IHostPhase MarkMoved() => throw new InvalidOperationException("The game has no active transfer.");

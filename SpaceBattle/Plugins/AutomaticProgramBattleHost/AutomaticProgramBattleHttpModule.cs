@@ -22,7 +22,7 @@ internal sealed class AutomaticProgramBattleHttpModule : IHttpRouteModule
             if (host is null || RoundHttpAdmission.FindOrders(host) is not { } inbox) return Results.NotFound();
             if (!inbox.IsHuman(player.PlayerId)) return Results.StatusCode(StatusCodes.Status403Forbidden);
             context.Response.Headers.CacheControl = "no-store";
-            return Results.Ok(new { round = host.State == GameHostState.Running ? inbox.GetOpenRound(player.PlayerId) : null });
+            return Results.Ok(new { round = host.State.CanExecute ? inbox.GetOpenRound(player.PlayerId) : null });
         });
         app.UseMiddleware<AutomaticProgramBattleHttpAccess>();
     }

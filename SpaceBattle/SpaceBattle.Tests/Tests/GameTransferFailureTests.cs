@@ -72,7 +72,7 @@ public class GameTransferFailureTests
         host.Send(RuntimeFixture.Message("game", 4));
         await host.Enqueue(() => { });
         Assert.Equal(new[] { 1, 2, 4 }, source.Seen.Select(entry => entry.Value));
-        Assert.Equal(GameHostState.Running, host.State);
+        Assert.Equal(RunningHostPhase.Instance, host.State);
         Assert.Empty(source.Errors.Handled);
     }
 
@@ -95,7 +95,7 @@ public class GameTransferFailureTests
         Assert.Equal(1, aborted);
         Assert.False(arrival.IsCommitted);
         Assert.Equal(7, Assert.Single(source.Seen).Value);
-        Assert.Equal(GameHostState.Running, host.State);
+        Assert.Equal(RunningHostPhase.Instance, host.State);
     }
 
     [Fact]
@@ -115,7 +115,7 @@ public class GameTransferFailureTests
 
         Assert.Same(activationError, error);
         Assert.Empty(target.Runtime.Games);
-        Assert.Equal(GameHostState.Running, host.State);
+        Assert.Equal(RunningHostPhase.Instance, host.State);
         host.Send(RuntimeFixture.Message("game", 7));
         await host.Enqueue(() => { }).WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(7, Assert.Single(source.Seen).Value);
@@ -140,7 +140,7 @@ public class GameTransferFailureTests
         var error = await Record.ExceptionAsync(() =>
             fixture.Runtime.Transfer("game", remote.Object).WaitAsync(TimeSpan.FromSeconds(10)));
 
-        Assert.Equal(GameHostState.Running, host.State);
+        Assert.Equal(RunningHostPhase.Instance, host.State);
         host.Send(RuntimeFixture.Message("game", 8));
         await host.Enqueue(() => { }).WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(new[] { 7, 8 }, fixture.Seen.Select(entry => entry.Value));
@@ -261,7 +261,7 @@ public class GameTransferFailureTests
         await transferring.WaitAsync(TimeSpan.FromSeconds(10));
         host.Send(RuntimeFixture.Message("game", 9));
         remote.Verify(value => value.Send(It.Is<IMessage>(message => message.Args.GetInt32() == 9)), Times.Once);
-        Assert.Equal(GameHostState.Moved, host.State);
+        Assert.Equal(MovedHostPhase.Instance, host.State);
     }
 
     [Fact]
@@ -280,7 +280,7 @@ public class GameTransferFailureTests
         host.Send(RuntimeFixture.Message("game", 8));
         await ((ManagedGameHost)target.Runtime.Find("game")).Enqueue(() => { });
         Assert.Equal(8, Assert.Single(target.Seen).Value);
-        Assert.Equal(GameHostState.Moved, host.State);
+        Assert.Equal(MovedHostPhase.Instance, host.State);
     }
 
     [Fact]

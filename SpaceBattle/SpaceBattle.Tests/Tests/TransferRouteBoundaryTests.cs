@@ -58,13 +58,13 @@ public class TransferRouteBoundaryTests
         var runtime = new Mock<IGameRuntime>();
         var app = Mock.Of<IBattleApplication>(s => s.Runtime == runtime.Object);
         var game = new Mock<IManagedGameHost>();
-        game.SetupGet(g => g.State).Returns(GameHostState.Moving);
+        game.SetupGet(g => g.State).Returns(MovingHostPhase.Instance);
         runtime.Setup(r => r.Find("game")).Returns(game.Object);
         var peers = Options.Peers.Keys.ToDictionary(key => key, _ => Mock.Of<IRemoteServer>());
         await routes.Transfer(app, peers, "game", "one");
         Assert.False(store.Saved["game"].Committed);
         await Assert.ThrowsAsync<TransferConflictException>(() => routes.Transfer(app, peers, "game", "two"));
-        game.SetupGet(g => g.State).Returns(GameHostState.Moved);
+        game.SetupGet(g => g.State).Returns(MovedHostPhase.Instance);
         await routes.Transfer(app, peers, "game", "one");
         Assert.Equal(new Uri("https://one.test"), await routes.Locate("game", default));
         Assert.True(store.Saved["game"].Committed);

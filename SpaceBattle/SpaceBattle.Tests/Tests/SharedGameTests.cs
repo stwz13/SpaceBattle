@@ -87,21 +87,21 @@ public sealed class SharedGameTests
     {
         using var gate = new SemaphoreSlim(1, 1);
         var game = new Mock<IManagedGameHost>();
-        var state = GameHostState.Running;
+        var state = RunningHostPhase.Instance;
         game.SetupGet(g => g.State).Returns(() => state);
         game.Setup(g => g.PauseAndSnapshot()).Returns(() =>
         {
             Assert.Equal(0, gate.CurrentCount);
-            state = GameHostState.Moving;
+            state = MovingHostPhase.Instance;
             return fail ? Task.FromException<string>(new IOException()) : Task.FromResult("state");
         });
-        game.Setup(g => g.Resume()).Returns(() => { state = GameHostState.Running; return Task.CompletedTask; });
+        game.Setup(g => g.Resume()).Returns(() => { state = RunningHostPhase.Instance; return Task.CompletedTask; });
         var games = new Mock<IManagedGameRegistry>();
         games.Setup(g => g.FindManaged("demo")).Returns(game.Object);
         var capture = new LiveGameCheckpoint(games.Object, gate);
         if (fail) await Assert.ThrowsAsync<IOException>(() => capture.Capture("demo"));
         else Assert.Equal("state", await capture.Capture("demo"));
-        Assert.Equal(GameHostState.Running, state);
+        Assert.Equal(RunningHostPhase.Instance, state);
         Assert.Equal(1, gate.CurrentCount);
         game.Verify(g => g.Resume(), Times.Once);
     }
@@ -114,9 +114,9 @@ public sealed class SharedGameTests
         var games = new Mock<IManagedGameRegistry>();
         games.Setup(g => g.FindManaged("demo")).Returns(game.Object);
         var capture = new LiveGameCheckpoint(games.Object, gate);
-        game.SetupGet(g => g.State).Returns(GameHostState.Moving);
+        game.SetupGet(g => g.State).Returns(MovingHostPhase.Instance);
         await Assert.ThrowsAsync<InvalidOperationException>(() => capture.Capture("demo"));
-        game.SetupGet(g => g.State).Returns(GameHostState.Running);
+        game.SetupGet(g => g.State).Returns(RunningHostPhase.Instance);
         game.Setup(g => g.PauseAndSnapshot()).Throws(new IOException());
         await Assert.ThrowsAsync<IOException>(() => capture.Capture("demo"));
         game.Verify(g => g.Resume(), Times.Never);

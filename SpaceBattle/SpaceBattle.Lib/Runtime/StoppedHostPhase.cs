@@ -1,7 +1,8 @@
 namespace SpaceBattle.Lib;
 
-internal sealed class StoppedHostPhase : IHostPhase
+public sealed class StoppedHostPhase : IHostPhase
 {
-    public GameHostState State => GameHostState.Stopped;
-
+    public static IHostPhase Instance { get; } = new StoppedHostPhase();
+    private StoppedHostPhase() { }
+    public string Name => "Stopped";
 }

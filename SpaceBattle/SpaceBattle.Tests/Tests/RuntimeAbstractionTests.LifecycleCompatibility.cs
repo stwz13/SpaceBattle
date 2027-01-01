@@ -87,7 +87,7 @@ public partial class RuntimeAbstractionTests
         var host = new Mock<IManagedGameHost> { CallBase = true };
         host.SetupGet(value => value.Id).Returns("demo");
         host.SetupGet(value => value.Thread).Returns(origin);
-        host.SetupGet(value => value.State).Returns(GameHostState.Running);
+        host.SetupGet(value => value.State).Returns(RunningHostPhase.Instance);
         host.Setup(value => value.BeginTransfer(It.IsAny<List<IMessage>>(), 10)).ReturnsAsync("snapshot");
         var registry = new Mock<IManagedGameRegistry>();
         registry.SetupGet(value => value.Games).Returns([host.Object]);
@@ -159,7 +159,7 @@ public partial class RuntimeAbstractionTests
         if (activate) transfer.CompleteRelocation(buffer => Assert.Same(message, Assert.Single(buffer)));
         else transfer.CompleteRelocation();
 
-        Assert.Equal(GameHostState.Running, lifecycle.State);
+        Assert.Equal(RunningHostPhase.Instance, lifecycle.State);
         Assert.Empty(transfer.Buffered);
     }
 }

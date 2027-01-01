@@ -11,17 +11,21 @@ namespace SpaceBattle.PluginTests;
 
 public sealed class DashboardLifecycleTests
 {
-    [Theory]
-    [InlineData(GameHostState.Running, "worker")]
-    [InlineData(GameHostState.Moving, "worker")]
-    [InlineData(GameHostState.Moved, null)]
-    [InlineData(GameHostState.Stopped, null)]
-    public void Only_Active_Games_Show_A_Worker(GameHostState state, string? worker)
+    [Fact]
+    public void Only_Active_Games_Show_A_Worker()
+    {
+        Check(RunningHostPhase.Instance, "Running", "worker");
+        Check(MovingHostPhase.Instance, "Moving", "worker");
+        Check(MovedHostPhase.Instance, "Moved", null);
+        Check(StoppedHostPhase.Instance, "Stopped", null);
+    }
+
+    private static void Check(IHostPhase state, string name, string? worker)
     {
         var thread = new ServerThread(new BlockingCommandQueue(), new BlockingCommandQueue(), new QueueScheduler(),
             new DeferredExceptionHandler(), new ExceptionFactory());
         var workers = new Dictionary<ICommandTarget, string> { [thread] = "worker" };
-        Assert.Equal(new DashboardGame("game", state.ToString(), worker),
+        Assert.Equal(new DashboardGame("game", name, worker),
             DashboardSampler.Describe(("game", state, thread), workers));
     }
 

@@ -17,7 +17,7 @@ internal sealed class OperatorTransferEndpoints(IOperatorTransferAccess access) 
             var targets = catalog.List();
             return Results.Ok(new
             {
-                games = server.Runtime.Games.Where(game => game.State == GameHostState.Running)
+                games = server.Runtime.Games.Where(game => game.State.CanBeginMove)
                     .Select(game => game.Id).Order(StringComparer.Ordinal).ToArray(),
                 destinations = targets.Select(target => target.Name).ToArray(),
                 targets
@@ -52,12 +52,12 @@ internal sealed class OperatorTransferEndpoints(IOperatorTransferAccess access) 
                 return Results.NotFound(new { error = "Unknown transfer destination." });
             var host = server.Runtime.Games.FirstOrDefault(game => game.Id == request.GameId);
             if (host is null) return Results.NotFound(new { error = "Game not found on the source server." });
-            if (host.State != GameHostState.Running)
+            if (!host.State.CanBeginMove)
                 return Results.Conflict(new { error = "The game is not available for transfer." });
 
             try { await services.Transfer(request.GameId, request.Destination); }
-            catch (IOException) when (host.State == GameHostState.Moved) { return Results.NoContent(); }
-            catch (InvalidOperationException) when (host.State != GameHostState.Running)
+            catch (IOException) when (host.State.ForwardsMessages) { return Results.NoContent(); }
+            catch (InvalidOperationException) when (!host.State.CanBeginMove)
             {
                 return Results.Conflict(new { error = "The game state changed before the transfer could start." });
             }

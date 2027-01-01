@@ -20,7 +20,7 @@ internal sealed class BattleCompletion(IBattleResultStore? results, IManagedGame
         try
         {
             var host = _games.Games.FirstOrDefault(host => host.Id == game.Id);
-            if (host is not { State: GameHostState.Running } || !ReferenceEquals(host.Game, game)) return;
+            if (host is not { State.CanExecute: true } || !ReferenceEquals(host.Game, game)) return;
             results!.Save(game.Id, result);
             host.Game.Paused = true;
             host.MarkStopped();

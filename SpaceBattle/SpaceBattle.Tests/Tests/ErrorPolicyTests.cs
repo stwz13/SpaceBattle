@@ -106,7 +106,7 @@ public class ErrorPolicyTests
         finally { release.Set(); }
         await blocked;
         await second.Enqueue(() => { });
-        Assert.Equal(GameHostState.Stopped, first.State);
+        Assert.Equal(StoppedHostPhase.Instance, first.State);
         Assert.Equal(("b", 2), Assert.Single(fixture.Seen));
         Assert.Empty(fixture.Errors.Handled);
     }
@@ -125,6 +125,6 @@ public class ErrorPolicyTests
         await thread.Completion!.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(0, fixture.Resolve<IConsistentHashRing<IServerThread>>(RoutingDependencies.Ring).Count);
         // HardStop already completed this thread; Server.Stop would otherwise enqueue to a closed inbox.
-        Assert.Equal(GameHostState.Stopped, ((ManagedGameHost)fixture.Runtime.Find("a")).State);
+        Assert.Equal(StoppedHostPhase.Instance, ((ManagedGameHost)fixture.Runtime.Find("a")).State);
     }
 }

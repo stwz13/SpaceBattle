@@ -15,7 +15,7 @@ public sealed class BattleCompletionCoverageTests
         var scheduledHost = Mock.Of<IManagedGameHost>(host => host.Game == original);
         var remaining = new Mock<IManagedGameHost>(MockBehavior.Strict);
         remaining.SetupGet(host => host.Id).Returns("demo");
-        remaining.SetupGet(host => host.State).Returns(change == "stopped" ? GameHostState.Stopped : GameHostState.Running);
+        remaining.SetupGet(host => host.State).Returns(change == "stopped" ? StoppedHostPhase.Instance : RunningHostPhase.Instance);
         remaining.SetupGet(host => host.Game).Returns(Mock.Of<IManagedGame>(game => game.Id == "demo"));
         var inspected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var registry = new Mock<IManagedGameRegistry>(MockBehavior.Strict);
@@ -48,7 +48,7 @@ public sealed class BattleCompletionCoverageTests
         game.SetupProperty(value => value.Paused);
         var host = new Mock<IManagedGameHost>();
         host.SetupGet(value => value.Id).Returns("demo");
-        host.SetupGet(value => value.State).Returns(GameHostState.Running);
+        host.SetupGet(value => value.State).Returns(RunningHostPhase.Instance);
         host.SetupGet(value => value.Game).Returns(game.Object);
         var removed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var registry = new Mock<IManagedGameRegistry>(MockBehavior.Strict);

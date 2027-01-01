@@ -16,7 +16,7 @@ public partial class RuntimeAbstractionTests
         game.SetupGet(value => value.Id).Returns("custom");
         var host = new Mock<IManagedGameHost>();
         host.SetupGet(value => value.Id).Returns("custom");
-        host.SetupGet(value => value.State).Returns(GameHostState.Running);
+        host.SetupGet(value => value.State).Returns(RunningHostPhase.Instance);
         host.Setup(value => value.Wake()).Returns(Task.CompletedTask);
         host.Setup(value => value.PauseAndSnapshot()).ReturnsAsync("custom snapshot");
         var store = new Mock<ISnapshotReplacementStore>();

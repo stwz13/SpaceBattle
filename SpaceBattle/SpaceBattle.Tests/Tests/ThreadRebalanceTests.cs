@@ -10,7 +10,7 @@ public class ThreadRebalanceTests
     [Fact]
     public void A_Moved_Host_Without_A_Destination_Cannot_Accept_Messages()
     {
-        var lifecycle = Mock.Of<IGameHostLifecycle>(host => host.State == GameHostState.Moved);
+        var lifecycle = Mock.Of<IGameHostLifecycle>(host => host.State == MovedHostPhase.Instance);
         var transfer = new GameHostTransferService(lifecycle, new object(),
             () => throw new NotSupportedException(), _ => throw new NotSupportedException());
         var error = Assert.Throws<InvalidOperationException>(() => transfer.TrySend(Mock.Of<IMessage>()));
@@ -128,7 +128,7 @@ public class ThreadRebalanceTests
         Assert.Same(source, fixture.Runtime.Find("game"));
         Assert.Same(member.Thread, source.Thread);
         Assert.Same(original, source.Game);
-        Assert.Equal(GameHostState.Running, source.State);
+        Assert.Equal(RunningHostPhase.Instance, source.State);
         Assert.Contains(member, fixture.Runtime.Server.Targets);
         source.Send(RuntimeFixture.Message("game", 7));
         await source.Enqueue(() => { }).WaitAsync(TimeSpan.FromSeconds(10));
@@ -184,7 +184,7 @@ public class ThreadRebalanceTests
         {
             Assert.Same(entered.Task, await Task.WhenAny(entered.Task, rebalance).WaitAsync(TimeSpan.FromSeconds(10)));
             Assert.Same(origin, host.Thread);
-            Assert.Equal(GameHostState.Moving, host.State);
+            Assert.Equal(MovingHostPhase.Instance, host.State);
             Assert.Throws<ServerOverloadedException>(() => host.Send(RuntimeFixture.Message("game", 99)));
             Assert.Throws<InvalidOperationException>(() => { _ = host.CancelTransfer(); });
         }
@@ -200,7 +200,7 @@ public class ThreadRebalanceTests
         replacement.Verify(value => value.ActivateAsync(It.IsAny<IReadOnlyCollection<IMessage>>()), Times.Once);
         Assert.Same(activationFails ? origin : target, host.Thread);
         Assert.Same(host, fixture.Runtime.Find("game"));
-        Assert.Equal(GameHostState.Running, host.State);
+        Assert.Equal(RunningHostPhase.Instance, host.State);
         host.Send(RuntimeFixture.Message("game", 8));
         await host.Enqueue(() => { }).WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(new[] { 7, 8 }, fixture.Seen.Select(entry => entry.Value));

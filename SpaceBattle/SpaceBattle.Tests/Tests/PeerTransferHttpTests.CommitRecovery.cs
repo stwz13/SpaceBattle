@@ -181,7 +181,7 @@ public partial class PeerTransferHttpTests
         using var failed = await transfer.WaitAsync(Timeout);
         Assert.Equal(HttpStatusCode.BadGateway, failed.StatusCode);
         Assert.Equal(3, attempts);
-        Assert.Equal(GameHostState.Moving, original.State);
+        Assert.Equal(MovingHostPhase.Instance, original.State);
         Assert.Throws<ServerOverloadedException>(() => original.Send(RuntimeFixture.Message("demo", 1)));
         Assert.False(source.Runtime.Remove("demo"));
         await Assert.ThrowsAsync<ServerOverloadedException>(() => original.Resume().WaitAsync(Timeout));
@@ -200,7 +200,7 @@ public partial class PeerTransferHttpTests
         using var retry = await StartTransfer(client).WaitAsync(Timeout);
         Assert.Equal(activated ? HttpStatusCode.NoContent : HttpStatusCode.BadGateway, retry.StatusCode);
         Assert.Equal(1, preparations);
-        Assert.Equal(activated ? GameHostState.Moved : GameHostState.Running, original.State);
+        Assert.Equal(activated ? MovedHostPhase.Instance : RunningHostPhase.Instance, original.State);
         Assert.Equal(activated, target.Runtime.Games.Any(game => game.Id == "demo"));
         var owner = activated ? (IManagedGameHost)target.Runtime.Find("demo") : original;
         await owner.Enqueue(() => Assert.Equal(23, Fuel("in-transit"))).WaitAsync(Timeout);
@@ -245,7 +245,7 @@ public partial class PeerTransferHttpTests
 
         Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
         Assert.Equal(1, commits);
-        Assert.Equal(GameHostState.Running, original.State);
+        Assert.Equal(RunningHostPhase.Instance, original.State);
         Assert.DoesNotContain(target.Runtime.Games, game => game.Id == "demo");
         await original.Enqueue(() => Assert.Equal(17, Fuel("retained"))).WaitAsync(Timeout);
     }
@@ -304,8 +304,8 @@ public partial class PeerTransferHttpTests
 
         Assert.Equal(HttpStatusCode.NoContent, transfer.StatusCode);
         Assert.Equal(1, dropped);
-        Assert.Equal(GameHostState.Moved, Assert.IsAssignableFrom<IManagedGameHost>(source.Runtime.Find("demo")).State);
-        Assert.Equal(GameHostState.Running, Assert.IsAssignableFrom<IManagedGameHost>(target.Runtime.Find("demo")).State);
+        Assert.Equal(MovedHostPhase.Instance, Assert.IsAssignableFrom<IManagedGameHost>(source.Runtime.Find("demo")).State);
+        Assert.Equal(RunningHostPhase.Instance, Assert.IsAssignableFrom<IManagedGameHost>(target.Runtime.Find("demo")).State);
     }
 
     [Fact]
@@ -329,6 +329,6 @@ public partial class PeerTransferHttpTests
         Assert.Equal(HttpStatusCode.NoContent, transfer.StatusCode);
         Assert.Equal(1, aborts);
         Assert.Contains(target.Runtime.Games, game => game.Id == "demo");
-        Assert.Equal(GameHostState.Moved, Assert.IsAssignableFrom<IManagedGameHost>(source.Runtime.Find("demo")).State);
+        Assert.Equal(MovedHostPhase.Instance, Assert.IsAssignableFrom<IManagedGameHost>(source.Runtime.Find("demo")).State);
     }
 }

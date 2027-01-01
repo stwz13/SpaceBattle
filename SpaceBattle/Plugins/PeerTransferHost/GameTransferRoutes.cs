@@ -62,12 +62,12 @@ internal sealed class GameTransferRoutes : IGameLocation, IGameIdAdmission
         {
             try
             {
-                if (game is IManagedGameHost { State: GameHostState.Moved })
+                if (game is IManagedGameHost { State.ForwardsMessages: true })
                 {
                     pending.SetResult(new Uri(address));
                     _store.Save(id, new TransferRoute(destination, true));
                 }
-                else if (game is IManagedGameHost { State: GameHostState.Running } or null)
+                else if (game is IManagedGameHost { State.CanBeginMove: true } or null)
                 {
                     _store.Save(id, null);
                     _routes.TryRemove(id, out _);

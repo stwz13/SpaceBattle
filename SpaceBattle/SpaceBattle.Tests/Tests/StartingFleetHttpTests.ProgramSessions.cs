@@ -32,7 +32,7 @@ public sealed partial class StartingFleetHttpTests
         {
             await language.BothClosing.Task.WaitAsync(Timeout);
             Assert.False(snapshot.IsCompleted);
-            await game.Execute(() => Assert.Equal(GameHostState.Moving, game.State)).WaitAsync(Timeout);
+            await game.Execute(() => Assert.Equal(MovingHostPhase.Instance, game.State)).WaitAsync(Timeout);
             if (resumeEarly)
             {
                 await game.Resume().WaitAsync(Timeout);

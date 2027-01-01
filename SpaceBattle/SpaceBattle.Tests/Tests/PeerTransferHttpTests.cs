@@ -48,7 +48,7 @@ public partial class PeerTransferHttpTests
         arrival.Commit([new Message("some-other-game", "Ignored", default)]);
         arrival.Abort();
         Assert.True(arrival.IsCommitted);
-        Assert.Equal(GameHostState.Running, Assert.IsAssignableFrom<IManagedGameHost>(target.Runtime.Find("demo")).State);
+        Assert.Equal(RunningHostPhase.Instance, Assert.IsAssignableFrom<IManagedGameHost>(target.Runtime.Find("demo")).State);
         Assert.Throws<KeyNotFoundException>(() => remote.Send(new Message("missing", "NoArguments", default)));
         Assert.Throws<KeyNotFoundException>(() => remote.Send(new Message("missing", "NullArgument", JsonSerializer.SerializeToElement<object?>(null))));
     }
@@ -86,7 +86,7 @@ public partial class PeerTransferHttpTests
         try
         {
             await waiting.Task.WaitAsync(Timeout);
-            Assert.Equal(GameHostState.Moving, original.State);
+            Assert.Equal(MovingHostPhase.Instance, original.State);
             Assert.DoesNotContain(target.Runtime.Games, game => game.Id == "demo");
             await CreateShip(client, "buffered", 23);
         }
@@ -95,9 +95,9 @@ public partial class PeerTransferHttpTests
         using var moved = await transfer.WaitAsync(Timeout);
         Assert.Equal(HttpStatusCode.NoContent, moved.StatusCode);
         if (loseCommitResponse) Assert.Equal(2, dropped);
-        Assert.Equal(GameHostState.Moved, original.State);
+        Assert.Equal(MovedHostPhase.Instance, original.State);
         var restored = (IManagedGameHost)target.Runtime.Find("demo");
-        Assert.Equal(GameHostState.Running, restored.State);
+        Assert.Equal(RunningHostPhase.Instance, restored.State);
         await CreateShip(client, "forwarded", 31);
         await restored.Enqueue(() =>
         {
@@ -141,7 +141,7 @@ public partial class PeerTransferHttpTests
         if (failure is "prepare-lost" or "commit-refused") Assert.True(failures.Task.IsCompletedSuccessfully);
         Assert.DoesNotContain(target.Runtime.Games, game => game.Id == "demo");
         var original = (IManagedGameHost)source.Runtime.Find("demo");
-        Assert.Equal(GameHostState.Running, original.State);
+        Assert.Equal(RunningHostPhase.Instance, original.State);
         await CreateShip(client, "resumed", 29);
         await original.Enqueue(() => Assert.Equal(29, Fuel("resumed"))).WaitAsync(Timeout);
     }
