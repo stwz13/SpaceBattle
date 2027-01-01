@@ -2,6 +2,8 @@ namespace SpaceBattle.Lib;
 
 public static partial class SerializationDependencies
 {
+    public const string ItemSerializer = DependencyNamespaces.Serialization + ".ItemSerializer";
+    public const string ItemSchema = DependencyNamespaces.Serialization + ".ItemSchema";
     public const string Codec = DependencyNamespaces.Serialization + ".Codec";
     public const string CodecRegistry = DependencyNamespaces.Serialization + ".CodecRegistry";
     public const string CommandSerializers = DependencyNamespaces.Serialization + ".CommandSerializers";

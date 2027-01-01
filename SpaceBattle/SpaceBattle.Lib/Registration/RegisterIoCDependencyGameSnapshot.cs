@@ -26,9 +26,7 @@ public class RegisterIoCDependencyGameSnapshot : ICommand
         };
         Register(SerializationDependencies.BindMessageInterpreter, args => Checked(args,
             "The snapshot interpreter binding takes no arguments.", (Action<IMessageInterpreter>)(value => interpreter = value)));
-        var items = new ItemSerializer(codec, new IoCItemSchema());
-        if (_optionalProperties is not null)
-            items.Enrich = new OptionalItemSnapshotProperties(codec, _optionalProperties).Apply;
+        new RegisterIoCDependencyItemSerializer(_optionalProperties).Execute();
         var commands = CommandSnapshotCodecFactory is { } factory
             ? factory(serializers) : new CommandJsonSerializer(serializers);
         Register(GameInputDependencies.Facade, args => Checked(args, "The input facade takes no arguments.", Input));
@@ -44,7 +42,7 @@ public class RegisterIoCDependencyGameSnapshot : ICommand
         Func<JsonObject, string> write = Writer is { } writer
             ? new SnapshotDocumentFormat(writer, Input).Write : snapshot => snapshot.ToJsonString();
         Register(SerializationDependencies.Snapshot, args => args is [IGame game, Action<string> sink]
-            ? new SnapshotGameCommand(game, Storage, items, commands, sink)
+            ? new SnapshotGameCommand(game, Storage, Items(), commands, sink)
             {
                 SaveExtensions = GameSnapshotExtensions.Save,
                 WriteDocument = write
@@ -62,7 +60,7 @@ public class RegisterIoCDependencyGameSnapshot : ICommand
             List<ICommand> restoreSteps =
             [
                 new RestoreItemsCommand(snapshot.Items, Storage,
-                    Ioc.Resolve<IGameItemFactory>(GameItemFactoryDependencies.Factory), item => GameInputCompatibility.DecodeProperties(item, codec))
+                    Ioc.Resolve<IGameItemFactory>(GameItemFactoryDependencies.Factory), Items())
             ];
             GameSnapshotExtensions.Restore(game, GameInputCompatibility.ToNode(snapshot.Extensions)?.AsObject(),
                 new CommandReceiver(restoreSteps.Add));
@@ -75,6 +73,9 @@ public class RegisterIoCDependencyGameSnapshot : ICommand
 
     private static object Checked(object[] args, string message, object result) =>
         args.Length == 0 ? result : throw new ArgumentException(message);
+
+    private static IItemSerializer Items() =>
+        Ioc.Resolve<IItemSerializer>(SerializationDependencies.ItemSerializer);
 
     private static IGameItemStorage Storage() =>
         Ioc.Resolve<IGameItemStorage>(GameItemStorageDependencies.Storage);
