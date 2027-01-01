@@ -11,11 +11,14 @@ public static class ScopeExecution
         return action();
     }
 
-    public static bool TryResolve<T>(string key, [MaybeNullWhen(false)] out T dependency) where T : class
+    public static bool TryResolve<T>(string key, [MaybeNullWhen(false)] out T dependency) where T : class =>
+        TryResolve(key, out dependency, []);
+
+    public static bool TryResolve<T>(string key, [MaybeNullWhen(false)] out T dependency, params object[] arguments) where T : class
     {
         if (TransactionScopeBindings.Inherited().Any(scope => scope.ContainsKey(key)))
         {
-            dependency = Ioc.Resolve<T>(key);
+            dependency = Ioc.Resolve<T>(key, arguments);
             return true;
         }
 

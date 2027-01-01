@@ -6,16 +6,19 @@ namespace SpaceBattle.Plugins;
 internal sealed class KnockbackCollisionReaction : ICollisionReaction
 {
     private readonly Func<ITransactionUndo?> _undo;
+    private readonly Func<IGameItem, Vector?> _velocity;
 
-    public KnockbackCollisionReaction(Func<ITransactionUndo?> undo)
+    public KnockbackCollisionReaction(Func<ITransactionUndo?> undo, Func<IGameItem, Vector?> velocity)
     {
         ArgumentNullException.ThrowIfNull(undo);
+        ArgumentNullException.ThrowIfNull(velocity);
         _undo = undo;
+        _velocity = velocity;
     }
 
     public ICommand? Select(IGameItem source, IGameItem target)
     {
-        var velocity = BattleItemProperties.Read<Vector>(source, nameof(IMoving.Velocity));
+        var velocity = _velocity(source);
         var position = BattleItemProperties.Read<Vector>(target, nameof(IMoving.Position));
         if (velocity is null || position is null || velocity.Dim != position.Dim) return null;
 
