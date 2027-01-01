@@ -25,6 +25,18 @@ public class ServerTests
         threads, prefix);
 
     [Fact]
+    public async Task Removing_a_thread_before_start_rejects_the_request_before_evacuation()
+    {
+        var server = NewServer(2);
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            server.RemoveThread("Thread0", _ => throw new IOException("Unexpected evacuation.")));
+
+        Assert.Contains("not running", error.Message);
+        Assert.Empty(server.Threads);
+        Assert.Equal(0, _ring.Count);
+    }
+
+    [Fact]
     public void New_Server_Has_No_Threads_And_Is_Not_Running()
     {
         var server = NewServer(5);

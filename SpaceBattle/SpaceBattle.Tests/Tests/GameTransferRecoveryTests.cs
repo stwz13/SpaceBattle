@@ -6,6 +6,30 @@ namespace SpaceBattle.Tests;
 public sealed class GameTransferRecoveryTests
 {
     [Fact]
+    public async Task Stopping_after_receipt_prevents_activation_and_releases_the_gate()
+    {
+        using var gate = new SemaphoreSlim(1, 1);
+        var server = new Mock<IServerAvailability>();
+        server.SetupGet(s => s.IsRunning).Returns(true);
+        var registry = new Mock<IManagedGameRegistry>(MockBehavior.Strict);
+        registry.Setup(r => r.Contains("demo")).Returns(false);
+        var game = Mock.Of<IManagedGame>(g => g.Id == "demo");
+        var transfer = new GameTransferService(server.Object, registry.Object, gate,
+            _ => game, (_, _) => throw new IOException("Unexpected host creation."),
+            () => [], (commit, abort) => new GameArrival(new object(), commit, abort),
+            10, () => Mock.Of<IRemoteServer>());
+
+        var arrival = await transfer.Receive("snapshot");
+        server.SetupGet(s => s.IsRunning).Returns(false);
+
+        var error = Assert.Throws<InvalidOperationException>(() => arrival.Commit([]));
+        Assert.Contains("not running", error.Message);
+        Assert.False(arrival.IsCommitted);
+        Assert.Equal(1, gate.CurrentCount);
+        arrival.Abort();
+    }
+
+    [Fact]
     public async Task A_Committed_Arrival_Is_Published_At_The_Source_After_A_Commit_Error()
     {
         var failure = new IOException("local publication failed");
