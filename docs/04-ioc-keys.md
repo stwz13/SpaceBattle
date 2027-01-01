@@ -73,8 +73,12 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 |---|---|---|
 | `Plugins.Collisions.PairDetector` | – | `ICollisionPairDetector` для двух объектов и их путей |
 | `Plugins.Collisions.FrameDetector` | – | `IFrameCollisionDetector` для отбора кандидатов и контактов кадра |
+| `Plugins.Collisions.Reactions` | – | `IEnumerable<ICollisionReaction>` в порядке, заданном пакетом партии |
+| `Plugins.Collisions.Damage`, `Plugins.Collisions.Destroy`, `Plugins.Collisions.Knockback` | – | `ICollisionReaction`, которую предоставляет соответствующий пакет партии |
 
 Детекторы для кадра и пары регистрирует `CollisionPlugin`.
+
+Выбранный пакет реакции регистрирует свой сервис и порядок в области партии через `RegisterOrder`. При каждом контакте обработчик разрешает цепочку и выполняет первую команду, которую она вернёт.
 
 ## F. Игра, сообщения, маршрутизация, сервер
 
