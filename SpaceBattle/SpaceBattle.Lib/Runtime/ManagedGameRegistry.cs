@@ -6,6 +6,9 @@ public sealed class ManagedGameRegistry : IManagedGameRegistry
 {
     private readonly ConcurrentDictionary<string, IGameHost> _hosts;
     private readonly HashSet<string> _activating;
+    internal Action<IManagedGameHost> OnActivated { get; set; } = static _ => { };
+    public bool RemoveCurrent(IManagedGameHost host) => _hosts.TryRemove(new(host.Id, host));
+    internal bool IsCurrent(IManagedGameHost host) => ReferenceEquals(_hosts.GetValueOrDefault(host.Id), host);
 
     public ManagedGameRegistry(ConcurrentDictionary<string, IGameHost> hosts)
     {
@@ -76,6 +79,7 @@ public sealed class ManagedGameRegistry : IManagedGameRegistry
             {
                 if (!activated) _hosts.TryRemove(id, out _);
                 _activating.Remove(id);
+                if (activated) OnActivated(host);
             }
         }
     }

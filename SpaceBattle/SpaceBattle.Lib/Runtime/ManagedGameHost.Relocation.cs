@@ -26,6 +26,7 @@ public sealed partial class ManagedGameHost
             _thread = thread;
             _runner = runner;
             Activation = activation;
+            IdleGame = replacement.IdleTarget?.IdleGame;
         });
     }
 }

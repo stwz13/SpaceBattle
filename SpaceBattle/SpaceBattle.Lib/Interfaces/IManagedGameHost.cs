@@ -2,6 +2,8 @@ namespace SpaceBattle.Lib;
 
 public partial interface IManagedGameHost : IGameHost
 {
+    internal IGameIdleTarget? IdleTarget => null;
+
     string Id { get; }
     ICommandTarget Thread { get; }
     IHostPhase State { get; }

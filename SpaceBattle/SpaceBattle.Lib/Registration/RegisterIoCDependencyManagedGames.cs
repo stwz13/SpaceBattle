@@ -10,6 +10,8 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
 {
     internal IGameIdAdmission? Admission { get; init; }
     public Func<IManagedGameHost, IGameActivation> ActivationFactory { get; init; } = _ => GameActivation.None;
+    public TimeProvider IdleClock { get; init; } = TimeProvider.System;
+    public Func<string, string?> ReadIdleEnvironment { get; init; } = Environment.GetEnvironmentVariable;
 
     public void Execute()
     {
@@ -28,6 +30,8 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
         IoCRegistrar.Register(GameDependencies.Create, args => args is [string id] ? Create(id) : throw new ArgumentException("Expected a game id."));
         var registry = new ManagedGameRegistry(new ConcurrentDictionary<string, IGameHost>());
         var lifecycle = new SemaphoreSlim(1, 1);
+        var idle = GameIdlePolicy.Configure(ReadIdleEnvironment, IdleClock, registry, server, lifecycle);
+        if (idle != null) registry.OnActivated = idle.Watch;
         Func<string, IManagedGame> create =
             id => ScopeExecution.InScope(scope, () => Ioc.Resolve<IManagedGame>(GameDependencies.Create, id));
         Func<string, IManagedGame> restore = json => ScopeExecution.InScope(scope, () => Ioc.Resolve<IManagedGame>(SerializationDependencies.Restore, json));
@@ -35,7 +39,8 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
             {
                 if (Admission?.Denial(game.Id) is { } reason) throw new InvalidOperationException(reason);
                 var thread = target ?? Ioc.Resolve<ICommandTarget>(RoutingDependencies.Thread, game.Id);
-                var runner = Ioc.Resolve<IGameRunner>(GameDependencies.Runner, game, thread, (Func<bool>)(() => !game.Paused));
+                var idleGame = idle?.Observe(game);
+                var runner = Ioc.Resolve<IGameRunner>(GameDependencies.Runner, (IGame?)idleGame ?? game, thread, (Func<bool>)(() => !game.Paused));
                 var gate = new object();
                 var hostState = new GameHostLifecycle(gate);
                 var host = new ManagedGameHost(game, thread, runner, gate,
@@ -48,6 +53,7 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
                         targetThread.Add(new PostToGameCommand(owner, new CompletionCommand(action, completion)));
                         return completion.Task;
                     }, owner => owner.Wake(), hostState);
+                host.IdleGame = idleGame;
                 using (game.Scope.Enter())
                 {
                     var activation = Ioc.Resolve<Func<IManagedGameHost, IGameActivation>>(RuntimeServiceDependencies.ActivateGame)(host);
