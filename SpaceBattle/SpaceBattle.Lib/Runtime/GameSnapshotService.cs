@@ -16,7 +16,7 @@ public sealed class GameSnapshotService(IExecutionLifetime server, IManagedGameR
         await _lifecycle.WaitAsync().ConfigureAwait(false);
         try
         {
-            var games = ITransferGuard.RequireResolved(_registry.Games).Where(game => game.State == GameHostState.Running).ToArray();
+            var games = ITransferGuard.RequireResolved(_registry.Games).Where(game => game.State.CanBeginMove).ToArray();
             return await SaveAndStop(store, games).ConfigureAwait(false);
         }
         finally { _lifecycle.Release(); }
@@ -37,7 +37,7 @@ public sealed class GameSnapshotService(IExecutionLifetime server, IManagedGameR
         catch
         {
             if (_serverAvailability.IsRunning)
-                await Task.WhenAll(games.Where(game => game.State == GameHostState.Moving).Select(async game =>
+                await Task.WhenAll(games.Where(game => game.State.TransferPending).Select(async game =>
                     await game.Resume().ConfigureAwait(false))).ConfigureAwait(false);
             throw;
         }

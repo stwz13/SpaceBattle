@@ -32,7 +32,7 @@ internal sealed class DashboardSampler(DashboardMetrics metrics, IBattleApplicat
         var games = runtime.Games.Select(host => (host.Id, host.State, host.Thread)).ToArray();
         var members = runtime.Server.Targets;
         var workerIds = members.ToDictionary(member => member.Thread, member => member.Id);
-        var gamesByThread = games.Where(game => IsActive(game.State)).ToLookup(game => game.Thread);
+        var gamesByThread = games.Where(game => game.State.HasLocalOwner).ToLookup(game => game.Thread);
         var workers = members.Select(member => new DashboardWorker(member.Id, member.Thread.ThreadId,
             DashboardRuntimeState.Worker(member.Thread, member.Completion), gamesByThread[member.Thread].Count())).ToArray();
         var serverState = DashboardRuntimeState.Server(runtime.Server.IsRunning, workers);
@@ -40,11 +40,9 @@ internal sealed class DashboardSampler(DashboardMetrics metrics, IBattleApplicat
             .OrderBy(game => game.Id, StringComparer.Ordinal).ToArray());
     }
 
-    internal static DashboardGame Describe((string Id, GameHostState State, ICommandTarget Thread) game,
+    internal static DashboardGame Describe((string Id, IHostPhase State, ICommandTarget Thread) game,
         IReadOnlyDictionary<ICommandTarget, string> workerIds) =>
-        new(game.Id, game.State.ToString(), IsActive(game.State) ? workerIds.GetValueOrDefault(game.Thread) : null);
-
-    private static bool IsActive(GameHostState state) => state is GameHostState.Running or GameHostState.Moving;
+        new(game.Id, game.State.Name, game.State.HasLocalOwner ? workerIds.GetValueOrDefault(game.Thread) : null);
 
     private readonly record struct ProcessSample(long Timestamp, TimeSpan Cpu, long RssBytes, long PrivateBytes,
         int Gc0, int Gc1, int Gc2, TimeSpan GcPause)

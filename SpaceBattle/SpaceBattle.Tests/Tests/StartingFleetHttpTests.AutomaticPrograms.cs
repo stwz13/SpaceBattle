@@ -233,8 +233,8 @@ public sealed partial class StartingFleetHttpTests
         await source.BattleApplication.Runtime.Transfer(GameId, target.BattleApplication.Runtime).WaitAsync(Timeout);
         await targetExecution.BothCalled.Task.WaitAsync(Timeout);
 
-        Assert.Equal(GameHostState.Moved, sourceHost.State);
-        Assert.Equal(GameHostState.Running, target.Game.State);
+        Assert.Equal(MovedHostPhase.Instance, sourceHost.State);
+        Assert.Equal(RunningHostPhase.Instance, target.Game.State);
         Assert.Contains(("p1", "one"), targetExecution.Calls);
         Assert.Contains(("p2", "two"), targetExecution.Calls);
         Assert.DoesNotContain(targetExecution.Calls, turn => turn.Source == "substitute");

@@ -37,7 +37,7 @@ public sealed partial class BattleArchiveHttpTests
             await game.Resume().WaitAsync(Timeout);
             await game.Enqueue(() => CurrentBattleTestConfiguration.AdvanceRounds(5)).WaitAsync(Timeout);
             await Eventually(() => Task.FromResult(!source.Application.Runtime.Games.Any(value => value.Id == GameId)));
-            Assert.Equal(GameHostState.Stopped, game.State);
+            Assert.Equal(StoppedHostPhase.Instance, game.State);
             Assert.True(File.Exists(path));
             var final = new BattleProgress(true, true, null);
             Assert.Equal(final, await Result(first));
@@ -100,7 +100,7 @@ public sealed partial class BattleArchiveHttpTests
         await Game(host).Enqueue(() => CurrentBattleTestConfiguration.AdvanceRounds(1)).WaitAsync(Timeout);
         await store.WriteAttempted.Task.WaitAsync(Timeout);
         Assert.Equal(new BattleProgress(true, true, null), await Result(first));
-        Assert.Equal(GameHostState.Running, Game(host).State);
+        Assert.Equal(RunningHostPhase.Instance, Game(host).State);
     }
 
     [Fact]

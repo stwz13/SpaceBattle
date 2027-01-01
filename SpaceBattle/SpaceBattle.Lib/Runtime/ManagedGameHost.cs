@@ -40,7 +40,7 @@ public sealed partial class ManagedGameHost : IManagedGameHost, ITransferGuard
     public IGameRunner Runner => _runner;
     public string Id => _game.Id;
     public ICommandTarget Thread { get { lock (_gate) return _thread; } }
-    public GameHostState State { get { lock (_gate) return _lifecycle.State; } }
+    public IHostPhase State { get { lock (_gate) return _lifecycle.State; } }
 
     public void Send(IMessage message)
     {
@@ -49,7 +49,7 @@ public sealed partial class ManagedGameHost : IManagedGameHost, ITransferGuard
         {
             if (message.GameId != Id) throw new MessageFormatException("The message belongs to another game.");
             if (_transfer.TrySend(message)) return;
-            if (_lifecycle.State != GameHostState.Running) throw new ServerOverloadedException("The game is suspended.");
+            if (!_lifecycle.State.CanExecute) throw new ServerOverloadedException("The game is suspended.");
             if (!_thread.TryAdd(_post(_runner, message)))
                 throw new ServerOverloadedException("The game thread is full.");
         }
@@ -82,7 +82,7 @@ public sealed partial class ManagedGameHost : IManagedGameHost, ITransferGuard
         ArgumentNullException.ThrowIfNull(action);
         lock (_gate)
         {
-            if (_lifecycle.State != GameHostState.Running) throw new InvalidOperationException("The game is not running.");
+            if (!_lifecycle.State.CanExecute) throw new InvalidOperationException("The game is not running.");
             return _enqueue(_runner, _thread, action);
         }
     }
@@ -92,7 +92,7 @@ public sealed partial class ManagedGameHost : IManagedGameHost, ITransferGuard
         lock (_gate)
         {
             RequireMutable();
-            if (_lifecycle.State is GameHostState.Moved or GameHostState.Stopped)
+            if (!_lifecycle.State.HasLocalOwner)
                 throw new InvalidOperationException("The game no longer belongs to this host.");
             return RunOnThread(_thread, ActivateCurrentGame);
         }
@@ -131,7 +131,7 @@ public sealed partial class ManagedGameHost : IManagedGameHost, ITransferGuard
         Task cleanup = Task.CompletedTask;
         lock (_gate)
         {
-            if (_lifecycle.State != GameHostState.Running) throw new InvalidOperationException("The game is not running.");
+            if (!_lifecycle.State.CanBeginMove) throw new InvalidOperationException("The game is not running.");
             _lifecycle.BeginMove();
             paused = _invoke(_thread, () =>
             {
@@ -150,7 +150,7 @@ public sealed partial class ManagedGameHost : IManagedGameHost, ITransferGuard
     public async Task Resume()
     {
         lock (_gate)
-            if (_lifecycle.State is GameHostState.Moved or GameHostState.Stopped)
+            if (!_lifecycle.State.HasLocalOwner)
                 throw new InvalidOperationException("The game no longer belongs to this host.");
         await Wake().ConfigureAwait(false);
         lock (_gate) _lifecycle.Resume();

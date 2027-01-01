@@ -24,7 +24,7 @@ internal sealed class BattlePlaybackRoutes(BattleHistory history) : IHttpRouteMo
                 IResult result = Results.Conflict(new { error = "Бой уже завершён или временно недоступен." });
                 await host.Execute(() =>
                 {
-                    if (host.State != GameHostState.Running) return;
+                    if (!host.State.CanExecute) return;
                     result = Abort(player);
                 }).WaitAsync(context.RequestAborted);
                 return result;

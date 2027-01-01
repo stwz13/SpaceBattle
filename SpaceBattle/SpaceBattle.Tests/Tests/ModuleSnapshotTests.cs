@@ -198,7 +198,7 @@ public sealed class ModuleSnapshotTests
         var error = await Assert.ThrowsAsync<FormatException>(() => source.Runtime.Transfer("game", target.Runtime).WaitAsync(Limit));
         Assert.Contains("contract", error.Message);
         Assert.Empty(target.Runtime.Games);
-        Assert.Equal(GameHostState.Running, game.State);
+        Assert.Equal(RunningHostPhase.Instance, game.State);
         await game.Enqueue(() => Assert.Equal("points",
             Assert.Single(RegisterIoCDependencyGamePlugins.ReadConfiguration().Packages))).WaitAsync(Limit);
     }

@@ -26,7 +26,7 @@ public class GameTransferTests
         foreach (var i in Enumerable.Range(10, 10)) host.Send(RuntimeFixture.Message("game", i));
         try
         {
-            Assert.Equal(GameHostState.Moving, host.State);
+            Assert.Equal(MovingHostPhase.Instance, host.State);
             var progress = false;
             await neighbour.Enqueue(() => progress = true).WaitAsync(TimeSpan.FromSeconds(5));
             Assert.True(progress);
@@ -39,7 +39,7 @@ public class GameTransferTests
         foreach (var i in Enumerable.Range(20, 10)) host.Send(RuntimeFixture.Message("game", i));
         await ((ManagedGameHost)target.Runtime.Find("game")).Enqueue(() => { });
         Assert.Equal(Enumerable.Range(0, 30), source.Seen.Concat(target.Seen).Select(entry => entry.Value));
-        Assert.Equal(GameHostState.Moved, host.State);
+        Assert.Equal(MovedHostPhase.Instance, host.State);
         Assert.Same(host, source.Runtime.Find("game"));
     }
 
@@ -58,7 +58,7 @@ public class GameTransferTests
         host.Send(RuntimeFixture.Message("game", 10));
         await host.Enqueue(() => { });
         Assert.Equal(Enumerable.Range(0, 11), source.Seen.Select(entry => entry.Value));
-        Assert.Equal(GameHostState.Running, host.State);
+        Assert.Equal(RunningHostPhase.Instance, host.State);
     }
 
     [Fact]

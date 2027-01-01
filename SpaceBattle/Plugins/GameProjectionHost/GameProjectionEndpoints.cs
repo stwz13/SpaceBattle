@@ -25,17 +25,17 @@ internal sealed class GameProjectionEndpoints : IHttpRouteModule
             var host = server.Runtime.Games.FirstOrDefault(game => game.Id == id);
             JsonObject? document = null;
             var registered = false;
-            if (host is { State: GameHostState.Running })
+            if (host is { State.CanExecute: true })
                 await host.Execute(() =>
                 {
-                    if (host.State == GameHostState.Running)
+                    if (host.State.CanExecute)
                         registered = ScopedGameProjection.TryRead(projection, player, out document);
                 }).WaitAsync(cancellation);
             if (registered) return document is null ? Results.NotFound() : Results.Ok(document);
             var fallback = context.RequestServices.GetService<IHttpGameProjectionFallback>();
             if (fallback is not null && await fallback.Read(projection, player, cancellation) is { } result)
                 return result;
-            if (host is not null && host.State != GameHostState.Running)
+            if (host is not null && !host.State.CanExecute)
                 throw new ServerOverloadedException("The game is temporarily unavailable.");
             return Results.NotFound();
         });

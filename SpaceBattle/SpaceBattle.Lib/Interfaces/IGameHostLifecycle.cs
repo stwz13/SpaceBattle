@@ -2,7 +2,7 @@ namespace SpaceBattle.Lib;
 
 public interface IGameHostLifecycle
 {
-    GameHostState State { get; }
+    IHostPhase State { get; }
     void BeginMove();
     void Resume();
     void MarkMoved();

@@ -89,7 +89,7 @@ public partial class PeerTransferHttpTests
         using var response = await client.PostAsync(Operations, body);
 
         Assert.Equal((HttpStatusCode)status, response.StatusCode);
-        Assert.Equal(GameHostState.Running, Assert.Single(app.Services.GetRequiredService<IBattleApplication>().Runtime.Games).State);
+        Assert.Equal(RunningHostPhase.Instance, Assert.Single(app.Services.GetRequiredService<IBattleApplication>().Runtime.Games).State);
     }
 
     [Fact]
@@ -130,7 +130,7 @@ public partial class PeerTransferHttpTests
 
         using var moved = await client.PostAsJsonAsync(Operations, new { gameId = "demo", destination = "target" }).WaitAsync(Timeout);
         Assert.Equal(HttpStatusCode.NoContent, moved.StatusCode);
-        Assert.Equal(GameHostState.Running, Assert.IsAssignableFrom<IManagedGameHost>(target.Runtime.Find("demo")).State);
+        Assert.Equal(RunningHostPhase.Instance, Assert.IsAssignableFrom<IManagedGameHost>(target.Runtime.Find("demo")).State);
 
         var after = await client.GetFromJsonAsync<JsonElement>(Operations);
         Assert.Empty(after.GetProperty("games").EnumerateArray());

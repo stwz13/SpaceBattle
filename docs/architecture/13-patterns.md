@@ -127,9 +127,11 @@ stateDiagram-v2
     Running --> Closed : SoftStop / HardStop
 ~~~
 
-Схема показывает основной жизненный цикл сервера, особенности отказов и повторных вызовов определяются [классами состояний](../../Server/Platform.Runtime/Servers/States). Жизненный цикл управляемой партии описывается отдельно значениями `GameHostState` (`Running`, `Moving`, `Moved`, `Stopped`) и возможностью паузы через `GameExecutionState`. Это явное представление состояния партии, которому соответствуют проверки переходов в ManagedGameHost.
+Схема показывает основной жизненный цикл сервера, особенности отказов и повторных вызовов определяются [классами состояний](../../Server/Platform.Runtime/Servers/States). Для каждой партии `GameHostLifecycle` хранит текущую фазу `IHostPhase`. Фаза задаёт переходы и определяет, можно ли исполнять команды, начинать перенос или пересылать сообщения другому серверу. В `Moving` партия ещё принадлежит локальному исполнителю. После локального переноса `Resume()` возвращает партию в `Running`. После подтверждения сетевого переноса `MarkMoved()` переводит исходный хост в `Moved`. Пауза самой игры управляется отдельно через `GameExecutionState`.
 
-[GameHostState.cs](../../SpaceBattle/SpaceBattle.Lib/Runtime/GameHostState.cs) · [ManagedGameHost.cs](../../SpaceBattle/SpaceBattle.Lib/Runtime/ManagedGameHost.cs).
+При обновлении внешних модулей пересоберите их с новым типом свойства `State`. Для решений используйте возможности фазы, например `State.CanBeginMove` для перебалансировки. Свойство `Name` служит для отображения в мониторинге.
+
+[IHostPhase.cs](../../SpaceBattle/SpaceBattle.Lib/Runtime/IHostPhase.cs) · [ManagedGameHost.cs](../../SpaceBattle/SpaceBattle.Lib/Runtime/ManagedGameHost.cs).
 
 **Что проверять:** повторные действия, запрещённый переход, отказ при остановке и переносе, освобождение ресурсов. Описание гонок между переносом и удалением потока находится в [главе 11](11-concurrency.md).
 

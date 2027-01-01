@@ -28,10 +28,11 @@ public sealed class RuntimeRecoveryCoverageTests
     }
 
     [Theory]
-    [InlineData(GameHostState.Moved)]
-    [InlineData(GameHostState.Stopped)]
-    public async Task A_Terminal_Host_Rejects_Wake_Resume_And_Snapshot(GameHostState state)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_Terminal_Host_Rejects_Wake_Resume_And_Snapshot(bool moved)
     {
+        var state = moved ? MovedHostPhase.Instance : StoppedHostPhase.Instance;
         var host = CreateHost(state, Mock.Of<IServerThread>(), (_, _) =>
             throw new InvalidOperationException("The terminal host scheduled work."));
 
@@ -50,7 +51,7 @@ public sealed class RuntimeRecoveryCoverageTests
         var threadId = Environment.CurrentManagedThreadId;
         var thread = Mock.Of<IServerThread>(value => value.ThreadId == threadId);
         var invoked = false;
-        var host = CreateHost(GameHostState.Running, thread, (_, _) =>
+        var host = CreateHost(RunningHostPhase.Instance, thread, (_, _) =>
             throw new InvalidOperationException("Wake attempted to schedule work on its current thread."),
             _ => invoked = true);
 
@@ -59,7 +60,7 @@ public sealed class RuntimeRecoveryCoverageTests
         Assert.True(invoked);
     }
 
-    private static ManagedGameHost CreateHost(GameHostState state, IServerThread thread,
+    private static ManagedGameHost CreateHost(IHostPhase state, IServerThread thread,
         Func<ICommandTarget, Action, Task> invoke, Action<IGameRunner>? wake = null)
     {
         var scope = new Mock<IGameScope>();
@@ -97,12 +98,12 @@ public sealed class RuntimeRecoveryCoverageTests
         {
             Assert.Throws<ServerOverloadedException>(() => transfer.TrySend(RuntimeFixture.Message("demo", 2)));
             Assert.Throws<InvalidOperationException>(transfer.CompleteRelocation);
-            Assert.Equal(GameHostState.Moving, lifecycle.State);
+            Assert.Equal(MovingHostPhase.Instance, lifecycle.State);
         }
         finally { release.SetResult(); }
         await confirmation.WaitAsync(TimeSpan.FromSeconds(10));
 
-        Assert.Equal(GameHostState.Running, lifecycle.State);
+        Assert.Equal(RunningHostPhase.Instance, lifecycle.State);
         Assert.Empty(transfer.Buffered);
     }
 
@@ -118,12 +119,12 @@ public sealed class RuntimeRecoveryCoverageTests
 
         Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(host.Resume));
         Assert.True(host.Game.Paused);
-        Assert.Equal(GameHostState.Moving, host.State);
+        Assert.Equal(MovingHostPhase.Instance, host.State);
 
         activation.Setup(value => value.Activate());
         await host.Resume();
         Assert.False(host.Game.Paused);
-        Assert.Equal(GameHostState.Running, host.State);
+        Assert.Equal(RunningHostPhase.Instance, host.State);
         activation.Verify(value => value.Suspend(), Times.Once());
     }
 
@@ -142,7 +143,7 @@ public sealed class RuntimeRecoveryCoverageTests
         var error = Assert.Throws<InvalidOperationException>(() => service.Commit(arrival.Object, destination.Object));
 
         Assert.Contains("no active transfer", error.Message);
-        Assert.Equal(GameHostState.Moving, lifecycle.State);
+        Assert.Equal(MovingHostPhase.Instance, lifecycle.State);
         arrival.VerifyNoOtherCalls();
         destination.VerifyNoOtherCalls();
     }

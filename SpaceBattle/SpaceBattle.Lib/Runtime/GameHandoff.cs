@@ -28,6 +28,6 @@ internal sealed class GameHandoff(IManagedGameRegistry registry, SemaphoreSlim l
     protected override void Publish(IManagedGameHost source, IGameArrival arrival, IRemoteServer peer) =>
         source.CommitTransfer(arrival, peer);
     protected override Task Resume(IManagedGameHost source) =>
-        source.State == GameHostState.Moving ? source.CancelTransfer() : Task.CompletedTask;
+        source.State.TransferPending ? source.CancelTransfer() : Task.CompletedTask;
     protected override Exception Conflict() => new TransferConflictException();
 }

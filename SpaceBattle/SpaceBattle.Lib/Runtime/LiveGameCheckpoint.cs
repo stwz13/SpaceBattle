@@ -12,11 +12,11 @@ public sealed class LiveGameCheckpoint(IManagedGameRegistry games, SemaphoreSlim
         try
         {
             var host = _games.FindManaged(id);
-            if (host.State != GameHostState.Running) throw new InvalidOperationException("Game unavailable.");
+            if (!host.State.CanBeginMove) throw new InvalidOperationException("Game unavailable.");
             try { return await host.PauseAndSnapshot().ConfigureAwait(false); }
             finally
             {
-                if (host.State == GameHostState.Moving) await host.Resume().ConfigureAwait(false);
+                if (host.State.TransferPending) await host.Resume().ConfigureAwait(false);
             }
         }
         finally { _lifecycle.Release(); }

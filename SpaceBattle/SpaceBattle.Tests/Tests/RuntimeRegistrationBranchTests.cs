@@ -67,6 +67,6 @@ public sealed class RuntimeRegistrationBranchTests
         Assert.False(transfer.TrySend(RuntimeFixture.Message("game", 1)));
         await transfer.Cancel();
         Assert.Empty(Assert.IsAssignableFrom<IReadOnlyCollection<IMessage>>(replayed));
-        Assert.Equal(GameHostState.Running, state.State);
+        Assert.Equal(RunningHostPhase.Instance, state.State);
     }
 }

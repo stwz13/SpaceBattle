@@ -55,11 +55,11 @@ public class HostCompositionCoverageTests
             var token = AuthenticationTests.Token("p", "demo", transfer: true);
             using var unknown = await HttpApiTests.Post(client, "{\"destination\":\"unknown\"}", token, "/games/demo/transfer");
             Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
-            Assert.Equal(GameHostState.Running, host.State);
+            Assert.Equal(RunningHostPhase.Instance, host.State);
             using var moved = await HttpApiTests.Post(client, "{\"destination\":\"target\"}", token, "/games/demo/transfer");
             Assert.Equal(HttpStatusCode.NoContent, moved.StatusCode);
-            Assert.Equal(GameHostState.Moved, host.State);
-            Assert.Equal(GameHostState.Running, Assert.IsType<ManagedGameHost>(target.Runtime.Find("demo")).State);
+            Assert.Equal(MovedHostPhase.Instance, host.State);
+            Assert.Equal(RunningHostPhase.Instance, Assert.IsType<ManagedGameHost>(target.Runtime.Find("demo")).State);
         }
         finally { if (File.Exists(path)) File.Delete(path); }
     }

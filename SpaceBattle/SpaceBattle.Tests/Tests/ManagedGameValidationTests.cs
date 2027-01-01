@@ -66,7 +66,7 @@ public class ManagedGameValidationTests
         Assert.Throws<MessageFormatException>(() => host.Send(RuntimeFixture.Message("b", 1)));
         Assert.Throws<ArgumentNullException>(() => host.Send(null!));
         await fixture.Runtime.SnapshotAndStop(fixture.Resolve<ISnapshotStore>("Snapshots.Memory"));
-        Assert.Equal(GameHostState.Stopped, host.State);
+        Assert.Equal(StoppedHostPhase.Instance, host.State);
         Assert.Throws<InvalidOperationException>(() => fixture.Runtime.Start("later"));
         await Assert.ThrowsAsync<InvalidOperationException>(() => host.Enqueue(() => { }));
         Assert.Throws<ServerOverloadedException>(() => host.Send(RuntimeFixture.Message("a", 2)));

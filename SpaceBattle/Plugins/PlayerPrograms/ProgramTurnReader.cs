@@ -10,7 +10,7 @@ internal sealed class ProgramTurnReader(Func<string, IGameHost> find, Func<Playe
     {
         if (find(player.GameId) is not IManagedGameHost host)
             throw new KeyNotFoundException("The game is unavailable.");
-        if (host.State != GameHostState.Running)
+        if (!host.State.CanExecute)
             throw new InvalidOperationException("The game is not running.");
 
         JsonObject? turn = null;

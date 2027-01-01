@@ -27,7 +27,7 @@ public class HttpTransferFailureTests
         var token = tokens[tokenKind]();
         using var response = await HttpApiTests.Post(client, "{\"destination\":\"target\"}", token, "/games/a/transfer");
         Assert.Equal(expected, response.StatusCode);
-        Assert.Equal(GameHostState.Running, host.State);
+        Assert.Equal(RunningHostPhase.Instance, host.State);
         remote.VerifyNoOtherCalls();
     }
 
@@ -51,7 +51,7 @@ public class HttpTransferFailureTests
         using var response = await HttpApiTests.Post(client, json, AuthenticationTests.Token("p", "a", transfer: true), "/games/a/transfer");
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains("error", await response.Content.ReadAsStringAsync());
-        Assert.Equal(GameHostState.Running, host.State);
+        Assert.Equal(RunningHostPhase.Instance, host.State);
         remote.VerifyNoOtherCalls();
     }
 
@@ -74,7 +74,7 @@ public class HttpTransferFailureTests
         host.Send(RuntimeFixture.Message("a", 9));
         await host.Enqueue(() => { });
         Assert.Equal(9, Assert.Single(source.Seen).Value);
-        Assert.Equal(GameHostState.Running, host.State);
+        Assert.Equal(RunningHostPhase.Instance, host.State);
     }
 
     [Fact]
@@ -88,6 +88,6 @@ public class HttpTransferFailureTests
         using var response = await HttpApiTests.Post(client, "{\"destination\":\"unknown\"}",
             AuthenticationTests.Token("p", "a", transfer: true), "/games/a/transfer");
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Equal(GameHostState.Running, host.State);
+        Assert.Equal(RunningHostPhase.Instance, host.State);
     }
 }

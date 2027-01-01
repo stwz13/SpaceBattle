@@ -138,7 +138,7 @@ public class ServerSnapshotTests
         host.Send(RuntimeFixture.Message("a", 7));
         await host.Enqueue(() => { });
         Assert.Equal(7, Assert.Single(fixture.Seen).Value);
-        Assert.Equal(GameHostState.Running, host.State);
+        Assert.Equal(RunningHostPhase.Instance, host.State);
     }
 
     [Fact]
@@ -168,22 +168,22 @@ public class ServerSnapshotTests
     {
         var hostError = new IOException("The second host refused to pause.");
         var paused = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var firstState = GameHostState.Running;
+        var firstState = RunningHostPhase.Instance;
         var first = new Mock<IManagedGameHost>();
         first.SetupGet(value => value.State).Returns(() => firstState);
         first.Setup(value => value.PauseAndSnapshot()).Returns(async () =>
         {
             var snapshot = await paused.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            firstState = GameHostState.Moving;
+            firstState = MovingHostPhase.Instance;
             return snapshot;
         });
         first.Setup(value => value.Resume()).Returns(() =>
         {
-            firstState = GameHostState.Running;
+            firstState = RunningHostPhase.Instance;
             return Task.CompletedTask;
         });
         var second = new Mock<IManagedGameHost>();
-        second.SetupGet(value => value.State).Returns(GameHostState.Running);
+        second.SetupGet(value => value.State).Returns(RunningHostPhase.Instance);
         second.Setup(value => value.PauseAndSnapshot()).Throws(hostError);
         var catalog = new Mock<IManagedGameRegistry>();
         catalog.SetupGet(value => value.Games).Returns([first.Object, second.Object]);
@@ -202,7 +202,7 @@ public class ServerSnapshotTests
         var error = await Assert.ThrowsAsync<IOException>(() => saving.WaitAsync(TimeSpan.FromSeconds(10)));
         Assert.Same(hostError, error);
         first.Verify(value => value.Resume(), Times.Once);
-        Assert.Equal(GameHostState.Running, firstState);
+        Assert.Equal(RunningHostPhase.Instance, firstState);
         Assert.Empty(store.GameIds);
         server.Verify(value => value.SoftStop(), Times.Never);
     }

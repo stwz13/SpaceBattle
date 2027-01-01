@@ -7,7 +7,7 @@ internal sealed class GameRelocation(
 {
     public Task RelocateAll(IEnumerable<IManagedGameHost> hosts) =>
         Task.WhenAll(hosts
-            .Where(host => host.State == GameHostState.Running)
+            .Where(host => host.State.CanBeginMove)
             .Select(host => (Host: host, Target: route(host.Id)))
             .Where(pair => !ReferenceEquals(pair.Host.Thread, pair.Target))
             .Select(pair => Relocate(pair.Host, pair.Target)));
@@ -23,7 +23,7 @@ internal sealed class GameRelocation(
         }
         catch
         {
-            if (host.State == GameHostState.Moving) await host.CancelTransfer().ConfigureAwait(false);
+            if (host.State.TransferPending) await host.CancelTransfer().ConfigureAwait(false);
             throw;
         }
     }

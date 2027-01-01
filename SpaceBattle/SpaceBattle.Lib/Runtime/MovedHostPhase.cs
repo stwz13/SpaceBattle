@@ -1,7 +1,10 @@
 namespace SpaceBattle.Lib;
 
-internal sealed class MovedHostPhase : IHostPhase
+public sealed class MovedHostPhase : IHostPhase
 {
-    public GameHostState State => GameHostState.Moved;
+    public static IHostPhase Instance { get; } = new MovedHostPhase();
+    private MovedHostPhase() { }
+    public string Name => "Moved";
+    public bool ForwardsMessages => true;
     public IHostPhase MarkMoved() => this;
 }

@@ -14,7 +14,7 @@ internal sealed class RoundHttpAdmission(IBattleApplication server, IProgramOrde
         var host = FindGame(server.Runtime, player.GameId);
         if (host is null || FindOrders(host) is not { } inbox) return null;
         if (!inbox.IsHuman(player.PlayerId)) return Results.StatusCode(StatusCodes.Status403Forbidden);
-        if (host.State != GameHostState.Running) return Results.Conflict();
+        if (!host.State.CanExecute) return Results.Conflict();
 
         var message = _messages.Parse(text);
         if (message.GameId != player.GameId) return Results.StatusCode(StatusCodes.Status403Forbidden);

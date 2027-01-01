@@ -23,7 +23,7 @@ public partial class PeerTransferHttpTests
         using var player = source.CreateClient();
         using var rejected = await StartTransfer(player).WaitAsync(Timeout);
         Assert.Equal(HttpStatusCode.Conflict, rejected.StatusCode);
-        Assert.Equal(GameHostState.Running, Assert.IsAssignableFrom<IManagedGameHost>(source.Runtime.Find("demo")).State);
-        Assert.Equal(GameHostState.Running, Assert.IsAssignableFrom<IManagedGameHost>(target.Runtime.Find("demo")).State);
+        Assert.Equal(RunningHostPhase.Instance, Assert.IsAssignableFrom<IManagedGameHost>(source.Runtime.Find("demo")).State);
+        Assert.Equal(RunningHostPhase.Instance, Assert.IsAssignableFrom<IManagedGameHost>(target.Runtime.Find("demo")).State);
     }
 }

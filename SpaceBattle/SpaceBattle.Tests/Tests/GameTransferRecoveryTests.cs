@@ -34,7 +34,7 @@ public sealed class GameTransferRecoveryTests
         remote.Setup(value => value.Receive("snapshot")).ReturnsAsync(arrival.Object);
         var source = Source();
         source.Setup(value => value.CommitTransfer(arrival.Object, remote.Object)).Throws(failure);
-        source.SetupGet(value => value.State).Returns(GameHostState.Moving);
+        source.SetupGet(value => value.State).Returns(MovingHostPhase.Instance);
         source.Setup(value => value.CancelTransfer()).Returns(Task.CompletedTask);
         using var gate = new SemaphoreSlim(1);
         var transfer = Transfer(source.Object, gate);

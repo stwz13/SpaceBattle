@@ -25,8 +25,8 @@ public sealed class RegisterIoCDependencyBoundedLoadRouting : ICommand
         var ring = Ioc.Resolve<IRouteLookup<ICommandTarget>>(RoutingDependencies.Ring);
         var moves = new PlannedMoves<ICommandTarget>();
         var meter = new PlacementLoadMeter<ICommandTarget>(() => games.Games
-            .Where(game => game.State is GameHostState.Running or GameHostState.Moving)
-            .Select(game => (game.Id, moves.Placement(game.Id, game.Thread, game.State == GameHostState.Moving)))
+            .Where(game => game.State.HasLocalOwner)
+            .Select(game => (game.Id, moves.Placement(game.Id, game.Thread, game.State.TransferPending)))
             .ToArray());
         var router = new BoundedLoadRouter<ICommandTarget>(ring, meter, _tolerance, _probes);
         IoCRegistrar.Register(RoutingDependencies.Thread, args =>

@@ -14,14 +14,14 @@ public sealed class TransferRecoveryContractTests
         GameTransferTests.Configure(b);
         var h = a.Runtime.Start("game");
         await a.Runtime.Transfer("game", b.Runtime).WaitAsync(TimeSpan.FromSeconds(10));
-        Assert.Equal(GameHostState.Moved, h.State);
+        Assert.Equal(MovedHostPhase.Instance, h.State);
         var target = Assert.IsAssignableFrom<IManagedGameHost>(b.Runtime.Find("game"));
         var error = await Record.ExceptionAsync(() => h.CancelTransfer().WaitAsync(TimeSpan.FromSeconds(10)));
         Assert.IsType<InvalidOperationException>(error);
         h.Send(RuntimeFixture.Message("game", 1));
         target.Send(RuntimeFixture.Message("game", 2));
         await target.Enqueue(() => { }).WaitAsync(TimeSpan.FromSeconds(5));
-        Assert.Equal((GameHostState.Moved, GameHostState.Running, 0, 2), (h.State, target.State, a.Seen.Count, b.Seen.Count));
+        Assert.Equal((MovedHostPhase.Instance, RunningHostPhase.Instance, 0, 2), (h.State, target.State, a.Seen.Count, b.Seen.Count));
     }
 
     [Fact]
@@ -38,7 +38,7 @@ public sealed class TransferRecoveryContractTests
         var during = life.State;
         wake.SetException(new IOException());
         await Assert.ThrowsAsync<IOException>(() => pending);
-        Assert.Equal((GameHostState.Moving, GameHostState.Moving, 1), (during, life.State, transfer.Buffered.Count));
+        Assert.Equal((MovingHostPhase.Instance, MovingHostPhase.Instance, 1), (during, life.State, transfer.Buffered.Count));
         Assert.Throws<InvalidOperationException>(() => transfer.Commit(Mock.Of<IGameArrival>(), Mock.Of<IRemoteServer>()));
         Assert.Throws<InvalidOperationException>(transfer.CompleteRelocation);
     }
@@ -61,12 +61,12 @@ public sealed class TransferRecoveryContractTests
         var ex = await Assert.ThrowsAsync<AggregateException>(() => source.Runtime.Transfer("game", peer.Object).WaitAsync(TimeSpan.FromSeconds(8)));
         Assert.Equal(2, calls);
         Assert.Contains("wake failed", ex.ToString());
-        Assert.Equal(GameHostState.Moving, host.State);
+        Assert.Equal(MovingHostPhase.Instance, host.State);
         Assert.True(host.Game.Paused);
         Assert.Throws<ServerOverloadedException>(() => host.Send(RuntimeFixture.Message("game", 8)));
         await host.CancelTransfer().WaitAsync(TimeSpan.FromSeconds(5));
         await host.Enqueue(() => { }).WaitAsync(TimeSpan.FromSeconds(5));
-        Assert.Equal(GameHostState.Running, host.State);
+        Assert.Equal(RunningHostPhase.Instance, host.State);
         Assert.False(host.Game.Paused);
         Assert.Equal(7, Assert.Single(source.Seen).Value);
     }
