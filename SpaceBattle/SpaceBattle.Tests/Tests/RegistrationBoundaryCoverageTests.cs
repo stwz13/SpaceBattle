@@ -89,8 +89,6 @@ public sealed class RegistrationBoundaryCoverageTests
         Assert.Throws<ArgumentNullException>("gate", () => new GameHostLifecycle(null!));
         ExtensionDependencyBranchTests.VerifyGuards("GameTickCommand",
             [(Func<Command>)(() => new EmptyCommand()), (Action)(() => { })], "compose", "completed");
-        ExtensionDependencyBranchTests.VerifyGuards("GameActivationWithCleanup",
-            [Mock.Of<IGameActivation>(), (Func<Task>)(() => Task.CompletedTask)], "activation", "cleanup");
         ExtensionDependencyBranchTests.VerifyGuards("RegisterIoCDependencyErrorPolicy",
             [new Dictionary<Type, (ErrorAction, int)>(), Mock.Of<ILog>(), (Func<IMessage, IErrorRecovery, IErrorRecovery>)((_, recovery) => recovery)], "decorate");
         ExtensionDependencyBranchTests.VerifyGuards("RegisterIoCDependencyServerRuntime",

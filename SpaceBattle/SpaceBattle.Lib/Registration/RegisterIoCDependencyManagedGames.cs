@@ -79,14 +79,15 @@ public sealed class RegisterIoCDependencyManagedGames : ICommand
                         }
                     }, () =>
                     {
+                        Task cleanup;
                         try
                         {
                             ticks?.Stop.Execute();
-                            activation.Suspend();
+                            cleanup = activation.SuspendAsync();
                         }
                         finally { mechanics.SuspendMechanics(); }
+                        return Task.WhenAll(cleanup, mechanics.SuspensionCleanup);
                     });
-                    host.Activation = new GameActivationWithCleanup(host.Activation, () => mechanics.SuspensionCleanup);
                 }
                 return host;
             });

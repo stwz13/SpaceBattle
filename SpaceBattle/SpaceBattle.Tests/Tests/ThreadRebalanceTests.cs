@@ -42,7 +42,7 @@ public class ThreadRebalanceTests
         var activation = new Mock<IGameActivation>();
         var cleanupRead = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseCleanup = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (withCleanup) activation.As<IGameSuspensionCleanup>().SetupGet(value => value.SuspensionCleanup).Returns(() =>
+        if (withCleanup) activation.Setup(value => value.SuspendAsync()).Returns(() =>
         {
             cleanupRead.SetResult();
             return releaseCleanup.Task;
@@ -73,7 +73,7 @@ public class ThreadRebalanceTests
         finally { releaseCleanup.TrySetResult(); }
         await snapshot.WaitAsync(timeout);
         await host.Resume();
-        activation.Verify(value => value.Suspend(), Times.Once);
+        activation.Verify(value => value.SuspendAsync(), Times.Once);
         activation.Verify(value => value.Activate(), Times.Once);
     }
 

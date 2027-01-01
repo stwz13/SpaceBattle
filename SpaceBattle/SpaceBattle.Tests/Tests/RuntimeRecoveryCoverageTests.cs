@@ -108,6 +108,48 @@ public sealed class RuntimeRecoveryCoverageTests
     }
 
     [Fact]
+    public async Task Snapshot_waits_for_registered_activation_without_blocking_the_worker()
+    {
+        var timeout = TimeSpan.FromSeconds(10);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var activation = new Mock<IGameActivation>();
+        activation.Setup(a => a.SuspendAsync()).Returns(() =>
+        {
+            started.SetResult(Environment.CurrentManagedThreadId);
+            return release.Task;
+        });
+        await using var fixture = new RuntimeFixture(1, activation: _ => activation.Object);
+        var host = fixture.Runtime.Start("demo");
+        var neighbour = fixture.Runtime.Start("neighbour");
+        var snapshot = host.PauseAndSnapshot();
+        try
+        {
+            Assert.Equal(host.Thread.ThreadId, await started.Task.WaitAsync(timeout));
+            await neighbour.Enqueue(() => Assert.Equal(host.Thread.ThreadId, Environment.CurrentManagedThreadId))
+                .WaitAsync(timeout);
+            Assert.False(snapshot.IsCompleted);
+        }
+        finally { release.TrySetResult(); }
+        Assert.NotEmpty(await snapshot.WaitAsync(timeout));
+    }
+
+    [Fact]
+    public async Task Failed_cleanup_prevents_snapshot_delivery()
+    {
+        var failure = new IOException("Session close failed.");
+        var activation = new Mock<IGameActivation>();
+        activation.Setup(a => a.SuspendAsync()).Returns(Task.FromException(failure));
+        await using var fixture = new RuntimeFixture(1, activation: _ => activation.Object);
+        var host = fixture.Runtime.Start("demo");
+
+        var error = await Assert.ThrowsAsync<IOException>(() => host.PauseAndSnapshot().WaitAsync(TimeSpan.FromSeconds(10)));
+
+        Assert.Same(failure, error);
+        Assert.True(host.Game.Paused);
+    }
+
+    [Fact]
     public async Task Waking_A_Suspended_Game_Preserves_Its_Pause_If_Activation_Fails()
     {
         var activation = new Mock<IGameActivation>();
@@ -125,7 +167,7 @@ public sealed class RuntimeRecoveryCoverageTests
         await host.Resume();
         Assert.False(host.Game.Paused);
         Assert.Equal(RunningHostPhase.Instance, host.State);
-        activation.Verify(value => value.Suspend(), Times.Once());
+        activation.Verify(value => value.SuspendAsync(), Times.Once());
     }
 
     [Fact]

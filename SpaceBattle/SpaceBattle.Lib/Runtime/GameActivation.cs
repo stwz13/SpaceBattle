@@ -1,8 +1,8 @@
 namespace SpaceBattle.Lib;
 
-internal sealed class GameActivation(Action activate, Action suspend) : IGameActivation, IGameMechanicLifecycle
+internal sealed class GameActivation(Action activate, Func<Task> suspend) : IGameActivation
 {
-    public static GameActivation None { get; } = new(() => { }, () => { });
+    public static GameActivation None { get; } = new(() => { }, () => Task.CompletedTask);
     public void Activate() => activate();
-    public void Suspend() => suspend();
+    public Task SuspendAsync() => suspend();
 }
