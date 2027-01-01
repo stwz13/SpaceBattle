@@ -75,6 +75,7 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 | `Plugins.Collisions.FrameDetector` | – | `IFrameCollisionDetector` для отбора кандидатов и контактов кадра |
 | `Plugins.Collisions.Reactions` | – | `IEnumerable<ICollisionReaction>` в порядке, заданном пакетом партии |
 | `Plugins.Collisions.Damage`, `Plugins.Collisions.Destroy`, `Plugins.Collisions.Knockback` | – | `ICollisionReaction`, которую предоставляет соответствующий пакет партии |
+| `Plugins.Collisions.MutualDestroy` | – | `ICollisionReaction` из `CollisionMutualDestroyPlugin` в скоупе партии. Использует `Plugins.Battle.ShipClassifier` для обоих участников контакта |
 
 Детекторы для кадра и пары регистрирует `CollisionPlugin`.
 
