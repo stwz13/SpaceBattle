@@ -9,6 +9,38 @@ public sealed class SharedGameTests
     public void Extension_requires_a_worker_host() =>
         Assert.Throws<ArgumentNullException>(() => new SharedWorkerExtension(null!));
 
+    [Fact]
+    public async Task Extension_controls_both_initial_placement_and_rebalance_and_owns_the_store()
+    {
+        await using var workers = new WorkerHost(2, 8, 8);
+        var bridge = new SharedWorkerExtension(new WorkerAccess(workers));
+        var router = new Mock<IRouter<ICommandTarget>>();
+        var store = new MemorySnapshotStore(new());
+        var module = new Mock<IBattleExtension>();
+        module.Setup(m => m.Configure(It.IsAny<BattleExtensionRegistration>()))
+            .Callback<BattleExtensionRegistration>(registration =>
+            {
+                registration.UseGameRouting((_, _) => router.Object);
+                registration.AfterCommands(_ => IoCRegistrar.Register(RuntimeServiceDependencies.SnapshotStore, _ => store));
+            });
+        var options = new BattleOptions { Placement = { LoadTolerance = 0 } };
+        var app = BattleComposition.Create(bridge, options, null, null, null, [bridge, module.Object],
+            GameInputFacade.Default, null, _ => Mock.Of<IPlayerTokenValidator>());
+        Assert.Same(store, app.Store);
+        app.Runtime.Server.Start();
+        try
+        {
+            var targets = app.Runtime.Server.Targets;
+            router.SetupSequence(r => r.Route("move")).Returns(targets[0].Thread).Returns(targets[1].Thread);
+            var game = app.Runtime.Start("move");
+            Assert.Same(targets[0].Thread, game.Thread);
+            await workers.Rebalance().WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Same(targets[1].Thread, game.Thread);
+            router.Verify(r => r.Route("move"), Times.Exactly(2));
+        }
+        finally { await app.Runtime.Server.SoftStop(); }
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData(0.5)]

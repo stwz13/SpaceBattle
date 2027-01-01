@@ -14,7 +14,7 @@ ALLOWED = {
     "Game.ModuleRuntime": {"Game.Contracts"},
     "SpaceBattle.GameIntegration": {"Game.ModuleRuntime", "SpaceBattle.Lib", "Platform.Loader"},
     "Platform.Contracts": set(),
-    "Platform.Runtime": {"Platform.Contracts"},
+    "Platform.Runtime": {"Platform.Contracts", "Reference/core", "Reference/scopes"},
     "BookingFixture": {"Platform.Contracts"},
     "LedgerFixture": {"Platform.Contracts"},
     "TicketsFixture": {"Platform.Contracts"},
@@ -64,6 +64,12 @@ def validate_server_references(root, project, tree):
     server = root / "Server"
     if not project.is_relative_to(server):
         return
+    for reference in tree.iter("Reference"):
+        if reference.get("Include") in ("core", "scopes"):
+            dll = reference.get("Include") + ".dll"
+            path = reference.get("HintPath", "").replace(chr(92), "/")
+            if (project.parent / path).resolve() != server / "Assemblies" / dll:
+                raise ValueError(f"Expected Server/Assemblies/{dll} in {project}")
     for reference in tree.iter("ProjectReference"):
         path = reference.attrib["Include"].replace("\\", "/")
         if not (project.parent / path).resolve().is_relative_to(server):

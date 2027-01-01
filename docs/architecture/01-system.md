@@ -18,7 +18,7 @@
 | `SpaceBattle.Lib` | Исполнение партий, объектные контракты, игровая композиция, права, сохранение | `Runtime`, `Games`, `Authorization`, `Registration`, `Serialization` |
 | `SpaceBattle.Http` и `SpaceBattle.Http.Contracts` | Сборка приложения, базовые HTTP-маршруты и границы расширений; JWT, программы и связь серверов подключаются модулями | `HostComposition`, `IHttpHostModule`, `IHttpRouteModule` |
 | `SpaceBattle.Tests` | Контрактные и модульные тесты, интеграция через HTTP, восстановление, многопоточность и расширения | Тесты очередей, флотов, снимков, переноса, автоматических боёв |
-| `SpaceBattle/Assemblies` | Подключаемые сборки IoC и областей видимости | `core.dll` и `scopes.dll` |
+| `Server/Assemblies` | Подключаемые сборки IoC и областей видимости | `core.dll` и `scopes.dll` |
 | `SpaceBattle/Plugins` и `SpaceBattle/Examples` | Механики и внешние HTTP-модули с отдельной сборкой | Штатный состав боя, метеориты, ремонт, несколько движений за тик |
 | `SpaceBattle.PluginTests` и `SpaceBattle/PluginFixtures` | Проверка загрузки и композиции отдельных игровых DLL | Бой со сменным движением, шахматная проекция, ProfileLampProbe |
 | `Server/Platform.Tests` и `Server/PluginFixtures` | Проверки платформы, прикладных операций, журналов, жизненного цикла, переноса | Ledger, Tickets, регистрация стратегий и модулей |

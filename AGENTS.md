@@ -22,13 +22,13 @@ SpaceBattle — игровой сервер для сетевой игры «К�
 <корень репозитория>/
 ├── SpaceBattle.slnx          общее решение
 ├── Server/
+│   ├── Assemblies/            core.dll, scopes.dll (готовые, исходников нет)
 │   ├── Server.slnx           решение серверной платформы
 │   ├── Platform.*            контракты, Runtime, загрузка, тесты
 │   ├── Adapters.*            исполнение, консоль, HTTP, расширения
 │   ├── UniversalHost, RegistryHost
 │   └── Game.*                нейтральные контракты и runtime модулей игр
 └── SpaceBattle/
-    ├── Assemblies/            core.dll, scopes.dll (готовые, исходников нет)
     ├── SpaceBattle.Lib/       исполнение партии, предметные контракты
     ├── Plugins/, Examples/   механики, модули хоста, игровые примеры
     └── SpaceBattle.*          интеграция, HTTP-контракты и игровые тесты

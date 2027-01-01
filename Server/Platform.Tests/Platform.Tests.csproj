@@ -28,4 +28,8 @@
   <ItemGroup>
     <ProjectReference Include="../PluginFixtures/LedgerPolicyProbe/LedgerPolicyProbe.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Reference Include="core" HintPath="../Assemblies/core.dll" />
+    <Reference Include="scopes" HintPath="../Assemblies/scopes.dll" />
+  </ItemGroup>
 </Project>
