@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="core"><HintPath>../../Assemblies/core.dll</HintPath></Reference>
+    <Reference Include="core"><HintPath>../../../Server/Assemblies/core.dll</HintPath></Reference>
     <ProjectReference Include="../../SpaceBattle.GameIntegration/SpaceBattle.GameIntegration.csproj" />
   </ItemGroup>
 </Project>

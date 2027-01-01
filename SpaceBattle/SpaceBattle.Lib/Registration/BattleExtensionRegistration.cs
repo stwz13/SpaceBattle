@@ -18,6 +18,14 @@ public sealed partial class BattleExtensionRegistration
             _recovery.Insert(0, (message, standard) => new NamedOrderErrorRecovery(standard, actions, message.GameId));
     }
 
+    internal RegisterIoCDependencyGameRouting? Routing { get; private set; }
+
+    public void UseGameRouting(Func<IRouteLookup<ICommandTarget>, ILoadMeter<ICommandTarget>, IRouter<ICommandTarget>> factory)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+        Routing = new RegisterIoCDependencyGameRouting(factory);
+    }
+
     public void AddOptions(Action<BattleOptions> configure) => _options.Add(configure ?? throw new ArgumentNullException(nameof(configure)));
     public void AddAdmission(IGameIdAdmission policy) => _admission.Add(policy ?? throw new ArgumentNullException(nameof(policy)));
     public void AfterCommands(Action<ILog> configure) => _configure.Add(configure ?? throw new ArgumentNullException(nameof(configure)));

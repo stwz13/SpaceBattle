@@ -23,7 +23,7 @@
   <ItemGroup>
     <ProjectReference Include="../../SpaceBattle.Lib/SpaceBattle.Lib.csproj" />
 
-    <Reference Include="core"><HintPath>../../Assemblies/core.dll</HintPath></Reference>
+    <Reference Include="core"><HintPath>../../../Server/Assemblies/core.dll</HintPath></Reference>
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="SpaceBattle.Tests" />

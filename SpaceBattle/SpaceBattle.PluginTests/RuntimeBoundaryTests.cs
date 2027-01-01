@@ -44,7 +44,13 @@ public sealed class RuntimeBoundaryTests
         var project = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "../../../../SpaceBattle.Lib/SpaceBattle.Lib.csproj"));
         Assert.Equal("../../Server/Platform.Runtime/Platform.Runtime.csproj",
             (string?)Assert.Single(project.Descendants("ProjectReference")).Attribute("Include"));
-        Check(typeof(Server).Assembly.Location, ["netstandard", "Platform.Contracts"]);
+        Check(typeof(Server).Assembly.Location, ["netstandard", "Platform.Contracts", "core", "scopes"]);
+        var runtime = Path.Combine(AppContext.BaseDirectory, "../../../../../Server/Platform.Runtime");
+        foreach (var file in Directory.EnumerateFiles(runtime, "*.cs", SearchOption.AllDirectories))
+        {
+            if (Path.GetFileName(file) is "WorkerComposition.cs" or "WorkerDependency.cs") continue;
+            Assert.DoesNotContain("Ioc.Resolve", File.ReadAllText(file));
+        }
         Check(typeof(Platform.Contracts.CallContext).Assembly.Location, ["netstandard"]);
         Assert.Empty(library.GetCustomAttributes<System.Runtime.CompilerServices.InternalsVisibleToAttribute>());
         Assert.DoesNotContain(library.DefinedTypes, type => type.Name.Contains("Fleet", StringComparison.Ordinal));

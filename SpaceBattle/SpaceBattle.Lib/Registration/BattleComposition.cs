@@ -24,9 +24,12 @@ public static class BattleComposition
         try
         {
             var output = log ?? new MemoryLog(new System.Collections.Concurrent.ConcurrentQueue<(string, Exception, ErrorAction, int)>());
+            var store = new Lazy<ISnapshotStore>(() => snapshots ?? new FileSnapshotStore(options.Snapshots.SnapshotPath, new object()));
+            IoCRegistrar.Register(RuntimeServiceDependencies.SnapshotStore, _ => store.Value);
             new RegisterIoCDependencyServerFoundation(options.Scheduling, execution) { Extensions = extensions }.Execute();
             new RegisterIoCDependencyServerRuntime(options.World, options.Transfers, options.Placement, admission)
             {
+                Routing = extensions.Routing,
                 Input = input,
                 SnapshotWriter = snapshotWriter,
                 CommandSnapshotCodecFactory = extensions.CommandSnapshotCodecFactory
@@ -47,8 +50,7 @@ public static class BattleComposition
             var whitelist = Ioc.Resolve<ICommandWhitelist>(MessagePipelineDependencies.Whitelist);
             IMessage Authenticate(IMessage message, PlayerIdentity identity) => ScopeExecution.InScope(scope,
                 () => Ioc.Resolve<IMessage>(AuthenticationDependencies.Authenticate, message, identity));
-            var store = snapshots ?? new FileSnapshotStore(options.Snapshots.SnapshotPath, new object());
-            var session = new GameSession(runtime, store, options) { GameIds = admission };
+            var session = new GameSession(runtime, Ioc.Resolve<ISnapshotStore>(RuntimeServiceDependencies.SnapshotStore), options) { GameIds = admission };
             return new BattleApplication(session, validator,
                 player => extensions.Receiver(new AuthenticatedReceiverContext(player,
                     authenticate => new AuthenticatedMessageReceiver(parser, runtime, whitelist, player, authenticate), Authenticate)));

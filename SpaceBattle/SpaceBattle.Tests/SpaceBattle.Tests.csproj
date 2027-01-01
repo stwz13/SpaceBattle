@@ -19,10 +19,10 @@
 
     <ItemGroup>
         <Reference Include="core">
-            <HintPath>..\Assemblies\core.dll</HintPath>
+            <HintPath>../../Server/Assemblies/core.dll</HintPath>
         </Reference>
         <Reference Include="scopes">
-            <HintPath>..\Assemblies\scopes.dll</HintPath>
+            <HintPath>../../Server/Assemblies/scopes.dll</HintPath>
         </Reference>
     </ItemGroup>
 
