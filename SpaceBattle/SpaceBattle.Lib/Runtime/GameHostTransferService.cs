@@ -9,6 +9,7 @@ public sealed class GameHostTransferService(IGameHostLifecycle lifecycle, object
     private readonly Func<IReadOnlyCollection<IMessage>, Task> _resume = resume ?? throw new ArgumentNullException(nameof(resume));
     private List<IMessage>? _buffer;
     private int _limit;
+    internal Func<int> Available { get; set; } = static () => int.MaxValue;
     private IRemoteServer? _remote;
     private IGameArrival? _uncertain;
     private bool _confirming;
@@ -35,6 +36,7 @@ public sealed class GameHostTransferService(IGameHostLifecycle lifecycle, object
             }
             if (!_lifecycle.State.TransferPending || _buffer is null) return false;
             if (_uncertain is not null || _confirming || _recovering) throw new ServerOverloadedException("The game transfer is being committed.");
+            if (_buffer.Count >= Available()) throw new ServerOverloadedException("No room to replay the transfer buffer.");
             if (_buffer.Count >= _limit) throw new ServerOverloadedException("The transfer buffer is full.");
             _buffer.Add(message);
             return true;

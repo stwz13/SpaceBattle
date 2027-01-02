@@ -32,6 +32,7 @@ public sealed partial class ManagedGameHost : IManagedGameHost, ITransferGuard
         _wake = wake ?? throw new ArgumentNullException(nameof(wake));
         _lifecycle = lifecycle ?? throw new ArgumentNullException(nameof(lifecycle));
         _transfer = GameHostTransferService.Create(_lifecycle, _gate, PauseAndSnapshot, ResumeBuffered);
+        _transfer.Available = () => _game.Admission?.Available ?? int.MaxValue;
     }
 
     internal IGameActivation Activation { get; set; } = GameActivation.None;
@@ -50,6 +51,12 @@ public sealed partial class ManagedGameHost : IManagedGameHost, ITransferGuard
             if (message.GameId != Id) throw new MessageFormatException("The message belongs to another game.");
             if (_transfer.TrySend(message)) return;
             if (!_lifecycle.State.CanExecute) throw new ServerOverloadedException("The game is suspended.");
+            var admission = _game.Admission;
+            if (admission != null)
+            {
+                admission.Submit(_runner, owner => _thread.TryAdd(_post(owner, message)));
+            }
+            else
             if (!_thread.TryAdd(_post(_runner, message)))
                 throw new ServerOverloadedException("The game thread is full.");
         }
@@ -83,6 +90,17 @@ public sealed partial class ManagedGameHost : IManagedGameHost, ITransferGuard
         lock (_gate)
         {
             if (!_lifecycle.State.CanExecute) throw new InvalidOperationException("The game is not running.");
+            var admission = _game.Admission;
+            if (admission != null)
+            {
+                Task completion = Task.CompletedTask;
+                admission.Submit(_runner, owner =>
+                {
+                    completion = _enqueue(owner, _thread, action);
+                    return true;
+                });
+                return completion;
+            }
             return _enqueue(_runner, _thread, action);
         }
     }

@@ -14,6 +14,7 @@ public class Game : IGame
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(quantum);
         Id = id;
+        queue = queue.CreateAdmissionQueue() ?? queue;
         _queue = queue;
         _scope = scope;
         _quantum = quantum;
@@ -21,6 +22,7 @@ public class Game : IGame
     }
 
     public string Id { get; }
+    public IGameAdmission? Admission => _queue.Admission;
 
     public bool HasCommands => _queue.HasCommands;
 

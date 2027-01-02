@@ -8,6 +8,7 @@ public sealed class ManagedGame(IGame inner, IGameScope scope, IGameExecutionSta
     public IGameScope Scope { get; } = scope ?? throw new ArgumentNullException(nameof(scope));
     public bool Paused { get => _state.Paused; set => _state.Paused = value; }
     public string Id => _inner.Id;
+    public IGameAdmission? Admission => _inner.Admission;
     public bool HasCommands => !Paused && _inner.HasCommands;
     public IReadOnlyCollection<ICommand> Pending => _inner.Pending;
     public void Post(ICommand command) => _inner.Post(command);
