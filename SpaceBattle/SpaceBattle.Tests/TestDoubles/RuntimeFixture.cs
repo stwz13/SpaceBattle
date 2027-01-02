@@ -13,6 +13,12 @@ public sealed class RuntimeFixture : IAsyncDisposable
     public ConcurrentQueue<(string Game, int Value)> Seen { get; } = new();
     public RecordingExceptionHandler Errors { get; } = new();
     public RuntimeFixture(int threads = 2, int capacity = 1000, Func<IManagedGameHost, IGameActivation>? activation = null)
+        : this(null, threads, capacity, activation)
+    {
+    }
+
+    public RuntimeFixture(Func<RegisterIoCDependencyManagedGames>? games, int threads = 2, int capacity = 1000,
+        Func<IManagedGameHost, IGameActivation>? activation = null)
     {
         new InitCommand().Execute();
         // A reused test thread can still point at another game's plugin scope.
@@ -38,6 +44,7 @@ public sealed class RuntimeFixture : IAsyncDisposable
                 ((IMessage)args[0]).Args.GetInt32()))));
         var managedGames = activation is null ? new RegisterIoCDependencyManagedGames()
             : new RegisterIoCDependencyManagedGames { ActivationFactory = activation };
+        managedGames = games?.Invoke() ?? managedGames;
         managedGames.Execute();
         Scope = new GameScope(Ioc.Resolve<object>("IoC.Scope.Current"));
         Runtime = Ioc.Resolve<GameRuntime>("Server.Games");

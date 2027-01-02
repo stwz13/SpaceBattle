@@ -29,6 +29,7 @@ public sealed partial class ManagedGameHost : IManagedGameHost, ITransferGuard
         _invoke = invoke ?? throw new ArgumentNullException(nameof(invoke));
         _snapshot = snapshot ?? throw new ArgumentNullException(nameof(snapshot));
         _enqueue = enqueue ?? throw new ArgumentNullException(nameof(enqueue));
+        _enqueue = ObserveEnqueue(_enqueue);
         _wake = wake ?? throw new ArgumentNullException(nameof(wake));
         _lifecycle = lifecycle ?? throw new ArgumentNullException(nameof(lifecycle));
         _transfer = GameHostTransferService.Create(_lifecycle, _gate, PauseAndSnapshot, ResumeBuffered);
@@ -59,6 +60,7 @@ public sealed partial class ManagedGameHost : IManagedGameHost, ITransferGuard
             else
             if (!_thread.TryAdd(_post(_runner, message)))
                 throw new ServerOverloadedException("The game thread is full.");
+            IdleGame?.WorkAccepted();
         }
     }
 
@@ -140,6 +142,8 @@ public sealed partial class ManagedGameHost : IManagedGameHost, ITransferGuard
         }
         // The runner also handles a restored queue which was filled before it was created.
         _wake(_runner);
+        IdleGame?.WorkAccepted();
+        IdleGame?.ObserveQueue();
     }
 
     public async Task<string> PauseAndSnapshot()
