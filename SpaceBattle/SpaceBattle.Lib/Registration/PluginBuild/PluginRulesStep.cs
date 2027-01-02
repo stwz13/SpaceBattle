@@ -6,6 +6,8 @@ internal sealed class PluginRulesStep(GameActionRules? rules) : IGamePluginBuild
 {
     public void Apply(IReadOnlyList<GamePluginPackage> packages)
     {
+        var components = packages.SelectMany(package => package.RuleComponents).ToArray();
+        IoCRegistrar.Register(GamePluginRule.ComponentsKey, _ => components);
         var parameters = rules?.Parameters;
         foreach (var rule in packages.SelectMany(package => package.Rules))
         {

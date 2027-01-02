@@ -43,10 +43,7 @@ public sealed class SpatialPluginBranchTests
         var rounds = new Mock<IBattleRounds>();
         rounds.SetupGet(value => value.Number).Returns(10);
         var field = new MeteorField(new MeteorSpawnPolicy(1, 2, region), new NoSpawnMeteorObjects(),
-            new MeteorMotion(region, (_, _) => { }), Mock.Of<IBattleShipClassifier>(),
-            Mock.Of<IProjectileCollisionDetector>(), new RoundMeteorSchedule(rounds.Object, 2))
-            { Contact = (_, _) => throw new InvalidOperationException("There are no meteors in the frame.") };
-
+            new MeteorMotion(region, (_, _) => { }), new RoundMeteorSchedule(rounds.Object, 2));
         Assert.Equal(new MeteorFieldSnapshot(12, 0), field.Save());
         field.Prepare([]);
         Assert.Equal(new MeteorFieldSnapshot(12, 0), field.Save());

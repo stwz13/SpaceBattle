@@ -31,9 +31,7 @@ public sealed class GamePackageReader : IGamePackageReader
             foreach (var module in ApplicationModuleDiscovery.Create(types)) builder.Add(module);
             using var profile = builder.Build().Start();
             var plugins = profile.GetAll<IGamePluginSource>().SelectMany(source => source.Create()).ToArray();
-            if (plugins.Length == 0)
-                throw new FormatException($"Game plugin '{name}' exports no IGamePlugin implementations or supported game modules.");
-            return GamePluginPackage.Prepare(name, plugins, document?.RootElement ?? default);
+            return GamePluginPackage.Prepare(name, plugins, document?.RootElement ?? default, types);
         }
         catch (Exception error) when (error is IOException or InvalidDataException or BadImageFormatException or ReflectionTypeLoadException
             or TargetInvocationException or MissingMethodException or ArgumentException or InvalidOperationException or JsonException)

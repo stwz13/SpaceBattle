@@ -85,12 +85,14 @@ public sealed class BattlePluginContractTests
         var journal = new Mock<ITransactionUndo>();
         Action? rollback = null;
         journal.Setup(j => j.Record(It.IsAny<Action>())).Callback<Action>(undo => rollback = undo);
-        MeteorsPlugin.Destroy(ship, journal.Object);
+        var services = new Mock<IGamePluginServices>();
+        services.SetupGet(value => value.Undo).Returns(journal.Object);
+        CollisionRules.Destroy(services.Object, ship).Execute();
         Assert.True(BattleItemProperties.IsDestroyed(ship));
         Assert.NotNull(rollback);
         rollback();
         Assert.False(BattleItemProperties.IsDestroyed(ship));
-        MeteorsPlugin.Destroy(ship, null);
+        CollisionRules.Destroy(Mock.Of<IGamePluginServices>(), ship).Execute();
         Assert.True(BattleItemProperties.IsDestroyed(ship));
         journal.Verify(j => j.Record(It.IsAny<Action>()), Times.Once);
     }

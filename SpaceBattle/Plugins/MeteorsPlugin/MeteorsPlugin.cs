@@ -43,8 +43,8 @@ public sealed class MeteorsPlugin : IVersionedGamePlugin
         registration.RegisterMacroStep(BattleMechanicDependencies.BeforeMovementMacro, "Plugins.Meteors.Move",
             (services, args) => new CallbackCommand(() => services.Resolve<MeteorField>(Field.Key).Prepare(
                 (IReadOnlyCollection<IGameItem>)args[0])));
-        registration.RegisterMacroStep(BattleMechanicDependencies.CollisionFrameMacro, "Plugins.Meteors.Collide",
-            (services, args) => new CallbackCommand(() => services.Resolve<MeteorField>(Field.Key).Collide((WorldCollisionFrame)args[0])));
+        registration.RequireDependency(BattleServices.Ships);
+        registration.RequireDependency(CollisionDependencies.FrameDetector);
         registration.RegisterMacroStep(BattleMechanicDependencies.AfterCollisionsMacro, "Plugins.Meteors.Retire",
             (services, args) => new CallbackCommand(() =>
                 services.Resolve<MeteorField>(Field.Key).Complete((IReadOnlyCollection<IGameItem>)args[0])));
@@ -52,6 +52,12 @@ public sealed class MeteorsPlugin : IVersionedGamePlugin
             services => JsonSerializer.SerializeToNode(services.Resolve<MeteorField>(Field.Key).Save()),
             (services, data) => services.Resolve<MeteorField>(Field.Key).Restore(data.Deserialize<MeteorFieldSnapshot>()!));
     }
+
+    public sealed record MeteorParticipant() : CollisionParticipant(Meteor.Kind, services => new ContactPolicy(
+            Meteor.IsMeteor, Meteor.IsActive, (_, _) => true,
+            services.Resolve<IBattleShipClassifier>(BattleServices.Ships.Key).IsShip,
+            (_, target) => CollisionRules.Destroy(services, target),
+            services.Resolve<MeteorField>(Field.Key).Retire));
 
     private static MeteorField Create(IGamePluginServices services, MeteorRegion region)
     {
@@ -65,20 +71,7 @@ public sealed class MeteorsPlugin : IVersionedGamePlugin
         {
             Trajectory = MeteorTrajectoryRegistration.Resolve()
         };
-        return new MeteorField(policy, objects, motion,
-            services.Resolve<IBattleShipClassifier>(BattleServices.Ships.Key),
-            services.Resolve<IProjectileCollisionDetector>(BattleServices.Detector.Key), services.Resolve<IMeteorSchedule>(Schedule.Key))
-        {
-            Contact = (meteor, target) => RegisterIoCDependencyCollisionReactions.Contact(services, meteor, target,
-                () => new CallbackCommand(() => Destroy(target, services.Undo)), () => objects.Remove(meteor))
-        };
-    }
-
-    internal static void Destroy(IGameItem target, ITransactionUndo? undo)
-    {
-        var previous = BattleItemProperties.IsDestroyed(target);
-        undo?.Record(() => target.SetProperty(nameof(IDestructible.Destroyed), previous));
-        target.SetProperty(nameof(IDestructible.Destroyed), true);
+        return new MeteorField(policy, objects, motion, services.Resolve<IMeteorSchedule>(Schedule.Key));
     }
 
     private sealed class FieldActivation(Func<MeteorField> field) : IGameMechanicLifecycle

@@ -5,29 +5,20 @@ namespace SpaceBattle.Tests;
 
 public sealed partial class BattleResultHttpTests
 {
-    private const string ShipCollisionPackage = "ship-collisions-v1";
-
     [Theory]
-    [InlineData("collision-damage-v1", "CollisionDamagePlugin", 9, false, 3)]
-    [InlineData("collision-destroy-v1", "CollisionDestroyPlugin", 10, true, 3)]
-    [InlineData("collision-knockback-v1", "CollisionKnockbackPlugin", 10, false, 4)]
-    [InlineData(null, null, 10, false, 3)]
+    [InlineData("Damage", 9, false, 3)]
+    [InlineData("Destroy", 10, true, 3)]
+    [InlineData("Knockback", 10, false, 4)]
+    [InlineData(null, 10, false, 3)]
     public async Task Ship_Contact_Uses_The_Party_Reaction_On_The_Stationary_Ship(
-        string? profile, string? assembly, int health, bool destroyed, int position)
+        string? profile, int health, bool destroyed, int position)
     {
         await WithCollisionCatalog(async host =>
         {
-            await PublishCollisionPackage(host, ShipCollisionPackage, "ShipCollisionsPlugin");
-            string[] packages = [ShipCollisionPackage];
-            if (profile is not null)
-            {
-                await PublishCollisionPackage(host, profile, assembly!);
-                packages = [.. packages, profile];
-            }
-
+            await PublishCollisionPackage(host, RulesPackage, "CollisionRulesPlugin");
             using var first = Player(host, "p1");
             using var second = Player(host, "p2");
-            await Start(first, second, new { plugins = packages });
+            await Start(first, second, RulesFor("Ship", "Ship", profile, "First"));
             await Ship(first, "s1", "p1", 3);
             await Ship(second, "s2", "p2", 0);
             await CollisionTestGame(host).Enqueue(() =>
@@ -54,12 +45,10 @@ public sealed partial class BattleResultHttpTests
     {
         await WithCollisionCatalog(async host =>
         {
-            const string profile = "collision-damage-v1";
-            await PublishCollisionPackage(host, ShipCollisionPackage, "ShipCollisionsPlugin");
-            await PublishCollisionPackage(host, profile, "CollisionDamagePlugin");
+            await PublishCollisionPackage(host, RulesPackage, "CollisionRulesPlugin");
             using var first = Player(host, "p1");
             using var second = Player(host, "p2");
-            await Start(first, second, new { plugins = new[] { ShipCollisionPackage, profile } });
+            await Start(first, second, RulesFor("Ship", "Ship", "Damage"));
             await Ship(second, "s2", "p2", 6);
             await Ship(first, "s1", "p1", 0);
             await CollisionTestGame(host).Enqueue(() =>
@@ -86,12 +75,10 @@ public sealed partial class BattleResultHttpTests
     {
         await WithCollisionCatalog(async host =>
         {
-            const string profile = "collision-destroy-v1";
-            await PublishCollisionPackage(host, ShipCollisionPackage, "ShipCollisionsPlugin");
-            await PublishCollisionPackage(host, profile, "CollisionDestroyPlugin");
+            await PublishCollisionPackage(host, RulesPackage, "CollisionRulesPlugin");
             using var first = Player(host, "p1");
             using var second = Player(host, "p2");
-            await Start(first, second, new { plugins = new[] { ShipCollisionPackage, profile } });
+            await Start(first, second, RulesFor("Ship", "Ship", "Destroy"));
             await Ship(first, "s1", "p1", 0);
             await Ship(second, "s2", "p2", 3);
             await Ship(second, "s3", "p2", thirdShipPosition);

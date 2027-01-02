@@ -5,6 +5,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../BattleContracts/BattleContracts.csproj" />
+    <ProjectReference Include="../../Plugins/BattleContracts/BattleContracts.csproj" />
   </ItemGroup>
 </Project>

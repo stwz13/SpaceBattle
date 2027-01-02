@@ -34,7 +34,7 @@ dotnet build SpaceBattle/Plugins/PluginLibraries.slnx -c Release
 |---|---|---|
 | `battle-v1` | `BattleRulesPlugin.dll` | Вид корабля, часы боя, макрокоманду тика, победу и ничью |
 | `battle-presentation-v1` | `BattlePresentationPlugin.dll` | Состояние, результат и данные для программы игрока в формате космического боя |
-| `movement-v1` | `MovementPlugin.dll` | Движение и расход топлива, запуск и остановку движения |
+| `movement-v1` | `MovementPlugin.dll` | Движение и расход топлива, запуск и остановку движения, эффект `Knockback` |
 | `single-step-v1` | `SingleStepPathsPlugin.dll` | Один отрезок движения за тик и формирование кадра коллизий |
 | `multi-step-v1` | `MultiStepMovementPlugin.dll` | Несколько последовательных отрезков за тик |
 | `rotation-v1` | `RotationPlugin.dll` | Поворот |
@@ -42,6 +42,7 @@ dotnet build SpaceBattle/Plugins/PluginLibraries.slnx -c Release
 | `refuel-v1` | `RefuelPlugin.dll` | Заправщик и действие с ролями источника и цели |
 | `damage-v1` | `DamagePlugin.dll` | Здоровье, урон и уничтожение цели |
 | `collisions-v1` | `CollisionPlugin.dll` | Отбор пар двумя сетками и проверку контакта через сгенерированные деревья |
+| `collision-rules-v1` | `CollisionRulesPlugin.dll` | Правила пар объектов и композицию эффектов |
 | `battle-limits-v1` | `BattleLimitsPlugin.dll` | Лимит времени боя и полёта снарядов |
 | `starting-fleet-v1` | `StartingFleetPlugin.dll` | Расстановку флота по параметру `Fleet.Starting` |
 
@@ -192,7 +193,7 @@ GameRuleLibrary.Prepare сначала проверяет размеры, зат
 
 ## Реакции на контакты
 
-RegisterIoCDependencyCollisionReactions.Register принимает фабрику упорядоченных реакций ICollisionReaction в области сервера или игры. При обработке контакта через GamePlugins.CollisionReactions выбирается первая команда, отличная от null. Если все отказались, запускается штатное действие. Выбор выполняется в направлении от источника к цели один раз. Для симметричной реакции учтите обе ориентации в Select. Внутри ExecuteAction команда должна записать компенсации своих изменений. После успеха выполняется удаление источника. Таблица обнаружения и порядок контактов не меняются.
+Загрузчик находит в DLL пакета публичные реализации `IGameRuleComponent`, включая эффекты, способы выбора получателей, условия и стратегии жизненного цикла. Параметр `Collisions.Rules` связывает эти компоненты в области партии. [Примеры настройки и порядок обработки](09-command-plugins.md#реакция-на-столкновение).
 
 ## Траектории метеоров
 

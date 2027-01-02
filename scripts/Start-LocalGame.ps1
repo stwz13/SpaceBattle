@@ -82,6 +82,7 @@ $packages = @{
     'refuel-v1' = 'RefuelPlugin'
     'damage-v1' = 'DamagePlugin'
     'collisions-v1' = 'CollisionPlugin'
+    'collision-rules-v1' = 'CollisionRulesPlugin'
     'battle-limits-v1' = 'BattleLimitsPlugin'
     'starting-fleet-v1' = 'StartingFleetPlugin'
     'meteors-v1' = 'MeteorsPlugin'

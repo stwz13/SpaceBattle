@@ -40,6 +40,7 @@ internal static class GamePluginCompatibility
         var itemKinds = new HashSet<string>(StringComparer.Ordinal);
         var parameters = new HashSet<string>(StringComparer.Ordinal);
         var sections = new HashSet<string>(StringComparer.Ordinal);
+        var components = new HashSet<(string Category, string Name)>();
 
         foreach (var package in packages)
         {
@@ -48,6 +49,8 @@ internal static class GamePluginCompatibility
             Check(itemKinds, ItemKinds(package), package.Name, "item kind");
             Check(parameters, Parameters(package), package.Name, "rule parameter");
             Check(sections, package.SnapshotSections.Keys, package.Name, "snapshot section");
+            Check(components, package.RuleComponents.Select(component => (component.Category, component.Name)),
+                package.Name, "rule component");
         }
         PluginServiceGraph.Validate(packages);
         var providers = packages.SelectMany(package => package.CommandKeys
@@ -68,7 +71,7 @@ internal static class GamePluginCompatibility
     private static IEnumerable<string> ItemKinds(GamePluginPackage package) => package.ItemKinds.Select(kind => kind.Name);
     private static IEnumerable<string> Parameters(GamePluginPackage package) => package.Rules.Select(rule => rule.Name);
 
-    private static void Check(HashSet<string> occupied, IEnumerable<string> names, string package, string category)
+    private static void Check<T>(HashSet<T> occupied, IEnumerable<T> names, string package, string category)
     {
         foreach (var name in names)
         {

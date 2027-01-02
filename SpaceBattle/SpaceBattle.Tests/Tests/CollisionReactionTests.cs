@@ -6,29 +6,35 @@ namespace SpaceBattle.Tests;
 public sealed class CollisionReactionTests
 {
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task First_Matching_Reaction_Wins_And_Retirement_Requires_Success(bool fail)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public void Retirement_Happens_Only_After_Success_And_Cannot_Replay_The_Hit(bool fail, bool cleanupFails)
     {
-        await using var fixture = new RuntimeFixture(1);
-        using var scope = fixture.Scope.Enter();
-        var source = Mock.Of<IGameItem>();
-        var target = Mock.Of<IGameItem>();
-        var calls = new List<string>();
-        var reaction = new Mock<ICollisionReaction>();
-        reaction.Setup(r => r.Select(source, target)).Returns(new CallbackCommand(() =>
+        var source = new TestGameItem();
+        var target = new TestGameItem();
+        source.SetProperty("Position", new Vector(2, 0));
+        target.SetProperty("Position", new Vector(2, 0));
+        var frame = new WorldCollisionFrame([source, target], new Dictionary<IGameItem, MovementSegment>
         {
-            calls.Add("zone");
-            if (fail) throw new InvalidOperationException();
-        }));
-        var last = new Mock<ICollisionReaction>(MockBehavior.Strict);
-        RegisterIoCDependencyCollisionReactions.Register(() => [Mock.Of<ICollisionReaction>(), reaction.Object, last.Object]);
+            [source] = new(new Vector(0, 0), new Vector(2, 0))
+        });
+        var calls = new List<string>();
+        var policy = new ContactPolicy(item => item == source, _ => true, (_, _) => true, _ => true,
+            (_, _) => new CallbackCommand(() =>
+            {
+                calls.Add("hit");
+                if (fail) throw new InvalidOperationException("impact");
+            }), _ =>
+            {
+                calls.Add("retire");
+                if (cleanupFails) throw new InvalidOperationException("cleanup");
+            });
         var services = new Mock<IGamePluginServices> { CallBase = true };
-        var command = RegisterIoCDependencyCollisionReactions.Contact(services.Object, source, target,
-            () => throw new Exception("unexpected fallback"), () => calls.Add("retired"));
-        if (fail) Assert.Throws<InvalidOperationException>(command.Execute);
-        else command.Execute();
-        Assert.Equal(fail ? ["zone"] : new[] { "zone", "retired" }, calls);
-        last.VerifyNoOtherCalls();
+        var command = new ProcessContacts(frame, new IndexedFrameCollisionDetector(new SegmentProjectileCollisionDetector()),
+            services.Object, [policy], null);
+        var error = Record.Exception(command.Execute);
+        Assert.Equal(fail ? "impact" : cleanupFails ? "cleanup" : null, error?.Message);
+        Assert.Equal(fail ? ["hit"] : new[] { "hit", "retire" }, calls);
     }
 }

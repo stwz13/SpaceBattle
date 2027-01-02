@@ -39,6 +39,7 @@ public sealed class GamePluginPackage
 
     public IEnumerable<IGameContextOrder> OrderSchemas => Actions.Select(action => action.ContextOrder).OfType<IGameContextOrder>();
     internal PluginProfile Profile { get; }
+    public IReadOnlyList<IGameRuleComponent> RuleComponents { get; private init; } = [];
     public string Name { get; }
     public bool RequiresGameStart { get; }
     public IReadOnlyList<string> Dependencies { get; }
@@ -75,7 +76,8 @@ public sealed class GamePluginPackage
     internal sealed record ServiceFactory(Type ProvidedType, bool Shared,
         IReadOnlyList<(string Key, Type Type)> Inputs, Func<IGamePluginServices, object> Create);
 
-    public static GamePluginPackage Prepare(string name, IEnumerable<IGamePlugin> plugins, JsonElement settings = default)
+    public static GamePluginPackage Prepare(string name, IEnumerable<IGamePlugin> plugins,
+        JsonElement settings = default, IEnumerable<Type>? exportedTypes = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(plugins);
@@ -84,16 +86,27 @@ public sealed class GamePluginPackage
         var dependencies = modules.SelectMany(plugin => plugin.GetType().GetCustomAttributes<DependsOnAttribute>())
             .SelectMany(attribute => attribute.Packages).Distinct(StringComparer.Ordinal).ToArray();
         foreach (var plugin in modules) plugin.Configure(registration);
+        var exports = exportedTypes ?? modules.Select(plugin => plugin.GetType().Assembly).Distinct()
+            .SelectMany(assembly => assembly.GetExportedTypes());
+        var components = exports.Where(type => typeof(IGameRuleComponent).IsAssignableFrom(type))
+            .Where(type => !type.IsAbstract)
+            .Where(type => !type.ContainsGenericParameters)
+            .Select(type => (IGameRuleComponent)Activator.CreateInstance(type)!)
+            .ToArray();
         if (registration.Commands.Count == 0 && registration.Services.Count == 0
             && registration.SnapshotSections.Count == 0 && registration.Lifecycles.Count == 0
             && registration.Macros.Count == 0
             && registration.ItemKinds.Count == 0 && registration.Rules.Count == 0 && registration.Actions.Count == 0
             && registration.Tick is null && registration.GeneratedViews.Count == 0
             && registration.DependenciesByKey.Count == 0 && registration.PropertyWriters.Count == 0
+            && components.Length == 0
             && registration.ItemProperties.Count == 0 && registration.Initializers.Count == 0)
             throw new InvalidOperationException($"Game plugin '{name}' declares no changes.");
         var profile = modules.OfType<IVersionedGamePlugin>().SingleOrDefault()?.Profile ?? new PluginProfile();
-        return new GamePluginPackage(name, registration, dependencies, profile);
+        return new GamePluginPackage(name, registration, dependencies, profile)
+        {
+            RuleComponents = Array.AsReadOnly(components)
+        };
     }
 
     private sealed class Registration(JsonElement settings) : IGamePluginRegistration
