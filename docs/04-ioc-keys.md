@@ -73,15 +73,12 @@ GameProjections.State, GameProjections.Result и GameProjections.ProgramTurn р�
 |---|---|---|
 | `Plugins.Collisions.PairDetector` | – | `ICollisionPairDetector` для двух объектов и их путей |
 | `Plugins.Collisions.FrameDetector` | – | `IFrameCollisionDetector` для отбора кандидатов и контактов кадра |
-| `Plugins.Collisions.Reactions` | – | `IEnumerable<ICollisionReaction>` в порядке, заданном пакетом партии |
-| `Plugins.Collisions.Damage`, `Plugins.Collisions.Destroy`, `Plugins.Collisions.Knockback` | – | `ICollisionReaction`, которую предоставляет соответствующий пакет партии |
-| `Plugins.Collisions.MutualDestroy` | – | `ICollisionReaction` из `CollisionMutualDestroyPlugin` в скоупе партии. Использует `Plugins.Battle.ShipClassifier` для обоих участников контакта |
+| `Plugins.Collisions.Program` | – | `ICollisionReaction` из `CollisionRulesPlugin`, один экземпляр на партию |
+| `GamePlugins.RuleComponents` | – | Компоненты правил из выбранных пакетов текущей партии |
+| `GamePlugins.Parameters.Collisions.Rules` | – | JSON правил контакта в порядке приоритета |
+| `Plugins.Collisions.Process` | `WorldCollisionFrame` | Команда `CollisionPlugin` в макросе `Battle.CollisionFrame` |
 
-Детекторы для кадра и пары регистрирует `CollisionPlugin`.
-
-Выбранный пакет реакции регистрирует свой сервис и порядок в области партии через `RegisterOrder`. При каждом контакте обработчик разрешает цепочку и выполняет первую команду, которую она вернёт.
-
-`ShipCollisionsPlugin` добавляет в `Battle.CollisionFrame` шаг `Plugins.Collisions.ShipContacts`. Шаг принимает `WorldCollisionFrame`, использует `IFrameCollisionDetector` и применяет реакцию партии к каждой паре кораблей один раз за кадр.
+`CollisionPlugin` регистрирует детекторы и шаг обработки кадра. Сначала действуют ограничения участников, затем [правила партии](09-command-plugins.md#реакция-на-столкновение), затем штатное действие для пар без подходящего правила.
 
 ## F. Игра, сообщения, маршрутизация, сервер
 

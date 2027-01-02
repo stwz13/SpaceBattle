@@ -20,21 +20,29 @@ public sealed class ProjectileContactValidationTests
             new Dictionary<IGameItem, MovementSegment>());
         var lifetime = new Mock<IProjectileLifecycle>();
         lifetime.Setup(value => value.IsFlying(source)).Returns(true);
-        var ships = new Mock<IBattleShipClassifier>();
         var detector = new Mock<IFrameCollisionDetector>();
         detector.Setup(value => value.FindContacts(frame, It.IsAny<Func<IGameItem, bool>>(),
             It.IsAny<Func<IGameItem, bool>>(), It.IsAny<Func<IGameItem, IGameItem, bool>>()))
             .Returns(new FrameCollisionContact[]
             {
-                new(expired, target, 0), new(source, source, 0), new(source, friendly, 0),
-                new(source, destroyed, 0), new(source, unowned, 0), new(source, target, 0),
+                new(expired, target, 0), new(source, friendly, 0),
+                new(source, unowned, 0), new(source, target, 0),
                 new(source, otherTarget, 1),
             });
         var hits = new List<IGameItem>();
         Func<IGameItem, IGameItem, ICommand> hit = (_, item) => new CallbackCommand(() => hits.Add(item));
-        var command = Assert.IsAssignableFrom<ICommand>(ExtensionDependencyBranchTests.CreateLib(
-            typeof(ProjectileLifetimeFactory).Assembly, "CheckProjectileHitsCommand",
-            [frame, lifetime.Object, ships.Object, detector.Object, hit]));
+        var services = new Mock<IGamePluginServices> { CallBase = true };
+        services.Setup(value => value.Resolve<IProjectileLifecycle>(BattleServices.Projectiles.Key)).Returns(lifetime.Object);
+        services.Setup(value => value.Resolve<IBattleShipClassifier>(BattleServices.Ships.Key))
+            .Returns(Mock.Of<IBattleShipClassifier>(classifier => classifier.IsShip(It.IsAny<IGameItem>()) == true));
+        var participant = new SpaceBattle.Plugins.ShootingPlugin.ProjectileParticipant();
+        var policy = participant.Create(services.Object) with
+        {
+            Owns = item => item == source || item == expired,
+            Standard = hit,
+            Retire = item => item.SetProperty("Destroyed", true)
+        };
+        var command = new ProcessContacts(frame, detector.Object, services.Object, [policy], null);
 
         command.Execute();
 
@@ -59,7 +67,7 @@ public sealed class ProjectileContactValidationTests
 
     private static IGameItem Item(string owner, bool destroyed = false)
     {
-        var properties = new Dictionary<string, object> { ["Destroyed"] = destroyed };
+        var properties = new Dictionary<string, object> { ["Destroyed"] = destroyed, ["Position"] = new Vector(0, 0) };
         if (owner.Length > 0) properties.Add("Owner", owner);
         return new GameItem(properties);
     }

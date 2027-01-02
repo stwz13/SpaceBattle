@@ -17,15 +17,16 @@ public sealed partial class BattleResultHttpTests
     private const string CollisionCatalogToken = "collision-test-operator";
 
     [Theory]
-    [InlineData("custom-impact@1", "CollisionDamagePlugin", 7, false, 3)]
-    [InlineData("collision-destroy-v1", "CollisionDestroyPlugin", 10, true, 3)]
-    [InlineData("collision-knockback-v1", "CollisionKnockbackPlugin", 10, false, 4)]
+    [InlineData("Damage", 7, false, 3)]
+    [InlineData("Destroy", 10, true, 3)]
+    [InlineData("Knockback", 10, false, 4)]
     public async Task Published_Collision_Package_Changes_A_Projectile_Impact(
-        string package, string assembly, int health, bool destroyed, int x)
+        string effect, int health, bool destroyed, int x)
     {
         await WithCollisionCatalog(async host =>
         {
-            await PublishCollisionPackage(host, package, assembly);
+            const string package = RulesPackage;
+            await PublishCollisionPackage(host, package, "CollisionRulesPlugin");
             using var first = Player(host, "p1");
             using var second = Player(host, "p2");
             var catalog = await first.GetFromJsonAsync<JsonElement>("/rule-library");
@@ -33,7 +34,19 @@ public sealed partial class BattleResultHttpTests
             var description = await first.GetFromJsonAsync<JsonElement>($"/rule-library/plugins/{package}");
             Assert.True(description.GetProperty("requiresGameStart").GetBoolean());
 
-            await Start(first, second, new { plugins = new[] { package } });
+            await Start(first, second, new
+            {
+                plugins = new[] { package },
+                parameters = new Dictionary<string, object>
+                {
+                    [CollisionRules.Parameter] = new[]
+                    {
+                        ContactRule("Projectile", "Ship", new { effect, applyTo = "Second",
+                            parameters = effect == "Damage" ? (object)new { amount = 3 } :
+                                effect == "Knockback" ? new { strength = 1 } : new { } })
+                    }
+                }
+            });
             await Ship(first, "s1", "p1", 0);
             await Ship(second, "s2", "p2", 3);
             await CollisionTestGame(host).Enqueue(() =>
@@ -50,22 +63,18 @@ public sealed partial class BattleResultHttpTests
     }
 
     [Theory]
-    [InlineData(null, null, 10, true, 0)]
-    [InlineData("collision-damage-v1", "CollisionDamagePlugin", 9, false, 0)]
-    [InlineData("collision-knockback-v1", "CollisionKnockbackPlugin", 10, false, 1)]
-    [InlineData(MutualDestructionPackage, "CollisionMutualDestroyPlugin", 10, true, 0)]
+    [InlineData(null, 10, true, 0)]
+    [InlineData("Damage", 9, false, 0)]
+    [InlineData("Knockback", 10, false, 1)]
+    [InlineData("Destroy", 10, true, 0)]
     public async Task The_Selected_Profile_Also_Applies_To_Meteors(
-        string? package, string? assembly, int health, bool destroyed, int x)
+        string? effect, int health, bool destroyed, int x)
     {
         await WithCollisionCatalog(async host =>
         {
-            string[] packages = ["meteors-v1"];
-            if (package is not null)
-            {
-                await PublishCollisionPackage(host, package, assembly!);
-                packages = [.. packages, package];
-            }
-
+            await PublishCollisionPackage(host, RulesPackage, "CollisionRulesPlugin");
+            string[] packages = ["meteors-v1", RulesPackage];
+            object[] rules = effect is null ? [] : [ContactRule("Meteor", "Ship", new { effect, applyTo = "Second" })];
             using var first = Player(host, "p1");
             using var second = Player(host, "p2");
             await Start(first, second, new
@@ -73,6 +82,7 @@ public sealed partial class BattleResultHttpTests
                 plugins = packages,
                 parameters = new Dictionary<string, object>
                 {
+                    [CollisionRules.Parameter] = rules,
                     ["Battle.Meteors"] = new { intervalRounds = 2, speed = 2, maxActive = 1 }
                 }
             });
@@ -92,15 +102,10 @@ public sealed partial class BattleResultHttpTests
     {
         await WithCollisionCatalog(async host =>
         {
-            const string package = "collision-knockback-v1";
-            await PublishCollisionPackage(host, package, "CollisionKnockbackPlugin");
+            await PublishCollisionPackage(host, RulesPackage, "CollisionRulesPlugin");
             using var first = Player(host, "p1");
             using var second = Player(host, "p2");
-            await Start(first, second, new
-            {
-                plugins = new[] { package },
-                parameters = new Dictionary<string, bool> { ["Transactions.Enabled"] = true }
-            });
+            await Start(first, second, RulesFor("Projectile", "Ship", "Knockback", transactions: true));
             await Ship(first, "s1", "p1", 0);
             await Ship(second, "s2", "p2", 3);
             await CollisionTestGame(host).Enqueue(() =>
@@ -128,21 +133,23 @@ public sealed partial class BattleResultHttpTests
         });
     }
 
-    [Fact]
-    public async Task Two_Collision_Profiles_Cannot_Own_The_Same_Party_Selection()
+    [Theory]
+    [InlineData("CollisionRulesPlugin", "Collisions")]
+    [InlineData("CollisionExtension", "rule component")]
+    public async Task Duplicate_Collision_Exports_Are_Rejected_At_Proposal(string plugin, string conflict)
     {
         await WithCollisionCatalog(async host =>
         {
-            await PublishCollisionPackage(host, "collision-destroy-v1", "CollisionDestroyPlugin");
-            await PublishCollisionPackage(host, "collision-knockback-v1", "CollisionKnockbackPlugin");
+            await PublishCollisionPackage(host, "profile-a", plugin);
+            await PublishCollisionPackage(host, "profile-b", plugin);
             using var first = Player(host, "p1");
             var path = $"/games/{GameId}/rules";
             using var lobby = await first.PostAsJsonAsync(path + "/lobby", new[] { "p1", "p2" });
             lobby.EnsureSuccessStatusCode();
             using var proposal = await first.PutAsJsonAsync(path, CurrentBattleTestConfiguration.Rules(
-                new { plugins = new[] { "collision-destroy-v1", "collision-knockback-v1" } }));
+                new { plugins = new[] { "profile-a", "profile-b" } }));
             Assert.Equal(HttpStatusCode.Conflict, proposal.StatusCode);
-            Assert.Contains("Plugins.Collisions.Reactions", await proposal.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+            Assert.Contains(conflict, await proposal.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         });
     }
 

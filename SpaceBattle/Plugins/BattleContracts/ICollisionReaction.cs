@@ -1,7 +1,7 @@
 namespace SpaceBattle.Lib;
 
-/// <summary>Return null to defer to the next reaction. Selection must be free of side effects.</summary>
+/// <summary>Prepare one contact command inside the game action. Null requests the participant's default.</summary>
 public interface ICollisionReaction
 {
-    ICommand? Select(IGameItem source, IGameItem target);
+    ICommand? Select(IGamePluginServices services, CollisionContext contact);
 }

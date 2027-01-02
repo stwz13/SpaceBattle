@@ -1,4 +1,3 @@
-using App;
 using Moq;
 using SpaceBattle.Lib;
 
@@ -6,20 +5,17 @@ namespace SpaceBattle.Tests;
 
 public sealed partial class BattleResultHttpTests
 {
-    private const string MutualDestructionPackage = "collision-mutual-destroy-v1";
-
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Ship_Contact_Destroys_Both_Ships_With_The_Mutual_Destruction_Package(bool bothMoving)
+    public async Task Ship_Contact_Destroys_Both_Ships_With_The_Mutual_Destruction_Rule(bool bothMoving)
     {
         await WithCollisionCatalog(async host =>
         {
-            await PublishCollisionPackage(host, ShipCollisionPackage, "ShipCollisionsPlugin");
-            await PublishCollisionPackage(host, MutualDestructionPackage, "CollisionMutualDestroyPlugin");
+            await PublishCollisionPackage(host, RulesPackage, "CollisionRulesPlugin");
             using var first = Player(host, "p1");
             using var second = Player(host, "p2");
-            await Start(first, second, new { plugins = new[] { ShipCollisionPackage, MutualDestructionPackage } });
+            await Start(first, second, RulesFor("Ship", "Ship", "Destroy", "Both"));
             await Ship(first, "s1", "p1", 0);
             await Ship(second, "s2", "p2", bothMoving ? 6 : 3);
 
@@ -53,15 +49,10 @@ public sealed partial class BattleResultHttpTests
     {
         await WithCollisionCatalog(async host =>
         {
-            await PublishCollisionPackage(host, ShipCollisionPackage, "ShipCollisionsPlugin");
-            await PublishCollisionPackage(host, MutualDestructionPackage, "CollisionMutualDestroyPlugin");
+            await PublishCollisionPackage(host, RulesPackage, "CollisionRulesPlugin");
             using var first = Player(host, "p1");
             using var second = Player(host, "p2");
-            await Start(first, second, new
-            {
-                plugins = new[] { ShipCollisionPackage, MutualDestructionPackage },
-                parameters = new Dictionary<string, bool> { ["Transactions.Enabled"] = true }
-            });
+            await Start(first, second, RulesFor("Ship", "Ship", "Destroy", "Both", transactions: true));
             await Ship(first, "s1", "p1", 0);
             await Ship(second, "s2", "p2", 3);
 
@@ -101,10 +92,10 @@ public sealed partial class BattleResultHttpTests
     {
         await WithCollisionCatalog(async host =>
         {
-            await PublishCollisionPackage(host, MutualDestructionPackage, "CollisionMutualDestroyPlugin");
+            await PublishCollisionPackage(host, RulesPackage, "CollisionRulesPlugin");
             using var first = Player(host, "p1");
             using var second = Player(host, "p2");
-            await Start(first, second, new { plugins = new[] { MutualDestructionPackage } });
+            await Start(first, second, RulesFor("Ship", "Ship", "Destroy", "Both"));
             await Ship(first, "s1", "p1", 0);
             await Ship(second, "s2", "p2", 3);
 
@@ -113,9 +104,6 @@ public sealed partial class BattleResultHttpTests
                 CurrentBattleTestConfiguration.AdvanceRounds(1);
                 var shooter = Items().Get("s1");
                 var projectile = AddProjectile(shooter, new Vector(0, 0));
-                var reaction = Ioc.Resolve<ICollisionReaction>("Plugins.Collisions.MutualDestroy");
-                Assert.Null(reaction.Select(shooter, projectile));
-
                 CurrentBattleTestConfiguration.AdvanceRounds(1);
 
                 AssertCollisionTarget(9, false, 3);

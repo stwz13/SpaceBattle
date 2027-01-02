@@ -90,7 +90,7 @@ public sealed class RuntimeBoundaryTests
     {
         var assembly = typeof(IGamePlugin).Assembly;
         string[] moved = ["WorldMovementRule", "ItemVelocity", "IFuelCheckable", "IFuelBurnable",
-            "ICollisionPairDetector", "ICollisionReaction", "RegisterIoCDependencyCollisionReactions", "ProgramGameComposition",
+            "ICollisionPairDetector", "ICollisionReaction", "ProcessContacts", "CollisionEffectFactory", "ProgramGameComposition",
             "PlayerProgramService", "ProgramTurnReader", "SessionProgramOrderFlow", "MemoryPlayerProgramStore"];
         Assert.DoesNotContain(assembly.DefinedTypes, t => moved.Contains(t.Name));
         var binary = File.ReadAllBytes(assembly.Location);

@@ -237,24 +237,25 @@ public sealed class WorldCollisionTests : BattlePluginTest
 
     private static void RegisterHits(IGamePluginRegistration registration, IProjectileCollisionDetector? detector, bool applyDamage)
     {
-        var ships = new Mock<IBattleShipClassifier>();
-        ships.Setup(value => value.IsShip(It.IsAny<IGameItem>()))
-            .Returns((IGameItem item) => item.GetProperty("Role") is "target" or "both");
-        var projectiles = new Mock<IProjectileLifecycle>();
-        projectiles.Setup(value => value.IsFlying(It.IsAny<IGameItem>()))
-            .Returns((IGameItem item) => item.GetProperty("Role") is "source" or "both");
-        Func<IGameItem, IGameItem, LibCommand> hit = (source, target) =>
-            {
-                var context = new CommandContext(new Dictionary<string, IGameItem> { ["Target"] = target, ["Source"] = source });
-                return applyDamage ? Ioc.Resolve<LibCommand>("Context.Hit", context)
-                    : Ioc.Resolve<LibCommand>(CommandContextDependencies.Action, "Hit", context);
-            };
         registration.RegisterMacroStep(BattleMechanicDependencies.CollisionFrameMacro, "Plugins.Test.ApplyHit",
-            (services, args) => Assert.IsAssignableFrom<LibCommand>(ExtensionDependencyBranchTests.CreateLib(
-                typeof(ProjectileLifetimeFactory).Assembly, "CheckProjectileHitsCommand",
-                [args[0], projectiles.Object, ships.Object, detector is null
+            (services, args) =>
+            {
+                var spent = new HashSet<IGameItem>();
+                var policy = new ContactPolicy(
+                    item => BattleItemProperties.Read(item, "Role") is "source" or "both",
+                    item => !spent.Contains(item),
+                    (source, target) => !Equals(source.GetProperty("Owner"), target.GetProperty("Owner")),
+                    item => item.GetProperty("Role") is "target" or "both",
+                    (source, target) =>
+                    {
+                        var context = new CommandContext(new Dictionary<string, IGameItem> { ["Target"] = target, ["Source"] = source });
+                        return applyDamage ? Ioc.Resolve<LibCommand>("Context.Hit", context)
+                            : Ioc.Resolve<LibCommand>(CommandContextDependencies.Action, "Hit", context);
+                    }, item => spent.Add(item));
+                return new ProcessContacts((WorldCollisionFrame)args[0], detector is null
                     ? services.Resolve<IFrameCollisionDetector>(CollisionDependencies.FrameDetector.Key)
-                    : new IndexedFrameCollisionDetector(detector), hit])));
+                    : new IndexedFrameCollisionDetector(detector), services, [policy], null);
+            });
     }
 
     private TestGameItem AddItem(string id, string role, int x, int y, string? owner = null)

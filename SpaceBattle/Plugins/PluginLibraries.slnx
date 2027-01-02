@@ -17,7 +17,7 @@
   <Project Path="RefuelPlugin/RefuelPlugin.csproj" />
   <Project Path="DamagePlugin/DamagePlugin.csproj" />
   <Project Path="CollisionPlugin/CollisionPlugin.csproj" />
-  <Project Path="CollisionMutualDestroyPlugin/CollisionMutualDestroyPlugin.csproj" />
+  <Project Path="CollisionRulesPlugin/CollisionRulesPlugin.csproj" />
   <Project Path="StartingFleetPlugin/StartingFleetPlugin.csproj" />
   <Project Path="BattleContracts/BattleContracts.csproj" />
   <Project Path="BattlePresentationPlugin/BattlePresentationPlugin.csproj" />

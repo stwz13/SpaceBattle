@@ -26,8 +26,15 @@ public sealed class GameRuleLibrary
         if (packages.Count(package => package.Tick is not null) > 1)
             throw new ArgumentException("Only one selected plugin can define the repeated tick.");
         _ = new GamePluginMacroComposition(packages);
+        var components = packages.SelectMany(package => package.RuleComponents).ToArray();
         foreach (var rule in packages.SelectMany(package => package.Rules))
-            if (rules.Parameters.TryGetValue(rule.Name, out var settings)) rule.Validate(settings);
+        {
+            if (rules.Parameters.TryGetValue(rule.Name, out var settings))
+            {
+                rule.Validate(settings);
+                rule.ValidateComposition(settings, components);
+            }
+        }
 
         var actions = packages.SelectMany(package => package.Actions).ToDictionary(action => action.Name, StringComparer.Ordinal);
         var configured = actions.ToDictionary(pair => pair.Key, pair => pair.Value.DefaultSteps, StringComparer.Ordinal);

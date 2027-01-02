@@ -42,7 +42,6 @@ public sealed class ShootingPlugin : IGamePlugin
         registration.RequireDependency(CollisionDependencies.FrameDetector);
         registration.RequireDependency(BattleServices.Ships);
         registration.RequireDependency<ICommand>("Context.Hit");
-        RegisterProjectileHits(registration);
         registration.RegisterMacroStep(BattleMechanicDependencies.MovementMacro, "Plugins.Shooting.Flight", (services, args) =>
             new CallbackCommand(() =>
             {
@@ -72,23 +71,21 @@ public sealed class ShootingPlugin : IGamePlugin
             });
     }
 
-    private static void RegisterProjectileHits(IPluginMacroRegistration registration)
-    {
-        registration.RegisterMacroStep(BattleMechanicDependencies.CollisionFrameMacro, "Plugins.Collisions.ProjectileHits",
-            (services, args) =>
-            {
-                var lifecycle = services.Resolve<IProjectileLifecycle>(BattleServices.Projectiles.Key);
-                return new CheckProjectileHitsCommand((WorldCollisionFrame)args[0], lifecycle,
-                    services.Resolve<IBattleShipClassifier>(BattleServices.Ships.Key),
-                    services.Resolve<IFrameCollisionDetector>(CollisionDependencies.FrameDetector.Key),
-                    (source, target) => RegisterIoCDependencyCollisionReactions.Contact(services, source, target,
-                        () => services.Resolve<ICommand>("Context.Hit", new CommandContext(new Dictionary<string, IGameItem>
-                        {
-                            ["Source"] = source,
-                            ["Target"] = target
-                        })), () => lifecycle.Retire(source)));
-            });
-    }
+    public sealed record ProjectileParticipant() : CollisionParticipant("Projectile", services =>
+        {
+            var lifecycle = services.Resolve<IProjectileLifecycle>(BattleServices.Projectiles.Key);
+            var ships = services.Resolve<IBattleShipClassifier>(BattleServices.Ships.Key);
+            return new ContactPolicy(
+                item => BattleItemProperties.Read<string>(item, "Kind") == ProjectileLifetime.Kind,
+                lifecycle.IsFlying,
+                (shot, other) => !ships.IsShip(other) || IsOpponent(shot, other),
+                ships.IsShip, (shot, target) => CollisionRules.Hit(services, shot, target), lifecycle.Retire);
+        });
+
+    internal static bool IsOpponent(IGameItem projectile, IGameItem ship) =>
+        !ReferenceEquals(ship, projectile) && !BattleItemProperties.IsDestroyed(ship) &&
+        BattleItemProperties.Read<string>(ship, "Owner") is string owner &&
+        owner != BattleItemProperties.Read<string>(projectile, "Owner");
 
     private sealed record ShootingOptions
     {

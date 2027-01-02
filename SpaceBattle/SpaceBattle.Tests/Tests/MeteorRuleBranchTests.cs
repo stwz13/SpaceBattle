@@ -37,19 +37,13 @@ public sealed class MeteorRuleBranchTests
         var objects = CreatePlugin("MeteorObjects", [policy, storage.Object, create, nextId]);
         var motion = CreatePlugin("MeteorMotion", [region, writePosition]);
         VerifyPluginGuards("MeteorField", [policy, objects, motion,
-            Mock.Of<IBattleShipClassifier>(), Mock.Of<IProjectileCollisionDetector>(), new RoundMeteorSchedule(Mock.Of<IBattleRounds>(), 2)], "policy", "objects", "motion", "ships", "detector", "schedule");
+            new RoundMeteorSchedule(Mock.Of<IBattleRounds>(), 2)], "policy", "objects", "motion", "schedule");
         storage.VerifyNoOtherCalls();
     }
 
     [Fact]
     public void A_Meteor_Collides_Only_With_Operational_Ships_That_Have_A_Valid_Path()
     {
-        var region = CreatePlugin("MeteorRegion", [-4, 4, 0, 1, 2]);
-        var policy = CreatePlugin("MeteorSpawnPolicy", [2, 2, region]);
-        var storage = new Mock<IGameItemStorage>(MockBehavior.Strict);
-        var objects = CreatePlugin("MeteorObjects",
-            [policy, storage.Object, (Action<string, IReadOnlyDictionary<string, object>>)((_, _) => { }), (Func<string>)(() => "meteor")]);
-        var motion = CreatePlugin("MeteorMotion", [region, (Action<IGameItem, Vector>)((_, _) => { })]);
         var mine = Item("Meteor", new Vector(0, 0));
         var swept = Item("Ship", null);
         var stationary = Item("Ship", new Vector(2, 0));
@@ -58,24 +52,20 @@ public sealed class MeteorRuleBranchTests
         var items = new IGameItem[] { mine, swept, stationary, invalid, disabled, Item("Ship", null) };
         var sweptPath = new MovementSegment(new Vector(-1, 0), new Vector(1, 0));
         var frame = new WorldCollisionFrame(items, new Dictionary<IGameItem, MovementSegment> { [swept] = sweptPath });
-        var detector = new Mock<IProjectileCollisionDetector>();
-        detector.Setup(value => value.FirstHit(mine, It.IsAny<MovementSegment>(), It.IsAny<IEnumerable<(IGameItem, MovementSegment)>>()))
-            .Returns((IGameItem _, MovementSegment path, IEnumerable<(IGameItem, MovementSegment)> candidates) =>
+        var detector = new Mock<IFrameCollisionDetector>();
+        detector.Setup(value => value.FindContacts(frame, It.IsAny<Func<IGameItem, bool>>(),
+            It.IsAny<Func<IGameItem, bool>>(), It.IsAny<Func<IGameItem, IGameItem, bool>>()))
+            .Returns((WorldCollisionFrame _, Func<IGameItem, bool> source, Func<IGameItem, bool> target,
+                Func<IGameItem, IGameItem, bool> pair) =>
             {
-                Assert.Equal(new MovementSegment(new Vector(0, 0), new Vector(0, 0)), path);
-                var byItem = candidates.ToDictionary(candidate => candidate.Item1, candidate => candidate.Item2);
-                Assert.Equal(2, byItem.Count);
-                Assert.Equal(sweptPath, byItem[swept]);
-                Assert.Equal(new MovementSegment(new Vector(2, 0), new Vector(2, 0)), byItem[stationary]);
-                return null;
+                Assert.True(source(mine));
+                Assert.Equal(new[] { mine, swept, stationary }, items.Where(target));
+                Assert.True(pair(mine, swept));
+                Assert.False(pair(mine, stationary));
+                return Array.Empty<FrameCollisionContact>();
             });
-        var classifier = Mock.Of<IBattleShipClassifier>(value => value.IsShip(It.IsAny<IGameItem>()) == true);
-        var rule = CreatePlugin("MeteorField",
-            [policy, objects, motion, classifier, detector.Object, new RoundMeteorSchedule(Mock.Of<IBattleRounds>(), 2)]);
-
-        rule.GetType().GetMethod("Collide")!.Invoke(rule, [frame]);
-        detector.Verify(value => value.FirstHit(mine, It.IsAny<MovementSegment>(), It.IsAny<IEnumerable<(IGameItem, MovementSegment)>>()), Times.Once);
-        storage.VerifyNoOtherCalls();
+        new ProcessContacts(frame, detector.Object, Mock.Of<IGamePluginServices>(), [], null).Execute();
+        detector.VerifyAll();
     }
 
     private static object CreatePlugin(string name, object?[] arguments) =>
